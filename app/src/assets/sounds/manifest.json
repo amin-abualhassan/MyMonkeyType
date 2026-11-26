@@ -1,0 +1,323 @@
+[
+  {
+    "id": "click1",
+    "kind": "click",
+    "name": "click",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav"
+    ]
+  },
+  {
+    "id": "click2",
+    "kind": "click",
+    "name": "beep",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav"
+    ]
+  },
+  {
+    "id": "click3",
+    "kind": "click",
+    "name": "pop",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav"
+    ]
+  },
+  {
+    "id": "click4",
+    "kind": "click",
+    "name": "nk creams",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav"
+    ]
+  },
+  {
+    "id": "click5",
+    "kind": "click",
+    "name": "typewriter",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav"
+    ]
+  },
+  {
+    "id": "click6",
+    "kind": "click",
+    "name": "osu",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav"
+    ]
+  },
+  {
+    "id": "click7",
+    "kind": "click",
+    "name": "hitmarker",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav"
+    ]
+  },
+  {
+    "id": "click14",
+    "kind": "click",
+    "name": "fist fight",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav"
+    ]
+  },
+  {
+    "id": "click15",
+    "kind": "click",
+    "name": "rubber keys",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav"
+    ]
+  },
+  {
+    "id": "click16",
+    "kind": "click",
+    "name": "fart",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav"
+    ]
+  },
+  {
+    "id": "click17",
+    "kind": "click",
+    "name": "akko lavenders",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "click18",
+    "kind": "click",
+    "name": "cherrymx black abs",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "click19",
+    "kind": "click",
+    "name": "cherrymx black pbt",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "click20",
+    "kind": "click",
+    "name": "cherrymx blue abs",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "click21",
+    "kind": "click",
+    "name": "cherrymx blue pbt",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "click22",
+    "kind": "click",
+    "name": "cherrymx brown pbt",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "click23",
+    "kind": "click",
+    "name": "kalih box white",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "click24",
+    "kind": "click",
+    "name": "razer green",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "click25",
+    "kind": "click",
+    "name": "tealios v2",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "click26",
+    "kind": "click",
+    "name": "trust gxt",
+    "files": [
+      "1.wav",
+      "2.wav",
+      "3.wav",
+      "4.wav",
+      "5.wav",
+      "6.wav",
+      "7.wav",
+      "8.wav",
+      "9.wav",
+      "10.wav"
+    ]
+  },
+  {
+    "id": "error1",
+    "kind": "error",
+    "name": "damage",
+    "files": [
+      "1.wav"
+    ]
+  },
+  {
+    "id": "error2",
+    "kind": "error",
+    "name": "triangle",
+    "files": [
+      "1.wav"
+    ]
+  },
+  {
+    "id": "error3",
+    "kind": "error",
+    "name": "square",
+    "files": [
+      "1.wav"
+    ]
+  },
+  {
+    "id": "error4",
+    "kind": "error",
+    "name": "missed punch",
+    "files": [
+      "1.wav",
+      "2.wav"
+    ]
+  }
+]

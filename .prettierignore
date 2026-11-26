@@ -1,0 +1,11 @@
+node_modules
+pnpm-lock.yaml
+test-results
+playwright-report
+data
+content
+app/src/theme/extra
+app/src/theme/palettes.json
+app/src/assets
+.husky
+*.md

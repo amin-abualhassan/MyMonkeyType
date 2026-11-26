@@ -1,0 +1,41 @@
+import path from "node:path";
+import { defineConfig } from "@playwright/test";
+
+// The suite runs its own dev server on 4546 with a scratch data folder, so it
+// never collides with the user's server on 4545 or touches data/.
+export const E2E_PORT = 4546;
+export const E2E_DATA_DIR = path.resolve("e2e/.tmp/data");
+
+export default defineConfig({
+  testDir: "e2e",
+  outputDir: "test-results",
+  fullyParallel: false,
+  workers: 1,
+  reporter: [["list"]],
+  timeout: 30_000,
+  use: {
+    baseURL: `http://localhost:${E2E_PORT}`,
+    // installed Chrome instead of Playwright's download (see DECISIONS.md)
+    channel: "chrome",
+    headless: true,
+    viewport: { width: 1400, height: 900 },
+  },
+  projects: [
+    { name: "default", testIgnore: /content[\\/]/ },
+    {
+      name: "content",
+      testMatch: /content[\\/].*\.spec\.ts/,
+      timeout: 600_000,
+    },
+  ],
+  webServer: {
+    command: "pnpm dev",
+    url: `http://localhost:${E2E_PORT}/api/health`,
+    reuseExistingServer: false,
+    timeout: 120_000,
+    env: {
+      MMT_PORT: String(E2E_PORT),
+      MMT_DATA_DIR: E2E_DATA_DIR,
+    },
+  },
+});

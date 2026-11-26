@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mymonkeytype",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "start.ps1",
+        "-NoBrowser",
+        "-NoShortcut"
+      ],
+      "port": 4545
+    }
+  ]
+}

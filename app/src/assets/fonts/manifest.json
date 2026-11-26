@@ -1,0 +1,254 @@
+[
+  {
+    "family": "0xProto",
+    "weight": 400,
+    "file": "0xProto-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Adwaita Mono",
+    "weight": 400,
+    "file": "AdwaitaMono-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Atkinson Hyperlegible",
+    "weight": 400,
+    "file": "AtkinsonHyperlegible-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Boon",
+    "weight": 400,
+    "file": "Boon-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Cascadia Mono",
+    "weight": 400,
+    "file": "CascadiaMono-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Comfortaa",
+    "weight": 400,
+    "file": "Comfortaa-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Coming Soon",
+    "weight": 400,
+    "file": "ComingSoon-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Commit Mono",
+    "weight": 400,
+    "file": "CommitMono-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Fira Code",
+    "weight": 400,
+    "file": "FiraCode-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Gallaudet",
+    "weight": 400,
+    "file": "GallaudetRegular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Geist",
+    "weight": 400,
+    "file": "Geist-Medium.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Geist Mono",
+    "weight": 400,
+    "file": "GeistMono-Medium.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Hack",
+    "weight": 400,
+    "file": "Hack-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "IBM Plex Mono",
+    "weight": 400,
+    "file": "IBMPlexMono-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "IBM Plex Sans",
+    "weight": 600,
+    "file": "IBMPlexSans-SemiBold.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Inconsolata",
+    "weight": 400,
+    "file": "Inconsolata-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Inter Tight",
+    "weight": 400,
+    "file": "InterTight-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Iosevka",
+    "weight": 400,
+    "file": "Iosevka-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Itim",
+    "weight": 400,
+    "file": "Itim-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "JetBrains Mono",
+    "weight": 400,
+    "file": "JetBrainsMono-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Kanit",
+    "weight": 400,
+    "file": "Kanit-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Lalezar",
+    "weight": 400,
+    "file": "Lalezar-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Lato",
+    "weight": 400,
+    "file": "Lato-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Lexend Deca",
+    "weight": 400,
+    "file": "LexendDeca-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Mononoki",
+    "weight": 400,
+    "file": "Mononoki-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Montserrat",
+    "weight": 400,
+    "file": "Montserrat-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Noto Naskh Arabic",
+    "weight": 400,
+    "file": "NotoNaskhArabic-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Noto Sans Lao",
+    "weight": 400,
+    "file": "NotoSansLao-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Nunito",
+    "weight": 700,
+    "file": "Nunito-Bold.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Open Dyslexic",
+    "weight": 400,
+    "file": "OpenDyslexic-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Overpass Mono",
+    "weight": 400,
+    "file": "OverpassMono-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Oxygen",
+    "weight": 400,
+    "file": "Oxygen-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Parkinsans",
+    "weight": 400,
+    "file": "Parkinsans-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Roboto",
+    "weight": 400,
+    "file": "Roboto-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Roboto Mono",
+    "weight": 400,
+    "file": "RobotoMono-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Sarabun",
+    "weight": 400,
+    "file": "Sarabun-Bold.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Source Code Pro",
+    "weight": 400,
+    "file": "SourceCodePro-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Space Grotesk",
+    "weight": 400,
+    "file": "SpaceGrotesk-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Titillium Web",
+    "weight": 400,
+    "file": "TitilliumWeb-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Ubuntu",
+    "weight": 400,
+    "file": "Ubuntu-Regular.woff2",
+    "monospace": false
+  },
+  {
+    "family": "Ubuntu Mono",
+    "weight": 400,
+    "file": "UbuntuMono-Regular.woff2",
+    "monospace": true
+  },
+  {
+    "family": "Vazirharf",
+    "weight": 400,
+    "file": "Vazirharf-NL-Regular.woff2",
+    "monospace": false
+  }
+]
