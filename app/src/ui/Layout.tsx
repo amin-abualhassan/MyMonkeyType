@@ -2,6 +2,8 @@ import { NavLink, Outlet } from "react-router";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
 import { ContentProblems } from "./components/ContentProblems.tsx";
 import { UnsyncedBadge } from "./components/UnsyncedBadge.tsx";
+import { CommandPalette } from "./CommandPalette.tsx";
+import { GlobalShortcuts } from "./GlobalShortcuts.tsx";
 
 export function Layout() {
   return (
@@ -35,6 +37,8 @@ export function Layout() {
         <ContentProblems />
         <Outlet />
       </main>
+      <GlobalShortcuts />
+      <CommandPalette />
     </div>
   );
 }

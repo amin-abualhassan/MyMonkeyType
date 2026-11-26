@@ -208,3 +208,21 @@ Validate one file: `node tools/run_python.mjs tools/validate_snippets.py content
 The running app picks up added, edited and deleted files live (no restart). A file with any problem is left out of the library and listed in the "content problems" panel with its file, line and reason.
 
 Derived per unit (never written by hand): category and folder path, typed lines, characters, characters without leading indentation (used for CPM), whether it has a prefill, the file's modified time, and a content hash (SHA-256 of prefill + target) stored with each attempt so stats can tell when a snippet changed.
+
+## Decks (file-based practice presets)
+
+A deck is a saved practice setup kept in the repo: `content/decks/<name>.yaml`. It shows up with the practice presets (setup drawer, Settings, command palette) as a read-only "file deck" (id `deck-<name>`); duplicate it in Settings to get an editable copy.
+
+```yaml
+name: Graphs
+description: BFS, DFS, shortest paths, topological order, union-find
+setup:
+  topic: [graph, shortest-path, topological-order, union-find]
+  sort: weakest
+  size: 10
+```
+
+- Keys: `name` (required), `description` (optional), `setup` (optional; empty means the default setup). Nothing else.
+- `setup` uses **the practice URL's keys**, so a bookmarked setup and a deck are the same thing: copy the query of a setup you like into a deck. A list is a comma list (`topic: [graph, heap]` = `topic=graph,heap`); a `-` prefix excludes (`kind: [algorithm, -problem]`); `.all: 1` switches a chip group to "all of" (`topic.all: 1`); ranges are `min-max`, `min-` or `-max` (`lines: 2-10`); booleans are `1`/`0` (`prefill: 0`).
+- Common keys: `kind`, `path`, `topic`, `pattern`, `struct`, `tag`, `diff`, `src`, `num`, `lines`, `chars`, `q` (search), `ids`, `practised` (`never`/`practised`), `starred`, `flagged`, `hidden` (`yes`/`any`), `sort` (`random`, `weighted-random`, `weakest`, `least-recent`, `never-first`, `shortest`, `longest`, `difficulty`, `curriculum`, `alphabetical`), `seed`, `size` (`10`, `20m` for minutes, `all`), `repeat`, `until` (accuracy %), `fade` (`auto`, `0`–`3`), `mode` (`strict`/`free`), `preset` (editor preset id), `look` (appearance preset id), `prefill`, `notes` (`before`/`after`/`off`), `promptpanel`. The full list is `SETUP_KEYS` in `app/src/content/setup-url.ts`.
+- Decks reload live like snippets. A deck with an unknown key or bad YAML is left out and listed under "content problems".

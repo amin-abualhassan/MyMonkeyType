@@ -25,6 +25,7 @@ type Props = {
   actions: ResultsActions;
   onPractise: (id: string) => void;
   saved: "saving" | "saved" | "queued";
+  nextLabel?: string;
 };
 
 const masteryLabel = (m: MasteryLevel) => (m < 0 ? "none" : `fade ${m}`);
@@ -225,7 +226,7 @@ export function ResultsView(p: Props) {
             onClick={p.actions.next}
             data-testid="btn-next"
           >
-            next →
+            {p.nextLabel ?? "next"} →
           </button>
         )}
       </div>

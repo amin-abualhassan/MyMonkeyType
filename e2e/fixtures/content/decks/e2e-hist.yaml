@@ -1,0 +1,7 @@
+# Test-only deck: the four e2e history fixtures, alphabetical.
+name: E2E fixtures deck
+description: the e2e history fixtures
+setup:
+  path: [algorithms/e2e-hist]
+  sort: alphabetical
+  size: all

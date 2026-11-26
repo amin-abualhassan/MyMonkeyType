@@ -6,7 +6,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
+import { DECKS_DIR, parseDeck } from "./decks.ts";
 import { parseSnippetFile } from "./parser.ts";
+import type { PracticeData, Preset } from "../presets/presets.ts";
 import type {
   ContentIndex,
   ContentProblem,
@@ -93,6 +95,7 @@ export function buildIndex(contentDir: string): ContentIndex {
   } catch (ex) {
     return {
       snippets: [],
+      decks: [],
       problems: [{ file: VOCAB_FILE, line: 1, message: `cannot read vocabulary: ${(ex as Error).message}` }],
       builtAt: Date.now(),
     };
@@ -126,5 +129,31 @@ export function buildIndex(contentDir: string): ContentIndex {
     .filter((p) => !broken.has(p.snippet.file))
     .map((p, order) => ({ ...p.snippet, order, mtime: p.mtime, absPath: p.absPath }));
 
-  return { snippets, problems, builtAt: Date.now() };
+  const decks = loadDecks(contentDir, problems);
+  return { snippets, decks, problems, builtAt: Date.now() };
+}
+
+/** content/decks/*.yaml -> practice presets; broken decks become problems. */
+export function loadDecks(contentDir: string, problems: ContentProblem[]): Preset<PracticeData>[] {
+  const dir = path.join(contentDir, DECKS_DIR);
+  let files: string[];
+  try {
+    files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)).sort();
+  } catch {
+    return [];
+  }
+  const decks: Preset<PracticeData>[] = [];
+  for (const f of files) {
+    const rel = `${DECKS_DIR}/${f}`;
+    try {
+      const { deck, problems: found } = parseDeck(readFileSync(path.join(dir, f), "utf8"), rel);
+      problems.push(...found);
+      if (deck && decks.some((d) => d.id === deck.id)) {
+        problems.push({ file: rel, line: 1, message: `deck id '${deck.id}' is used twice` });
+      } else if (deck) decks.push(deck);
+    } catch (ex) {
+      problems.push({ file: rel, line: 1, message: `cannot read deck: ${(ex as Error).message}` });
+    }
+  }
+  return decks;
 }

@@ -178,7 +178,7 @@ for (const c of COMBOS) {
       mode: "free",
       extra: {
         font: c.font,
-        size: String(c.size),
+        fs: String(c.size),
         lig: c.ligatures ? "1" : "0",
       },
     });

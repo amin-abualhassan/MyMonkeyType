@@ -1,0 +1,8 @@
+name: Hard problems
+description: The hard NeetCode problems, weakest first, repeated until 95%
+setup:
+  kind: [problem]
+  diff: [hard]
+  sort: weakest
+  size: 5
+  until: 95

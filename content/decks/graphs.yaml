@@ -1,0 +1,8 @@
+# A file-based practice preset. `setup` uses the practice URL's keys
+# (see docs/CONTENT_FORMAT.md, "Decks").
+name: Graphs
+description: BFS, DFS, shortest paths, topological order, union-find
+setup:
+  topic: [graph, shortest-path, topological-order, union-find]
+  sort: weakest
+  size: 10

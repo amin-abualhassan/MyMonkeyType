@@ -14,8 +14,8 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 | M1 content pipeline | done | see below |
 | M2 typing engine | done | see below |
 | M3 persistence | done | see below |
-| M4 practice | next | |
-| M5 appearance | – | |
+| M4 practice | done | see below |
+| M5 appearance | next | |
 | M6 library + stats | – | |
 | M7 content | – | |
 | M8 acceptance | – | |
@@ -59,6 +59,17 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - Tests: 192 unit (+ data store 10, practice 14), E2E +5 persistence (record round trip with exact result numbers, heatmap + marks to user.json, auto fade after mastery, second server process reads the same state, offline queue survives reload and flushes).
 - Fixes: accuracy display floored; heat colours as CSS; auto fade raced the history load.
 
+## M4 (done)
+
+- Engine (part 1): `content/filters.ts` (filters, 10 sorts, sessions, `selectSnippets`), `content/setup-url.ts` (URL codec), `practice/session-runner.ts`, `presets/presets.ts` (3 kinds, built-ins, quick picks, all operations), `content/decks.ts` (file decks).
+- UI: setup drawer with live preview (`ui/practice/SetupDrawer.tsx`, `components/FilterControls.tsx`), preset bar, pause menu, session summary, run actions (`ui/practice/run-actions.ts`), Settings page (search; editor behaviour editor, preset managers for 3 kinds, shortcut editor, content problems), command palette (fuzzy), global shortcuts with rebinding and conflict checks.
+- Tests: E2E +89: `practice-filters` (40 filter cases incl. URL round trip, picked snippets, 8 sorts, 2 seeded random sorts), `practice-session` (every session option), `presets` (8 operations × 3 kinds via Settings, default preset, rename conflict, quick picks, decks incl. live add/change/delete and a broken deck, save from the drawer), `palette-shortcuts`. Fixtures: `e2e/fixtures/content/algorithms/e2e-hist/` + `decks/e2e-hist.yaml`, helpers `e2e/practice-helpers.ts`.
+- Fixes found by the tests and screenshots: Escape in the drawer/palette also opened the pause menu; the hidden filter had two options labelled "any"; a page load replaced the last session (so "continue" never resumed); duplicate headings and a narrow input in Settings; font-size URL key `size` clashed with the session size (now `fs`).
+- `pnpm e2e:content` had no spec (its project matched nothing): added `e2e/content/all-snippets.spec.ts` (every snippet × 3 presets); `typing-samples.spec.ts` now types only the five M1 sample files, so the default suite stays fast as M7 adds content.
+- Totals: 270 unit, 158 E2E (default), 22 content E2E. `pnpm check` green.
+- Real Chrome (Claude in Chrome, extensions on, :4545): practice page, Alt+P drawer, Escape (no pause menu), palette, Settings; no console errors.
+- Not in M4: applying appearance presets (M5); checkboxes still use the browser accent colour (M5 theming).
+
 ## Key paths
 
 - App: `app/` (Vite root), `app/vite.config.ts`, plugins in `app/plugins/`.
@@ -66,6 +77,7 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - Blocked-word matcher: `tools/blocked-words.ts`; path guard: `tests/path-guard.test.ts`.
 - E2E config: `playwright.config.ts` (port 4546; `e2e/prepare.mjs` makes scratch `e2e/.tmp/content` + `e2e/.tmp/data`).
 - Content: parser `app/src/content/parser.ts` ⇄ `tools/validate_snippets.py` (keep in sync; `tests/content-crosscheck.test.ts`).
+- Practice E2E fixtures: `e2e/fixtures/content/algorithms/e2e-hist/` (h1..h4, history worked out in `e2e/practice-helpers.ts`) and `e2e/fixtures/content/decks/e2e-hist.yaml`.
 - Typing tests: planner `e2e/planner.ts`, runner `e2e/typing.ts`; 150-line fixture `e2e/fixtures/content/algorithms/e2e_long150.py` (copied into the e2e scratch content only).
 
 ## Open issues

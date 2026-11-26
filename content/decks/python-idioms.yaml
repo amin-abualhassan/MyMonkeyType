@@ -1,0 +1,7 @@
+name: Python idioms
+description: Standard-library idioms and gotchas, shortest first
+setup:
+  kind: [idiom, gotcha]
+  sort: shortest
+  size: all
+  fade: auto

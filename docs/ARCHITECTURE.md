@@ -60,6 +60,14 @@ Option 2 (injected text on the cursor line + a view zone with the remaining line
 
 `e2e/latency.spec.ts` types the 147-line fixture through the planner and reads the session's own timings (evaluate + ghost + decorations per change): 4,855 changes, p50 0.10 ms, p95 0.20 ms, max 1.8 ms (budget: p95 < 8 ms). Editor ready 215 ms after navigation (budget 2 s).
 
+## Practice: setup, sessions, presets
+
+- **Setup** (`content/filters.ts`): filters (content + history), 10 sorts and session settings as plain data; `selectSnippets` filters, sorts (ties by curriculum order, random sorts seeded) and cuts to the session size. History filters read per-snippet stats (`practice/stats.ts`) and user marks through a `FilterEnv`.
+- **URL** (`content/setup-url.ts`): the setup lives in the practice URL with readable keys (defaults left out), so every setup is a bookmark. The setup drawer (`ui/practice/SetupDrawer.tsx`) edits the URL; the live preview and the preset bar read it back. Decks (`content/decks/*.yaml`, `content/decks.ts`) use the same keys.
+- **Sessions** (`practice/session-runner.ts`): a pure state machine (queue, repeat N, repeat until accuracy with a cap of 10, timed sessions, skip, restart, pause). `ui/practice/run-actions.ts` drives it from the UI and keeps the last session in `user.json` once a run has moved (so a page load never replaces the session you want to continue).
+- **Presets** (`presets/presets.ts`): three kinds (editor behaviour, appearance, practice) with built-ins, quick picks and file decks; save as / rename / overwrite / duplicate / delete / set default / export / import as pure functions over the preset store in `user.json`. Settings (`ui/settings/`) is the full manager; the drawer has quick access.
+- **Commands** (`ui/shortcuts.ts`, `GlobalShortcuts.tsx`, `CommandPalette.tsx`): rebindable app shortcuts with conflict checks (never a key the editor needs, never a bare printable key, never a duplicate); Ctrl+Shift+P opens a fuzzy palette over pages, practice actions, presets, mode, fade, toggles and snippets.
+
 ## Theming
 
 `palettes.json` holds the 187 Monkeytype palettes. `applyPalette()` writes them as CSS variables (`--bg`, `--main`, `--sub-alt`, …) on `<html>`; Tailwind v4 maps them to utilities (`bg-bg`, `text-main`, …) via `@theme inline` in `app/src/index.css`. `theme/monaco-theme.ts` maps a palette to a Monaco theme with transparent editor backgrounds (the page colour shows through; the ghost sits underneath). `index.html` paints serika_dark before the CSS bundle loads.

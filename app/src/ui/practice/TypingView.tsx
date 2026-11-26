@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { devHandle } from "../../dev/handle.ts";
+import { activeSession, setActiveSession } from "./active-session.ts";
 import {
   TypingSession,
   type AttemptResult,
@@ -48,6 +49,7 @@ export function TypingView({
         devHandle.session = s;
         devHandle.sessionCount++;
         devHandle.readyMs = performance.now();
+        setActiveSession(s);
         offs.push(s.subscribe((st) => live(st)));
         offs.push(s.onComplete((r) => complete(r)));
         live(s.liveState);
@@ -57,6 +59,7 @@ export function TypingView({
       cancelled = true;
       for (const off of offs) off();
       if (session) {
+        if (activeSession() === session) setActiveSession(null);
         // a finished session stays reachable for the results screen and tests
         if (devHandle.session === session && !session.attempt)
           devHandle.session = null;

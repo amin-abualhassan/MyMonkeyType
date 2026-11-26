@@ -44,7 +44,7 @@ export function readPracticeParams(search: URLSearchParams): PracticeParams {
     prefill: search.get("prefill") !== "0",
     shape: search.get("shape") === "1",
     font: search.get("font") ?? DEFAULT_APPEARANCE.fontFamily,
-    size: int(search.get("size"), DEFAULT_APPEARANCE.fontSize),
+    size: int(search.get("fs"), DEFAULT_APPEARANCE.fontSize),
     lineNumbers: search.get("ln") === "1",
     ligatures: search.get("lig") === "1",
   };

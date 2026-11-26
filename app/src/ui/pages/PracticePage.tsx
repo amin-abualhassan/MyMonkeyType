@@ -1,76 +1,119 @@
-import { useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo } from "react";
 import { useSearchParams } from "react-router";
+import { selectSnippets, type PracticeSetup } from "../../content/filters.ts";
+import { decodeSetup, withSetup } from "../../content/setup-url.ts";
 import { useContent } from "../../content/store.ts";
-import type { AttemptRecord } from "../../data/schema.ts";
-import { addAttempt, toggleMark, useData } from "../../data/store.ts";
-import { builtinEditorPreset } from "../../editor/behavior.ts";
+import { useData } from "../../data/store.ts";
 import { DEFAULT_APPEARANCE } from "../../editor/monaco-options.ts";
-import type {
-  AttemptResult,
-  LiveState,
-  SessionConfig,
-} from "../../editor/session.ts";
 import { applyMonacoTheme } from "../../editor/theme.ts";
-import type { FadeLevel } from "../../engine/fade.ts";
+import { currentSnippet } from "../../practice/session-runner.ts";
 import {
-  autoFadeLevel,
-  masteredLevel,
-  type MasteryLevel,
-} from "../../practice/mastery.ts";
-import { attemptRecord, fmt } from "../../practice/record.ts";
+  findPreset,
+  type PracticeData,
+  type Preset,
+} from "../../presets/presets.ts";
 import { DEFAULT_PALETTE, getPalette } from "../../theme/palette.ts";
+import {
+  useActivePreset,
+  useDecks,
+  usePresetStore,
+  useUi,
+} from "../app-state.ts";
+import { AttemptView, type AttemptSettings } from "../practice/AttemptView.tsx";
+import { PauseMenu } from "../practice/PauseMenu.tsx";
 import { readPracticeParams } from "../practice/practice-params.ts";
-import { ResultsView } from "../practice/ResultsView.tsx";
-import { TypingView } from "../practice/TypingView.tsx";
+import { PresetBar } from "../practice/PresetBar.tsx";
+import {
+  beginRun,
+  endRun,
+  nextAttempt,
+  nextEndsRun,
+  recordAttempt,
+  restartSnippet,
+  resumeRun,
+  runMeta,
+  skipSnippet,
+  togglePause,
+  type LastSession,
+} from "../practice/run-actions.ts";
+import { useFilterEnv, useSelection } from "../practice/selection.ts";
+import { SessionSummaryView } from "../practice/SessionSummaryView.tsx";
+import { SetupDrawer } from "../practice/SetupDrawer.tsx";
 
 applyMonacoTheme(getPalette(DEFAULT_PALETTE)!);
 
-type Finished = {
-  record: AttemptRecord;
-  previous: AttemptRecord[];
-  masteryBefore: MasteryLevel;
-  masteryAfter: MasteryLevel;
-  saved: "saving" | "saved" | "queued";
-};
-
+/** Practice (§5.2): the typing screen driven by a session built from the setup in the URL. */
 export function PracticePage() {
   const [search, setSearch] = useSearchParams();
+  const setup = useMemo(() => decodeSetup(search), [search]);
+  const direct = search.get("snippet");
   const params = useMemo(() => readPracticeParams(search), [search]);
-  const snippets = useContent((s) => s.snippets);
-  const attempts = useData((s) => s.attempts);
-  const user = useData((s) => s.user);
-  // auto fade needs the history: no attempt starts before it has loaded
   const loaded = useData((s) => s.loaded);
-  const snippet =
-    snippets.find((s) => s.id === params.snippetId) ?? snippets[0];
-  const [attempt, setAttempt] = useState(0);
-  const [fadeOverride, setFadeOverride] = useState<FadeLevel | null>(null);
-  const [live, setLive] = useState<LiveState | null>(null);
-  const [finished, setFinished] = useState<Finished | null>(null);
+  const lastSession = useData((s) => s.user.lastSession) as LastSession | null;
+  const snippets = useContent((s) => s.snippets);
+  const decks = useDecks();
+  const env = useFilterEnv();
+  const { matching } = useSelection(setup);
+  const run = useUi((s) => s.run);
+  const runAttempts = useUi((s) => s.runAttempts);
+  const drawerOpen = useUi((s) => s.drawerOpen);
+  const paused = useUi((s) => s.paused);
+  const store = usePresetStore();
+  const activeEditor = useActivePreset("editor");
 
-  const mine = useMemo(
-    () => (snippet ? attempts.filter((a) => a.snippetId === snippet.id) : []),
-    [attempts, snippet],
-  );
-  const mastery = masteredLevel(mine);
-  const fade: FadeLevel =
-    fadeOverride ??
-    (params.fade === "auto" ? autoFadeLevel(mastery) : params.fade);
+  const begin = (s: PracticeSetup, key: string) => {
+    const queue = key.startsWith("snippet:")
+      ? [key.slice(8)]
+      : selectSnippets(snippets, s, env).queue;
+    beginRun(queue, s, key, withSetup(new URLSearchParams(), s).toString());
+  };
+  const beginFromEffect = useEffectEvent(begin);
 
-  const config = useMemo<SessionConfig | null>(() => {
-    if (!snippet) return null;
-    const preset = builtinEditorPreset(params.editorPresetId);
+  // start a session once history and content are in, or when ?snippet= changes
+  useEffect(() => {
+    if (!loaded || snippets.length === 0) return;
+    const key = direct ? `snippet:${direct}` : "setup";
+    if (
+      run &&
+      (runMeta().key === key ||
+        (!direct && runMeta().key.startsWith("snippet:") === false))
+    )
+      return;
+    beginFromEffect(setup, key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when these change
+  }, [loaded, snippets.length, direct]);
+
+  const setSetup = (next: PracticeSetup) =>
+    setSearch(withSetup(search, next), { replace: true });
+  const openDrawer = () => useUi.setState({ drawerOpen: true });
+  const start = (s: PracticeSetup) => {
+    const next = withSetup(search, s);
+    next.delete("snippet");
+    setSearch(next);
+    begin(s, "setup");
+  };
+  const applyPreset = (p: Preset<PracticeData>) => {
+    if (p.data.continueLast && lastSession && !lastSession.run.finished) {
+      setSearch(new URLSearchParams(lastSession.query));
+      resumeRun(lastSession);
+      return;
+    }
+    start(p.data.setup);
+  };
+
+  const attemptSettings = useMemo<AttemptSettings>(() => {
+    const s = setup.session;
+    const preset =
+      (s.editorPreset !== "current"
+        ? findPreset(store, "editor", s.editorPreset)
+        : undefined) ?? activeEditor;
+    const behavior = {
+      ...preset.data,
+      ...(s.mistakeMode !== "current" ? { mistakeMode: s.mistakeMode } : {}),
+    };
     return {
-      snippet: {
-        id: snippet.id,
-        prefill: snippet.prefill,
-        target: snippet.target,
-        hash: snippet.hash,
-      },
-      behavior: {
-        ...preset.behavior,
-        ...(params.mode ? { mistakeMode: params.mode } : {}),
-      },
+      session: s,
+      behavior,
       editorPresetId: preset.id,
       appearance: {
         ...DEFAULT_APPEARANCE,
@@ -80,161 +123,125 @@ export function PracticePage() {
         lineNumbers: params.lineNumbers,
         ligatures: params.ligatures,
       },
-      usePrefill: params.prefill,
-      fadeLevel: fade,
-      fadeSeed: params.seed + attempt,
       showShape: params.shape,
-      idleMs: 10_000,
-      hesitationMs: 2_000,
+      seed: setup.seed,
     };
-    // the fade level is fixed when an attempt starts: mastery changing on the
-    // results screen must not rebuild the running config
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snippet, params, attempt, fadeOverride, loaded]);
+  }, [setup, store, activeEditor, params]);
 
-  if (!snippet || !config) {
-    return (
-      <section data-testid="page-practice" className="py-10 text-sub">
-        No snippets yet: add files under content/.
-      </section>
+  const id = run ? currentSnippet(run) : null;
+  const snippet = id ? snippets.find((s) => s.id === id) : undefined;
+  const settingsKey = JSON.stringify([
+    attemptSettings.behavior,
+    attemptSettings.session,
+    attemptSettings.appearance,
+  ]);
+
+  let body: React.ReactNode;
+  if (!loaded) {
+    body = (
+      <p className="text-sub" data-testid="loading-history">
+        loading history…
+      </p>
     );
-  }
-
-  const restart = (nextFade: FadeLevel | null = null) => {
-    setFinished(null);
-    setLive(null);
-    setFadeOverride(nextFade);
-    setAttempt((n) => n + 1);
-  };
-
-  const onComplete = (r: AttemptResult) => {
-    const record = attemptRecord(r);
-    const masteryAfter = masteredLevel([...mine, record]);
-    setFinished({
-      record,
-      previous: mine,
-      masteryBefore: mastery,
-      masteryAfter,
-      saved: "saving",
-    });
-    void addAttempt(record).then((saved) =>
-      setFinished((f) => (f?.record.id === record.id ? { ...f, saved } : f)),
+  } else if (snippets.length === 0) {
+    body = (
+      <p className="text-sub">No snippets yet: add files under content/.</p>
     );
-  };
-
-  const practise = (id: string) => {
-    const next = new URLSearchParams(search);
-    next.set("snippet", id);
-    setSearch(next);
-    restart();
-  };
-  const ordered = snippets.filter(
-    (s) => !user.hidden.includes(s.id) || s.id === snippet.id,
-  );
-  const nextSnippet =
-    ordered[
-      (ordered.findIndex((s) => s.id === snippet.id) + 1) % ordered.length
-    ];
-
-  const lines =
-    (config.usePrefill ? snippet.prefill.split("\n").length : 0) +
-    snippet.typedLines;
-  const heightPx = Math.min(lines + 2, 18) * config.appearance.lineHeight + 24;
-  const attemptKey = `${snippet.id}|${snippet.hash}|${search.toString()}|${attempt}`;
-
-  return (
-    <section data-testid="page-practice" className="mx-auto max-w-5xl py-4">
-      <div className="mb-3 flex items-baseline justify-between gap-4">
-        <h1 className="text-xl text-text" data-testid="snippet-title">
-          {snippet.title}
-        </h1>
-        <div className="flex gap-2 font-code text-xs text-sub">
-          <span>{config.editorPresetId}</span>
-          <span>·</span>
-          <span data-testid="mode">{config.behavior.mistakeMode}</span>
-          <span>·</span>
-          <span data-testid="fade-level">
-            fade {config.fadeLevel}
-            {params.fade === "auto" && fadeOverride === null ? " (auto)" : ""}
-          </span>
-        </div>
-      </div>
-
-      {finished ? (
-        <ResultsView
-          snippet={snippet}
-          attempt={finished.record}
-          previous={finished.previous}
-          masteryBefore={finished.masteryBefore}
-          masteryAfter={finished.masteryAfter}
-          saved={finished.saved}
-          marks={{
-            starred: user.stars.includes(snippet.id),
-            flagged: user.flags.includes(snippet.id),
-            hidden: user.hidden.includes(snippet.id),
-          }}
-          related={snippet.related
-            .map((id) => snippets.find((s) => s.id === id))
-            .filter((s): s is NonNullable<typeof s> => s !== undefined)}
-          onPractise={practise}
-          actions={{
-            retry: () => restart(finished.record.fadeLevel as FadeLevel),
-            retryNextFade:
-              finished.record.fadeLevel < 3
-                ? () =>
-                    restart(
-                      Math.min(3, finished.record.fadeLevel + 1) as FadeLevel,
-                    )
-                : null,
-            next:
-              nextSnippet && nextSnippet.id !== snippet.id
-                ? () => practise(nextSnippet.id)
-                : null,
-            toggle: (kind) => toggleMark(kind, snippet.id),
-          }}
+  } else if (run?.finished) {
+    body =
+      run.queue.length > 1 || run.settings.size.kind === "minutes" ? (
+        <SessionSummaryView
+          attempts={runAttempts}
+          masteryAtStart={runMeta().masteryAtStart}
+          onAgain={() => start(setup)}
+          onSetup={openDrawer}
         />
       ) : (
-        <>
-          {config.fadeLevel === 3 && (
-            <p
-              data-testid="prompt-panel"
-              className="mb-4 rounded-lg bg-sub-alt p-4 text-sm text-text"
-            >
-              {snippet.prompt ?? snippet.title}
-            </p>
-          )}
-          <div
-            className="mb-3 flex h-6 gap-6 font-code text-lg text-main"
-            data-testid="live-stats"
+        <div className="space-y-3 text-sub" data-testid="run-done">
+          <p>done.</p>
+          <button
+            type="button"
+            className="text-main hover:underline"
+            onClick={() => start(setup)}
           >
-            {live && live.status !== "ready" && (
-              <>
-                <span data-testid="live-time">{fmt.time(live.elapsedMs)}</span>
-                <span>{fmt.cpm(live.cpm)} cpm</span>
-                <span>{fmt.pct(live.accuracy)} acc</span>
-                <span>{fmt.pct(live.progress)}</span>
-              </>
-            )}
-          </div>
-          {loaded ? (
-            <TypingView
-              config={config}
-              attemptKey={attemptKey}
-              heightPx={heightPx}
-              onLive={setLive}
-              onComplete={onComplete}
-            />
-          ) : (
-            <div
-              style={{ height: heightPx }}
-              className="text-sub"
-              data-testid="loading-history"
-            >
-              loading history…
-            </div>
-          )}
-        </>
+            start a session from the setup →
+          </button>
+        </div>
+      );
+  } else if (run && run.queue.length === 0) {
+    body = (
+      <p className="text-sub" data-testid="run-empty">
+        Nothing matches this setup.{" "}
+        <button
+          type="button"
+          className="text-main hover:underline"
+          onClick={openDrawer}
+        >
+          change the setup
+        </button>
+      </p>
+    );
+  } else if (run && snippet) {
+    body = (
+      <AttemptView
+        key={`${run.id}|${run.index}|${run.repeatsDone}|${runMeta().restarts}|${snippet.hash}|${settingsKey}`}
+        snippet={snippet}
+        settings={attemptSettings}
+        sessionId={run.id}
+        attemptKey={`${run.id}|${run.index}|${run.repeatsDone}`}
+        onRecorded={recordAttempt}
+        onNext={nextAttempt}
+        nextLabel={nextEndsRun() ? "finish" : "next"}
+      />
+    );
+  } else if (run && id && !snippet) {
+    // the snippet was deleted while queued
+    queueMicrotask(skipSnippet);
+    body = null;
+  } else {
+    body = null;
+  }
+
+  return (
+    <section data-testid="page-practice" className="mx-auto max-w-5xl py-2">
+      <PresetBar
+        setup={setup}
+        matching={matching.length}
+        run={run}
+        editorName={
+          attemptSettings.behavior.mistakeMode +
+          " · " +
+          attemptSettings.editorPresetId
+        }
+        onOpen={openDrawer}
+        onRestart={restartSnippet}
+        onSkip={skipSnippet}
+      />
+      {body}
+      {drawerOpen && (
+        <SetupDrawer
+          setup={setup}
+          onChange={setSetup}
+          onStart={start}
+          onPreset={applyPreset}
+          onClose={() => useUi.setState({ drawerOpen: false })}
+        />
       )}
+      {paused && (
+        <PauseMenu
+          onResume={togglePause}
+          onRestart={restartSnippet}
+          onSkip={skipSnippet}
+          onSetup={() => {
+            togglePause();
+            openDrawer();
+          }}
+          onEnd={endRun}
+        />
+      )}
+      <span hidden data-testid="decks-count">
+        {decks.length}
+      </span>
     </section>
   );
 }

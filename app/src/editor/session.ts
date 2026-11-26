@@ -429,13 +429,8 @@ export class TypingSession {
       );
     }
 
-    // shortcuts owned by the session; F1 and Ctrl+Shift+P do nothing in the editor
-    ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Semicolon, () =>
-      this.hint(),
-    );
-    ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
-      if (this.config.behavior.mistakeMode === "free") this.submit();
-    });
+    // app shortcuts (hint, submit, …) are handled by the app (ui/shortcuts);
+    // F1 must not open anything
     ed.addCommand(monaco.KeyCode.F1, () => undefined);
   }
 

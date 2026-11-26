@@ -4,6 +4,7 @@ import { ROUTES } from "./routes.ts";
 import { PagePlaceholder } from "./pages/placeholder.tsx";
 import { LibraryPage } from "./pages/LibraryPage.tsx";
 import { PracticePage } from "./pages/PracticePage.tsx";
+import { SettingsPage } from "./pages/SettingsPage.tsx";
 
 const router = createBrowserRouter([
   {
@@ -29,13 +30,7 @@ const router = createBrowserRouter([
       },
       {
         path: ROUTES.settings,
-        element: (
-          <PagePlaceholder
-            id="settings"
-            title="settings"
-            note="Settings arrive in M4/M5."
-          />
-        ),
+        element: <SettingsPage />,
       },
     ],
   },

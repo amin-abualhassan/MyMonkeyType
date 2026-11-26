@@ -1,4 +1,5 @@
 /** Snippet types shared by the content plugin (node) and the app (browser). */
+import type { PracticeData, Preset } from "../presets/presets.ts";
 
 export const KINDS = [
   "idiom",
@@ -77,6 +78,8 @@ export type ContentProblem = { file: string; line: number; message: string };
 
 export type ContentIndex = {
   snippets: IndexedSnippet[];
+  /** file-based practice presets from content/decks/*.yaml */
+  decks: Preset<PracticeData>[];
   problems: ContentProblem[];
   builtAt: number;
 };
