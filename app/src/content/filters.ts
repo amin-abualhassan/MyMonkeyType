@@ -1,0 +1,337 @@
+/**
+ * Practice selection (§5.1): filters, sorts and session settings, as pure
+ * data and pure functions. Shared by the setup drawer, the library, quick
+ * picks, presets and decks. Ignored filters are simply absent.
+ */
+import type { AttemptRecord } from "../data/schema.ts";
+import { prng } from "../engine/fade.ts";
+import type { SnippetStats } from "../practice/stats.ts";
+import { weaknessScore } from "../practice/weakness.ts";
+import type { IndexedSnippet } from "./types.ts";
+
+// ---- filters ----------------------------------------------------------------
+
+export type ChipState = "include" | "exclude";
+/** Include/exclude chips plus an any/all switch for multi-value fields. */
+export type ChipFilter = { values: Record<string, ChipState>; mode: "any" | "all" };
+export type Range = { min?: number; max?: number };
+export type YesNo = "yes" | "no";
+
+export type PracticeFilters = {
+  // content
+  kinds?: ChipFilter;
+  paths?: ChipFilter;
+  topics?: ChipFilter;
+  patterns?: ChipFilter;
+  structures?: ChipFilter;
+  tags?: ChipFilter;
+  difficulty?: ChipFilter;
+  sources?: ChipFilter;
+  problemNumber?: Range;
+  typedLines?: Range;
+  chars?: Range;
+  hasPrompt?: YesNo;
+  hasPrefill?: YesNo;
+  hasVariants?: YesNo;
+  /** case-insensitive; matches title, prompt, notes and code */
+  text?: string;
+  /** only these snippets */
+  ids?: string[];
+  // history
+  practised?: "never" | "practised";
+  lastPractised?: { after?: string; before?: string; olderThanDays?: number };
+  attempts?: Range;
+  bestAccuracy?: Range;
+  lastAccuracy?: Range;
+  avgAccuracy?: Range;
+  bestCpm?: Range;
+  lastCpm?: Range;
+  bestTimeSec?: Range;
+  trend?: ChipFilter;
+  /** errors per 100 characters */
+  mistakeRate?: Range;
+  /** hints per attempt */
+  hintRate?: Range;
+  /** values "none", "0", "1", "2", "3" */
+  mastered?: ChipFilter;
+  starred?: YesNo;
+  flagged?: YesNo;
+  /** hidden snippets are excluded unless this is "yes" (only hidden) or "any" */
+  hidden?: YesNo | "any";
+  changedSinceLast?: YesNo;
+};
+
+/** What filters and sorts know about a snippet beyond its metadata. */
+export type SnippetContext = {
+  stats: SnippetStats | null;
+  starred: boolean;
+  flagged: boolean;
+  hidden: boolean;
+  /** some snippet is a variant of this one, or this is a variant */
+  hasVariants: boolean;
+};
+
+export type FilterEnv = {
+  now: number;
+  context: (s: IndexedSnippet) => SnippetContext;
+};
+
+function chipMatch(f: ChipFilter | undefined, values: readonly string[]): boolean {
+  if (!f) return true;
+  const entries = Object.entries(f.values);
+  const include = entries.filter(([, s]) => s === "include").map(([v]) => v);
+  const exclude = entries.filter(([, s]) => s === "exclude").map(([v]) => v);
+  if (exclude.some((v) => values.includes(v))) return false;
+  if (include.length === 0) return true;
+  return f.mode === "all"
+    ? include.every((v) => values.includes(v))
+    : include.some((v) => values.includes(v));
+}
+
+function inRange(r: Range | undefined, value: number | null | undefined): boolean {
+  if (!r || (r.min === undefined && r.max === undefined)) return true;
+  if (value === null || value === undefined) return false;
+  return (r.min === undefined || value >= r.min) && (r.max === undefined || value <= r.max);
+}
+
+function yesNo(f: YesNo | undefined, value: boolean): boolean {
+  return f === undefined || (f === "yes") === value;
+}
+
+/** Folder path and all its parents: "algorithms/graph" -> ["algorithms", "algorithms/graph"]. */
+export function pathFacets(path: string): string[] {
+  const parts = path.split("/");
+  return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+const pct = (x: number | undefined) => (x === undefined ? undefined : x * 100);
+
+export function matches(s: IndexedSnippet, f: PracticeFilters, env: FilterEnv): boolean {
+  const ctx = env.context(s);
+  const st = ctx.stats;
+  if (f.ids && f.ids.length > 0 && !f.ids.includes(s.id)) return false;
+  // hidden snippets are out unless asked for
+  if (f.hidden === undefined ? ctx.hidden : f.hidden !== "any" && !yesNo(f.hidden, ctx.hidden)) {
+    if (!(f.ids && f.ids.includes(s.id))) return false;
+  }
+  if (!chipMatch(f.kinds, [s.kind])) return false;
+  if (!chipMatch(f.paths, pathFacets(s.path))) return false;
+  if (!chipMatch(f.topics, s.topics)) return false;
+  if (!chipMatch(f.patterns, s.patterns)) return false;
+  if (!chipMatch(f.structures, s.structures)) return false;
+  if (!chipMatch(f.tags, s.tags)) return false;
+  if (!chipMatch(f.difficulty, [s.difficulty])) return false;
+  if (!chipMatch(f.sources, s.sources)) return false;
+  if (!inRange(f.problemNumber, s.leetcode?.id)) return false;
+  if (!inRange(f.typedLines, s.typedLines)) return false;
+  if (!inRange(f.chars, s.effectiveChars)) return false;
+  if (!yesNo(f.hasPrompt, s.prompt !== null)) return false;
+  if (!yesNo(f.hasPrefill, s.hasPrefill)) return false;
+  if (!yesNo(f.hasVariants, ctx.hasVariants)) return false;
+  if (f.text && f.text.trim()) {
+    const q = f.text.trim().toLowerCase();
+    const hay = [s.title, s.prompt ?? "", s.notes ?? "", s.prefill, s.target, s.id].join("\n").toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  // history
+  if (f.practised === "never" && st) return false;
+  if (f.practised === "practised" && !st) return false;
+  if (f.lastPractised) {
+    const { after, before, olderThanDays } = f.lastPractised;
+    const at = st?.lastPractisedAt ?? null;
+    if (after !== undefined && (at === null || at < Date.parse(after))) return false;
+    if (before !== undefined && (at === null || at > Date.parse(before) + DAY - 1)) return false;
+    if (olderThanDays !== undefined && at !== null && env.now - at < olderThanDays * DAY) return false;
+  }
+  if (!inRange(f.attempts, st?.attempts ?? 0)) return false;
+  if (!inRange(f.bestAccuracy, pct(st?.bestAccuracy))) return false;
+  if (!inRange(f.lastAccuracy, pct(st?.lastAccuracy))) return false;
+  if (!inRange(f.avgAccuracy, pct(st?.avgAccuracy))) return false;
+  if (!inRange(f.bestCpm, st?.bestCpm)) return false;
+  if (!inRange(f.lastCpm, st?.lastCpm)) return false;
+  if (!inRange(f.bestTimeSec, st?.bestTimeMs === null || st === null ? null : st.bestTimeMs / 1000)) {
+    return false;
+  }
+  if (f.trend && !chipMatch(f.trend, st?.trend ? [st.trend] : [])) return false;
+  if (!inRange(f.mistakeRate, st?.mistakeRate)) return false;
+  if (!inRange(f.hintRate, st?.hintRate)) return false;
+  if (f.mastered && !chipMatch(f.mastered, [st && st.mastered >= 0 ? String(st.mastered) : "none"])) {
+    return false;
+  }
+  if (!yesNo(f.starred, ctx.starred)) return false;
+  if (!yesNo(f.flagged, ctx.flagged)) return false;
+  if (f.changedSinceLast && !yesNo(f.changedSinceLast, st?.changedSinceLast ?? false)) return false;
+  return true;
+}
+
+// ---- sorting ------------------------------------------------------------------
+
+export const SORTS = [
+  "random",
+  "weighted-random",
+  "weakest",
+  "least-recent",
+  "never-first",
+  "shortest",
+  "longest",
+  "difficulty",
+  "curriculum",
+  "alphabetical",
+] as const;
+export type SortKey = (typeof SORTS)[number];
+
+export const SORT_LABELS: Record<SortKey, string> = {
+  random: "random",
+  "weighted-random": "weighted random (weak first, mostly)",
+  weakest: "weakest first",
+  "least-recent": "least recently practised",
+  "never-first": "never practised first",
+  shortest: "shortest first",
+  longest: "longest first",
+  difficulty: "difficulty",
+  curriculum: "curriculum order",
+  alphabetical: "alphabetical",
+};
+
+const DIFFICULTY_RANK = { easy: 0, medium: 1, hard: 2 } as const;
+
+export function sortSnippets(
+  list: readonly IndexedSnippet[],
+  sort: SortKey,
+  env: FilterEnv,
+  seed: number,
+): IndexedSnippet[] {
+  const out = [...list];
+  const ctx = new Map(out.map((s) => [s.id, env.context(s)]));
+  const last = (s: IndexedSnippet) => ctx.get(s.id)!.stats?.lastPractisedAt ?? -Infinity;
+  const weak = (s: IndexedSnippet) => weaknessScore(ctx.get(s.id)!.stats, env.now);
+  const byOrder = (a: IndexedSnippet, b: IndexedSnippet) => a.order - b.order;
+  switch (sort) {
+    case "random": {
+      const rand = prng(seed);
+      for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [out[i], out[j]] = [out[j]!, out[i]!];
+      }
+      return out;
+    }
+    case "weighted-random": {
+      // weighted sampling without replacement (Efraimidis-Spirakis keys)
+      const rand = prng(seed);
+      const keyed = out.map((s) => ({ s, k: Math.pow(rand(), 1 / (weak(s) + 0.05)) }));
+      return keyed.sort((a, b) => b.k - a.k).map((x) => x.s);
+    }
+    case "weakest":
+      return out.sort((a, b) => weak(b) - weak(a) || byOrder(a, b));
+    case "least-recent":
+      return out.sort((a, b) => last(a) - last(b) || byOrder(a, b));
+    case "never-first":
+      return out.sort(
+        (a, b) => Number(last(a) !== -Infinity) - Number(last(b) !== -Infinity) || byOrder(a, b),
+      );
+    case "shortest":
+      return out.sort((a, b) => a.effectiveChars - b.effectiveChars || byOrder(a, b));
+    case "longest":
+      return out.sort((a, b) => b.effectiveChars - a.effectiveChars || byOrder(a, b));
+    case "difficulty":
+      return out.sort((a, b) => DIFFICULTY_RANK[a.difficulty] - DIFFICULTY_RANK[b.difficulty] || byOrder(a, b));
+    case "curriculum":
+      return out.sort(byOrder);
+    case "alphabetical":
+      return out.sort((a, b) => a.title.localeCompare(b.title) || byOrder(a, b));
+  }
+}
+
+// ---- sessions -----------------------------------------------------------------
+
+export type SessionSize =
+  | { kind: "count"; n: number }
+  | { kind: "minutes"; n: number }
+  | { kind: "all" };
+
+export type SessionSettings = {
+  size: SessionSize;
+  /** type each snippet this many times */
+  repeatEach: number;
+  /** keep repeating a snippet until an attempt reaches this accuracy (0..1); null = off */
+  repeatUntilAccuracy: number | null;
+  fade: "auto" | 0 | 1 | 2 | 3;
+  mistakeMode: "current" | "strict" | "free";
+  editorPreset: string;
+  appearancePreset: string;
+  prefill: boolean;
+  notes: "after" | "before" | "off";
+  promptPanel: boolean;
+};
+
+/** Safety cap for "repeat until accuracy X". */
+export const MAX_REPEATS = 10;
+
+export const DEFAULT_SESSION: SessionSettings = {
+  size: { kind: "count", n: 10 },
+  repeatEach: 1,
+  repeatUntilAccuracy: null,
+  fade: "auto",
+  mistakeMode: "current",
+  editorPreset: "current",
+  appearancePreset: "current",
+  prefill: true,
+  notes: "after",
+  promptPanel: true,
+};
+
+export type PracticeSetup = {
+  filters: PracticeFilters;
+  sort: SortKey;
+  session: SessionSettings;
+  seed: number;
+};
+
+export const DEFAULT_SETUP: PracticeSetup = {
+  filters: {},
+  sort: "curriculum",
+  session: DEFAULT_SESSION,
+  seed: 1,
+};
+
+/** Filter, sort and cut to the session size (a minutes session queues everything). */
+export function selectSnippets(
+  all: readonly IndexedSnippet[],
+  setup: PracticeSetup,
+  env: FilterEnv,
+): { matching: IndexedSnippet[]; queue: string[] } {
+  const matching = sortSnippets(
+    all.filter((s) => matches(s, setup.filters, env)),
+    setup.sort,
+    env,
+    setup.seed,
+  );
+  const ids = matching.map((s) => s.id);
+  const queue = setup.session.size.kind === "count" ? ids.slice(0, setup.session.size.n) : ids;
+  return { matching, queue };
+}
+
+/** Context for filters from history and user marks. */
+export function contextFor(
+  snippets: readonly IndexedSnippet[],
+  statsById: ReadonlyMap<string, SnippetStats>,
+  marks: { stars: readonly string[]; flags: readonly string[]; hidden: readonly string[] },
+): (s: IndexedSnippet) => SnippetContext {
+  const variants = new Set<string>();
+  for (const s of snippets) {
+    if (s.variantOf) {
+      variants.add(s.id);
+      variants.add(s.variantOf);
+    }
+  }
+  return (s) => ({
+    stats: statsById.get(s.id) ?? null,
+    starred: marks.stars.includes(s.id),
+    flagged: marks.flags.includes(s.id),
+    hidden: marks.hidden.includes(s.id),
+    hasVariants: variants.has(s.id) || variants.has(s.fileId),
+  });
+}
+
+export type { AttemptRecord };
