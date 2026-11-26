@@ -17,6 +17,11 @@ import {
 import path from "node:path";
 import { migrateAttempt, migrateUser } from "../src/data/migrations.ts";
 import {
+  mergeAttempts,
+  mergeUser,
+  type ImportMode,
+} from "../src/data/transfer.ts";
+import {
   defaultUser,
   type AttemptRecord,
   type UserState,
@@ -103,6 +108,58 @@ export class DataStore {
     appendFileSync(this.historyFile, `${JSON.stringify(attempt)}\n`);
     this.ids.add(attempt.id);
     return { attempt, duplicate: false };
+  }
+
+  /**
+   * Import an export (§7.4): merge into what is there, or replace it. The
+   * current files are copied to backups/import-<time>/ first (never pruned).
+   */
+  importData(
+    mode: ImportMode,
+    rawUser: unknown,
+    rawAttempts: readonly unknown[],
+  ): { attempts: number; added: number } {
+    const user = migrateUser(rawUser);
+    const incoming = rawAttempts.map((a) => migrateAttempt(a));
+    this.ensureDir();
+    this.backupBeforeImport();
+    const current = this.readAttempts().attempts;
+    const next =
+      mode === "replace"
+        ? mergeAttempts([], incoming)
+        : mergeAttempts(current, incoming);
+    atomicWrite(
+      this.historyFile,
+      next
+        .map(
+          (a) => `${JSON.stringify(a)}
+`,
+        )
+        .join(""),
+    );
+    this.ids = new Set(next.map((a) => a.id));
+    const nextUser =
+      mode === "replace" ? user : mergeUser(this.readUser(), user);
+    atomicWrite(
+      this.userFile,
+      `${JSON.stringify(nextUser, null, 2)}
+`,
+    );
+    return {
+      attempts: next.length,
+      added: mode === "replace" ? next.length : next.length - current.length,
+    };
+  }
+
+  private backupBeforeImport(): void {
+    const files = [this.historyFile, this.userFile].filter((f) =>
+      existsSync(f),
+    );
+    if (files.length === 0) return;
+    const stamp = this.now().toISOString().replace(/[:.]/g, "-");
+    const target = path.join(this.backupsDir, `import-${stamp}`);
+    mkdirSync(target, { recursive: true });
+    for (const f of files) copyFileSync(f, path.join(target, path.basename(f)));
   }
 
   /** Before the first write of a day, copy data/ into backups/<day>/; keep the newest 14. */

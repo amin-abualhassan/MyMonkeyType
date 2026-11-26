@@ -68,6 +68,12 @@ Option 2 (injected text on the cursor line + a view zone with the remaining line
 - **Presets** (`presets/presets.ts`): three kinds (editor behaviour, appearance, practice) with built-ins, quick picks and file decks; save as / rename / overwrite / duplicate / delete / set default / export / import as pure functions over the preset store in `user.json`. Settings (`ui/settings/`) is the full manager; the drawer has quick access.
 - **Commands** (`ui/shortcuts.ts`, `GlobalShortcuts.tsx`, `CommandPalette.tsx`): rebindable app shortcuts with conflict checks (never a key the editor needs, never a bare printable key, never a duplicate); Ctrl+Shift+P opens a fuzzy palette over pages, practice actions, presets, mode, fade, toggles and snippets.
 
+## Library, stats, data transfer
+
+- **Library** (`ui/pages/LibraryPage.tsx`): the practice filter engine and URL codec over a sortable table, with a preview pane; code is highlighted statically with the look's Monaco rules (`editor/theme.ts` `tokenizePython` + `theme/monaco-theme.ts` `tokenStyle`).
+- **Stats** (`ui/pages/StatsPage.tsx`): pure aggregates in `practice/overview.ts`, drawn by the themed SVG components in `ui/stats/charts.tsx` (each with a table view).
+- **Export/import** (`data/transfer.ts`, Settings "data"): a JSON bundle of user.json + history; `POST /api/import` merges or replaces (after a backup to `data/backups/import-<time>/`).
+
 ## Theming and appearance
 
 - **Themes:** `palettes.json` holds the 187 Monkeytype palettes; `theme/vscode-themes.ts` adds Dark+, Light+, Monokai and High Contrast as palettes with their own token colours (`ALL_THEMES` = both). `applyPalette()` writes a theme as CSS variables (`--bg`, `--main`, `--sub-alt`, …) on `<html>`; Tailwind v4 maps them to utilities (`bg-bg`, `text-main`, …) via `@theme inline` in `app/src/index.css`. `theme/monaco-theme.ts` maps a theme to a Monaco theme (syntax colours from the palette, VS Code tokens, or off) with transparent editor backgrounds (the page colour shows through; the ghost sits underneath). `index.html` paints serika_dark before the CSS bundle loads.

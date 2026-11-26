@@ -115,3 +115,13 @@ Choices made during the build where the spec (`docs/PLAN.md`) left room. Each: d
 91. **No scrollbars in the Monkeytype look** (the GIF review showed Monaco's scrollbar flashing in on every glide). The VS Code look keeps them.
 92. **Next snippet:** each attempt fades in over 120 ms (opacity only); the next editor is ready in about 20 ms, so no extra warm-up was needed beyond preloaded Monaco, fonts (remeasured only if one finished loading late) and pre-decoded sounds.
 93. **The GIF:** `pnpm e2e:gif` (a Playwright "media" project, not part of `pnpm check`) records a CDP screencast with real frame times, encodes it with ffmpeg (must be on PATH) and checks per-frame brightness for flicker; it also writes stills and a 12-frame contact sheet to `e2e/.tmp/gif/` for review.
+
+## M6
+
+94. **Stats are computed in memory from the history** (`practice/overview.ts`, local calendar days). The range (30 days, 90 days, all) is in the URL and applies to totals, the over-time charts and missed characters; the calendar always shows 26 weeks; mastery, weakest snippets and recent attempts use the whole history.
+95. **Charts are small hand-written SVG in the theme's colours only:** one series in `main`, magnitude as `main` mixed toward the background (one hue), "nothing" in a neutral grey, mistakes in `error`, text in text colours. One axis per chart (speed and accuracy are two charts), hover tooltips, and a table view on every chart.
+96. **The library shares the practice filters and URL codec** (a filtered library is a bookmark); column sorting is `col`/`dir` in the URL, ties in curriculum order; "practise selection" starts `ids=…&size=all`. Hidden snippets are left out here too (§5.1), with a "N hidden: show them" shortcut.
+97. **Code in the library preview is highlighted with the look's own Monaco rules** (`tokenStyle`), because Monaco only injects its token CSS once an editor exists. Python is registered and its tokenizer awaited first (Monaco creates it lazily).
+98. **Data export/import:** one JSON bundle (`mymonkeytype-data`) with user.json and the whole history. Merge = new attempt ids added, stars/flags/hidden united, presets you don't have added, your settings kept. Replace needs a confirmation and copies the current files to `data/backups/import-<time>/` (never pruned). The server validates every record before writing anything.
+99. **The page background follows the theme on `<html>` too.** The first paint is serika dark (inline style), which showed below the first screen of long pages in light themes (found in the screenshot review).
+100. **The filter controls are one component** (`FilterSections`) used by the setup drawer and the library.

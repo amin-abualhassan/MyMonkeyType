@@ -61,6 +61,32 @@ export function vscodeTokens(p: Palette): TokenColors {
   return luminance(p.bg) < 0.4 ? DARK_PLUS_TOKENS : LIGHT_PLUS_TOKENS;
 }
 
+/**
+ * The colour (and style) a Monaco token type gets in a theme: the rule with
+ * the longest matching prefix, like Monaco ("keyword" covers "keyword.python").
+ */
+export function tokenStyle(
+  theme: MonacoThemeData,
+  type: string,
+): { color: string; fontStyle?: string } {
+  let best = theme.rules.find((r) => r.token === "") ?? theme.rules[0];
+  let bestLen = -1;
+  for (const r of theme.rules) {
+    if (!r.token) continue;
+    if (
+      (type === r.token || type.startsWith(`${r.token}.`)) &&
+      r.token.length > bestLen
+    ) {
+      best = r;
+      bestLen = r.token.length;
+    }
+  }
+  return {
+    color: `#${best?.foreground ?? "000000"}`,
+    ...(best?.fontStyle ? { fontStyle: best.fontStyle } : {}),
+  };
+}
+
 export function monacoTheme(
   p: Palette,
   syntax: SyntaxColors = "palette",

@@ -1,28 +1,525 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { matches, type PracticeFilters } from "../../content/filters.ts";
+import { decodeSetup, withSetup } from "../../content/setup-url.ts";
 import { useContent } from "../../content/store.ts";
+import type { IndexedSnippet } from "../../content/types.ts";
+import { toggleMark, useData } from "../../data/store.ts";
+import { pythonTokenizerReady, tokenizePython } from "../../editor/theme.ts";
+import { monacoTheme, tokenStyle } from "../../theme/monaco-theme.ts";
+import { DEFAULT_PALETTE, getPalette } from "../../theme/palette.ts";
+import { useEffectiveAppearance } from "../appearance.ts";
+import { fmt } from "../../practice/record.ts";
+import type { SnippetStats } from "../../practice/stats.ts";
+import { FilterSections } from "../components/FilterSections.tsx";
+import { useFilterEnv, useStatsById } from "../practice/selection.ts";
 
-/** M1: plain list of the live index. The full library (filters, preview) is M6. */
+type Col =
+  | "title"
+  | "kind"
+  | "difficulty"
+  | "mastery"
+  | "attempts"
+  | "cpm"
+  | "accuracy"
+  | "last";
+
+const COLUMNS: { col: Col; label: string; numeric?: boolean }[] = [
+  { col: "title", label: "title" },
+  { col: "kind", label: "kind" },
+  { col: "difficulty", label: "difficulty" },
+  { col: "mastery", label: "mastered", numeric: true },
+  { col: "attempts", label: "attempts", numeric: true },
+  { col: "cpm", label: "best cpm", numeric: true },
+  { col: "accuracy", label: "best acc", numeric: true },
+  { col: "last", label: "last practised", numeric: true },
+];
+const DIFFICULTY = { easy: 0, medium: 1, hard: 2 } as const;
+
+function sortValue(
+  s: IndexedSnippet,
+  st: SnippetStats | undefined,
+  col: Col,
+): number | string {
+  switch (col) {
+    case "title":
+      return s.title.toLowerCase();
+    case "kind":
+      return s.kind;
+    case "difficulty":
+      return DIFFICULTY[s.difficulty];
+    case "mastery":
+      return st?.mastered ?? -2;
+    case "attempts":
+      return st?.attempts ?? 0;
+    case "cpm":
+      return st?.bestCpm ?? -1;
+    case "accuracy":
+      return st?.bestAccuracy ?? -1;
+    case "last":
+      return st?.lastPractisedAt ?? -1;
+  }
+}
+
+/** "today", "3 days ago", "12 Nov" */
+export function ago(t: number, now: number): string {
+  const days = Math.floor((now - t) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 30) return `${days} days ago`;
+  return new Date(t).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+/** Library (§7.2): every snippet, filterable and sortable, with a preview. */
 export function LibraryPage() {
+  const [search, setSearch] = useSearchParams();
+  const navigate = useNavigate();
   const snippets = useContent((s) => s.snippets);
+  const user = useData((s) => s.user);
+  const statsById = useStatsById();
+  const env = useFilterEnv();
+  const [showFilters, setShowFilters] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  const setup = useMemo(() => decodeSetup(search), [search]);
+  const filters = setup.filters;
+  const col = (COLUMNS.find((c) => c.col === search.get("col"))?.col ??
+    null) as Col | null;
+  const desc = search.get("dir") === "desc";
+  const previewId = search.get("sel");
+
+  const setFilters = (f: PracticeFilters) =>
+    setSearch(withSetup(search, { ...setup, filters: f }), { replace: true });
+  const setParam = (key: string, value: string | null) => {
+    const next = new URLSearchParams(search);
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+    setSearch(next, { replace: true });
+  };
+
+  const shown = useMemo(() => {
+    const list = snippets.filter((s) => matches(s, filters, env));
+    if (!col) return list;
+    const dir = desc ? -1 : 1;
+    return [...list].sort((a, b) => {
+      const va = sortValue(a, statsById.get(a.id), col);
+      const vb = sortValue(b, statsById.get(b.id), col);
+      const c = va < vb ? -1 : va > vb ? 1 : 0;
+      return c * dir || a.order - b.order;
+    });
+  }, [snippets, filters, env, col, desc, statsById]);
+  const hiddenCount = useMemo(
+    () => snippets.filter((s) => user.hidden.includes(s.id)).length,
+    [snippets, user.hidden],
+  );
+  const preview = snippets.find((s) => s.id === previewId) ?? null;
+  const shownIds = new Set(shown.map((s) => s.id));
+  const chosen = selected.filter((id) => shownIds.has(id));
+  const allChosen = shown.length > 0 && chosen.length === shown.length;
+  const activeFilters = Object.keys(filters).length;
+
+  const sortBy = (c: Col) => {
+    const next = new URLSearchParams(search);
+    if (col === c && !desc) next.set("dir", "desc");
+    else if (col === c && desc) {
+      next.delete("col");
+      next.delete("dir");
+    } else {
+      next.set("col", c);
+      next.delete("dir");
+    }
+    setSearch(next, { replace: true });
+  };
+  const practise = (ids: string[]) =>
+    void navigate(`/?ids=${ids.map(encodeURIComponent).join(",")}&size=all`);
+  const now = env.now;
+
   return (
-    <section data-testid="page-library" className="py-6">
-      <h1 className="mb-1 text-3xl text-text">library</h1>
-      <p className="mb-6 text-sub" data-testid="snippet-count">
-        {snippets.length} practice units
-      </p>
-      <ul className="divide-y divide-sub-alt">
-        {snippets.map((s) => (
-          <li
-            key={s.id}
-            data-testid={`snippet-${s.id}`}
-            className="flex items-baseline justify-between py-2"
+    <section data-testid="page-library" className="mmt-fade-in py-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="text-3xl text-text">library</h1>
+        <p className="text-sub" data-testid="snippet-count">
+          {shown.length === snippets.length
+            ? `${snippets.length} practice units`
+            : `${shown.length} of ${snippets.length} practice units`}
+        </p>
+        <input
+          className="ml-auto w-64 rounded bg-sub-alt px-3 py-1.5 text-sm text-text outline-none placeholder:text-sub focus:ring-1 focus:ring-main"
+          placeholder="search titles, prompts, notes, code…"
+          data-testid="library-search"
+          value={filters.text ?? ""}
+          onChange={(e) => {
+            const { text: _old, ...rest } = filters;
+            void _old;
+            setFilters(
+              e.target.value ? { ...rest, text: e.target.value } : rest,
+            );
+          }}
+        />
+        <button
+          type="button"
+          data-testid="library-filters-toggle"
+          aria-expanded={showFilters}
+          className="rounded bg-sub-alt px-3 py-1.5 text-sm text-sub hover:text-text"
+          onClick={() => setShowFilters((v) => !v)}
+        >
+          filters{activeFilters ? ` (${activeFilters})` : ""}
+        </button>
+        {activeFilters > 0 && (
+          <button
+            type="button"
+            data-testid="library-filters-clear"
+            className="text-xs text-sub hover:text-text"
+            onClick={() => setFilters({})}
           >
-            <span className="text-text">{s.title}</span>
-            <span className="font-code text-xs text-sub">
-              {s.kind} · {s.difficulty} · {s.id}
-            </span>
-          </li>
-        ))}
-      </ul>
+            clear
+          </button>
+        )}
+      </div>
+
+      {showFilters && (
+        <div
+          className="mb-4 grid gap-6 rounded-lg bg-sub-alt/40 p-4 md:grid-cols-2"
+          data-testid="library-filters"
+        >
+          <FilterSections filters={filters} onChange={setFilters} />
+        </div>
+      )}
+
+      <div className="mb-2 flex h-8 items-center gap-3 text-xs text-sub">
+        {chosen.length > 0 ? (
+          <>
+            <span data-testid="selection-count">{chosen.length} selected</span>
+            <button
+              type="button"
+              data-testid="practise-selection"
+              className="rounded bg-main px-2 py-1 text-bg"
+              onClick={() => practise(chosen)}
+            >
+              practise selection
+            </button>
+            <button
+              type="button"
+              className="hover:text-text"
+              onClick={() => setSelected([])}
+            >
+              clear selection
+            </button>
+          </>
+        ) : (
+          <span>tick snippets to practise a selection</span>
+        )}
+        {hiddenCount > 0 && filters.hidden === undefined && (
+          <button
+            type="button"
+            data-testid="show-hidden"
+            className="ml-auto hover:text-text"
+            onClick={() => setFilters({ ...filters, hidden: "any" })}
+          >
+            {hiddenCount} hidden: show them
+          </button>
+        )}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 overflow-x-auto">
+          <table className="w-full text-sm" data-testid="library-table">
+            <thead>
+              <tr className="border-b border-sub-alt text-left text-xs text-sub">
+                <th className="w-6 py-2">
+                  <input
+                    type="checkbox"
+                    aria-label="select all shown"
+                    data-testid="select-all"
+                    checked={allChosen}
+                    onChange={(e) =>
+                      setSelected(
+                        e.target.checked ? shown.map((s) => s.id) : [],
+                      )
+                    }
+                  />
+                </th>
+                {COLUMNS.map((c) => (
+                  <th
+                    key={c.col}
+                    className={`py-2 pr-3 font-normal ${c.numeric ? "text-right" : ""}`}
+                    aria-sort={
+                      col === c.col
+                        ? desc
+                          ? "descending"
+                          : "ascending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      data-sort={c.col}
+                      className="hover:text-text"
+                      onClick={() => sortBy(c.col)}
+                    >
+                      {c.label}
+                      {col === c.col ? (desc ? " ↓" : " ↑") : ""}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((s) => {
+                const st = statsById.get(s.id);
+                const marks = [
+                  user.stars.includes(s.id) ? "★" : "",
+                  user.flags.includes(s.id) ? "⚑" : "",
+                ].join("");
+                return (
+                  <tr
+                    key={s.id}
+                    data-testid={`snippet-${s.id}`}
+                    data-row={s.id}
+                    aria-selected={previewId === s.id}
+                    className={`cursor-pointer border-b border-sub-alt/50 hover:bg-sub-alt/40 ${previewId === s.id ? "bg-sub-alt/60" : ""}`}
+                    onClick={() => setParam("sel", s.id)}
+                  >
+                    <td className="py-1.5" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`select ${s.title}`}
+                        data-select={s.id}
+                        checked={chosen.includes(s.id)}
+                        onChange={(e) =>
+                          setSelected((cur) =>
+                            e.target.checked
+                              ? [...cur, s.id]
+                              : cur.filter((x) => x !== s.id),
+                          )
+                        }
+                      />
+                    </td>
+                    <td className="py-1.5 pr-3 text-text">
+                      {s.title}
+                      {marks && <span className="ml-2 text-main">{marks}</span>}
+                      {user.hidden.includes(s.id) && (
+                        <span className="ml-2 text-xs text-sub">hidden</span>
+                      )}
+                    </td>
+                    <td className="py-1.5 pr-3 text-sub">{s.kind}</td>
+                    <td className="py-1.5 pr-3 text-sub">{s.difficulty}</td>
+                    <td className="py-1.5 pr-3 text-right font-code text-xs">
+                      {!st || st.mastered < 0 ? "–" : st.mastered}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right font-code text-xs">
+                      {st?.attempts ?? 0}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right font-code text-xs">
+                      {st ? fmt.cpm(st.bestCpm) : "–"}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right font-code text-xs">
+                      {st ? fmt.pct(st.bestAccuracy) : "–"}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right text-xs whitespace-nowrap text-sub">
+                      {st ? ago(st.lastPractisedAt, now) : "never"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {shown.length === 0 && (
+            <p
+              className="py-8 text-center text-sub"
+              data-testid="library-empty"
+            >
+              nothing matches these filters.
+            </p>
+          )}
+        </div>
+
+        <aside className="lg:sticky lg:top-4 lg:self-start">
+          {preview ? (
+            <Preview
+              snippet={preview}
+              stats={statsById.get(preview.id)}
+              marks={{
+                starred: user.stars.includes(preview.id),
+                flagged: user.flags.includes(preview.id),
+                hidden: user.hidden.includes(preview.id),
+              }}
+              now={now}
+              onClose={() => setParam("sel", null)}
+            />
+          ) : (
+            <p className="rounded-lg bg-sub-alt/40 p-4 text-sm text-sub">
+              click a snippet to preview it.
+            </p>
+          )}
+        </aside>
+      </div>
     </section>
+  );
+}
+
+function Preview({
+  snippet: s,
+  stats: st,
+  marks,
+  now,
+  onClose,
+}: {
+  snippet: IndexedSnippet;
+  stats: SnippetStats | undefined;
+  marks: { starred: boolean; flagged: boolean; hidden: boolean };
+  now: number;
+  onClose: () => void;
+}) {
+  const code = s.prefill ? `${s.prefill}\n${s.target}` : s.target;
+  const look = useEffectiveAppearance();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void pythonTokenizerReady().then(() => live && setReady(true));
+    return () => {
+      live = false;
+    };
+  }, []);
+  // coloured with the look's own Monaco rules (Monaco only injects its token
+  // CSS once an editor exists, so its colorizer can't be used here)
+  const lines = useMemo(() => {
+    const theme = monacoTheme(
+      getPalette(look.theme) ?? getPalette(DEFAULT_PALETTE)!,
+      look.syntax,
+    );
+    return tokenizePython(code).map((line) =>
+      line.map((t) => ({ ...t, style: tokenStyle(theme, t.type) })),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `ready`: tokens change once the tokenizer exists
+  }, [code, look.theme, look.syntax, ready]);
+  const chips = [
+    ...s.topics,
+    ...s.patterns,
+    ...s.structures,
+    ...s.sources,
+    ...s.tags,
+  ];
+  const btn =
+    "rounded bg-sub-alt px-2 py-1 text-xs text-sub hover:text-text aria-pressed:bg-main aria-pressed:text-bg";
+  return (
+    <div
+      className="space-y-3 rounded-lg bg-sub-alt/40 p-4"
+      data-testid="library-preview"
+    >
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg text-text" data-testid="preview-title">
+            {s.title}
+          </h2>
+          <p className="font-code text-[11px] text-sub">
+            {s.id} · {s.kind} · {s.difficulty}
+            {s.leetcode ? ` · LeetCode ${s.leetcode.id}` : ""}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="close preview"
+          className="text-sub hover:text-text"
+          onClick={onClose}
+        >
+          ✕
+        </button>
+      </div>
+      {chips.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {chips.map((c, i) => (
+            <span
+              key={`${c}-${i}`}
+              className="rounded bg-bg px-1.5 py-0.5 text-[11px] text-sub"
+            >
+              {c}
+            </span>
+          ))}
+        </div>
+      )}
+      {s.prompt && (
+        <p className="text-sm text-text" data-testid="preview-prompt">
+          {s.prompt}
+        </p>
+      )}
+      <pre
+        className="max-h-72 overflow-auto rounded bg-bg p-3 font-code text-xs leading-5 text-text"
+        data-testid="preview-code"
+      >
+        <code>
+          {lines.map((line, i) => (
+            <span key={i} className="block min-h-5">
+              {line.map((t, j) => (
+                <span key={j} data-token={t.type} style={t.style}>
+                  {t.text}
+                </span>
+              ))}
+            </span>
+          ))}
+        </code>
+      </pre>
+      {s.complexity && (
+        <p className="font-code text-xs text-sub">
+          time {s.complexity.time} · space {s.complexity.space}
+        </p>
+      )}
+      {s.notes && (
+        <p className="text-xs text-sub" data-testid="preview-notes">
+          note: {s.notes}
+        </p>
+      )}
+      <p className="font-code text-xs text-sub" data-testid="preview-stats">
+        {st
+          ? `${st.attempts} attempts · best ${fmt.cpm(st.bestCpm)} cpm · best ${fmt.pct(st.bestAccuracy)} · ${st.mastered < 0 ? "nothing mastered" : `fade ${st.mastered} mastered`} · ${ago(st.lastPractisedAt, now)}`
+          : "never practised"}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        <Link
+          to={`/?snippet=${encodeURIComponent(s.id)}`}
+          className="rounded bg-main px-3 py-1 text-xs text-bg"
+          data-testid="preview-practise"
+        >
+          practise this
+        </Link>
+        <button
+          type="button"
+          className={btn}
+          aria-pressed={marks.starred}
+          data-testid="preview-star"
+          onClick={() => toggleMark("stars", s.id)}
+        >
+          ★ star
+        </button>
+        <button
+          type="button"
+          className={btn}
+          aria-pressed={marks.flagged}
+          data-testid="preview-flag"
+          onClick={() => toggleMark("flags", s.id)}
+        >
+          ⚑ hard for me
+        </button>
+        <button
+          type="button"
+          className={btn}
+          aria-pressed={marks.hidden}
+          data-testid="preview-hide"
+          onClick={() => toggleMark("hidden", s.id)}
+        >
+          {marks.hidden ? "unhide" : "hide"}
+        </button>
+        <a
+          className={btn}
+          data-testid="preview-vscode"
+          href={`vscode://file/${s.absPath}:${s.startLine}`}
+        >
+          open in VS Code
+        </a>
+      </div>
+    </div>
   );
 }

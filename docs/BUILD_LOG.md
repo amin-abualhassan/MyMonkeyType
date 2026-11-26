@@ -16,8 +16,8 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 | M3 persistence | done | see below |
 | M4 practice | done | see below |
 | M5 appearance and feel | done | see below (feel: §6.5, added by the addendum) |
-| M6 library + stats | in progress | stats logic and chart components written, pages not yet |
-| M7 content | – | |
+| M6 library + stats | done | see below |
+| M7 content | next | |
 | M8 acceptance | – | |
 
 ## M0 (done)
@@ -89,6 +89,15 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - No React while typing: `LiveStats` (DOM writes at ≤10 Hz in rAF, fixed widths), self-updating run progress, no per-key subscription in `TypingView`; dev `<Profiler>` commit counter. Fonts preloaded at start (remeasure only if late).
 - Tests: `e2e/smoothness.spec.ts` (6): 160 WPM paced run on the 150-line snippet: keystroke → painted frame p50 6.3 / p95 8.2 / p99 9.2 ms (budget 16 / 25), 0.00% dropped frames, no long tasks (Long Tasks API and CDP trace), no layout shift outside the editor, 0 React commits; caret glides (3+ frames, no jump) and blinks only when idle; typing line held at a third with the ghost in sync every frame and ≤1 line per frame; a snippet that fits never scrolls; key / free-mode underline / strict flash visible on the next frame with no shift; next snippet ready in ~20 ms with the fade. Appearance spec: smooth caret speeds. Default E2E: 183 passed.
 - GIF: `pnpm e2e:gif` → `e2e/screenshots/smooth-typing.gif` (1330 frames at 30 fps, ~120 WPM, Monkeytype look, serika dark). Reviewed via stills and a 12-frame contact sheet; brightness per frame 61.98–63.25, largest frame-to-frame change 0.44 (no flicker). The first recording showed Monaco's scrollbar flashing in on every glide → scrollbars hidden in the Monkeytype look, re-recorded.
+
+## M6 (done)
+
+- Stats page `ui/pages/StatsPage.tsx` on `practice/overview.ts` (totals, streak, daily series, mastery by category, missed characters, calendar, recent) and `ui/stats/charts.tsx` (line chart with crosshair tooltip, stacked bars, ranked bars, calendar grid, table view on each).
+- Library page `ui/pages/LibraryPage.tsx`: sortable table (8 columns), shared filters (`components/FilterSections.tsx`, extracted from the drawer), search, selection → practise, preview (meta, prompt, highlighted code, notes, stats, practise / star / flag / hide / open in VS Code).
+- Settings "data": export (JSON bundle) and import (merge or replace) — `data/transfer.ts`, `POST /api/import`, `DataStore.importData` with a pre-import backup.
+- Tests: unit: overview 6, transfer 4, import store 3, token styles 1, chart y-range 2; E2E +27: `library.spec.ts` (13 incl. 7 column sorts × asc/desc/off), `stats.spec.ts` (4, numbers worked out from the API), `data-transfer.spec.ts` (3; puts the history back). Totals: 488 unit, 202 E2E, 22 content E2E; `pnpm check` green.
+- Screenshot review (library with preview, stats with a tooltip; Monkeytype dark, Monkeytype light, VS Code Dark+) found and fixed: light themes turned dark below the first screen (html background), invisible "not mastered" / empty calendar cells, preview code not highlighted on a fresh load (Monaco token CSS), search placeholder looked like text, wrapping dates.
+- Real Chrome (your data, :4545): library and stats render; found a bug the e2e history couldn't show: with one day of practice the speed chart's ticks collided (duplicate React keys in the console) and the point sat on the edge → `yDomain` pads a flat series (unit-tested); the library and stats specs now fail on any console error.
 
 ## Key paths
 

@@ -1,10 +1,10 @@
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { Layout } from "./Layout.tsx";
 import { ROUTES } from "./routes.ts";
-import { PagePlaceholder } from "./pages/placeholder.tsx";
 import { LibraryPage } from "./pages/LibraryPage.tsx";
 import { PracticePage } from "./pages/PracticePage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
+import { StatsPage } from "./pages/StatsPage.tsx";
 
 const router = createBrowserRouter([
   {
@@ -20,13 +20,7 @@ const router = createBrowserRouter([
       },
       {
         path: ROUTES.stats,
-        element: (
-          <PagePlaceholder
-            id="stats"
-            title="stats"
-            note="Stats arrive in M6."
-          />
-        ),
+        element: <StatsPage />,
       },
       {
         path: ROUTES.settings,

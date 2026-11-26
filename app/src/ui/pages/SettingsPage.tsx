@@ -11,6 +11,7 @@ import {
   useCurrentAppearance,
 } from "../appearance.ts";
 import { AppearanceEditor } from "../settings/AppearanceEditor.tsx";
+import { DataTransfer } from "../settings/DataTransfer.tsx";
 import { ThemePicker } from "../settings/ThemePicker.tsx";
 import { EditorBehaviorEditor } from "../settings/EditorBehaviorEditor.tsx";
 import { PresetManager } from "../settings/PresetManager.tsx";
@@ -164,6 +165,12 @@ export function SettingsPage() {
       title: "shortcuts",
       keywords: "shortcuts keys keyboard bindings rebind",
       node: <ShortcutEditor />,
+    },
+    {
+      id: "data",
+      title: "data",
+      keywords: "data export import backup restore history merge replace json",
+      node: <DataTransfer />,
     },
     {
       id: "problems",

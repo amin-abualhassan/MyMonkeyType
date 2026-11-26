@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { luminance, monacoTheme, vscodeTokens } from "./monaco-theme.ts";
+import {
+  luminance,
+  monacoTheme,
+  tokenStyle,
+  vscodeTokens,
+} from "./monaco-theme.ts";
 import {
   ALL_THEMES,
   COLOR_KEYS,
@@ -90,5 +95,19 @@ describe("syntax colours", () => {
   it("labels", () => {
     expect(themeLabel("serika_dark")).toBe("serika dark");
     expect(themeLabel("vscode_dark_plus")).toBe("VS Code Dark+");
+  });
+});
+
+describe("tokenStyle (static highlighting with a theme's rules)", () => {
+  it("picks the longest matching rule, like Monaco", () => {
+    const t = monacoTheme(getPalette("serika_dark")!, "palette");
+    expect(tokenStyle(t, "keyword.python").color).toBe("#e2b714");
+    expect(tokenStyle(t, "comment.python")).toEqual({
+      color: "#646669",
+      fontStyle: "italic",
+    });
+    // no rule: the default text colour
+    expect(tokenStyle(t, "delimiter.parenthesis.python").color).toBe("#d1d0c5");
+    expect(tokenStyle(t, "").color).toBe("#d1d0c5");
   });
 });

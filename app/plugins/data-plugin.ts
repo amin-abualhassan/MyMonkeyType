@@ -12,14 +12,16 @@ export type DataPluginOptions = {
 export const HEALTH_APP_ID = "mymonkeytype";
 
 const MAX_BODY = 5 * 1024 * 1024;
+/** a whole history (tens of thousands of attempts) */
+const IMPORT_MAX_BODY = 200 * 1024 * 1024;
 
-function readBody(req: IncomingMessage): Promise<unknown> {
+function readBody(req: IncomingMessage, max = MAX_BODY): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => {
       size += c.length;
-      if (size > MAX_BODY) reject(new Error("body too large"));
+      if (size > max) reject(new Error("body too large"));
       else chunks.push(c);
     });
     req.on("end", () => {
@@ -92,6 +94,27 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
               await readBody(req),
             );
             send(res, duplicate ? 200 : 201, { id: attempt.id, duplicate });
+          },
+        }),
+      );
+      server.middlewares.use(
+        API_PATHS.dataImport,
+        route({
+          POST: async (req, res) => {
+            const body = (await readBody(req, IMPORT_MAX_BODY)) as {
+              mode?: unknown;
+              user?: unknown;
+              attempts?: unknown;
+            };
+            if (body.mode !== "merge" && body.mode !== "replace")
+              throw new Error("mode must be merge or replace");
+            if (!Array.isArray(body.attempts))
+              throw new Error("attempts must be a list");
+            send(
+              res,
+              200,
+              store.importData(body.mode, body.user, body.attempts),
+            );
           },
         }),
       );

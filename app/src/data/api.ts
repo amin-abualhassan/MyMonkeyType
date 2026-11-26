@@ -1,6 +1,7 @@
 /** Client for the local data API (app/plugins/data-plugin.ts). */
 import { API_PATHS } from "./api-paths.ts";
 import type { AttemptRecord, UserState } from "./schema.ts";
+import type { ImportMode } from "./transfer.ts";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -24,5 +25,10 @@ export const api = {
     fetchJson<{ id: string; duplicate: boolean }>(API_PATHS.attempts, {
       method: "POST",
       body: JSON.stringify(a),
+    }),
+  importData: (mode: ImportMode, user: UserState, attempts: AttemptRecord[]) =>
+    fetchJson<{ attempts: number; added: number }>(API_PATHS.dataImport, {
+      method: "POST",
+      body: JSON.stringify({ mode, user, attempts }),
     }),
 };

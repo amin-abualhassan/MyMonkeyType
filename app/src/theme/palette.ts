@@ -56,4 +56,7 @@ export function applyPalette(
     root.style.setProperty(name, value);
   }
   root.dataset["theme"] = palette.name;
+  // the page behind everything (index.html paints serika dark before this runs);
+  // without it, long pages in a light theme turn dark past the first screen
+  root.style.backgroundColor = palette.bg;
 }

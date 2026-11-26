@@ -162,3 +162,64 @@ describe("DataStore", () => {
     expect(readdirSync(path.join(dir, "backups"))).toContain("keep-me");
   });
 });
+
+describe("import (§7.4)", () => {
+  const at = new Date("2026-11-26T12:00:00Z");
+
+  it("merges: new attempts added once, marks united, settings kept", () => {
+    const dir = tmp();
+    const store = new DataStore(dir, () => at);
+    store.appendAttempt(record("attempt-mine"));
+    store.writeUser({ ...defaultUser(), stars: ["a"], settings: { x: 1 } });
+    const out = store.importData(
+      "merge",
+      { ...defaultUser(), stars: ["b"], settings: { x: 2 } },
+      [record("attempt-mine"), record("attempt-theirs")],
+    );
+    expect(out).toEqual({ attempts: 2, added: 1 });
+    expect(
+      store
+        .readAttempts()
+        .attempts.map((a) => a.id)
+        .sort(),
+    ).toEqual(["attempt-mine", "attempt-theirs"]);
+    expect(store.readUser().stars).toEqual(["a", "b"]);
+    expect(store.readUser().settings).toEqual({ x: 1 });
+    // the id set knows the imported attempts: re-sending one is a duplicate
+    expect(store.appendAttempt(record("attempt-theirs")).duplicate).toBe(true);
+  });
+
+  it("replaces everything, after a backup of what was there", () => {
+    const dir = tmp();
+    const store = new DataStore(dir, () => at);
+    store.appendAttempt(record("attempt-old"));
+    const out = store.importData("replace", defaultUser(), [
+      record("attempt-new"),
+    ]);
+    expect(out).toEqual({ attempts: 1, added: 1 });
+    expect(store.readAttempts().attempts.map((a) => a.id)).toEqual([
+      "attempt-new",
+    ]);
+    const backup = readdirSync(store.backupsDir).find((d) =>
+      d.startsWith("import-"),
+    )!;
+    expect(
+      readFileSync(
+        path.join(store.backupsDir, backup, "history.jsonl"),
+        "utf8",
+      ),
+    ).toContain("attempt-old");
+  });
+
+  it("rejects invalid records before writing anything", () => {
+    const dir = tmp();
+    const store = new DataStore(dir, () => at);
+    store.appendAttempt(record("attempt-keep"));
+    expect(() =>
+      store.importData("replace", defaultUser(), [{ id: "broken" }]),
+    ).toThrow();
+    expect(store.readAttempts().attempts.map((a) => a.id)).toEqual([
+      "attempt-keep",
+    ]);
+  });
+});
