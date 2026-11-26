@@ -13,8 +13,8 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 | M0 reset + scaffold | done | see below |
 | M1 content pipeline | done | see below |
 | M2 typing engine | done | see below |
-| M3 persistence | next | |
-| M4 practice | – | |
+| M3 persistence | done | see below |
+| M4 practice | next | |
 | M5 appearance | – | |
 | M6 library + stats | – | |
 | M7 content | – | |
@@ -50,6 +50,14 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - Latency: p95 0.20 ms per change on 147 lines (4,855 changes), editor ready 215 ms.
 - Fixes found by tests: completion now waits for pending closers; Monaco CRLF on Windows; onEnter rules skipped on untokenized lines (forceTokenization); "full" auto-indent disabling outdent; async format-on-type race (sync dedent); StrictMode double session sharing a container; ghost padding zone breaking scroll; ghost horizontal scroll clamped.
 - UI gaps noted for M5: the current-line highlight dims the ghost on that line (draw it in the underlay).
+
+## M3 (done)
+
+- Data API `app/plugins/data-plugin.ts` + `data-store.ts` (GET/PUT /api/user, GET/POST /api/attempts, /api/health; atomic user.json, append-only history with id de-dupe, daily backups keep 14). Schemas + migrations `app/src/data/schema.ts`, `migrations.ts`. Client `data/api.ts`, `offline-queue.ts` (IndexedDB), `store.ts` (Zustand, optimistic, flush every 10 s / focus / online), header badge `ui/components/UnsyncedBadge.tsx`.
+- Practice logic `app/src/practice/`: mastery + auto fade, stats (per snippet, trend, comparison), weakness score, heatmap, session summary, attempt record + number formats.
+- Results screen `ui/practice/ResultsView.tsx` (+ HeatmapCode, Sparkline): numbers, vs best/average, mastery change, heatmap, prompt/complexity/notes/related, again / again at next fade / star / flag / hide / next. Practice page saves on completion, auto fade waits for history.
+- Tests: 192 unit (+ data store 10, practice 14), E2E +5 persistence (record round trip with exact result numbers, heatmap + marks to user.json, auto fade after mastery, second server process reads the same state, offline queue survives reload and flushes).
+- Fixes: accuracy display floored; heat colours as CSS; auto fade raced the history load.
 
 ## Key paths
 

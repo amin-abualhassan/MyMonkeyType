@@ -59,3 +59,16 @@ Choices made during the build where the spec (`docs/PLAN.md`) left room. Each: d
 47. **Monaco is imported through its package `exports` paths** (`monaco-editor/editor/editor.api.js`), not `monaco-editor/esm/vs/...` (0.58 maps `./*` to `./esm/vs/*`). Its main-thread graph contains `vs/platform/telemetry/...`, but Vite pre-bundles it into `.vite/deps` chunks, so no such URL is ever requested; the e2e request check (including the worker) proves it.
 48. **Rule tests run against real Monaco in a dev-only page** (`/harness.html`, `src/dev/harness.ts`): Monaco needs a browser, and the pure rule matching is unit-tested separately.
 49. **E2E typing uses real key presses** (Playwright `keyboard`), checked after every line. 21 sample runs take ~25 s, fast enough not to need a faster in-page driver.
+
+## M3
+
+50. **Attempt records are flat** (metrics at the top level, `v: 1`), one JSON line each; error/hesitation/hint positions are target line/col. *Why:* easy to filter and for Claude to read later (Phase 3 weakness reports).
+51. **history.jsonl is append-only with id de-duplication** (the server keeps the set of stored ids), so re-sending a queued attempt whose response was lost is harmless. Unreadable lines are skipped and counted, never fatal.
+52. **Backups:** before the first write of each local day, `history.jsonl` and `user.json` are copied to `data/backups/YYYY-MM-DD/`; the newest 14 are kept; other folders in `backups/` are left alone.
+53. **Offline fallback:** a failed POST puts the attempt in IndexedDB (`mmt-offline`), the header shows "N unsynced", and the queue is flushed at start, every 10 s, on focus and on `online`. user.json changes are retried the same way (kept in memory, marked dirty).
+54. **Mastery counts only completed attempts** (besides ≥ 95% and no hints): a free-mode submission with mistakes never masters a level. A failed attempt at a higher fade level also counts against lower levels (the rule is "the last 2 attempts at level L or higher").
+55. **Weakness score** = 0.35 × mastery gap + 0.3 × recent-accuracy gap (≤ 80% = full) + 0.15 × hesitations (≥ 5 per 100 chars = full) + 0.2 × staleness (≥ 30 days = full); never practised = 0.6. *Why:* transparent and testable; weights are constants in `practice/weakness.ts`.
+56. **Trend** = least-squares slope of the last 5 completed attempts' CPM, relative to their mean; ±3% per attempt is the threshold; fewer than 3 attempts → none.
+57. **Accuracy is shown floored** (99.6% → "99%"), like Monkeytype, so any mistake shows below 100%.
+58. **Fade defaults to auto** (`fade=auto` in the URL; mastered + 1), and no attempt starts before history has loaded. "Again" keeps the attempt's fade; "again at fade N+1" raises it; "next" goes to the next snippet in curriculum order, skipping hidden ones (M4 sessions take over).
+59. **The heatmap shows the typed region** with a ⏎ cell per line (errors at a line end, e.g. an early Enter, land there); an error outranks a hesitation on the same cell.

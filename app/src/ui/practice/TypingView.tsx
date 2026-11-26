@@ -57,7 +57,9 @@ export function TypingView({
       cancelled = true;
       for (const off of offs) off();
       if (session) {
-        if (devHandle.session === session) devHandle.session = null;
+        // a finished session stays reachable for the results screen and tests
+        if (devHandle.session === session && !session.attempt)
+          devHandle.session = null;
         session.dispose();
       }
     };

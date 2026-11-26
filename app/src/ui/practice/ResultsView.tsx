@@ -1,0 +1,234 @@
+import type { IndexedSnippet } from "../../content/types.ts";
+import type { AttemptRecord } from "../../data/schema.ts";
+import type { MasteryLevel } from "../../practice/mastery.ts";
+import { fmt } from "../../practice/record.ts";
+import { comparison } from "../../practice/stats.ts";
+import { Sparkline } from "../components/Sparkline.tsx";
+import { HeatmapCode } from "./HeatmapCode.tsx";
+
+export type ResultsActions = {
+  retry: () => void;
+  retryNextFade: (() => void) | null;
+  next: (() => void) | null;
+  toggle: (kind: "stars" | "flags" | "hidden") => void;
+};
+
+type Props = {
+  snippet: IndexedSnippet;
+  attempt: AttemptRecord;
+  /** this snippet's earlier attempts, oldest first */
+  previous: readonly AttemptRecord[];
+  masteryBefore: MasteryLevel;
+  masteryAfter: MasteryLevel;
+  marks: { starred: boolean; flagged: boolean; hidden: boolean };
+  related: readonly IndexedSnippet[];
+  actions: ResultsActions;
+  onPractise: (id: string) => void;
+  saved: "saving" | "saved" | "queued";
+};
+
+const masteryLabel = (m: MasteryLevel) => (m < 0 ? "none" : `fade ${m}`);
+
+function Stat({
+  label,
+  value,
+  testId,
+}: {
+  label: string;
+  value: string;
+  testId: string;
+}) {
+  return (
+    <div>
+      <div className="text-xs text-sub">{label}</div>
+      <div className="text-xl text-text" data-testid={testId}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+/** Results after one snippet (§5.2.3). */
+export function ResultsView(p: Props) {
+  const a = p.attempt;
+  const cmp = comparison(p.previous);
+  const history = [...p.previous, a].slice(-20).map((x) => x.cpm);
+  const btn =
+    "rounded px-3 py-1.5 text-sm text-sub transition-colors hover:bg-sub-alt hover:text-text";
+  return (
+    <section data-testid="attempt-result" className="space-y-6">
+      <div className="flex flex-wrap items-end gap-10">
+        <div>
+          <div className="text-sm text-sub">cpm</div>
+          <div
+            className="text-6xl leading-none text-main"
+            data-testid="result-cpm"
+          >
+            {fmt.cpm(a.cpm)}
+          </div>
+        </div>
+        <div>
+          <div className="text-sm text-sub">acc</div>
+          <div
+            className="text-6xl leading-none text-main"
+            data-testid="result-acc"
+          >
+            {fmt.pct(a.accuracy)}
+          </div>
+        </div>
+        <div className="pb-1">
+          <Sparkline values={history} label="cpm over recent attempts" />
+        </div>
+        <div
+          className="ml-auto pb-1 text-right text-xs text-sub"
+          data-testid="result-status"
+        >
+          {a.completed ? "complete" : "submitted"} · {p.saved}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-4 font-code sm:grid-cols-6">
+        <Stat label="time" value={fmt.time(a.activeMs)} testId="result-time" />
+        <Stat label="wpm" value={fmt.wpm(a.wpm)} testId="result-wpm" />
+        <Stat
+          label="errors"
+          value={String(a.errors.length)}
+          testId="result-errors"
+        />
+        <Stat
+          label="hints"
+          value={String(a.hints.length)}
+          testId="result-hints"
+        />
+        <Stat label="keys" value={String(a.keystrokes)} testId="result-keys" />
+        <Stat label="fade" value={String(a.fadeLevel)} testId="result-fade" />
+      </div>
+
+      {cmp && (
+        <p className="font-code text-sm text-sub" data-testid="result-compare">
+          vs best{" "}
+          <span className="text-text">
+            {fmt.signed(a.cpm - cmp.bestCpm)} cpm
+          </span>
+          {" · "}vs average{" "}
+          <span className="text-text">
+            {fmt.signed(a.cpm - cmp.avgCpm)} cpm
+          </span>
+          {" · "}accuracy vs average{" "}
+          <span className="text-text">
+            {fmt.signed((a.accuracy - cmp.avgAccuracy) * 100)}%
+          </span>
+        </p>
+      )}
+
+      {p.masteryAfter !== p.masteryBefore && (
+        <p data-testid="mastery-change" className="text-sm text-main">
+          mastery: {masteryLabel(p.masteryBefore)} →{" "}
+          {masteryLabel(p.masteryAfter)}
+        </p>
+      )}
+
+      <HeatmapCode target={p.snippet.target} attempt={a} />
+
+      <div className="space-y-2 text-sm">
+        {p.snippet.prompt && (
+          <p data-testid="result-prompt">
+            <span className="text-sub">task </span>
+            {p.snippet.prompt}
+          </p>
+        )}
+        {p.snippet.complexity && (
+          <p data-testid="result-complexity">
+            <span className="text-sub">complexity </span>
+            <span className="font-code">
+              time {p.snippet.complexity.time} · space{" "}
+              {p.snippet.complexity.space}
+            </span>
+          </p>
+        )}
+        {p.snippet.notes && (
+          <p data-testid="result-notes">
+            <span className="text-sub">note </span>
+            {p.snippet.notes}
+          </p>
+        )}
+        {p.related.length > 0 && (
+          <p>
+            <span className="text-sub">related </span>
+            {p.related.map((r, i) => (
+              <span key={r.id}>
+                {i > 0 && ", "}
+                <button
+                  type="button"
+                  className="text-main hover:underline"
+                  onClick={() => p.onPractise(r.id)}
+                >
+                  {r.title}
+                </button>
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+
+      <div
+        className="flex flex-wrap gap-2"
+        role="toolbar"
+        aria-label="result actions"
+      >
+        <button
+          type="button"
+          className={btn}
+          onClick={p.actions.retry}
+          data-testid="btn-retry"
+        >
+          again
+        </button>
+        {p.actions.retryNextFade && (
+          <button
+            type="button"
+            className={btn}
+            onClick={p.actions.retryNextFade}
+            data-testid="btn-retry-next"
+          >
+            again at fade {Math.min(3, a.fadeLevel + 1)}
+          </button>
+        )}
+        <button
+          type="button"
+          className={btn}
+          onClick={() => p.actions.toggle("stars")}
+          data-testid="btn-star"
+        >
+          {p.marks.starred ? "★ starred" : "☆ star"}
+        </button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => p.actions.toggle("flags")}
+          data-testid="btn-flag"
+        >
+          {p.marks.flagged ? "⚑ flagged" : "⚐ flag hard"}
+        </button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => p.actions.toggle("hidden")}
+          data-testid="btn-hide"
+        >
+          {p.marks.hidden ? "hidden" : "hide"}
+        </button>
+        {p.actions.next && (
+          <button
+            type="button"
+            className={`${btn} text-main`}
+            onClick={p.actions.next}
+            data-testid="btn-next"
+          >
+            next →
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

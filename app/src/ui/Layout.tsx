@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
 import { ContentProblems } from "./components/ContentProblems.tsx";
+import { UnsyncedBadge } from "./components/UnsyncedBadge.tsx";
 
 export function Layout() {
   return (
@@ -28,6 +29,7 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
+        <UnsyncedBadge />
       </header>
       <main className="flex-1 pb-10">
         <ContentProblems />

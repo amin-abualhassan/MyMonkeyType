@@ -11,7 +11,8 @@ export type PracticeParams = {
   snippetId: string | null;
   editorPresetId: string;
   mode: MistakeMode | null;
-  fade: FadeLevel;
+  /** a fixed level, or "auto" (mastered + 1) */
+  fade: FadeLevel | "auto";
   seed: number;
   prefill: boolean;
   shape: boolean;
@@ -28,7 +29,7 @@ const int = (v: string | null, fallback: number) => {
 
 export function readPracticeParams(search: URLSearchParams): PracticeParams {
   const preset = search.get("preset");
-  const fade = int(search.get("fade"), 0);
+  const fade = int(search.get("fade"), -1);
   const mode = search.get("mode");
   return {
     snippetId: search.get("snippet"),
@@ -38,7 +39,7 @@ export function readPracticeParams(search: URLSearchParams): PracticeParams {
     mode: mode === "strict" || mode === "free" ? mode : null,
     fade: (FADE_LEVELS as readonly number[]).includes(fade)
       ? (fade as FadeLevel)
-      : 0,
+      : "auto",
     seed: int(search.get("seed"), Math.floor(Math.random() * 2 ** 31)),
     prefill: search.get("prefill") !== "0",
     shape: search.get("shape") === "1",

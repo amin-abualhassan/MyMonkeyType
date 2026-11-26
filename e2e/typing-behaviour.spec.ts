@@ -176,7 +176,7 @@ test.describe("free mode", () => {
     });
     await page.keyboard.type("def dijkstrx(");
     await page.keyboard.press("Control+Enter");
-    await expect(page.getByTestId("result-status")).toHaveText("submitted");
+    await expect(page.getByTestId("result-status")).toContainText("submitted");
   });
 });
 

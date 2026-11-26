@@ -78,7 +78,10 @@ export type AttemptResult = {
   editorPresetId: string;
   usedPrefill: boolean;
   metrics: AttemptMetrics;
+  /** wall-clock ms of the first key and of the finish */
+  startedAt: number;
   finishedAt: number;
+  fadeSeed: number;
 };
 
 type PendingChange = { inserted: string; undoRedo: boolean };
@@ -119,6 +122,9 @@ export class TypingSession {
   private lastHint: { progress: number; kind: "token" | "line" } | null = null;
   private status: SessionStatus = "ready";
   private result: AttemptResult | null = null;
+  private startedAt: number | null = null;
+  /** the typed text, kept after dispose (results screen, tests) */
+  private finalDoc: string | null = null;
 
   /** Loads the font first: Monaco measures glyphs when the editor is created. */
   static async create(
@@ -246,7 +252,7 @@ export class TypingSession {
   }
 
   get docText(): string {
-    return this.typedDoc(this.model.getValue());
+    return this.finalDoc ?? this.typedDoc(this.model.getValue());
   }
 
   get targetText(): string {
@@ -309,6 +315,7 @@ export class TypingSession {
   }
 
   dispose(): void {
+    this.finalDoc = this.docText;
     for (const d of this.disposables) d();
     this.ghost.dispose();
     this.editor.dispose();
@@ -394,7 +401,10 @@ export class TypingSession {
           this.prev.evaluation.progressIndex,
         );
         this.metrics.key(performance.now(), at.line, at.col);
-        if (this.status === "ready") this.status = "typing";
+        if (this.status === "ready") {
+          this.status = "typing";
+          this.startedAt = Date.now();
+        }
         if (e.browserEvent.key === "Backspace") this.metrics.backspace();
       }),
     );
@@ -586,7 +596,9 @@ export class TypingSession {
       editorPresetId: this.config.editorPresetId,
       usedPrefill: this.config.usePrefill && this.config.snippet.prefill !== "",
       metrics: this.metrics.snapshot(),
+      startedAt: this.startedAt ?? Date.now(),
       finishedAt: Date.now(),
+      fadeSeed: this.config.fadeSeed,
     };
     this.editor.updateOptions({ readOnly: true });
     this.container.classList.add("mmt-done");

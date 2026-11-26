@@ -1,0 +1,164 @@
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { migrateAttempt, migrateUser } from "../src/data/migrations.ts";
+import { defaultUser, type AttemptRecord } from "../src/data/schema.ts";
+import { DataStore, KEEP_BACKUPS } from "./data-store.ts";
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+function tmp(): string {
+  const d = mkdtempSync(path.join(os.tmpdir(), "mmt-data-"));
+  dirs.push(d);
+  return d;
+}
+
+function record(id: string, over: Partial<AttemptRecord> = {}): AttemptRecord {
+  return {
+    v: 1,
+    id,
+    snippetId: "algo.x",
+    contentHash: "abc",
+    sessionId: null,
+    startedAt: "2026-11-26T10:00:00.000Z",
+    finishedAt: "2026-11-26T10:01:00.000Z",
+    completed: true,
+    submittedWithMistakes: false,
+    mistakesLeft: 0,
+    fadeLevel: 0,
+    fadeSeed: 3,
+    mistakeMode: "strict",
+    editorPresetId: "leetcode",
+    usedPrefill: true,
+    activeMs: 60_000,
+    effectiveChars: 300,
+    cpm: 300,
+    wpm: 60,
+    keystrokes: 320,
+    contentKeystrokes: 300,
+    correctKeystrokes: 297,
+    accuracy: 0.99,
+    backspaces: 3,
+    pasteAttempts: 0,
+    errors: [{ line: 1, col: 4, expected: "x", typed: "y", at: 1200 }],
+    hesitations: [{ line: 2, col: 0, ms: 2500 }],
+    hints: [],
+    timePerLine: [1000, 2000],
+    ...over,
+  };
+}
+
+describe("migrations", () => {
+  it("upgrades a pre-versioning attempt and validates it", () => {
+    const { v: _v, sessionId: _s, ...old } = record("old-record-1");
+    expect(migrateAttempt(old)).toEqual(record("old-record-1"));
+  });
+  it("rejects records from a newer app and broken ones", () => {
+    expect(() => migrateAttempt({ ...record("future-1"), v: 99 })).toThrow(
+      /newer/,
+    );
+    expect(() =>
+      migrateAttempt({ ...record("broken-1"), cpm: "fast" }),
+    ).toThrow();
+    expect(() => migrateAttempt("nope")).toThrow();
+  });
+  it("fills a pre-versioning user.json with defaults", () => {
+    expect(migrateUser({ stars: ["a"] })).toEqual({
+      ...defaultUser(),
+      stars: ["a"],
+    });
+  });
+});
+
+describe("DataStore", () => {
+  it("appends attempts as JSON lines and reads them back", () => {
+    const store = new DataStore(tmp());
+    store.appendAttempt(record("attempt-0001"));
+    store.appendAttempt(record("attempt-0002", { cpm: 350 }));
+    const lines = readFileSync(store.historyFile, "utf8").trim().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(JSON.parse(lines[1]!)).toMatchObject({
+      id: "attempt-0002",
+      cpm: 350,
+      v: 1,
+    });
+    expect(store.readAttempts()).toEqual({
+      attempts: [record("attempt-0001"), record("attempt-0002", { cpm: 350 })],
+      skipped: 0,
+    });
+  });
+
+  it("skips an attempt id it already stored (a re-sent offline entry)", () => {
+    const dir = tmp();
+    new DataStore(dir).appendAttempt(record("attempt-dupe"));
+    const fresh = new DataStore(dir);
+    expect(fresh.appendAttempt(record("attempt-dupe")).duplicate).toBe(true);
+    expect(fresh.readAttempts().attempts).toHaveLength(1);
+  });
+
+  it("skips unreadable lines instead of failing", () => {
+    const store = new DataStore(tmp());
+    store.appendAttempt(record("attempt-good"));
+    appendFileSync(store.historyFile, "{not json\n\n");
+    expect(store.readAttempts()).toMatchObject({ skipped: 1 });
+  });
+
+  it("rejects an invalid attempt without writing", () => {
+    const store = new DataStore(tmp());
+    expect(() => store.appendAttempt({ id: "x" })).toThrow();
+    expect(existsSync(store.historyFile)).toBe(false);
+  });
+
+  it("writes user.json atomically (no temp files left) and round-trips it", () => {
+    const dir = tmp();
+    const store = new DataStore(dir);
+    expect(store.readUser()).toEqual(defaultUser());
+    store.writeUser({ ...defaultUser(), stars: ["algo.x"] });
+    store.writeUser({ ...defaultUser(), stars: ["algo.x", "ds.y"] });
+    expect(new DataStore(dir).readUser().stars).toEqual(["algo.x", "ds.y"]);
+    expect(readdirSync(dir).filter((f) => f.endsWith(".tmp"))).toEqual([]);
+  });
+
+  it("backs up data once per day before the first write, keeping the newest 14", () => {
+    const dir = tmp();
+    let day = new Date(2026, 10, 1, 12);
+    const store = new DataStore(dir, () => day);
+    store.appendAttempt(record("attempt-day0"));
+    // nothing to back up before the very first write
+    expect(existsSync(store.backupsDir)).toBe(false);
+    for (let i = 1; i <= 20; i++) {
+      day = new Date(2026, 10, 1 + i, 12);
+      store.appendAttempt(record(`attempt-day${i}`));
+      store.appendAttempt(record(`attempt-day${i}-b`));
+    }
+    const backups = readdirSync(store.backupsDir).sort();
+    expect(backups).toHaveLength(KEEP_BACKUPS);
+    expect(backups.at(-1)).toBe("2026-11-21");
+    // the backup holds the state before that day's first write
+    const lastBackup = readFileSync(
+      path.join(store.backupsDir, "2026-11-21", "history.jsonl"),
+      "utf8",
+    );
+    expect(lastBackup.trim().split("\n")).toHaveLength(1 + 19 * 2);
+  });
+
+  it("ignores foreign folders in backups/", () => {
+    const dir = tmp();
+    mkdirSync(path.join(dir, "backups", "keep-me"), { recursive: true });
+    writeFileSync(path.join(dir, "user.json"), JSON.stringify(defaultUser()));
+    new DataStore(dir).writeUser(defaultUser());
+    expect(readdirSync(path.join(dir, "backups"))).toContain("keep-me");
+  });
+});

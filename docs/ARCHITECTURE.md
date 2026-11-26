@@ -69,3 +69,9 @@ Option 2 (injected text on the cursor line + a view zone with the remaining line
 - `e2e/planner.ts`: the keystroke planner, independent of the engine. It models the editor (auto-indent, outdent, Enter between brackets, auto-close with `autoCloseBefore`, quotes and string prefixes, overtype) and emits the keys a person would press: Backspace to dedent, Tab to indent, ArrowDown+End onto a closer line the editor made.
 - `e2e/typing.ts`: opens a snippet, types a plan line by line with real key presses and checks progress and errors after each line (fails at the exact line, with a diff).
 - `tools/blocked-words.ts`: ad-blocker word matcher, used by `tests/path-guard.test.ts` (file paths, routes, API paths) and `e2e/smoke.spec.ts` (every request, including the Monaco worker's).
+
+## Data and results
+
+- `data/` holds `history.jsonl` (one attempt per line, append-only, `v`-versioned), `user.json` (marks, settings, presets; rewritten atomically) and `backups/YYYY-MM-DD/` (first write of each day, newest 14 kept). `app/plugins/data-store.ts` owns the files; `data-plugin.ts` exposes `/api/user`, `/api/attempts`, `/api/health`. Schemas and migrations (`app/src/data/schema.ts`, `migrations.ts`) are shared by server and app.
+- The app loads history and user state once (`data/store.ts`), writes optimistically, and falls back to an IndexedDB queue when the API is unreachable (header shows "N unsynced"; flushed at start, every 10 s, on focus and when back online).
+- `practice/` turns history into mastery (§5.3; drives auto fade), per-snippet stats (accuracy, CPM, best time, trend, mistake/hesitation/hint rates, changed-since-last), the weakness score, the results heatmap and the session summary. The results screen (`ui/practice/ResultsView.tsx`) shows the attempt as recorded, so its numbers match `history.jsonl` exactly (`e2e/persistence.spec.ts`).

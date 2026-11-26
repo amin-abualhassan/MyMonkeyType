@@ -1,0 +1,136 @@
+/**
+ * History and user state in the app. Writes are optimistic: the attempt
+ * shows up at once, then goes to the API, or to the offline queue (with an
+ * "unsynced" badge) when the API is unreachable, and is sent later.
+ */
+import { create } from "zustand";
+import { api } from "./api.ts";
+import { offlineQueue } from "./offline-queue.ts";
+import { defaultUser, type AttemptRecord, type UserState } from "./schema.ts";
+
+export const FLUSH_INTERVAL_MS = 10_000;
+
+type DataState = {
+  loaded: boolean;
+  loadError: string | null;
+  /** server history plus not-yet-sent attempts, oldest first */
+  attempts: AttemptRecord[];
+  user: UserState;
+  /** attempts waiting in the offline queue */
+  unsynced: number;
+  /** user.json changes that didn't reach the server yet */
+  userDirty: boolean;
+};
+
+export const useData = create<DataState>(() => ({
+  loaded: false,
+  loadError: null,
+  attempts: [],
+  user: defaultUser(),
+  unsynced: 0,
+  userDirty: false,
+}));
+
+const byFinished = (a: AttemptRecord, b: AttemptRecord) => a.finishedAt.localeCompare(b.finishedAt);
+
+function merge(a: AttemptRecord[], b: AttemptRecord[]): AttemptRecord[] {
+  const seen = new Map<string, AttemptRecord>();
+  for (const x of [...a, ...b]) seen.set(x.id, x);
+  return [...seen.values()].sort(byFinished);
+}
+
+async function queuedCount(): Promise<number> {
+  try {
+    return (await offlineQueue.all()).length;
+  } catch {
+    return 0;
+  }
+}
+
+export async function loadData(): Promise<void> {
+  const queued = await offlineQueue.all().catch(() => [] as AttemptRecord[]);
+  try {
+    const [{ attempts }, user] = await Promise.all([api.getAttempts(), api.getUser()]);
+    useData.setState({
+      loaded: true,
+      loadError: null,
+      attempts: merge(attempts, queued),
+      user,
+      unsynced: queued.length,
+    });
+  } catch (e) {
+    useData.setState((s) => ({
+      loaded: true,
+      loadError: (e as Error).message,
+      attempts: merge(s.attempts, queued),
+      unsynced: queued.length,
+    }));
+  }
+}
+
+/** Stores a finished attempt (API, else the offline queue). */
+export async function addAttempt(a: AttemptRecord): Promise<"saved" | "queued"> {
+  useData.setState((s) => ({ attempts: merge(s.attempts, [a]) }));
+  try {
+    await api.postAttempt(a);
+    return "saved";
+  } catch {
+    await offlineQueue.add(a);
+    useData.setState({ unsynced: await queuedCount() });
+    return "queued";
+  }
+}
+
+/** Sends queued attempts and unsaved user state; safe to call any time. */
+export async function flush(): Promise<void> {
+  const queued = await offlineQueue.all().catch(() => [] as AttemptRecord[]);
+  for (const a of queued) {
+    try {
+      await api.postAttempt(a);
+      await offlineQueue.remove(a.id);
+    } catch {
+      break;
+    }
+  }
+  const { userDirty, user } = useData.getState();
+  if (userDirty) {
+    try {
+      await api.putUser(user);
+      useData.setState({ userDirty: false });
+    } catch {
+      // stays dirty; next flush retries
+    }
+  }
+  useData.setState({ unsynced: await queuedCount() });
+}
+
+/** Changes user state now and saves it (retried by flush when the API is down). */
+export function updateUser(change: (u: UserState) => UserState): void {
+  const user = change(useData.getState().user);
+  useData.setState({ user, userDirty: true });
+  api
+    .putUser(user)
+    .then(() => {
+      if (useData.getState().user === user) useData.setState({ userDirty: false });
+    })
+    .catch(() => undefined);
+}
+
+export function toggleMark(kind: "stars" | "flags" | "hidden", snippetId: string): void {
+  updateUser((u) => ({
+    ...u,
+    [kind]: u[kind].includes(snippetId) ? u[kind].filter((x) => x !== snippetId) : [...u[kind], snippetId],
+  }));
+}
+
+let started = false;
+
+/** Loads data, then flushes periodically and whenever the window regains focus. */
+export function startDataSync(): void {
+  if (started || typeof window === "undefined") return;
+  started = true;
+  void loadData().then(flush);
+  setInterval(() => void flush(), FLUSH_INTERVAL_MS);
+  window.addEventListener("online", () => void flush());
+  window.addEventListener("focus", () => void flush());
+}

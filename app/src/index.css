@@ -53,3 +53,20 @@ body {
   color: var(--text);
   font-family: var(--font-ui);
 }
+
+/* results heatmap marks (an error outranks a hesitation on the same cell) */
+.heat-hesitation {
+  background: color-mix(in srgb, #e8a33d 45%, transparent);
+  color: var(--text);
+  border-radius: 2px;
+}
+.heat-error {
+  background: color-mix(in srgb, var(--error) 45%, transparent);
+  color: var(--text);
+  border-radius: 2px;
+}
+.heat-hint {
+  text-decoration: underline 2px var(--main);
+  text-underline-offset: 4px;
+  color: var(--text);
+}
