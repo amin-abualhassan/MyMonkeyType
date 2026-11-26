@@ -49,12 +49,12 @@ export function PracticePage() {
         fontSize: params.size,
         lineHeight: Math.round(params.size * 1.6),
         lineNumbers: params.lineNumbers,
+        ligatures: params.ligatures,
       },
       usePrefill: params.prefill,
       fadeLevel: params.fade,
       fadeSeed: params.seed + attempt,
       showShape: params.shape,
-      ghost: params.ghost,
       idleMs: 10_000,
       hesitationMs: 2_000,
     };

@@ -62,7 +62,9 @@ export function layoutOptions(
     folding: false,
     minimap: { enabled: a.minimap },
     wordWrap: "off",
-    scrollBeyondLastLine: false,
+    // both editors: the overlay can scroll a screen past its last line, so
+    // the ghost below the cursor can be read (and both share one layout)
+    scrollBeyondLastLine: true,
     scrollBeyondLastColumn: 5,
     smoothScrolling: false,
     padding: { top: 12, bottom: 12 },

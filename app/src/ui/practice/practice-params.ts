@@ -15,10 +15,10 @@ export type PracticeParams = {
   seed: number;
   prefill: boolean;
   shape: boolean;
-  ghost: "underlay" | "inline";
   font: string;
   size: number;
   lineNumbers: boolean;
+  ligatures: boolean;
 };
 
 const int = (v: string | null, fallback: number) => {
@@ -42,9 +42,9 @@ export function readPracticeParams(search: URLSearchParams): PracticeParams {
     seed: int(search.get("seed"), Math.floor(Math.random() * 2 ** 31)),
     prefill: search.get("prefill") !== "0",
     shape: search.get("shape") === "1",
-    ghost: search.get("ghost") === "inline" ? "inline" : "underlay",
     font: search.get("font") ?? DEFAULT_APPEARANCE.fontFamily,
     size: int(search.get("size"), DEFAULT_APPEARANCE.fontSize),
     lineNumbers: search.get("ln") === "1",
+    ligatures: search.get("lig") === "1",
   };
 }

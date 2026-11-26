@@ -1,19 +1,17 @@
 /**
- * Ghost layer option 1: a read-only Monaco instance with the full target,
+ * The ghost layer: a read-only Monaco instance with the full target,
  * behind the transparent editor you type in, with identical layout options
  * and synced scrolling. Decorations hide the typed part and faded lines.
  */
 import { maskKey, type LineMask } from "../engine/ghost.ts";
 import { indentOf } from "../engine/text.ts";
-import type { Cursor } from "../engine/evaluate.ts";
-import type { GhostLayer } from "./ghost-layer.ts";
 import { monaco } from "./monaco-setup.ts";
 import { underlayOptions, type EditorAppearance } from "./monaco-options.ts";
 
 type Editor = monaco.editor.IStandaloneCodeEditor;
 
-export class UnderlayGhost implements GhostLayer {
-  readonly kind = "underlay" as const;
+/** Chosen by the M2 spike (docs/ARCHITECTURE.md "Ghost layer"). */
+export class UnderlayGhost {
   readonly editor: Editor;
   private readonly host: HTMLElement;
   private readonly disposables: monaco.IDisposable[] = [];
@@ -21,8 +19,6 @@ export class UnderlayGhost implements GhostLayer {
   private lineKeys: string[] = [];
   private targetLines: readonly string[] = [];
   private firstTargetLine = 1;
-  private paddingZone: string | null = null;
-  private paddingLines = -1;
 
   constructor(
     container: HTMLElement,
@@ -38,6 +34,9 @@ export class UnderlayGhost implements GhostLayer {
         if (e.scrollTopChanged || e.scrollLeftChanged) this.syncScroll();
       }),
       overlay.onDidLayoutChange(() => this.syncScroll()),
+      // Monaco clamps scrollLeft to the widths of lines rendered so far: once
+      // the ghost renders a longer line, apply the overlay scroll again
+      this.editor.onDidContentSizeChange(() => this.syncScroll()),
     );
   }
 
@@ -102,11 +101,8 @@ export class UnderlayGhost implements GhostLayer {
     return out;
   }
 
-  render(
-    mask: readonly LineMask[],
-    _cursor: Cursor,
-    docLineCount: number,
-  ): void {
+  /** Applies the engine's mask; only lines whose mask changed are touched. */
+  render(mask: readonly LineMask[]): void {
     // only lines whose mask changed (usually just the cursor line), in one call
     const changed: number[] = [];
     const oldIds: string[] = [];
@@ -130,37 +126,7 @@ export class UnderlayGhost implements GhostLayer {
         at += counts[k]!;
       });
     }
-    this.padOverlay(docLineCount);
     this.syncScroll();
-  }
-
-  /**
-   * Gives the overlay the same scroll height as the target, with an empty
-   * view zone after its last line, so you can scroll to the end of the ghost.
-   */
-  private padOverlay(docLineCount: number): void {
-    const overlayLines = this.firstTargetLine - 1 + docLineCount;
-    const missing = Math.max(
-      0,
-      this.editor.getModel()!.getLineCount() - overlayLines,
-    );
-    if (missing === this.paddingLines) return;
-    this.paddingLines = missing;
-    const lineHeight = this.overlay.getOption(
-      monaco.editor.EditorOption.lineHeight,
-    );
-    this.overlay.changeViewZones((acc) => {
-      if (this.paddingZone) acc.removeZone(this.paddingZone);
-      this.paddingZone = null;
-      if (missing > 0) {
-        this.paddingZone = acc.addZone({
-          afterLineNumber: Number.MAX_SAFE_INTEGER,
-          heightInPx: missing * lineHeight,
-          domNode: document.createElement("div"),
-          suppressMouseDown: true,
-        });
-      }
-    });
   }
 
   private syncScroll(): void {

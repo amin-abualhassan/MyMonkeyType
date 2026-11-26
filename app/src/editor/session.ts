@@ -19,8 +19,6 @@ import { MetricsRecorder, type AttemptMetrics } from "../engine/metrics.ts";
 import { indentOf, normalize, offsetToPos } from "../engine/text.ts";
 import { loadFont } from "../theme/fonts.ts";
 import { engineProfile, type EditorBehavior } from "./behavior.ts";
-import { InlineGhost } from "./ghost-inline.ts";
-import type { GhostLayer } from "./ghost-layer.ts";
 import { UnderlayGhost } from "./ghost-underlay.ts";
 import {
   applyPythonRules,
@@ -46,7 +44,6 @@ export type SessionConfig = {
   fadeLevel: FadeLevel;
   fadeSeed: number;
   showShape: boolean;
-  ghost: "underlay" | "inline";
   idleMs: number;
   hesitationMs: number;
   /** called on every wrong keystroke (sound, flash) */
@@ -97,7 +94,7 @@ const MODIFIER_KEYS = new Set([
 
 export class TypingSession {
   readonly editor: monaco.editor.IStandaloneCodeEditor;
-  readonly ghost: GhostLayer;
+  readonly ghost: UnderlayGhost;
   readonly latency: number[] = [];
   private readonly model: monaco.editor.ITextModel;
   private readonly overlayHost: HTMLElement;
@@ -185,10 +182,7 @@ export class TypingSession {
     });
     this.overlayDecorations = this.editor.createDecorationsCollection();
 
-    this.ghost =
-      config.ghost === "inline"
-        ? new InlineGhost(this.editor)
-        : new UnderlayGhost(container, this.editor, appearance);
+    this.ghost = new UnderlayGhost(container, this.editor, appearance);
     this.ghost.setTarget(
       `${this.prefixText}${this.target}`,
       this.targetLines,
@@ -540,7 +534,7 @@ export class TypingSession {
       revealed: this.revealed,
       showShape: this.config.showShape,
     });
-    this.ghost.render(mask, cursor, docLines.length);
+    this.ghost.render(mask);
 
     const decorations: monaco.editor.IModelDeltaDecoration[] = [];
     const line0 = this.typedStartLine;
@@ -571,6 +565,11 @@ export class TypingSession {
       }
     }
     this.overlayDecorations.set(decorations);
+    // a bracket-match box around an invisible pending closer only confuses
+    this.container.classList.toggle(
+      "mmt-pending-close",
+      ev.status === "on-track" && ev.pendingAutoClose !== "",
+    );
     this.emit();
   }
 

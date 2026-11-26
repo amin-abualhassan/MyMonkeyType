@@ -44,17 +44,6 @@
   visibility: hidden;
 }
 
-/* option 2 prototype */
-.mmt-ghost-inline {
-  color: var(--sub) !important;
-  opacity: var(--ghost-opacity);
-}
-.mmt-ghost-zone {
-  color: var(--sub);
-  opacity: var(--ghost-opacity);
-  white-space: pre;
-}
-
 /* auto-inserted closers wait invisibly until typed over */
 .mmt-overlay .view-line span.mmt-pending {
   color: transparent !important;
@@ -79,4 +68,9 @@
 
 .mmt-editor-stack.mmt-done .mmt-overlay .cursor {
   visibility: hidden !important;
+}
+
+/* while an auto-closed character waits invisibly, don't box it */
+.mmt-editor-stack.mmt-pending-close .mmt-overlay .bracket-match {
+  display: none;
 }

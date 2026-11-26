@@ -13,5 +13,13 @@ cpSync(path.join(root, "content"), path.join(tmp, "content"), {
   recursive: true,
   filter: (src) => !src.includes("__pycache__"),
 });
+// test-only snippets (e.g. the 150-line fixture), never in the real content/
+cpSync(
+  path.join(root, "e2e", "fixtures", "content"),
+  path.join(tmp, "content"),
+  {
+    recursive: true,
+  },
+);
 mkdirSync(path.join(tmp, "data"), { recursive: true });
 console.log(`e2e scratch ready in ${tmp}`);

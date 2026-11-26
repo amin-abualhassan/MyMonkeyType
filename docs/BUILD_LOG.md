@@ -12,8 +12,8 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 |---|---|---|
 | M0 reset + scaffold | done | see below |
 | M1 content pipeline | done | see below |
-| M2 typing engine | next | |
-| M3 persistence | – | |
+| M2 typing engine | done | see below |
+| M3 persistence | next | |
 | M4 practice | – | |
 | M5 appearance | – | |
 | M6 library + stats | – | |
@@ -41,6 +41,16 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - Tests: 48 unit (29 parser incl. 20 malformed fixtures, TS↔Python cross-check on all files + malformed error lines, 2 validator-behaviour tests covering 13 rules), 3 E2E (live reload: add, edit sample, broken file → problems panel, dismiss, delete, no page reload).
 - Fixes found by tests: ruff ≥0.15 prints `--> path:line:col` instead of `Would reformat:` (validator now parses both); `body { transition }` made the first paint fade in from transparent (removed; inline first-paint background in `index.html`).
 
+## M2 (done)
+
+- Engine `app/src/engine/` (evaluate, fade, hints, ghost mask, metrics, text). Editor `app/src/editor/` (monaco-setup, vscode-python-rules, python-language, behavior, monaco-options, session, ghost-underlay, theme, editor.css). Practice page (URL params) `app/src/ui/pages/PracticePage.tsx`, `ui/practice/`. Dev: `src/dev/handle.ts` (`window.__mmt`), `/harness.html`.
+- VS Code sources: built-in python language-configuration.json @ 2d5f7fd0726c0c452e3d2466fb5480b636d1ad92 (same on main); vscode-python languageConfiguration.ts @ 971d8bf4aa8230cef273b20987a0fcd85e602c39. Both MIT.
+- Ghost decision: option 1 (underlay), evidence in ARCHITECTURE.md; option 2 deleted.
+- Tests: 168 unit (engine 71 incl. fast-check properties over generated Python and all content; language rules 49), 63 E2E: Monaco rules vs real Monaco (12), samples × 3 presets via planner (21), ghost alignment 3 fonts × 2 sizes + ligatures × 3 scroll scenarios (7), behaviour (18: strict/free, error injection, hints, fade 0–3, blur timer, paste/drop/F1/context menu/suggest, prefill), latency (1), smoke (3), live content (1).
+- Latency: p95 0.20 ms per change on 147 lines (4,855 changes), editor ready 215 ms.
+- Fixes found by tests: completion now waits for pending closers; Monaco CRLF on Windows; onEnter rules skipped on untokenized lines (forceTokenization); "full" auto-indent disabling outdent; async format-on-type race (sync dedent); StrictMode double session sharing a container; ghost padding zone breaking scroll; ghost horizontal scroll clamped.
+- UI gaps noted for M5: the current-line highlight dims the ghost on that line (draw it in the underlay).
+
 ## Key paths
 
 - App: `app/` (Vite root), `app/vite.config.ts`, plugins in `app/plugins/`.
@@ -48,6 +58,7 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - Blocked-word matcher: `tools/blocked-words.ts`; path guard: `tests/path-guard.test.ts`.
 - E2E config: `playwright.config.ts` (port 4546; `e2e/prepare.mjs` makes scratch `e2e/.tmp/content` + `e2e/.tmp/data`).
 - Content: parser `app/src/content/parser.ts` ⇄ `tools/validate_snippets.py` (keep in sync; `tests/content-crosscheck.test.ts`).
+- Typing tests: planner `e2e/planner.ts`, runner `e2e/typing.ts`; 150-line fixture `e2e/fixtures/content/algorithms/e2e_long150.py` (copied into the e2e scratch content only).
 
 ## Open issues
 

@@ -47,6 +47,7 @@ export function TypingView({
         session = s;
         devHandle.session = s;
         devHandle.sessionCount++;
+        devHandle.readyMs = performance.now();
         offs.push(s.subscribe((st) => live(st)));
         offs.push(s.onComplete((r) => complete(r)));
         live(s.liveState);

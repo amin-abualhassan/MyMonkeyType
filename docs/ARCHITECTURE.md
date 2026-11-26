@@ -1,30 +1,71 @@
 # Architecture
 
-Skeleton; filled in as milestones land. The spec is `docs/PLAN.md`.
+How the trainer is put together. The spec is `docs/PLAN.md`; choices and their reasons are in `docs/DECISIONS.md`.
 
 ## Runtime
 
-- One Vite dev server (`pnpm dev`, port 4545, `strictPort`) serves the React app from `app/` and a small local API from `app/plugins/data-plugin.ts` under `/api/`. No other servers, no network at runtime.
-- Env vars read by `app/vite.config.ts`: `MMT_PORT` (default 4545), `MMT_DATA_DIR` (default `data/`), `MMT_OPEN=1` (open the browser on start; set by `start.ps1`).
+- One Vite dev server (`pnpm dev`, port 4545, `strictPort`) serves the React app from `app/` plus two Vite plugins: `app/plugins/data-plugin.ts` (local API under `/api/`) and `app/plugins/content-plugin.ts` (the live snippet index). No other servers, no network at runtime.
+- Env vars read by `app/vite.config.ts`: `MMT_PORT` (default 4545), `MMT_DATA_DIR` (default `data/`), `MMT_CONTENT_DIR` (default `content/`), `MMT_OPEN=1` (open the browser on start; set by `start.ps1`).
+- The e2e suite runs its own server on 4546 against scratch copies (`e2e/prepare.mjs` → `e2e/.tmp/content`, `e2e/.tmp/data`).
 
 ## Layers
 
 | Folder | Role | Rules |
 |---|---|---|
-| `app/src/engine/` | pure typing logic: `evaluate()`, fade masks, metrics | no React, no Monaco (ESLint-enforced) |
-| `app/src/editor/` | Monaco integration | (M2) |
-| `app/src/content/` | snippet types, index, filter/sort | (M1, M4) |
+| `app/src/engine/` | pure typing logic: `evaluate()`, fade masks, hints, ghost mask, metrics | no React, no Monaco (ESLint-enforced) |
+| `app/src/editor/` | Monaco integration: setup, Python rules, options, the typing session, the ghost layer | the only code that imports Monaco |
+| `app/src/content/` | snippet types, parser, indexer, client store | parser mirrored by `tools/validate_snippets.py` |
 | `app/src/practice/` | sessions, results, mastery | (M3, M4) |
 | `app/src/presets/` | editor / appearance / practice presets | (M4) |
-| `app/src/theme/` | palettes → CSS variables (`palette.ts`), Monaco themes (M5) | |
-| `app/src/ui/` | pages, layout, routes | routes listed in `ui/routes.ts` |
+| `app/src/theme/` | palettes → CSS variables, palette → Monaco theme, local fonts | |
+| `app/src/ui/` | pages, layout, routes | routes in `ui/routes.ts` |
 | `app/src/data/` | API client, `api-paths.ts` | |
-| `app/plugins/` | Vite plugins (node side): data API, content index (M1) | |
+| `app/src/dev/` | dev-only: `window.__mmt` handle, `/harness.html` editor harness | absent from builds |
+| `app/plugins/` | Vite plugins (node side) | |
+
+## Content
+
+`content/**/*.py` → `parser.ts` (header, regions, items, derived fields) → `indexer.ts` (whole repo, cross-file checks) → `virtual:snippets` → `content/store.ts` (Zustand). Changes under `content/` rebuild the index and reach open pages through the HMR event `mmt:content` (no reload). Broken files go to the content-problems panel. `tools/validate_snippets.py` implements the same parsing rules plus compile/tests/style/prompt checks; `tests/content-crosscheck.test.ts` requires both parsers to agree on every file.
+
+## The typing engine (`app/src/engine/`)
+
+- `evaluate(doc, cursor, target, profile)` implements §4.2 as a pure function: completed lines must match; the cursor line before the cursor must be a prefix of its target line (whitespace-only = pending indentation; `else:`-style lines may sit one level deep while the editor dedents them); after the cursor only auto-inserted closers (matching later target characters in order) or correct text may follow. Complete = normalised text equal to the target with no pending closer left to type over.
+- `errorRanges()` gives the wrong stretches for free-mode underlining.
+- `fade.ts` (levels 0–3, seeded level-1 sampling), `hints.ts` (next token / rest of line), `ghost.ts` (per-line mask: typed columns, faded, shape, revealed), `metrics.ts` (active time with idle cap and blur pause, CPM/WPM, accuracy, errors, hesitations, hints, time per line).
+- Tested by 70+ unit tests (every §4.2 case) and fast-check properties over generated Python and every content file: every correct prefix (with or without editor-inserted closers) is on track, every single wrong character is off track, typing the whole target completes exactly once.
+
+## The editor (`app/src/editor/`)
+
+- `monaco-setup.ts` is the only Monaco import: `editor.api` plus three contributions (word operations for Ctrl+Backspace/Delete, bracket matching, suggest). Find, hover, F1 palette, context menu, multi-cursor, folding, code lens and parameter hints are not loaded at all. The editor worker is bundled through Vite's `?worker`.
+- Python behaviour = VS Code's built-in language configuration + the VS Code Python extension's onEnter rules (`vscode-python-rules.ts`, MIT, SHAs recorded) + two additions VS Code users get from Pylance: outdent after `return`/`raise <value>` and dedent of `else:`/`elif`/`except`/`finally` when its `:` is typed (`installDedentOnType`, synchronous). Every rule is switched by the §6.1 toggles (`behavior.ts`, `python-language.ts`) and tested against real Monaco in `/harness.html` (`e2e/monaco-rules.spec.ts`).
+- Monaco quirks handled: models forced to LF (CRLF default on Windows); `forceTokenization` after every change, because Monaco skips onEnter rules and auto-closing on lines its background tokenizer hasn't reached; auto-indent level "advanced" (at "full", indentation rules override the outdent onEnter rules).
+- `session.ts` (`TypingSession`) is one attempt: it owns the editor you type in, the ghost layer, metrics and hints. After each change (in a microtask, once Monaco has moved the cursor) it evaluates the typed region. Strict mode reverts an off-track edit with the inverse edit via `executeEdits` (no undo stop, so it nets out inside the typing's undo group). Free mode keeps it and underlines `errorRanges`. Content keystrokes that leave the doc off track are counted as errors (strict: each rejected key). The prefill is read-only (edits touching it are reverted silently). Paste and drop are blocked and counted; F1 is swallowed; Ctrl+; hints; Ctrl+Enter submits in free mode.
+
+### Ghost layer (decided by the M2 spike)
+
+**Chosen: option 1, the underlay editor** (`ghost-underlay.ts`). A second, read-only Monaco instance holds prefill + target, sits behind the transparent editor you type in, shares every layout option (`layoutOptions()`), and follows its scroll position. Decorations make typed columns transparent, faded lines invisible or bars, and hint reveals highlighted. Auto-inserted closers waiting after the cursor are made invisible in the overlay, so the ghost shows where they belong.
+
+Evidence (`e2e/ghost-alignment.spec.ts`, real glyph boxes via DOM Ranges, after setting N correct characters on a 147-line snippet with a 358-character line):
+
+| | JetBrains Mono 14/20 | Fira Code 14/20 (+ ligatures 20) | Source Code Pro 14/20 |
+|---|---|---|---|
+| Option 1, line 40 | 245/209 typed glyphs, 0 off by >1px | same counts, 0 | same, 0 |
+| Option 1, scrolled to line 140 | 226/199, 0 | 0 | 0 |
+| Option 1, end of the long line (scrolled right) | 415, 0 | 0 | 0 |
+| Option 2, line 40 | **failed**: no typed glyph on screen | failed | failed |
+
+Option 2 (injected text on the cursor line + a view zone with the remaining lines) failed because inserting/moving a view zone under the typed lines shifts the layout after Monaco has already scrolled to the cursor, so the typed text scrolls out of view. Its prototype was deleted. Option 1 needed two fixes found by the same test: no padding view zone in the overlay (use `scrollBeyondLastLine` on both editors instead), and re-sync the ghost's horizontal scroll when its content width grows (Monaco measures line widths lazily and clamps `scrollLeft`).
+
+### Performance
+
+`e2e/latency.spec.ts` types the 147-line fixture through the planner and reads the session's own timings (evaluate + ghost + decorations per change): 4,855 changes, p50 0.10 ms, p95 0.20 ms, max 1.8 ms (budget: p95 < 8 ms). Editor ready 215 ms after navigation (budget 2 s).
 
 ## Theming
 
-`palettes.json` holds the 187 Monkeytype palettes. `applyPalette()` writes them as CSS variables (`--bg`, `--main`, `--sub-alt`, …) on `<html>`; Tailwind v4 maps them to utilities (`bg-bg`, `text-main`, …) via `@theme inline` in `app/src/index.css`. `index.css` also hard-codes serika_dark so the first paint is themed.
+`palettes.json` holds the 187 Monkeytype palettes. `applyPalette()` writes them as CSS variables (`--bg`, `--main`, `--sub-alt`, …) on `<html>`; Tailwind v4 maps them to utilities (`bg-bg`, `text-main`, …) via `@theme inline` in `app/src/index.css`. `theme/monaco-theme.ts` maps a palette to a Monaco theme with transparent editor backgrounds (the page colour shows through; the ghost sits underneath). `index.html` paints serika_dark before the CSS bundle loads.
 
-## Guards
+## Testing tools
 
-- `tools/blocked-words.ts`: ad-blocker word matcher, used by `tests/path-guard.test.ts` (file paths, routes, API paths) and `e2e/smoke.spec.ts` (every request the page makes).
+- `e2e/planner.ts`: the keystroke planner, independent of the engine. It models the editor (auto-indent, outdent, Enter between brackets, auto-close with `autoCloseBefore`, quotes and string prefixes, overtype) and emits the keys a person would press: Backspace to dedent, Tab to indent, ArrowDown+End onto a closer line the editor made.
+- `e2e/typing.ts`: opens a snippet, types a plan line by line with real key presses and checks progress and errors after each line (fails at the exact line, with a diff).
+- `tools/blocked-words.ts`: ad-blocker word matcher, used by `tests/path-guard.test.ts` (file paths, routes, API paths) and `e2e/smoke.spec.ts` (every request, including the Monaco worker's).
