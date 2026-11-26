@@ -147,6 +147,8 @@ export function togglePause(): void {
   if (!run || run.finished) return;
   useUi.setState({
     paused: !paused,
+    // focus mode fades the page back in on pause
+    ...(paused ? {} : { typing: false }),
     run: paused ? resume(run, Date.now()) : pause(run, Date.now()),
   });
 }

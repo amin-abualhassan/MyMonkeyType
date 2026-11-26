@@ -74,6 +74,7 @@ Option 2 (injected text on the cursor line + a view zone with the remaining line
 - **The look in use** (`theme/appearance-rules.ts`, `ui/appearance.ts`): `settings.appearance` in user.json, else the default appearance preset; on the practice page a session's `look=` preset, and a theme preview (picker hover, palette selection) on top. `ui/AppearanceRoot.tsx` applies it: palette variables, `color-scheme`, `data-layout` (monkeytype / vscode), ghost opacity, the Monaco theme and the sound settings. The practice page turns it into editor options (font, size, line height, ligatures, line numbers, minimap, caret, smooth caret).
 - **Sounds** (`theme/sounds.ts`): Monkeytype's click and error sets through Web Audio; the typing session calls `onKey` / `onError`.
 - **Focus mode:** the first key of an attempt sets `typing` in the UI store; the header and preset bar fade out until the mouse moves.
+- **Feel (§6.5):** per-keystroke work never touches React: the typing session updates Monaco and the ghost directly, live stats (`ui/practice/LiveStats.tsx`) and the run progress write their own text at most 10 times a second. The caret glides with Monaco's smooth-caret transition at Monkeytype's speeds and blinks only after 1 s idle; in the Monkeytype look the session glides the view to keep the typing line a third of the way down (`followCaret`), and the ghost copies every scroll step. Budgets are enforced by `e2e/smoothness.spec.ts`; `pnpm e2e:gif` records `e2e/screenshots/smooth-typing.gif` for review.
 
 ## Testing tools
 

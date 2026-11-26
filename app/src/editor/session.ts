@@ -26,7 +26,14 @@ import {
   installDedentOnType,
   monaco,
 } from "./monaco-setup.ts";
-import { overlayOptions, type EditorAppearance } from "./monaco-options.ts";
+import {
+  overlayOptions,
+  SMOOTH_CARET_MS,
+  type EditorAppearance,
+} from "./monaco-options.ts";
+
+/** The caret starts blinking after this long without a key (§6.5). */
+export const IDLE_BLINK_MS = 1000;
 
 export type SessionSnippet = {
   id: string;
@@ -125,6 +132,9 @@ export class TypingSession {
   private startedAt: number | null = null;
   /** the typed text, kept after dispose (results screen, tests) */
   private finalDoc: string | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** where followCaret last sent the view (a glide may still be under way) */
+  private wantedScrollTop = 0;
 
   /** Loads the font first: Monaco measures glyphs when the editor is created. */
   static async create(
@@ -166,6 +176,13 @@ export class TypingSession {
     container.className = "mmt-editor-stack";
     container.style.width = "100%";
     container.style.height = "100%";
+    // §6.5: caret glide speed, optional typed fade-in, blinking only when idle
+    container.style.setProperty(
+      "--caret-speed",
+      `${SMOOTH_CARET_MS[appearance.smoothCaret]}ms`,
+    );
+    container.classList.toggle("mmt-fade-typed", appearance.typedFadeIn);
+    container.classList.add("mmt-idle");
     host.append(container);
     this.container = container;
     this.overlayHost = document.createElement("div");
@@ -316,6 +333,7 @@ export class TypingSession {
 
   dispose(): void {
     this.finalDoc = this.docText;
+    if (this.idleTimer) clearTimeout(this.idleTimer);
     for (const d of this.disposables) d();
     this.ghost.dispose();
     this.editor.dispose();
@@ -326,6 +344,40 @@ export class TypingSession {
 
   private get profile() {
     return engineProfile(this.config.behavior);
+  }
+
+  /** A key: the caret stops blinking until the keys stop for IDLE_BLINK_MS. */
+  private markActive(): void {
+    this.container.classList.remove("mmt-idle");
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      this.container.classList.add("mmt-idle");
+    }, IDLE_BLINK_MS);
+  }
+
+  /**
+   * Monkeytype look: keep the typing line at a fixed height, gliding the
+   * view (smooth scroll) to follow it; never past the end of the snippet,
+   * so a snippet that fits never scrolls.
+   */
+  private followCaret(): void {
+    const anchor = this.config.appearance.scrollAnchor;
+    const pos = this.editor.getPosition();
+    if (anchor === null || !pos) return;
+    const height = this.editor.getLayoutInfo().height;
+    const lineHeight = this.config.appearance.lineHeight;
+    const lines = this.typedStartLine - 1 + this.targetLines.length;
+    // the overlay only holds what is typed so far: size the whole snippet (padding 12 + 12)
+    const content = 24 + lines * lineHeight;
+    const max = Math.max(0, content - height);
+    const lineTop = this.editor.getTopForLineNumber(pos.lineNumber);
+    const want = Math.round(
+      Math.min(max, Math.max(0, lineTop - (height - lineHeight) * anchor)),
+    );
+    if (Math.abs(want - this.wantedScrollTop) < 1) return;
+    this.wantedScrollTop = want;
+    this.editor.setScrollTop(want, monaco.editor.ScrollType.Smooth);
   }
 
   private effectiveChars(): number {
@@ -401,6 +453,7 @@ export class TypingSession {
           this.prev.evaluation.progressIndex,
         );
         this.metrics.key(performance.now(), at.line, at.col);
+        this.markActive();
         if (this.status === "ready") {
           this.status = "typing";
           this.startedAt = Date.now();
@@ -569,7 +622,20 @@ export class TypingSession {
         });
       }
     }
+    if (this.config.appearance.typedFadeIn && cursor.col > 0) {
+      // the character just typed fades in (a CSS animation on this one span)
+      decorations.push({
+        range: new monaco.Range(
+          line0 + cursor.line,
+          cursor.col,
+          line0 + cursor.line,
+          cursor.col + 1,
+        ),
+        options: { inlineClassName: "mmt-just-typed" },
+      });
+    }
     this.overlayDecorations.set(decorations);
+    this.followCaret();
     // a bracket-match box around an invisible pending closer only confuses
     this.container.classList.toggle(
       "mmt-pending-close",

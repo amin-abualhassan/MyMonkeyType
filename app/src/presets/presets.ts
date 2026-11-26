@@ -13,7 +13,10 @@ import {
   BUILTIN_EDITOR_PRESETS,
   type EditorBehavior,
 } from "../editor/behavior.ts";
-import { DEFAULT_APPEARANCE } from "../editor/monaco-options.ts";
+import {
+  DEFAULT_APPEARANCE,
+  type SmoothCaret,
+} from "../editor/monaco-options.ts";
 
 export type PresetKind = "editor" | "appearance" | "practice";
 export const PRESET_KINDS: readonly PresetKind[] = [
@@ -37,12 +40,16 @@ export type AppearanceData = {
   lineNumbers: boolean;
   minimap: boolean;
   caretStyle: "line" | "block" | "outline" | "underline";
-  smoothCaret: boolean;
+  smoothCaret: SmoothCaret;
   focusMode: boolean;
   liveStats: boolean;
   ghostOpacity: number;
   /** hidden code shown as faint bars of its length (§4.5); absent = off */
   showShape?: boolean | undefined;
+  /** Monkeytype look: where the typing line stays (0..1 of the editor height); absent = 1/3 */
+  scrollAnchor?: number | undefined;
+  /** typed characters fade in briefly; absent = off */
+  typedFadeIn?: boolean | undefined;
   clickSound: string;
   errorSound: string;
   volume: number;
@@ -59,7 +66,7 @@ export const MONKEYTYPE_APPEARANCE: AppearanceData = {
   lineNumbers: false,
   minimap: false,
   caretStyle: "line",
-  smoothCaret: false,
+  smoothCaret: "fast",
   focusMode: true,
   liveStats: true,
   ghostOpacity: 0.55,
@@ -257,11 +264,17 @@ const appearanceSchema: z.ZodType<AppearanceData> = z.strictObject({
   lineNumbers: z.boolean(),
   minimap: z.boolean(),
   caretStyle: z.enum(["line", "block", "outline", "underline"]),
-  smoothCaret: z.boolean(),
+  // before §6.5 this was on/off
+  smoothCaret: z.preprocess(
+    (v) => (v === true ? "fast" : v === false ? "off" : v),
+    z.enum(["off", "fast", "medium", "slow"]),
+  ),
   focusMode: z.boolean(),
   liveStats: z.boolean(),
   ghostOpacity: z.number().min(0.05).max(1),
   showShape: z.boolean().optional(),
+  scrollAnchor: z.number().min(0.1).max(0.7).optional(),
+  typedFadeIn: z.boolean().optional(),
   clickSound: z.string(),
   errorSound: z.string(),
   volume: z.number().min(0).max(1),

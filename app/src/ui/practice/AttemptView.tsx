@@ -7,21 +7,18 @@ import type { AttemptRecord } from "../../data/schema.ts";
 import { addAttempt, toggleMark, useData } from "../../data/store.ts";
 import type { EditorBehavior } from "../../editor/behavior.ts";
 import type { EditorAppearance } from "../../editor/monaco-options.ts";
-import type {
-  AttemptResult,
-  LiveState,
-  SessionConfig,
-} from "../../editor/session.ts";
+import type { AttemptResult, SessionConfig } from "../../editor/session.ts";
 import type { FadeLevel } from "../../engine/fade.ts";
 import {
   autoFadeLevel,
   masteredLevel,
   type MasteryLevel,
 } from "../../practice/mastery.ts";
-import { attemptRecord, fmt } from "../../practice/record.ts";
+import { attemptRecord } from "../../practice/record.ts";
 import { playClick, playError } from "../../theme/sounds.ts";
 import { useUi } from "../app-state.ts";
 import { ResultsView } from "./ResultsView.tsx";
+import { LiveStats } from "./LiveStats.tsx";
 import { TypingView } from "./TypingView.tsx";
 
 export type AttemptSettings = {
@@ -77,7 +74,6 @@ export function AttemptView({
   const navigate = useNavigate();
   const attempts = useData((s) => s.attempts);
   const user = useData((s) => s.user);
-  const [live, setLive] = useState<LiveState | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [fadeOverride, setFadeOverride] = useState<FadeLevel | null>(null);
   const [retry, setRetry] = useState(0);
@@ -138,7 +134,6 @@ export function AttemptView({
 
   const again = (level: FadeLevel) => {
     setFinished(null);
-    setLive(null);
     setFadeOverride(level);
     setRetry((n) => n + 1);
   };
@@ -147,8 +142,7 @@ export function AttemptView({
     (s.prefill ? snippet.prefill.split("\n").length : 0) + snippet.typedLines;
   const heightPx = Math.min(lines + 2, 18) * config.appearance.lineHeight + 24;
   const vscode = settings.display.layout === "vscode";
-  const showStats =
-    settings.display.liveStats && live !== null && live.status !== "ready";
+  const showStats = settings.display.liveStats;
   const showPrompt =
     fadeLevel === 3 || (s.promptPanel && snippet.prompt !== null);
 
@@ -188,7 +182,7 @@ export function AttemptView({
   }
 
   return (
-    <>
+    <div className="mmt-fade-in" data-testid="attempt">
       <div className="mb-2 flex items-baseline justify-between gap-4">
         <h1 className="text-xl text-text" data-testid="snippet-title">
           {snippet.title}
@@ -220,23 +214,15 @@ export function AttemptView({
       {vscode ? null : (
         <div
           className="mb-3 flex h-6 gap-6 font-code text-lg text-main"
-          data-testid="live-stats"
+          data-testid="live-row"
         >
-          {showStats && (
-            <>
-              <span data-testid="live-time">{fmt.time(live.elapsedMs)}</span>
-              <span>{fmt.cpm(live.cpm)} cpm</span>
-              <span>{fmt.pct(live.accuracy)} acc</span>
-              <span>{fmt.pct(live.progress)}</span>
-            </>
-          )}
+          {showStats && <LiveStats variant="monkeytype" />}
         </div>
       )}
       <TypingView
         config={config}
         attemptKey={`${attemptKey}|${retry}`}
         heightPx={heightPx}
-        onLive={setLive}
         onComplete={onComplete}
       />
       {vscode && (
@@ -247,16 +233,9 @@ export function AttemptView({
           <span>{config.editorPresetId}</span>
           <span>{config.behavior.mistakeMode}</span>
           <span>fade {fadeLevel}</span>
-          {showStats && (
-            <span className="ml-auto flex gap-4" data-testid="live-stats">
-              <span data-testid="live-time">{fmt.time(live.elapsedMs)}</span>
-              <span>{fmt.cpm(live.cpm)} cpm</span>
-              <span>{fmt.pct(live.accuracy)} acc</span>
-              <span>{fmt.pct(live.progress)} done</span>
-            </span>
-          )}
+          {showStats && <LiveStats variant="vscode" />}
         </div>
       )}
-    </>
+    </div>
   );
 }

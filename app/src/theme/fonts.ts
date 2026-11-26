@@ -46,6 +46,27 @@ export async function loadFont(family: string, sizePx: number): Promise<void> {
   }
 }
 
+/**
+ * Loads the editor font ahead of time (§6.5). Resolves true when it was not
+ * loaded before, so the caller can have Monaco remeasure once.
+ */
+export async function preloadFont(
+  family: string,
+  sizePx: number,
+): Promise<boolean> {
+  injectFontFaces();
+  const spec = `${sizePx}px "${family}"`;
+  let ready: boolean;
+  try {
+    ready = document.fonts.check(spec);
+  } catch {
+    ready = false;
+  }
+  if (ready) return false;
+  await loadFont(family, sizePx);
+  return true;
+}
+
 export function fontStack(family: string): string {
   return `"${family}", ui-monospace, monospace`;
 }

@@ -18,6 +18,7 @@ Personal, local-only trainer for typing and recalling Python code for coding int
 - `pnpm validate` Python snippet validator (needs Python 3.11+)
 - `pnpm e2e` Playwright (own server on :4546, scratch data in `e2e/.tmp/`)
 - `pnpm e2e:content` every snippet typed through the planner × 3 editor presets (slow)
+- `pnpm e2e:gif` records the smooth-typing GIF (`e2e/screenshots/smooth-typing.gif`, needs ffmpeg) for review
 - `pnpm typecheck`, `pnpm lint` (ESLint + Prettier check), `pnpm format`
 - `pnpm check` = typecheck, lint, test, validate, e2e (stops at first failure)
 

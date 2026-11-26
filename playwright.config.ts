@@ -22,11 +22,17 @@ export default defineConfig({
     viewport: { width: 1400, height: 900 },
   },
   projects: [
-    { name: "default", testIgnore: /content[\\/]/ },
+    { name: "default", testIgnore: /(content|media)[\\/]/ },
     {
       name: "content",
       testMatch: /content[\\/].*\.spec\.ts/,
       timeout: 600_000,
+    },
+    {
+      // recordings for review (`pnpm e2e:gif`), not part of `pnpm check`
+      name: "media",
+      testMatch: /media[\\/].*\.spec\.ts/,
+      timeout: 300_000,
     },
   ],
   webServer: {

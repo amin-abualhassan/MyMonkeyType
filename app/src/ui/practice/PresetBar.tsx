@@ -1,6 +1,6 @@
 import { SORT_LABELS, type PracticeSetup } from "../../content/filters.ts";
 import { progressLabel, type RunState } from "../../practice/session-runner.ts";
-import { useNow } from "../use-now.ts";
+import { useLayoutEffect, useRef } from "react";
 
 function sizeLabel(s: PracticeSetup["session"]["size"]): string {
   if (s.kind === "all") return "all";
@@ -25,7 +25,6 @@ export function PresetBar({
   onRestart: () => void;
   onSkip: () => void;
 }) {
-  const now = useNow();
   const chip = "rounded bg-sub-alt px-2 py-1 text-xs text-sub hover:text-text";
   const s = setup.session;
   return (
@@ -60,12 +59,7 @@ export function PresetBar({
       </button>
       {run && !run.finished && (
         <>
-          <span
-            className="ml-auto font-code text-sm text-main"
-            data-testid="run-progress"
-          >
-            {progressLabel(run, now)}
-          </span>
+          <RunProgress run={run} />
           <button
             type="button"
             className={chip}
@@ -87,5 +81,30 @@ export function PresetBar({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * "3 / 10", or the time left in a timed session. Writes its own text once a
+ * second instead of re-rendering the page while you type (§6.5).
+ */
+function RunProgress({ run }: { run: RunState }) {
+  const el = useRef<HTMLSpanElement>(null);
+  // the text is only ever written here (before paint), never by React
+  useLayoutEffect(() => {
+    const paint = () => {
+      if (el.current) el.current.textContent = progressLabel(run, Date.now());
+    };
+    paint();
+    if (run.settings.size.kind !== "minutes") return;
+    const timer = setInterval(paint, 1000);
+    return () => clearInterval(timer);
+  }, [run]);
+  return (
+    <span
+      ref={el}
+      className="ml-auto font-code text-sm text-main tabular-nums"
+      data-testid="run-progress"
+    />
   );
 }

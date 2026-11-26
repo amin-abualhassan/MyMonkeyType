@@ -4,7 +4,6 @@ import { activeSession, setActiveSession } from "./active-session.ts";
 import {
   TypingSession,
   type AttemptResult,
-  type LiveState,
   type SessionConfig,
 } from "../../editor/session.ts";
 
@@ -13,7 +12,6 @@ type Props = {
   /** changes to this key start a fresh attempt */
   attemptKey: string;
   heightPx: number;
-  onLive?: (s: LiveState) => void;
   onComplete?: (r: AttemptResult) => void;
 };
 
@@ -22,7 +20,6 @@ export function TypingView({
   config,
   attemptKey,
   heightPx,
-  onLive,
   onComplete,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -30,7 +27,6 @@ export function TypingView({
   const start = useEffectEvent((el: HTMLElement) =>
     TypingSession.create(el, config),
   );
-  const live = useEffectEvent((s: LiveState) => onLive?.(s));
   const complete = useEffectEvent((r: AttemptResult) => onComplete?.(r));
 
   useEffect(() => {
@@ -50,9 +46,7 @@ export function TypingView({
         devHandle.sessionCount++;
         devHandle.readyMs = performance.now();
         setActiveSession(s);
-        offs.push(s.subscribe((st) => live(st)));
         offs.push(s.onComplete((r) => complete(r)));
-        live(s.liveState);
       })
       .catch((e: unknown) => setError(String(e)));
     return () => {

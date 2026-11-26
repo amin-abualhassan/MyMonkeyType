@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { devHandle } from "../dev/handle.ts";
-import { applyMonacoTheme } from "../editor/theme.ts";
+import { applyMonacoTheme, remeasureEditorFonts } from "../editor/theme.ts";
+import { preloadFont } from "../theme/fonts.ts";
 import { luminance } from "../theme/monaco-theme.ts";
 import { applyPalette, DEFAULT_PALETTE, getPalette } from "../theme/palette.ts";
 import { configureSounds } from "../theme/sounds.ts";
@@ -25,6 +26,13 @@ export function AppearanceRoot() {
       volume: a.volume,
     });
   }, [a]);
+
+  // the editor font is ready before the first snippet (§6.5)
+  useEffect(() => {
+    void preloadFont(a.fontFamily, a.fontSize).then((loaded) => {
+      if (loaded) remeasureEditorFonts();
+    });
+  }, [a.fontFamily, a.fontSize]);
 
   useEffect(() => {
     devHandle.previewTheme = (name) => useUi.setState({ previewTheme: name });
@@ -51,5 +59,5 @@ export function useFocusHidden(): boolean {
 
 /** Classes for chrome that fades out in focus mode (it stays clickable). */
 export function focusClass(hidden: boolean): string {
-  return `transition-opacity duration-300 ${hidden ? "opacity-0" : "opacity-100"}`;
+  return `transition-opacity duration-150 ${hidden ? "opacity-0" : "opacity-100"}`;
 }

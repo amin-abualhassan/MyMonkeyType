@@ -12,6 +12,8 @@ export type DevHandle = {
   readyMs: number | null;
   /** sounds played, "set/file" (the latest 50) */
   sounds: string[];
+  /** React commits of the app (dev Profiler), to prove typing re-renders nothing */
+  commits: number;
   /** preview a theme without saving it (null = back to the saved one) */
   previewTheme: ((name: string | null) => void) | null;
 };
@@ -21,6 +23,7 @@ export const devHandle: DevHandle = {
   sessionCount: 0,
   readyMs: null,
   sounds: [],
+  commits: 0,
   previewTheme: null,
 };
 

@@ -10,6 +10,7 @@
     "validate": "node tools/run_python.mjs tools/validate_snippets.py",
     "e2e": "playwright test --project=default",
     "e2e:content": "playwright test --project=content",
+    "e2e:gif": "playwright test --project=media",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

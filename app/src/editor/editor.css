@@ -74,3 +74,36 @@
 .mmt-editor-stack.mmt-pending-close .mmt-overlay .bracket-match {
   display: none;
 }
+
+/* §6.5 smooth caret: Monkeytype's speeds (fast 85 / medium 100 / slow 150 ms), ease-out */
+.mmt-overlay .cursors-layer.cursor-smooth-caret-animation > .cursor {
+  transition:
+    top var(--caret-speed, 85ms) ease-out,
+    left var(--caret-speed, 85ms) ease-out,
+    width var(--caret-speed, 85ms) ease-out,
+    height var(--caret-speed, 85ms) ease-out;
+}
+
+/* no blinking while typing; after 1 s idle, Monkeytype's smooth blink */
+.mmt-editor-stack.mmt-idle:not(.mmt-done) .mmt-overlay .cursor {
+  animation: mmt-caret-blink 1s ease-in-out infinite;
+}
+@keyframes mmt-caret-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+/* optional: the character just typed fades in */
+.mmt-editor-stack.mmt-fade-typed .mmt-overlay .view-line .mmt-just-typed {
+  animation: mmt-typed-in 90ms ease-out;
+}
+@keyframes mmt-typed-in {
+  from {
+    opacity: 0.25;
+  }
+}

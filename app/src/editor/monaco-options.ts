@@ -5,6 +5,14 @@ import type { EditorBehavior } from "./behavior.ts";
 import { autoIndentLevel } from "./python-language.ts";
 
 export type CaretStyle = "line" | "block" | "outline" | "underline";
+/** Monkeytype's smooth-caret speeds (§6.5) */
+export type SmoothCaret = "off" | "fast" | "medium" | "slow";
+export const SMOOTH_CARET_MS: Record<SmoothCaret, number> = {
+  off: 0,
+  fast: 85,
+  medium: 100,
+  slow: 150,
+};
 
 export type EditorAppearance = {
   fontFamily: string;
@@ -15,8 +23,18 @@ export type EditorAppearance = {
   lineNumbers: boolean;
   minimap: boolean;
   caretStyle: CaretStyle;
-  smoothCaret: boolean;
+  smoothCaret: SmoothCaret;
   currentLineHighlight: boolean;
+  /**
+   * Keep the typing line this far down the editor (0..1), gliding to follow
+   * it (the Monkeytype look); null = scroll only when the caret leaves the
+   * view (VS Code).
+   */
+  scrollAnchor: number | null;
+  /** typed characters fade in briefly (off by default) */
+  typedFadeIn: boolean;
+  /** scrollbars (VS Code look); the Monkeytype look has none, they flash in while it glides */
+  scrollbars: boolean;
 };
 
 export const DEFAULT_APPEARANCE: EditorAppearance = {
@@ -27,8 +45,11 @@ export const DEFAULT_APPEARANCE: EditorAppearance = {
   lineNumbers: false,
   minimap: false,
   caretStyle: "line",
-  smoothCaret: false,
+  smoothCaret: "fast",
   currentLineHighlight: true,
+  scrollAnchor: 0.33,
+  typedFadeIn: false,
+  scrollbars: false,
 };
 
 const CURSOR_STYLE: Record<
@@ -69,8 +90,8 @@ export function layoutOptions(
     smoothScrolling: false,
     padding: { top: 12, bottom: 12 },
     scrollbar: {
-      vertical: "auto",
-      horizontal: "auto",
+      vertical: a.scrollbars ? "auto" : "hidden",
+      horizontal: a.scrollbars ? "auto" : "hidden",
       useShadows: false,
       verticalScrollbarSize: 10,
       horizontalScrollbarSize: 10,
@@ -151,8 +172,12 @@ export function overlayOptions(
     // look
     renderLineHighlight: a.currentLineHighlight ? "line" : "none",
     cursorStyle: CURSOR_STYLE[a.caretStyle],
-    cursorBlinking: "smooth",
-    cursorSmoothCaretAnimation: a.smoothCaret ? "on" : "off",
+    // blinking is ours: never while typing, Monkeytype's blink after 1 s idle
+    cursorBlinking: "solid",
+    cursorSmoothCaretAnimation: a.smoothCaret === "off" ? "off" : "on",
+    smoothScrolling: true,
+    // the session keeps the typing line in place; Monaco only reveals a caret that left the view
+    cursorSurroundingLines: 0,
     fixedOverflowWidgets: true,
   };
 }

@@ -216,15 +216,31 @@ for (const caret of ["line", "block", "outline", "underline"] as const) {
   });
 }
 
-test("smooth caret", async ({ page }) => {
-  await settings(page);
-  await look(page, "smoothCaret").check();
-  await expect.poll(() => savedLook()["smoothCaret"]).toBe(true);
-  await practise(page);
-  await expect(page.locator(".mmt-overlay .cursors-layer")).toHaveClass(
-    /cursor-smooth-caret-animation/,
-  );
-});
+for (const [speed, ms] of [
+  ["slow", "150ms"],
+  ["off", "0ms"],
+] as const) {
+  test(`smooth caret: ${speed}`, async ({ page }) => {
+    await settings(page);
+    await look(page, "smoothCaret").selectOption(speed);
+    await expect.poll(() => savedLook()["smoothCaret"]).toBe(speed);
+    await practise(page);
+    const layer = page.locator(".mmt-overlay .cursors-layer");
+    if (speed === "off") {
+      await expect(layer).not.toHaveClass(/cursor-smooth-caret-animation/);
+    } else {
+      await expect(layer).toHaveClass(/cursor-smooth-caret-animation/);
+      await expect(page.locator(".mmt-overlay .cursor")).toHaveCSS(
+        "transition-duration",
+        /0.15s/,
+      );
+    }
+    await expect(page.locator(".mmt-editor-stack")).toHaveCSS(
+      "--caret-speed",
+      ms,
+    );
+  });
+}
 
 test("focus mode hides the page while typing; the mouse brings it back", async ({
   page,

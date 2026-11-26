@@ -134,6 +134,10 @@ export function PracticePage() {
         caretStyle: look.caretStyle,
         smoothCaret: look.smoothCaret,
         currentLineHighlight: true,
+        scrollAnchor:
+          look.layout === "monkeytype" ? (look.scrollAnchor ?? 0.33) : null,
+        typedFadeIn: look.typedFadeIn ?? false,
+        scrollbars: look.layout === "vscode",
       },
       showShape: params.shape || (look.showShape ?? false),
       seed: setup.seed,

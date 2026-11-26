@@ -171,6 +171,12 @@ function PaletteBody() {
         label: `Caret: ${c}`,
         run: () => setAppearance({ caretStyle: c }),
       })),
+      ...(["off", "fast", "medium", "slow"] as const).map((c) => ({
+        id: `smooth-caret-${c}`,
+        group: "look",
+        label: `Smooth caret: ${c}`,
+        run: () => setAppearance({ smoothCaret: c }),
+      })),
       ...(["palette", "vscode", "off"] as const).map((x) => ({
         id: `syntax-${x}`,
         group: "look",
@@ -182,7 +188,7 @@ function PaletteBody() {
           ["focusMode", "focus mode"],
           ["liveStats", "live stats"],
           ["lineNumbers", "line numbers"],
-          ["smoothCaret", "smooth caret"],
+          ["typedFadeIn", "typed characters fade in"],
           ["showShape", "shape of hidden code"],
         ] as const
       ).map(([key, name]) => ({

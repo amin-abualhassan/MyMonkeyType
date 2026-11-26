@@ -73,3 +73,13 @@ body {
   text-underline-offset: 4px;
   color: var(--text);
 }
+
+/* §6.5: a short cross-fade when the next snippet (or a page) comes in */
+.mmt-fade-in {
+  animation: mmt-fade-in 120ms ease-out;
+}
+@keyframes mmt-fade-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -26,7 +26,7 @@ const TOGGLES: { key: Bool; label: string }[] = [
   { key: "lineNumbers", label: "line numbers" },
   { key: "ligatures", label: "font ligatures" },
   { key: "minimap", label: "minimap" },
-  { key: "smoothCaret", label: "smooth caret" },
+  { key: "typedFadeIn", label: "typed characters fade in" },
   { key: "focusMode", label: "focus mode (hide the page while typing)" },
   { key: "liveStats", label: "live stats" },
   { key: "showShape", label: "show the shape of hidden code" },
@@ -93,6 +93,39 @@ export function AppearanceEditor() {
             <option value="outline">outline</option>
             <option value="underline">underline</option>
           </select>
+        </label>
+        <label className={row}>
+          <span className={name}>smooth caret</span>
+          <select
+            className={control}
+            data-look="smoothCaret"
+            value={a.smoothCaret}
+            onChange={(e) =>
+              set({
+                smoothCaret: e.target.value as AppearanceData["smoothCaret"],
+              })
+            }
+          >
+            <option value="off">off</option>
+            <option value="fast">fast (85 ms)</option>
+            <option value="medium">medium (100 ms)</option>
+            <option value="slow">slow (150 ms)</option>
+          </select>
+        </label>
+        <label className={row}>
+          <span className={name}>typing line</span>
+          <input
+            type="range"
+            min={0.15}
+            max={0.6}
+            step={0.05}
+            data-look="scrollAnchor"
+            value={a.scrollAnchor ?? 0.33}
+            onChange={(e) => set({ scrollAnchor: Number(e.target.value) })}
+          />
+          <span className="text-xs text-sub">
+            {Math.round((a.scrollAnchor ?? 0.33) * 100)}% down (Monkeytype look)
+          </span>
         </label>
         <label className={row}>
           <span className={name}>ghost text</span>

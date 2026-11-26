@@ -15,8 +15,8 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 | M2 typing engine | done | see below |
 | M3 persistence | done | see below |
 | M4 practice | done | see below |
-| M5 appearance | done | see below |
-| M6 library + stats | next | |
+| M5 appearance and feel | done | see below (feel: §6.5, added by the addendum) |
+| M6 library + stats | in progress | stats logic and chart components written, pages not yet |
 | M7 content | – | |
 | M8 acceptance | – | |
 
@@ -81,6 +81,14 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - Screenshot review: both looks × serika dark, serika (light), dracula, VS Code Light+, and Settings. Fixed from the review: the font sample overflowed its column (fieldset min-width).
 - Fixes found by tests: "random theme" with only the current theme favourited returned the same theme.
 - Real Chrome (Claude in Chrome, extensions on, :4545): theme hover preview, `look=vscode` session (Dark+, status bar) and back, no console errors.
+
+## M5 feel (§6.5, done)
+
+- Build-prompt addendum (2026-11-26): §6.5 added to PLAN.md, §10 performance row replaced, M5 = "Appearance and feel"; logged in DECISIONS #84–93. M5 had been committed before, so this is a refactor on top; M6 was paused for it.
+- Caret: Monaco smooth caret at Monkeytype's speeds (fast 85 / medium 100 / slow 150 ms, ease-out, default fast), solid while typing, Monkeytype blink after 1 s idle. Scrolling: smooth; Monkeytype look keeps the typing line at 33% (adjustable) and glides there; no scrollbars in that look. Optional typed-character fade-in (off). Focus mode fades in 150 ms, also back on pause. Each attempt cross-fades in (120 ms).
+- No React while typing: `LiveStats` (DOM writes at ≤10 Hz in rAF, fixed widths), self-updating run progress, no per-key subscription in `TypingView`; dev `<Profiler>` commit counter. Fonts preloaded at start (remeasure only if late).
+- Tests: `e2e/smoothness.spec.ts` (6): 160 WPM paced run on the 150-line snippet: keystroke → painted frame p50 6.3 / p95 8.2 / p99 9.2 ms (budget 16 / 25), 0.00% dropped frames, no long tasks (Long Tasks API and CDP trace), no layout shift outside the editor, 0 React commits; caret glides (3+ frames, no jump) and blinks only when idle; typing line held at a third with the ghost in sync every frame and ≤1 line per frame; a snippet that fits never scrolls; key / free-mode underline / strict flash visible on the next frame with no shift; next snippet ready in ~20 ms with the fade. Appearance spec: smooth caret speeds. Default E2E: 183 passed.
+- GIF: `pnpm e2e:gif` → `e2e/screenshots/smooth-typing.gif` (1330 frames at 30 fps, ~120 WPM, Monkeytype look, serika dark). Reviewed via stills and a 12-frame contact sheet; brightness per frame 61.98–63.25, largest frame-to-frame change 0.44 (no flicker). The first recording showed Monaco's scrollbar flashing in on every glide → scrollbars hidden in the Monkeytype look, re-recorded.
 
 ## Key paths
 

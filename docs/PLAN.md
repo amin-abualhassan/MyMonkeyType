@@ -428,6 +428,31 @@ All three support: save as, overwrite, rename, duplicate, delete, set as default
 - **Sounds:** the imported click sets, error sounds and volume, each with a preview.
 - **Theme picker** with live preview, a random-theme option, and favourites.
 
+### 6.5 Feel and smoothness (a first-class requirement, not polish)
+
+Typing must feel as fluid as Monkeytype: every keystroke appears on the next frame, and nothing jumps, stutters or shifts.
+
+- **Smooth caret (on by default):** the caret glides between positions instead of jumping. It uses Monkeytype's smooth-caret speeds (off, fast, medium, slow; default fast, about 80–100 ms ease-out), implemented as our own caret element or with Monaco's `cursorSmoothCaretAnimation`, whichever is smoother. It doesn't blink while you type and only blinks after about 1 s idle. All caret styles in §6.2 are animated the same way.
+- **Smooth scrolling:**
+  - In the Monkeytype look, the line you're typing stays at a fixed height (about one third down the editor, configurable). The view glides to follow it; it never jumps by a page.
+  - Monaco's `smoothScrolling` is on, and reveals use smooth scrolling.
+  - Fade levels and ghost text scroll in exact sync with the editor (no lag between layers).
+- **Typed characters:** a character changes from ghost to typed colour on the same frame as the keystroke. An optional subtle fade-in can be turned on in settings (off by default).
+- **Errors:** strict-mode rejection flashes the caret or the target character without moving any layout. Free-mode underlines appear on the same frame.
+- **No layout shift:**
+  - Live stats, the top bar and the preset chips have fixed sizes, and update with transforms or opacity only.
+  - Fonts are preloaded with `font-display: block` for the editor font, and `monaco.editor.remeasureFonts()` runs after they load, so nothing re-renders mid-snippet.
+- **No React re-renders while typing:**
+  - Per-keystroke state lives outside React render: engine state in refs or a transient Zustand store, and Monaco updated directly.
+  - Live stats update at most about 10 times per second, through `requestAnimationFrame`.
+- **Instant sound:** click and error sounds use the Web Audio API with pre-decoded buffers, so they overlap freely and start within about 10 ms. No `<audio>` elements.
+- **Ready before you start:** Monaco, the fonts, the sounds and the next snippet in the session are preloaded and warmed up, so the first keystroke and the move to the next snippet are never slow. Moving to the next snippet takes under 150 ms, with a short cross-fade.
+- **Focus mode transitions:** the UI fades out on the first keystroke and fades back in on pause or completion (about 150 ms, opacity only).
+- **Performance budgets** (enforced by tests, §10):
+  - Keystroke to painted frame: p95 under 16 ms and p99 under 25 ms on a 150-line snippet.
+  - No long tasks over 50 ms while typing.
+  - At most 1% dropped frames during a scripted typing run of 120+ WPM with the smooth caret and scrolling on.
+
 ### 6.3 Default shortcuts (all can be rebound)
 
 | Action | Key |
@@ -492,7 +517,7 @@ Fuzzy search over: switching any preset, theme, font, mistake mode, fade level o
 | E2E | Playwright (Chromium headless) | page loads, no console errors, typing behaviour, presets saved, history written, filters, URL sync, command palette, results |
 | **Full-content typing test** | Playwright + **keystroke planner** | For **every snippet × every built-in editor preset**, the planner produces the keys a person would press (no leading indent, Backspace to dedent, type over auto-closed characters, Enter between brackets). The run must finish with **100% accuracy and no stuck states**. Error-injection runs check strict reverts and free-mode highlighting. |
 | Visual | Playwright screenshots | every page in both looks and three themes, for Claude Code to review |
-| Performance | Playwright timing | app logic per keystroke p95 under 8 ms on a 150-line snippet; first editor ready under 2 s |
+| Performance and smoothness | Playwright timing + Chrome performance traces (CDP) | app logic per keystroke p95 under 8 ms; **keystroke to painted frame p95 under 16 ms and p99 under 25 ms**; no long tasks over 50 ms while typing; at most 1% dropped frames during a scripted 120+ WPM run with smooth caret and scrolling on; moving to the next snippet under 150 ms; first editor ready under 2 s (all on a 150-line snippet) |
 | Real-browser acceptance | **Claude in Chrome** (the user's real Chrome, extensions on) | open the app, check the console, type a snippet in each mode, switch theme and preset, screenshot. Today's blank page would have been caught here. |
 
 **Commands:** `pnpm test`, `pnpm validate`, `pnpm e2e`, `pnpm e2e:content`, `pnpm check` (types + lint + all of the above). Each milestone in §11 ends with `pnpm check` passing and a commit.
@@ -515,10 +540,10 @@ Fuzzy search over: switching any preset, theme, font, mistake mode, fade level o
 | **M2** | **Engine:** ghost-layer spike (decision recorded in ARCHITECTURE.md), Monaco setup with VS Code Python rules, `evaluate()`, strict and free modes, completion, metrics, hints, fade 0–3 | unit and property tests pass; the keystroke planner runs over the samples × 3 presets with 100% accuracy; ghost alignment tests pass |
 | **M3** | **Persistence and results:** data API, history, user state, backups, results screen with heatmap, mastery, auto fade | an attempt round-trips to `history.jsonl`; results match the recorded metrics |
 | **M4** | **Practice:** filter, sort and session engine, setup drawer, quick picks, URL sync, the three preset kinds, file decks, command palette, shortcuts | E2E covers every filter group and preset operation |
-| **M5** | **Appearance:** 187 palettes, Monaco theme mapping, both looks, VS Code themes, fonts, carets, sounds, focus mode, live stats | screenshot review passes for both looks × three themes |
+| **M5** | **Appearance and feel (§6.2, §6.5):** 187 palettes, Monaco theme mapping, both looks, VS Code themes, fonts, carets, sounds, focus mode, live stats; smooth caret and scrolling, no layout shift, no re-renders while typing, preloading | screenshot review passes for both looks × three themes; the smoothness tests pass; a GIF of a smooth typing run is recorded and reviewed (`e2e/screenshots/smooth-typing.gif`: no caret jumps, scroll jumps or flicker) |
 | **M6** | **Library and stats pages** | E2E and screenshots |
 | **M7** | **Content:** about 100 units per §3.6 via the `content-batch` skill and parallel subagents, all validated | `pnpm validate` passes; the full-content typing test passes over all units × 3 presets |
-| **M8** | **Final acceptance:** full `pnpm check`, performance budget, Claude in Chrome real-browser pass, README (how to run and add content), final commit | everything green, with a short report and screenshots |
+| **M8** | **Final acceptance:** full `pnpm check`, performance budget, Claude in Chrome real-browser pass (with a GIF of the strict-mode run in the Monkeytype look), README (how to run and add content), final commit | everything green, with a short report and screenshots |
 
 Risk is front-loaded: **M2 (the engine) is where the project succeeds or fails**, so it comes before any UI polish.
 
