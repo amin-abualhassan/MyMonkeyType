@@ -12,7 +12,12 @@ export const FLUSH_INTERVAL_MS = 10_000;
 
 type DataState = {
   loaded: boolean;
-  loadError: string | null;
+  /** user.json could not be read: nothing is written over it until it can */
+  userError: string | null;
+  /** history could not be read (new attempts are still appended) */
+  historyError: string | null;
+  /** user.json was read successfully at least once (writes allowed) */
+  userLoaded: boolean;
   /** server history plus not-yet-sent attempts, oldest first */
   attempts: AttemptRecord[];
   user: UserState;
@@ -24,7 +29,9 @@ type DataState = {
 
 export const useData = create<DataState>(() => ({
   loaded: false,
-  loadError: null,
+  userError: null,
+  historyError: null,
+  userLoaded: false,
   attempts: [],
   user: defaultUser(),
   unsynced: 0,
@@ -47,24 +54,38 @@ async function queuedCount(): Promise<number> {
   }
 }
 
+/**
+ * Loads history and user state, each on its own: a history that can't be
+ * read doesn't block settings, and a user.json that can't be read is never
+ * overwritten with defaults (DECISIONS #110).
+ */
 export async function loadData(): Promise<void> {
   const queued = await offlineQueue.all().catch(() => [] as AttemptRecord[]);
+  const [history, user] = await Promise.allSettled([api.getAttempts(), api.getUser()]);
+  useData.setState((s) => ({
+    loaded: true,
+    attempts: merge(history.status === "fulfilled" ? history.value.attempts : s.attempts, queued),
+    historyError: history.status === "rejected" ? String((history.reason as Error).message) : null,
+    ...(user.status === "fulfilled"
+      ? { user: user.value, userLoaded: true, userError: null }
+      : { userError: String((user.reason as Error).message) }),
+    unsynced: queued.length,
+  }));
+}
+
+/**
+ * Another tab (or a hand edit) may have changed user.json: read it again
+ * when this tab gets focus, unless this tab has changes still to send.
+ */
+export async function refreshUser(): Promise<void> {
+  const { userDirty, userLoaded } = useData.getState();
+  if (userDirty) return;
   try {
-    const [{ attempts }, user] = await Promise.all([api.getAttempts(), api.getUser()]);
-    useData.setState({
-      loaded: true,
-      loadError: null,
-      attempts: merge(attempts, queued),
-      user,
-      unsynced: queued.length,
-    });
+    const user = await api.getUser();
+    if (useData.getState().userDirty) return;
+    useData.setState({ user, userLoaded: true, userError: null });
   } catch (e) {
-    useData.setState((s) => ({
-      loaded: true,
-      loadError: (e as Error).message,
-      attempts: merge(s.attempts, queued),
-      unsynced: queued.length,
-    }));
+    if (!userLoaded) useData.setState({ userError: (e as Error).message });
   }
 }
 
@@ -92,8 +113,8 @@ export async function flush(): Promise<void> {
       break;
     }
   }
-  const { userDirty, user } = useData.getState();
-  if (userDirty) {
+  const { userDirty, user, userLoaded } = useData.getState();
+  if (userDirty && userLoaded) {
     try {
       await api.putUser(user);
       useData.setState({ userDirty: false });
@@ -104,9 +125,16 @@ export async function flush(): Promise<void> {
   useData.setState({ unsynced: await queuedCount() });
 }
 
-/** Changes user state now and saves it (retried by flush when the API is down). */
+/**
+ * Changes user state now and saves it (retried by flush when the API is
+ * down). Until user.json has been read, changes stay in this tab only.
+ */
 export function updateUser(change: (u: UserState) => UserState): void {
   const user = change(useData.getState().user);
+  if (!useData.getState().userLoaded) {
+    useData.setState({ user });
+    return;
+  }
   useData.setState({ user, userDirty: true });
   api
     .putUser(user)
@@ -132,5 +160,5 @@ export function startDataSync(): void {
   void loadData().then(flush);
   setInterval(() => void flush(), FLUSH_INTERVAL_MS);
   window.addEventListener("online", () => void flush());
-  window.addEventListener("focus", () => void flush());
+  window.addEventListener("focus", () => void flush().then(refreshUser));
 }

@@ -141,8 +141,14 @@ function importThemes(): void {
 
   const extraDir = path.join(OUT_THEME, "extra");
   freshDir(extraDir);
-  const cssFiles = gitList("frontend/static/themes").filter((f) =>
-    f.endsWith(".css"),
+  // unused (DECISIONS #75), and a name like "trackday" holds a blocked word
+  // inside it: leave those out entirely
+  const cssFiles = gitList("frontend/static/themes").filter(
+    (f) =>
+      f.endsWith(".css") &&
+      !/ads|advert|analytics|track|telemetry|sentry|beacon|pixel|banner/i.test(
+        path.posix.basename(f),
+      ),
   );
   const names = cssFiles.map((f) => path.posix.basename(f, ".css")).sort();
   for (const file of cssFiles) {

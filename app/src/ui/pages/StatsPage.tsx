@@ -14,6 +14,7 @@ import {
 } from "../../practice/overview.ts";
 import { fmt } from "../../practice/record.ts";
 import { weaknessScore } from "../../practice/weakness.ts";
+import { requestStart } from "../practice/run-actions.ts";
 import { useStatsById } from "../practice/selection.ts";
 import {
   CalendarGrid,
@@ -294,11 +295,11 @@ export function StatsPage() {
                 type="button"
                 data-testid="practise-weakest"
                 className="ml-auto rounded bg-main px-2 py-0.5 text-xs text-bg"
-                onClick={() =>
-                  void navigate(
-                    `/?ids=${view.weakest.map((w) => encodeURIComponent(w.id)).join(",")}&size=all&sort=weakest`,
-                  )
-                }
+                onClick={() => {
+                  const q = `ids=${view.weakest.map((w) => encodeURIComponent(w.id)).join(",")}&size=all&sort=weakest`;
+                  requestStart(q);
+                  void navigate(`/?${q}`);
+                }}
               >
                 practise these
               </button>

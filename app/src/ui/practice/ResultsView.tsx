@@ -4,7 +4,18 @@ import type { MasteryLevel } from "../../practice/mastery.ts";
 import { fmt } from "../../practice/record.ts";
 import { comparison } from "../../practice/stats.ts";
 import { Sparkline } from "../components/Sparkline.tsx";
+import { normalize } from "../../engine/text.ts";
 import { HeatmapCode } from "./HeatmapCode.tsx";
+
+/** What the attempt typed: with prefill off, the signature was typed too. */
+function typedTarget(
+  s: { prefill: string; target: string },
+  a: { usedPrefill: boolean },
+): string {
+  return a.usedPrefill || !s.prefill
+    ? s.target
+    : normalize(`${s.prefill}\n${s.target}`);
+}
 
 export type ResultsActions = {
   retry: () => void;
@@ -129,7 +140,7 @@ export function ResultsView(p: Props) {
         </p>
       )}
 
-      <HeatmapCode target={p.snippet.target} attempt={a} />
+      <HeatmapCode target={typedTarget(p.snippet, a)} attempt={a} />
 
       <div className="space-y-2 text-sm">
         {p.snippet.prompt && (

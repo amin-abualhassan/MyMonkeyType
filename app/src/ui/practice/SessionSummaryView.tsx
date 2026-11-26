@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useContent } from "../../content/store.ts";
 import type { AttemptRecord } from "../../data/schema.ts";
 import { useData } from "../../data/store.ts";
+import { usePracticeOptions } from "./selection.ts";
 import { masteredLevel, type MasteryLevel } from "../../practice/mastery.ts";
 import { fmt } from "../../practice/record.ts";
 import { groupBySnippet } from "../../practice/stats.ts";
@@ -21,12 +22,13 @@ export function SessionSummaryView({
 }) {
   const snippets = useContent((s) => s.snippets);
   const all = useData((s) => s.attempts);
+  const mastery = usePracticeOptions().mastery;
   const summary = useMemo(() => {
     const grouped = groupBySnippet(all);
     const after = new Map(
       Object.keys(masteryAtStart).map((id) => [
         id,
-        masteredLevel(grouped.get(id) ?? []),
+        masteredLevel(grouped.get(id) ?? [], mastery),
       ]),
     );
     return summarizeSession(
@@ -34,7 +36,7 @@ export function SessionSummaryView({
       new Map(Object.entries(masteryAtStart)),
       after,
     );
-  }, [attempts, all, masteryAtStart]);
+  }, [attempts, all, masteryAtStart, mastery]);
   const title = (id: string) => snippets.find((s) => s.id === id)?.title ?? id;
   const level = (m: MasteryLevel) => (m < 0 ? "none" : `fade ${m}`);
   const btn =

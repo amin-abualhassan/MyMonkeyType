@@ -223,3 +223,32 @@ describe("import (§7.4)", () => {
     ]);
   });
 });
+
+describe("damaged files (review findings)", () => {
+  it("an attempt appended after a cut-off last line is not lost", () => {
+    const dir = tmp();
+    const store = new DataStore(dir);
+    store.appendAttempt(record("attempt-a"));
+    // a crash mid-write leaves half a line and no final newline
+    appendFileSync(store.historyFile, '{"v":1,"id":"half');
+    store.appendAttempt(record("attempt-b"));
+    const { attempts, skipped } = new DataStore(dir).readAttempts();
+    expect(attempts.map((a) => a.id)).toEqual(["attempt-a", "attempt-b"]);
+    expect(skipped).toBe(1);
+  });
+
+  it("a user.json that doesn't parse is copied aside before it is replaced", () => {
+    const dir = tmp();
+    const store = new DataStore(dir, () => new Date("2026-11-26T12:00:00Z"));
+    writeFileSync(path.join(dir, "user.json"), '{"v": 1, "stars": [,]}');
+    expect(() => store.readUser()).toThrow();
+    store.writeUser(defaultUser());
+    const kept = readdirSync(store.backupsDir).filter((f) =>
+      f.startsWith("unreadable-user-"),
+    );
+    expect(kept).toHaveLength(1);
+    expect(
+      readFileSync(path.join(store.backupsDir, kept[0]!), "utf8"),
+    ).toContain("[,]");
+  });
+});

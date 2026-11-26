@@ -12,6 +12,7 @@ import { useEffectiveAppearance } from "../appearance.ts";
 import { fmt } from "../../practice/record.ts";
 import type { SnippetStats } from "../../practice/stats.ts";
 import { FilterSections } from "../components/FilterSections.tsx";
+import { requestStart } from "../practice/run-actions.ts";
 import { useFilterEnv, useStatsById } from "../practice/selection.ts";
 
 type Col =
@@ -133,8 +134,11 @@ export function LibraryPage() {
     }
     setSearch(next, { replace: true });
   };
-  const practise = (ids: string[]) =>
-    void navigate(`/?ids=${ids.map(encodeURIComponent).join(",")}&size=all`);
+  const practise = (ids: string[]) => {
+    const q = `ids=${ids.map(encodeURIComponent).join(",")}&size=all`;
+    requestStart(q);
+    void navigate(`/?${q}`);
+  };
   const now = env.now;
 
   return (

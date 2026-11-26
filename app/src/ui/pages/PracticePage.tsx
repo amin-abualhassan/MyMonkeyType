@@ -1,4 +1,10 @@
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useSearchParams } from "react-router";
 import { selectSnippets, type PracticeSetup } from "../../content/filters.ts";
 import { decodeSetup, withSetup } from "../../content/setup-url.ts";
@@ -33,8 +39,11 @@ import {
   runMeta,
   skipSnippet,
   togglePause,
+  skipMissing,
+  LAST_SETUP_KEY,
   type LastSession,
 } from "../practice/run-actions.ts";
+import { activeSession } from "../practice/active-session.ts";
 import { useFilterEnv, useSelection } from "../practice/selection.ts";
 import { SessionSummaryView } from "../practice/SessionSummaryView.tsx";
 import { SetupDrawer } from "../practice/SetupDrawer.tsx";
@@ -47,6 +56,7 @@ export function PracticePage() {
   const params = useMemo(() => readPracticeParams(search), [search]);
   const loaded = useData((s) => s.loaded);
   const lastSession = useData((s) => s.user.lastSession) as LastSession | null;
+  const lastSetup = useData((s) => s.user.settings[LAST_SETUP_KEY]);
   const snippets = useContent((s) => s.snippets);
   const decks = useDecks();
   const env = useFilterEnv();
@@ -73,21 +83,78 @@ export function PracticePage() {
       : selectSnippets(snippets, s, env).queue;
     beginRun(queue, s, key, withSetup(new URLSearchParams(), s).toString());
   };
-  const beginFromEffect = useEffectEvent(begin);
 
-  // start a session once history and content are in, or when ?snippet= changes
+  const startRequest = useUi((s) => s.startRequest);
+  const bare = search.toString() === "";
+  const noRun = run === null;
+
+  // Which session to run, decided when history and content are in, when
+  // ?snippet= changes, when another page asks for a setup (requestStart), or
+  // when the run is cleared. Not on every URL change: the setup drawer edits
+  // the URL, and that only starts a session with "start".
+  const decide = useEffectEvent(() => {
+    if (startRequest) {
+      // another page (library, stats, palette) asked for exactly this setup
+      useUi.setState({ startRequest: null });
+      const q = new URLSearchParams(startRequest.query);
+      if (search.toString() !== q.toString()) setSearch(q, { replace: true });
+      begin(decodeSetup(q), "setup");
+      return;
+    }
+    if (direct) {
+      if (!run || runMeta().key !== `snippet:${direct}`)
+        begin(setup, `snippet:${direct}`);
+      return;
+    }
+    if (bare) {
+      // "/" (the nav link): carry on with the session you have; else the last
+      // unfinished one; else the setup you practised last (§5.2.1)
+      if (run) {
+        if (runMeta().query)
+          setSearch(new URLSearchParams(runMeta().query), { replace: true });
+        return;
+      }
+      if (lastSession && !lastSession.run.finished) {
+        setSearch(new URLSearchParams(lastSession.query), { replace: true });
+        resumeRun(lastSession);
+        return;
+      }
+      if (typeof lastSetup === "string" && lastSetup) {
+        const q = new URLSearchParams(lastSetup);
+        setSearch(q, { replace: true });
+        begin(decodeSetup(q), "setup");
+        return;
+      }
+      begin(setup, "setup");
+      return;
+    }
+    if (run && runMeta().key === "setup") return;
+    begin(setup, "setup");
+  });
   useEffect(() => {
     if (!loaded || snippets.length === 0) return;
-    const key = direct ? `snippet:${direct}` : "setup";
-    if (
-      run &&
-      (runMeta().key === key ||
-        (!direct && runMeta().key.startsWith("snippet:") === false))
-    )
-      return;
-    beginFromEffect(setup, key);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when these change
-  }, [loaded, snippets.length, direct]);
+    decide();
+  }, [loaded, snippets.length, direct, startRequest, noRun]);
+
+  // the snippet on screen left the library (deleted, or its file is broken)
+  const missing = run && !run.finished ? currentSnippet(run) : null;
+  const missingGone =
+    missing !== null && !snippets.some((s) => s.id === missing);
+  useEffect(() => {
+    if (missingGone && missing) skipMissing(missing);
+  }, [missingGone, missing]);
+
+  // back to the editor when an overlay closes (pause menu, drawer, palette):
+  // in the same commit that removes it, so a key typed right after isn't
+  // lost; once more a frame later in case the overlay's focus trap ran last
+  const paletteOpen = useUi((s) => s.paletteOpen);
+  const overlay = paused || drawerOpen || paletteOpen;
+  useLayoutEffect(() => {
+    if (overlay) return;
+    activeSession()?.focus();
+    const id = requestAnimationFrame(() => activeSession()?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [overlay]);
 
   const setSetup = (next: PracticeSetup) =>
     setSearch(withSetup(search, next), { replace: true });
@@ -231,8 +298,7 @@ export function PracticePage() {
       />
     );
   } else if (run && id && !snippet) {
-    // the snippet was deleted while queued
-    queueMicrotask(skipSnippet);
+    // the snippet left the library: the effect above moves on
     body = null;
   } else {
     body = null;

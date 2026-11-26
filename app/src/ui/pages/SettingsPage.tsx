@@ -12,6 +12,7 @@ import {
 } from "../appearance.ts";
 import { AppearanceEditor } from "../settings/AppearanceEditor.tsx";
 import { DataTransfer } from "../settings/DataTransfer.tsx";
+import { PracticeOptionsEditor } from "../settings/PracticeOptionsEditor.tsx";
 import { ThemePicker } from "../settings/ThemePicker.tsx";
 import { EditorBehaviorEditor } from "../settings/EditorBehaviorEditor.tsx";
 import { PresetManager } from "../settings/PresetManager.tsx";
@@ -165,6 +166,13 @@ export function SettingsPage() {
       title: "shortcuts",
       keywords: "shortcuts keys keyboard bindings rebind",
       node: <ShortcutEditor />,
+    },
+    {
+      id: "practice",
+      title: "practice",
+      keywords:
+        "practice idle pause clock hesitation mastery mastered accuracy attempts threshold fade",
+      node: <PracticeOptionsEditor />,
     },
     {
       id: "data",

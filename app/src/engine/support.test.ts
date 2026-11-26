@@ -220,6 +220,18 @@ describe("metrics", () => {
     expect([s.backspaces, s.hints.length, s.pasteAttempts]).toEqual([1, 1, 1]);
     expect(new MetricsRecorder(opts).snapshot().accuracy).toBe(1);
   });
+  it("a submit part-way is timed on what was typed, not the whole snippet", () => {
+    const m = new MetricsRecorder(opts);
+    m.key(1000, 0, 0);
+    m.content(true);
+    m.key(61_000, 0, 1);
+    m.content(true);
+    // 10 s of active time (idle gaps cap at idleMs), 5 of 60 characters typed
+    const s = m.snapshot(5);
+    expect(s.effectiveChars).toBe(5);
+    expect(s.cpm).toBeCloseTo(5 / (s.activeMs / 60000));
+    expect(m.snapshot().cpm).toBeCloseTo(60 / (s.activeMs / 60000));
+  });
 });
 
 describe("offsetToPos", () => {

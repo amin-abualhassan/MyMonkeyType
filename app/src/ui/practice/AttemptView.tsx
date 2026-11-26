@@ -19,6 +19,7 @@ import { playClick, playError } from "../../theme/sounds.ts";
 import { useUi } from "../app-state.ts";
 import { ResultsView } from "./ResultsView.tsx";
 import { LiveStats } from "./LiveStats.tsx";
+import { usePracticeOptions } from "./selection.ts";
 import { TypingView } from "./TypingView.tsx";
 
 export type AttemptSettings = {
@@ -82,7 +83,8 @@ export function AttemptView({
     () => attempts.filter((a) => a.snippetId === snippet.id),
     [attempts, snippet.id],
   );
-  const mastery = masteredLevel(mine);
+  const options = usePracticeOptions();
+  const mastery = masteredLevel(mine, options.mastery);
   const s = settings.session;
   // fixed when the attempt starts (mastery changing on the results screen must not restart it)
   const [fade] = useState<FadeLevel>(() =>
@@ -105,12 +107,20 @@ export function AttemptView({
       fadeLevel,
       fadeSeed: settings.seed + retry,
       showShape: settings.showShape,
-      idleMs: 10_000,
-      hesitationMs: 2_000,
+      idleMs: options.idleSec * 1000,
+      hesitationMs: options.hesitationSec * 1000,
       onKey: startTyping,
       ...(settings.behavior.errorSound ? { onError: playError } : {}),
     }),
-    [snippet, settings, s.prefill, fadeLevel, retry],
+    [
+      snippet,
+      settings,
+      s.prefill,
+      fadeLevel,
+      retry,
+      options.idleSec,
+      options.hesitationSec,
+    ],
   );
 
   // focus mode ends with the attempt
@@ -123,7 +133,7 @@ export function AttemptView({
       record,
       previous: mine,
       masteryBefore: mastery,
-      masteryAfter: masteredLevel([...mine, record]),
+      masteryAfter: masteredLevel([...mine, record], options.mastery),
       saved: "saving",
     });
     onRecorded(record);

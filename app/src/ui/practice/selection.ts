@@ -10,6 +10,10 @@ import { useContent } from "../../content/store.ts";
 import type { IndexedSnippet } from "../../content/types.ts";
 import { useData } from "../../data/store.ts";
 import {
+  practiceOptions,
+  type PracticeOptions,
+} from "../../practice/options.ts";
+import {
   groupBySnippet,
   snippetStats,
   type SnippetStats,
@@ -18,13 +22,20 @@ import {
 export function useStatsById(): Map<string, SnippetStats> {
   const attempts = useData((s) => s.attempts);
   const snippets = useContent((s) => s.snippets);
+  const mastery = usePracticeOptions().mastery;
   return useMemo(() => {
     const hashes = new Map(snippets.map((s) => [s.id, s.hash]));
     const out = new Map<string, SnippetStats>();
     for (const [id, list] of groupBySnippet(attempts))
-      out.set(id, snippetStats(list, hashes.get(id) ?? ""));
+      out.set(id, snippetStats(list, hashes.get(id) ?? "", mastery));
     return out;
-  }, [attempts, snippets]);
+  }, [attempts, snippets, mastery]);
+}
+
+/** The configurable practice options (§4.6, §5.3). */
+export function usePracticeOptions(): PracticeOptions {
+  const settings = useData((s) => s.user.settings);
+  return useMemo(() => practiceOptions(settings), [settings]);
 }
 
 export function useFilterEnv(): FilterEnv {

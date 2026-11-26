@@ -148,7 +148,8 @@ describe("stats", () => {
     expect(s.lastAccuracy).toBe(0.8);
     expect(s.avgAccuracy).toBeCloseTo(0.9);
     expect(s.recentAccuracy).toBeCloseTo(0.9);
-    expect([s.bestCpm, s.lastCpm, s.avgCpm]).toEqual([500, 400, 400]);
+    // speed only from finished attempts (the third was submitted part-way)
+    expect([s.bestCpm, s.lastCpm, s.avgCpm]).toEqual([500, 500, 400]);
     expect(s.bestTimeMs).toBe(25_000);
     expect(s.mistakeRate).toBeCloseTo((1 / 600) * 100);
     expect(s.hintRate).toBeCloseTo(1 / 3);

@@ -62,6 +62,18 @@ def test_single_element_and_components():
     assert len({uf.find(x) for x in range(6)}) == 3
 
 
+def test_union_by_rank_keeps_the_taller_root():
+    uf = UnionFind(5)
+    uf.union(0, 1)
+    big = uf.find(0)
+    assert uf.union(2, 0) is True
+    assert uf.find(2) == big
+    assert uf.rank[big] == 1
+    uf.union(3, 4)
+    uf.union(4, big)
+    assert uf.rank[uf.find(0)] == 2
+
+
 def test_rank_and_path_compression():
     uf = UnionFind(4)
     uf.union(0, 1)

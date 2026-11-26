@@ -312,18 +312,22 @@ export class TypingSession {
 
   /** Free mode Ctrl+Enter: score the attempt as it is. */
   submit(): void {
-    if (this.result) return;
-    const mistakes = this.prev.evaluation.errors.reduce(
-      (n, e) => n + (e.endCol - e.startCol),
-      0,
-    );
+    // free mode only, and only once something is typed (the Ctrl+Enter key
+    // itself already started the clock, so status can't tell)
+    if (
+      this.result ||
+      this.config.behavior.mistakeMode !== "free" ||
+      this.typedDoc(this.prev.text).trim() === ""
+    )
+      return;
+    // everything after the correct prefix is still wrong or missing
     const remaining = Math.max(
       0,
       this.target.length - this.prev.evaluation.progressIndex,
     );
     this.finish(
       false,
-      mistakes + (this.prev.evaluation.status === "complete" ? 0 : remaining),
+      this.prev.evaluation.status === "complete" ? 0 : remaining,
     );
   }
 
@@ -507,7 +511,14 @@ export class TypingSession {
     const cursor = this.typedCursor();
     const ev = evaluate(doc, cursor, this.target, this.profile);
 
-    if (change.inserted.length > 0 && !change.undoRedo) {
+    // free mode: a mistake counts once, when it is made; keys typed while the
+    // code is already off track are neither right nor wrong (§4.3)
+    const alreadyOff =
+      this.config.behavior.mistakeMode === "free" &&
+      this.prev.evaluation.status === "off-track";
+    if (change.inserted.length > 0 && !change.undoRedo && alreadyOff) {
+      this.config.onKey?.();
+    } else if (change.inserted.length > 0 && !change.undoRedo) {
       const correct = ev.status !== "off-track";
       this.metrics.content(correct);
       this.config.onKey?.();
@@ -656,7 +667,11 @@ export class TypingSession {
       mistakeMode: this.config.behavior.mistakeMode,
       editorPresetId: this.config.editorPresetId,
       usedPrefill: this.config.usePrefill && this.config.snippet.prefill !== "",
-      metrics: this.metrics.snapshot(),
+      metrics: completed
+        ? this.metrics.snapshot()
+        : this.metrics.snapshot(
+            this.charsTypedEffective(this.prev.evaluation.progressIndex),
+          ),
       startedAt: this.startedAt ?? Date.now(),
       finishedAt: Date.now(),
       fadeSeed: this.config.fadeSeed,

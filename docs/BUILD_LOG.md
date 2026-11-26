@@ -18,7 +18,7 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 | M5 appearance and feel | done | see below (feel: §6.5, added by the addendum) |
 | M6 library + stats | done | see below |
 | M7 content | done | see below |
-| M8 acceptance | next | |
+| M8 acceptance | done | see below |
 
 ## M0 (done)
 
@@ -107,10 +107,44 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - `pnpm validate`: OK, 102 files, 128 units (every file's own tests pass). Parser cross-check: OK. `pnpm e2e:content`: 385 passed (128 units × 3 presets + 1), 100% accuracy, no stuck states, 10.1 min.
 - The new content exposed a lag in the setup drawer: ticking a box showed the old state for a moment (router transition + heavy render) → same-frame local copy in the drawer, and the attempt behind the drawer no longer rebuilds while it is open (DECISIONS #106–107).
 
+## M8 (done)
+
+- **Clean install:** a fresh `git clone` of `trainer` at the M7 commit, `pnpm install --frozen-lockfile`, `pnpm check`: green (DECISIONS #109), with the running app and this working copy untouched.
+- **Independent review** (a subagent with no context from the build, reading PLAN.md and the code): its findings were fixed in DECISIONS #110–#125, each with a regression test in `e2e/review-fixes.spec.ts` (14 tests), unit tests (data store, presets, practice options, metrics) and tighter content tests. The fixes cover:
+  - data safety: an unreadable user.json and a torn history line;
+  - several tabs;
+  - starting sessions from Library, Stats and the palette;
+  - `/` carrying on, and timed sessions across a reload;
+  - a snippet that leaves mid-session;
+  - focus after overlays;
+  - submit and speed for part-typed attempts;
+  - free-mode error counting;
+  - the heatmap with prefill off;
+  - preset repair;
+  - practice options in Settings;
+  - the repo-wide path guard (`trackday.css` removed; extra themes 52 → 51);
+  - Monaco pre-bundling.
+- **One unit test's expectation changed:** `practice.test.ts` now expects speeds `[500, 500, 400]`, because best, last and average speed now count finished attempts only (#117). The rule changed; the test wasn't loosened.
+- **One E2E test fixed (the test was wrong):** "stats: practise these" read the weakest list before it had rendered (0 items) and failed once in a full run. It now waits for the list, and also checks that the first snippet started is the first one listed.
+- **Focus after overlays:** the first full `pnpm check` failed once on the focus test. Keys typed right after the pause menu closed were lost, because focus came back one frame later. Focus now returns in the same commit (#116); the test passed 5/5 in a row, then in the full check.
+- **§10 visual:** `pnpm e2e:screens` (new) shoots practice (part typed), results, library, stats, settings and the setup drawer, in both looks × three themes: Monkeytype look with serika dark, serika and nord; VS Code look with Dark+, Light+ and dracula. That is 36 screenshots in `test-results/screens/`, and the run fails on console errors.
+  - Reviewed as contact sheets. Nothing broken.
+  - In light themes, unselected filter chips are faint. That is the theme's sub colour on its sub-alt bar, the same as Monkeytype's own config bar, so it was kept.
+- **Content typing:** `pnpm e2e:content` now also types one strict run per snippet with a wrong key mid-snippet (exactly 1 error, still completes) and one prefill-off run per snippet with a prefill, rotating presets.
+- **Real Chrome** (Claude in Chrome, the user's Chrome with extensions, app on :4545): console clean, no blocked requests. A snippet was typed in strict and free mode, with theme and preset switches.
+  - This run found the stuck strict-mode bug after a wrong closing bracket (#108, now with a regression test).
+  - GIF of the strict-mode run in the Monkeytype look: `e2e/screenshots/strict-run-chrome.gif`.
+- **Your data after acceptance:**
+  - the two attempts the acceptance runs added were removed from `data/history.jsonl` (a copy was kept in the session scratchpad before the cleanup);
+  - the appearance changed during the check was reset;
+  - `lastSession` is the acceptance run's.
+  - `data/` is committed on purpose.
+- **Result:** `pnpm check` green: typecheck, lint, 617 unit tests, `pnpm validate` (102 files, 128 units), 217 E2E (5.2 min). `pnpm e2e:content`: 539 passed in 10.0 min (128 units × 3 presets, 128 strict wrong-key runs, 26 prefill-off runs, plus 1), 100% accuracy where expected and no stuck states. `pnpm e2e:screens`: 6 passed (36 screenshots). The content run came before the focus fix, which touches only the practice page, not the engine, editor or content.
+
 ## Key paths
 
 - App: `app/` (Vite root), `app/vite.config.ts`, plugins in `app/plugins/`.
-- Assets: `app/src/theme/palettes.json`, `app/src/theme/extra/` (+ `manifest.json`), `app/src/assets/fonts/` (+ manifest), `app/src/assets/sounds/` (+ manifest).
+- Assets: `app/src/theme/palettes.json`, `app/src/theme/extra/` (+ `manifest.json`; 51 files), `app/src/assets/fonts/` (+ manifest), `app/src/assets/sounds/` (+ manifest).
 - Blocked-word matcher: `tools/blocked-words.ts`; path guard: `tests/path-guard.test.ts`.
 - E2E config: `playwright.config.ts` (port 4546; `e2e/prepare.mjs` makes scratch `e2e/.tmp/content` + `e2e/.tmp/data`).
 - Content: parser `app/src/content/parser.ts` ⇄ `tools/validate_snippets.py` (keep in sync; `tests/content-crosscheck.test.ts`).

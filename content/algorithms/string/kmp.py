@@ -58,6 +58,7 @@ def test_prefix_function():
     assert prefix_function("abacaba") == [0, 0, 1, 0, 1, 2, 3]
     assert prefix_function("aaaa") == [0, 1, 2, 3]
     assert prefix_function("abcd") == [0, 0, 0, 0]
+    assert prefix_function("aaab") == [0, 1, 2, 0]
     assert prefix_function("") == []
 
 

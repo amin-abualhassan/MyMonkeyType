@@ -87,4 +87,5 @@ def test_impossible():
     s = Solution()
     assert s.alienOrder(["abc", "ab"]) == ""
     assert s.alienOrder(["p", "q", "p"]) == ""
+    assert s.alienOrder(["z", "a", "b", "a"]) == ""
     assert s.alienOrder(["ac", "ab", "bc", "ba", "ca"]) == ""

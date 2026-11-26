@@ -127,12 +127,16 @@ export class MetricsRecorder {
     return this.activeMs + Math.min(now - this.lastAt, this.opts.idleMs);
   }
 
-  snapshot(): AttemptMetrics {
+  /**
+   * @param typedChars effective characters actually typed, for an attempt
+   *   submitted before the end (CPM counts what was typed, not the snippet)
+   */
+  snapshot(typedChars: number = this.opts.effectiveChars): AttemptMetrics {
     const minutes = this.activeMs / 60000;
-    const cpm = minutes > 0 ? this.opts.effectiveChars / minutes : 0;
+    const cpm = minutes > 0 ? typedChars / minutes : 0;
     return {
       activeMs: this.activeMs,
-      effectiveChars: this.opts.effectiveChars,
+      effectiveChars: typedChars,
       cpm,
       wpm: cpm / 5,
       keystrokes: this.keystrokes,

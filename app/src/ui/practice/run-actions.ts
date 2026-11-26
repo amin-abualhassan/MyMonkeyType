@@ -10,9 +10,11 @@ import type { PracticeSetup } from "../../content/filters.ts";
 import type { AttemptRecord } from "../../data/schema.ts";
 import { updateUser, useData } from "../../data/store.ts";
 import { groupBySnippet } from "../../practice/stats.ts";
+import { practiceOptions } from "../../practice/options.ts";
 import { masteredLevel, type MasteryLevel } from "../../practice/mastery.ts";
 import {
   afterAttempt,
+  currentSnippet,
   finish,
   pause,
   resume,
@@ -49,14 +51,20 @@ export function runMeta(): Readonly<RunMeta> {
 function masterySnapshot(
   queue: readonly string[],
 ): Record<string, MasteryLevel> {
-  const grouped = groupBySnippet(useData.getState().attempts);
+  const { attempts, user } = useData.getState();
+  const grouped = groupBySnippet(attempts);
+  const mastery = practiceOptions(user.settings).mastery;
   return Object.fromEntries(
-    queue.map((id) => [id, masteredLevel(grouped.get(id) ?? [])]),
+    queue.map((id) => [id, masteredLevel(grouped.get(id) ?? [], mastery)]),
   );
 }
 
 function remember(run: RunState): void {
-  const last: LastSession = { run, query: meta.query };
+  // saved as paused: time away doesn't count against a timed session
+  const last: LastSession = {
+    run: run.finished ? run : pause(run, Date.now()),
+    query: meta.query,
+  };
   updateUser((u) => ({ ...u, lastSession: last }));
 }
 
@@ -96,7 +104,7 @@ export function resumeRun(last: LastSession): void {
     pending: null,
   };
   useUi.setState({
-    run: { ...last.run, pausedAt: null },
+    run: resume(last.run, Date.now()),
     runAttempts: [],
     paused: false,
     drawerOpen: false,
@@ -125,6 +133,26 @@ export function nextAttempt(): void {
   meta.pending = null;
   useUi.setState({ run: next });
   remember(next);
+}
+
+/**
+ * Ask the practice page to start a new session with this setup (from another
+ * page or the palette). The page starts it with exactly this query, whenever
+ * the URL change lands.
+ */
+export function requestStart(query: string): void {
+  useUi.setState((s) => ({
+    run: null,
+    startRequest: { query, n: (s.startRequest?.n ?? 0) + 1 },
+    drawerOpen: false,
+  }));
+}
+
+/** The snippet on screen left the library (file deleted or broken): move on, once. */
+export function skipMissing(id: string): void {
+  const { run } = useUi.getState();
+  if (!run || run.finished || currentSnippet(run) !== id) return;
+  skipSnippet();
 }
 
 export function skipSnippet(): void {

@@ -46,6 +46,11 @@ def test_unreachable_and_single():
     assert bellman_ford(1, [], 0) == [0]
 
 
+def test_edges_in_the_worst_order_need_all_rounds():
+    edges = [(3, 4, 1), (2, 3, 1), (1, 2, 1), (0, 1, 1)]
+    assert bellman_ford(5, edges, 0) == [0, 1, 2, 3, 4]
+
+
 def test_negative_cycle():
     edges = [(0, 1, 1), (1, 2, -1), (2, 1, -1), (2, 3, 1)]
     assert bellman_ford(4, edges, 0) is None

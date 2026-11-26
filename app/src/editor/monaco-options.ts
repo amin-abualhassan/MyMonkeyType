@@ -129,7 +129,10 @@ export function overlayOptions(
     useTabStops: b.backspaceIndent,
     autoClosingBrackets: b.autoCloseBrackets ? "languageDefined" : "never",
     autoClosingQuotes: b.autoCloseQuotes ? "languageDefined" : "never",
-    autoClosingOvertype: b.typeOverClosing ? "auto" : "never",
+    // "always", not VS Code's "auto": a strict-mode revert turns an
+    // auto-inserted closer into a plain one, and "auto" would then insert a
+    // second "]" when the right key is typed (found in the real-Chrome run)
+    autoClosingOvertype: b.typeOverClosing ? "always" : "never",
     autoClosingDelete:
       b.autoCloseBrackets || b.autoCloseQuotes ? "auto" : "never",
     autoSurround: b.autoSurround ? "languageDefined" : "never",

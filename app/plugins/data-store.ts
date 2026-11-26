@@ -12,6 +12,10 @@ import {
   renameSync,
   rmSync,
   appendFileSync,
+  closeSync,
+  openSync,
+  readSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -77,8 +81,38 @@ export class DataStore {
     const user = migrateUser(raw);
     this.ensureDir();
     this.backupIfDue();
+    this.keepUnreadableUser();
     atomicWrite(this.userFile, `${JSON.stringify(user, null, 2)}\n`);
     return user;
+  }
+
+  /** Before replacing a user.json that doesn't parse, keep a copy of it. */
+  private keepUnreadableUser(): void {
+    if (!existsSync(this.userFile)) return;
+    try {
+      migrateUser(JSON.parse(readFileSync(this.userFile, "utf8")) as unknown);
+    } catch {
+      mkdirSync(this.backupsDir, { recursive: true });
+      const stamp = this.now().toISOString().replace(/[:.]/g, "-");
+      copyFileSync(
+        this.userFile,
+        path.join(this.backupsDir, `unreadable-user-${stamp}.json`),
+      );
+    }
+  }
+
+  private endsWithNewline(file: string): boolean {
+    if (!existsSync(file)) return true;
+    const size = statSync(file).size;
+    if (size === 0) return true;
+    const fd = openSync(file, "r");
+    try {
+      const b = Buffer.alloc(1);
+      readSync(fd, b, 0, 1, size - 1);
+      return b[0] === 0x0a;
+    } finally {
+      closeSync(fd);
+    }
   }
 
   /** All attempts, oldest first; unreadable lines are skipped and counted. */
@@ -105,7 +139,9 @@ export class DataStore {
     if (this.ids.has(attempt.id)) return { attempt, duplicate: true };
     this.ensureDir();
     this.backupIfDue();
-    appendFileSync(this.historyFile, `${JSON.stringify(attempt)}\n`);
+    // a last line cut short (crash, hand edit) must not swallow this one
+    const sep = this.endsWithNewline(this.historyFile) ? "" : "\n";
+    appendFileSync(this.historyFile, `${sep}${JSON.stringify(attempt)}\n`);
     this.ids.add(attempt.id);
     return { attempt, duplicate: false };
   }

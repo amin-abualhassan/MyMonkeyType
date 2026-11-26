@@ -33,6 +33,19 @@ export default defineConfig({
     host: "localhost",
     open: process.env["MMT_OPEN"] === "1",
   },
+  // Monaco's own module graph has files named …telemetry…, …Tracker…,
+  // pixelRatio…; pre-bundling folds them into a few chunks, so the browser
+  // never requests such a URL (an ad blocker would block it). Listed here so
+  // it never depends on the dependency scan finding them.
+  optimizeDeps: {
+    include: [
+      "monaco-editor/editor/editor.api.js",
+      "monaco-editor/editor/contrib/bracketMatching/browser/bracketMatching.js",
+      "monaco-editor/editor/contrib/suggest/browser/suggestController.js",
+      "monaco-editor/editor/contrib/wordOperations/browser/wordOperations.js",
+      "monaco-editor/languages/definitions/python/python.js",
+    ],
+  },
   preview: { port, strictPort: true },
   build: { outDir: path.join(repoRoot, "dist") },
 });

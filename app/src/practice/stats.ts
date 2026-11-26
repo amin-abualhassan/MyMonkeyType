@@ -85,8 +85,9 @@ export function snippetStats(
 ): SnippetStats {
   const last = attempts[attempts.length - 1]!;
   const acc = attempts.map((a) => a.accuracy);
-  const cpm = attempts.map((a) => a.cpm);
   const completed = attempts.filter((a) => a.completed);
+  // speed only from finished attempts: a submit part-way is not a speed
+  const cpm = completed.map((a) => a.cpm);
   const chars = attempts.reduce((n, a) => n + a.effectiveChars, 0);
   const per100 = (count: number) => (chars > 0 ? (count / chars) * 100 : 0);
   return {
@@ -96,8 +97,8 @@ export function snippetStats(
     lastAccuracy: last.accuracy,
     avgAccuracy: mean(acc),
     recentAccuracy: mean(acc.slice(-3)),
-    bestCpm: Math.max(...cpm),
-    lastCpm: last.cpm,
+    bestCpm: cpm.length ? Math.max(...cpm) : 0,
+    lastCpm: cpm.length ? cpm[cpm.length - 1]! : 0,
     avgCpm: mean(cpm),
     bestTimeMs: completed.length
       ? Math.min(...completed.map((a) => a.activeMs))
@@ -118,9 +119,10 @@ export function snippetStats(
 /** Best and average of earlier attempts, for "vs best / vs average" on the results screen. */
 export function comparison(previous: readonly AttemptRecord[]) {
   if (previous.length === 0) return null;
+  const cpm = previous.filter((a) => a.completed).map((a) => a.cpm);
   return {
-    bestCpm: Math.max(...previous.map((a) => a.cpm)),
-    avgCpm: mean(previous.map((a) => a.cpm)),
+    bestCpm: cpm.length ? Math.max(...cpm) : 0,
+    avgCpm: mean(cpm),
     bestAccuracy: Math.max(...previous.map((a) => a.accuracy)),
     avgAccuracy: mean(previous.map((a) => a.accuracy)),
   };

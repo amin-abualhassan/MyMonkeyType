@@ -5,6 +5,7 @@ import { decodeSetup, withSetup } from "../content/setup-url.ts";
 import { useContent } from "../content/store.ts";
 import type { LastSession } from "./practice/run-actions.ts";
 import {
+  requestStart,
   restartSnippet,
   resumeRun,
   skipSnippet,
@@ -118,8 +119,8 @@ function PaletteBody() {
             resumeRun(lastSession);
           } else {
             const q = withSetup(new URLSearchParams(), p.data.setup);
+            requestStart(q.toString());
             void navigate(`${ROUTES.practice}?${q.toString()}`);
-            useUi.setState({ run: null });
           }
         },
       })),

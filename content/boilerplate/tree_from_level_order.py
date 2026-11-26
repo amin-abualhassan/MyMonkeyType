@@ -67,19 +67,19 @@ def tree_to_list(root: TreeNode | None) -> list[int | None]:
 
 # @tests
 def test_round_trip_with_gaps():
-    values = [3, 9, 20, None, None, 15, 7]
+    values = [10, 5, 12, None, None, 11, 14]
     root = build_tree(values)
-    assert root.left.val == 9
+    assert root.left.val == 5
     assert root.left.left is None
-    assert root.right.left.val == 15
+    assert root.right.left.val == 11
     assert tree_to_list(root) == values
 
 
 def test_skewed_tree_skips_children_of_none():
-    root = build_tree([1, None, 2, 3])
+    root = build_tree([7, None, 4, 2])
     assert root.left is None
-    assert root.right.left.val == 3
-    assert tree_to_list(root) == [1, None, 2, 3]
+    assert root.right.left.val == 2
+    assert tree_to_list(root) == [7, None, 4, 2]
 
 
 def test_empty_single_and_trailing_nones():

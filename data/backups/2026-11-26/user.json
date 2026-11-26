@@ -1,0 +1,55 @@
+{
+  "v": 1,
+  "stars": [],
+  "flags": [],
+  "hidden": [],
+  "settings": {},
+  "presets": {
+    "editor": [],
+    "appearance": [],
+    "practice": []
+  },
+  "defaults": {
+    "editor": null,
+    "appearance": null,
+    "practice": null
+  },
+  "lastSession": {
+    "run": {
+      "id": "fb047a76-969c-453d-92b2-e2e86c8dffc5",
+      "queue": [
+        "algo.graph.dijkstra",
+        "ds.min-stack",
+        "gotcha.grid-aliasing",
+        "lc.trapping-rain-water",
+        "py.heapq.push-pop",
+        "py.heapq.max-heap",
+        "py.heapq.tiebreak"
+      ],
+      "index": 0,
+      "repeatsDone": 0,
+      "attemptIds": [],
+      "skipped": [],
+      "startedAt": 1795707654649,
+      "pausedMs": 0,
+      "pausedAt": null,
+      "settings": {
+        "size": {
+          "kind": "count",
+          "n": 10
+        },
+        "repeatEach": 1,
+        "repeatUntilAccuracy": null,
+        "fade": "auto",
+        "mistakeMode": "current",
+        "editorPreset": "current",
+        "appearancePreset": "current",
+        "prefill": true,
+        "notes": "after",
+        "promptPanel": true
+      },
+      "finished": false
+    },
+    "query": ""
+  }
+}

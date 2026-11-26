@@ -1,13 +1,17 @@
 /**
  * `pnpm e2e:content`: every snippet under content/ typed through the
  * keystroke planner in each built-in editor preset (real key presses),
- * finishing at 100% accuracy. Slow by design; run it when the engine, the
- * editor or the content changes. (The default suite types only the samples.)
+ * finishing at 100% accuracy. Then, per snippet, one strict run with a
+ * wrong key in the middle and one run with the prefill off, rotating
+ * through the presets so each preset meets every kind of run. Slow by
+ * design; run it when the engine, the editor or the content changes. (The
+ * default suite types only the samples.)
  */
 import { expect, test } from "@playwright/test";
 import {
   loadSnippets,
   openSnippet,
+  perform,
   plan,
   PRESETS,
   typeSnippet,
@@ -34,3 +38,41 @@ for (const preset of PRESETS) {
     }
   });
 }
+
+test.describe("strict, one wrong key mid-snippet", () => {
+  snippets.forEach((s, i) => {
+    const preset = PRESETS[i % PRESETS.length]!;
+    test(`${s.id} (${preset})`, async ({ page }) => {
+      await openSnippet(page, { id: s.id, preset, mode: "strict" });
+      const plans = plan(s, preset);
+      const mid = Math.floor(plans.length / 2);
+      await typeSnippet(page, plans.slice(0, mid));
+      // "~" is never what comes next here (the next line starts with Enter)
+      // and opens no suggestion or auto-closed pair
+      await perform(page, [{ kind: "type", text: "~" }]);
+      const info = await typeSnippet(page, plans.slice(mid), {
+        baselineErrors: 1,
+      });
+      expect(info.complete, `not complete:\n${info.doc}`).toBe(true);
+      expect(info.errors).toBe(1);
+      expect(info.accuracy).toBeLessThan(1);
+      await expect(page.getByTestId("attempt-result")).toBeVisible();
+      await expect(page.getByTestId("result-errors")).toHaveText("1");
+    });
+  });
+});
+
+test.describe("prefill off", () => {
+  const withPrefill = snippets.filter((s) => s.prefill !== "");
+  withPrefill.forEach((s, i) => {
+    const preset = PRESETS[i % PRESETS.length]!;
+    test(`${s.id} (${preset})`, async ({ page }) => {
+      await openSnippet(page, { id: s.id, preset, prefill: false });
+      const info = await typeSnippet(page, plan(s, preset, false));
+      expect(info.complete, `not complete:\n${info.doc}`).toBe(true);
+      expect(info.errors).toBe(0);
+      expect(info.accuracy).toBe(1);
+      await expect(page.getByTestId("attempt-result")).toBeVisible();
+    });
+  });
+});

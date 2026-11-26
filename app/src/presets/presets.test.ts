@@ -22,6 +22,7 @@ import {
   setDefault,
   type PresetData,
   type PresetKind,
+  unreadablePresets,
 } from "./presets.ts";
 
 const SAMPLE: PresetData = {
@@ -154,5 +155,44 @@ describe("quick picks", () => {
     const mix = QUICK_PICKS.find((q) => q.id === "todays-mix")!.data.setup;
     expect(mix.sort).toBe("weighted-random");
     expect(mix.session.size).toEqual({ kind: "minutes", n: 20 });
+  });
+});
+
+describe("saved presets from an older or newer app", () => {
+  const leetcode = builtinEditorPreset("leetcode").behavior;
+
+  it("an editor preset missing a field, or with an unknown one, is repaired", () => {
+    const { suggestions: _gone, ...missing } = leetcode;
+    void _gone;
+    const store = presetStoreFromUser({
+      presets: {
+        editor: [
+          { id: "my-a", name: "A", data: missing },
+          { id: "my-b", name: "B", data: { ...leetcode, futureToggle: true } },
+        ],
+        appearance: [],
+        practice: [],
+      },
+      defaults: { editor: null, appearance: null, practice: null },
+    });
+    expect(store.presets.editor.map((p) => p.id)).toEqual(["my-a", "my-b"]);
+    expect(store.presets.editor[0]!.data.suggestions).toBe(
+      leetcode.suggestions,
+    );
+    expect("futureToggle" in store.presets.editor[1]!.data).toBe(false);
+  });
+
+  it("what can't be read is reported, so saving keeps it", () => {
+    const broken = { id: "my-p", name: "P", data: { setup: 42 } };
+    const user = {
+      presets: { editor: [], appearance: [], practice: [broken] },
+    };
+    expect(unreadablePresets(user).practice).toEqual([broken]);
+    expect(
+      presetStoreFromUser({
+        ...user,
+        defaults: { editor: null, appearance: null, practice: null },
+      }).presets.practice,
+    ).toEqual([]);
   });
 });

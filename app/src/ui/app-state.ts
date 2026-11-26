@@ -13,6 +13,7 @@ import {
   defaultPresetId,
   findPreset,
   presetStoreFromUser,
+  unreadablePresets,
   type PresetData,
   type PresetKind,
   type PresetStore,
@@ -29,6 +30,8 @@ type UiState = {
   sessionLook: string | null;
   /** keys are being typed (focus mode hides the chrome until the mouse moves) */
   typing: boolean;
+  /** another page asked the practice page to start this setup (run-actions.requestStart) */
+  startRequest: { query: string; n: number } | null;
   drawerOpen: boolean;
   paletteOpen: boolean;
   run: RunState | null;
@@ -42,6 +45,7 @@ export const useUi = create<UiState>(() => ({
   previewTheme: null,
   sessionLook: null,
   typing: false,
+  startRequest: null,
   drawerOpen: false,
   paletteOpen: false,
   run: null,
@@ -90,8 +94,20 @@ export function useActivePreset(kind: "editor"): Preset<PresetData["editor"]> {
     )!) as Preset<PresetData["editor"]>;
 }
 
+/** Saves the preset store; saved presets this app version can't read are kept. */
 export function saveStore(next: PresetStore): void {
-  updateUser((u) => ({ ...u, presets: next.presets, defaults: next.defaults }));
+  updateUser((u) => {
+    const keep = unreadablePresets(u);
+    return {
+      ...u,
+      presets: {
+        editor: [...next.presets.editor, ...keep.editor],
+        appearance: [...next.presets.appearance, ...keep.appearance],
+        practice: [...next.presets.practice, ...keep.practice],
+      },
+      defaults: next.defaults,
+    };
+  });
 }
 
 export function useBindings(): Bindings {

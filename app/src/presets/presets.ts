@@ -621,6 +621,50 @@ export function importPreset(
 }
 
 /** Reads the preset part of user.json, dropping anything invalid. */
+/**
+ * A saved preset's data, repaired if the app changed since it was saved:
+ * editor and appearance presets that still have most of their fields get
+ * the missing ones from the built-in defaults and lose ones the app no
+ * longer knows. Practice presets must
+ * parse as they are.
+ */
+function readPresetData(kind: PresetKind, data: unknown) {
+  const parsed = DATA_SCHEMAS[kind].safeParse(data);
+  if (parsed.success || kind === "practice") return parsed;
+  if (!data || typeof data !== "object") return parsed;
+  const base: Record<string, unknown> =
+    kind === "editor"
+      ? (BUILTINS.editor[0]!.data as unknown as Record<string, unknown>)
+      : (MONKEYTYPE_APPEARANCE as unknown as Record<string, unknown>);
+  const known = Object.fromEntries(
+    Object.entries(data).filter(([k]) => k in base),
+  );
+  // only a preset that is mostly there (an app version apart), not junk
+  if (Object.keys(known).length * 2 < Object.keys(base).length) return parsed;
+  return DATA_SCHEMAS[kind].safeParse({ ...base, ...known });
+}
+
+/** Saved presets that can't be read even after repair: kept as they are on save. */
+export function unreadablePresets(user: {
+  presets: Record<PresetKind, unknown[]>;
+}): Record<PresetKind, unknown[]> {
+  const out = { editor: [], appearance: [], practice: [] } as Record<
+    PresetKind,
+    unknown[]
+  >;
+  for (const kind of PRESET_KINDS) {
+    for (const raw of user.presets[kind] ?? []) {
+      const p = raw as Partial<Preset<unknown>>;
+      const ok =
+        typeof p.id === "string" &&
+        typeof p.name === "string" &&
+        readPresetData(kind, p.data).success;
+      if (!ok) out[kind].push(raw);
+    }
+  }
+  return out;
+}
+
 export function presetStoreFromUser(user: {
   presets: Record<PresetKind, unknown[]>;
   defaults: Record<PresetKind, string | null>;
@@ -633,7 +677,7 @@ export function presetStoreFromUser(user: {
   for (const kind of PRESET_KINDS) {
     for (const raw of user.presets[kind] ?? []) {
       const p = raw as Partial<Preset<unknown>>;
-      const data = DATA_SCHEMAS[kind].safeParse(p.data);
+      const data = readPresetData(kind, p.data);
       if (
         typeof p.id === "string" &&
         typeof p.name === "string" &&

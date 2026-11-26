@@ -3,6 +3,7 @@ import { NavLink, Outlet } from "react-router";
 import { devHandle } from "../dev/handle.ts";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
 import { ContentProblems } from "./components/ContentProblems.tsx";
+import { DataProblems } from "./components/DataProblems.tsx";
 import { UnsyncedBadge } from "./components/UnsyncedBadge.tsx";
 import { CommandPalette } from "./CommandPalette.tsx";
 import { GlobalShortcuts } from "./GlobalShortcuts.tsx";
@@ -60,6 +61,7 @@ export function Layout() {
           <UnsyncedBadge />
         </header>
         <main className="flex-1 pb-10">
+          <DataProblems />
           <ContentProblems />
           <Outlet />
         </main>

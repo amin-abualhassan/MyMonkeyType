@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { blockedWordsIn, pathWords } from "../tools/blocked-words.ts";
 import { ROUTES } from "../app/src/ui/routes.ts";
 import { API_PATHS } from "../app/src/data/api-paths.ts";
+import { buildIndex } from "../app/src/content/indexer.ts";
 
 /**
  * Paths allowed to contain a blocked word anyway. Starts empty: adding an
@@ -16,11 +17,18 @@ const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
 );
-const appDir = path.join(repoRoot, "app");
+/** everything in the repo that can end up in a URL or be served */
+const SKIP = new Set([
+  "node_modules",
+  ".git",
+  ".tmp",
+  "test-results",
+  "playwright-report",
+]);
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.name === "node_modules") return [];
+    if (SKIP.has(entry.name)) return [];
     const full = path.join(dir, entry.name);
     const rel = path.relative(repoRoot, full).split(path.sep).join("/");
     return entry.isDirectory() ? [rel, ...walk(full)] : [rel];
@@ -58,12 +66,20 @@ describe("blocked-word matcher", () => {
 });
 
 describe("path guard", () => {
-  it("no file or folder under app/ contains a blocked word", () => {
-    const offenders = walk(appDir)
+  it("no file or folder in the repo contains a blocked word", () => {
+    const offenders = walk(repoRoot)
       .filter((p) => !ALLOWLIST.includes(p))
       .map((p) => ({ path: p, words: blockedWordsIn(p) }))
       .filter((o) => o.words.length > 0);
     expect(offenders).toEqual([]);
+  });
+
+  it("no snippet id contains a blocked word (ids go into URLs)", () => {
+    const ids = buildIndex(path.join(repoRoot, "content")).snippets.map(
+      (s) => s.id,
+    );
+    expect(ids.length).toBeGreaterThan(100);
+    expect(ids.filter((id) => blockedWordsIn(id).length > 0)).toEqual([]);
   });
 
   it("no route or API path contains a blocked word", () => {

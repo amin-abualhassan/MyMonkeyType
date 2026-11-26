@@ -63,6 +63,27 @@ test.describe("strict mode", () => {
     expect(info.errors).toBe(1);
   });
 
+  test("a wrong closer typed over an auto-closed bracket doesn't leave you stuck", async ({
+    page,
+  }) => {
+    // found in the real-Chrome acceptance run: "]" typed too early over the
+    // auto-inserted "]" was reverted, the "]" stopped counting as
+    // auto-inserted, and the right "]" later inserted a second one: stuck
+    for (const preset of ["leetcode", "vscode"] as const) {
+      await openSnippet(page, { id: "gotcha.grid-aliasing", preset });
+      await page.keyboard.type("grid = [[0] * cols for _ in range(rows)]");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("grid[0][");
+      await page.keyboard.type("]");
+      let info = await sessionInfo(page);
+      expect(info.errors, preset).toBe(1);
+      await page.keyboard.type("0] = 1");
+      info = await sessionInfo(page);
+      expect(info.errors, `${preset}: ${info.doc}`).toBe(1);
+      expect(info.complete, `${preset}: ${info.doc}`).toBe(true);
+    }
+  });
+
   test("Enter before the line is finished is reverted", async ({ page }) => {
     await openSnippet(page, { id: DIJKSTRA.id, preset: "leetcode" });
     await page.keyboard.type("def dijkstra");
