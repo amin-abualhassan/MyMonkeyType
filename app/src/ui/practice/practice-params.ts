@@ -1,11 +1,14 @@
-/** Practice-page settings read from the URL (M2; M4 adds sessions and presets). */
+/**
+ * Practice-page settings read from the URL besides the setup: the snippet,
+ * and appearance overrides for tests and links (font, fs, ln, lig, shape).
+ * An absent override means "use the appearance in use".
+ */
 import { FADE_LEVELS, type FadeLevel } from "../../engine/fade.ts";
 import {
   BUILTIN_EDITOR_PRESETS,
   DEFAULT_EDITOR_PRESET_ID,
   type MistakeMode,
 } from "../../editor/behavior.ts";
-import { DEFAULT_APPEARANCE } from "../../editor/monaco-options.ts";
 
 export type PracticeParams = {
   snippetId: string | null;
@@ -16,11 +19,13 @@ export type PracticeParams = {
   seed: number;
   prefill: boolean;
   shape: boolean;
-  font: string;
-  size: number;
-  lineNumbers: boolean;
-  ligatures: boolean;
+  font: string | null;
+  size: number | null;
+  lineNumbers: boolean | null;
+  ligatures: boolean | null;
 };
+
+const flag = (v: string | null) => (v === null ? null : v === "1");
 
 const int = (v: string | null, fallback: number) => {
   const n = v === null ? NaN : Number.parseInt(v, 10);
@@ -43,9 +48,9 @@ export function readPracticeParams(search: URLSearchParams): PracticeParams {
     seed: int(search.get("seed"), Math.floor(Math.random() * 2 ** 31)),
     prefill: search.get("prefill") !== "0",
     shape: search.get("shape") === "1",
-    font: search.get("font") ?? DEFAULT_APPEARANCE.fontFamily,
-    size: int(search.get("fs"), DEFAULT_APPEARANCE.fontSize),
-    lineNumbers: search.get("ln") === "1",
-    ligatures: search.get("lig") === "1",
+    font: search.get("font"),
+    size: search.has("fs") ? int(search.get("fs"), 20) : null,
+    lineNumbers: flag(search.get("ln")),
+    ligatures: flag(search.get("lig")),
   };
 }

@@ -10,6 +10,8 @@ import {
   rename,
   saveAs,
   setDefault,
+  type AppearanceData,
+  type Preset,
   type PresetData,
   type PresetKind,
 } from "../../presets/presets.ts";
@@ -19,6 +21,7 @@ import {
   usePresets,
   usePresetStore,
 } from "../app-state.ts";
+import { switchAppearance } from "../appearance.ts";
 
 const btn =
   "rounded px-2 py-0.5 text-xs text-sub hover:bg-sub-alt hover:text-text disabled:opacity-30";
@@ -154,7 +157,12 @@ export function PresetManager<K extends PresetKind>({
                 data-action="default"
                 disabled={p.id === def}
                 onClick={() =>
-                  act(() => saveStore(setDefault(store, kind, p.id, extra)))
+                  act(() => {
+                    saveStore(setDefault(store, kind, p.id, extra));
+                    // the default look is also the one you switch to now
+                    if (kind === "appearance")
+                      switchAppearance(p as Preset<AppearanceData>);
+                  })
                 }
               >
                 set default

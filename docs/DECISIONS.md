@@ -88,3 +88,17 @@ Choices made during the build where the spec (`docs/PLAN.md`) left room. Each: d
 70. **The command palette restarts the current snippet** after a command that changes the session (mode, fade, prefill, notes, prompt panel), so the change shows at once.
 71. **`look=` (session appearance preset) is stored and round-trips now; applying appearance presets is M5.**
 72. **M4 E2E fixtures:** four test-only snippets and a deck in `e2e/fixtures/content` (copied into the e2e scratch content only) with a history seeded through `POST /api/attempts`, so every filter and sort has an answer worked out by hand (table in `e2e/practice-helpers.ts`). Each test resets `user.json` through `PUT /api/user`.
+
+## M5
+
+73. **Appearance changes apply and save at once** (`settings.appearance` in user.json); appearance presets are snapshots you switch to (copied in) or save from it. Editor behaviour keeps "preset + draft, save on purpose". *Why:* looks are tweaked by eye, like Monkeytype's settings; behaviour changes alter how typing is checked, so they stay deliberate.
+74. **VS Code themes are palettes too** (`vscode_dark_plus`, `vscode_light_plus`, `vscode_monokai`, `vscode_high_contrast`), so every part of the app themes the same way, plus their own token colours. "VS Code" syntax colours on a Monkeytype palette use Dark+ or Light+ tokens by background luminance.
+75. **Monkeytype's extra theme CSS is not applied.** The 52 files style Monkeytype's own markup (nav items, buttons, its test area), which this app doesn't have; they stay in `app/src/theme/extra/` for reference.
+76. **Sounds play through Web Audio** (each file decoded once; a random file of the set per key, like Monkeytype). The editor behaviour's "error sound" switch decides *whether* mistakes make a sound, the appearance decides *which*; defaults: clicks off, error sound "damage" (error1).
+77. **Focus mode fades the header and preset bar** (opacity only, they stay clickable) from the first key of an attempt; any mouse move or the end of the attempt brings them back.
+78. **Setting a default appearance preset also switches to it.**
+79. **Random theme**: "new theme for every snippet" (any, or a favourite) changes the theme at each new step of a run; it never repeats the current theme and falls back to all themes when no other favourite exists.
+80. **A session's `look=` and theme previews (picker hover, palette selection) are never saved**; `look=` applies on the practice page only.
+81. **URL appearance overrides (`font`, `fs`, `ln`, `lig`, `shape`) are optional**: the saved look applies unless the URL sets one (the ghost-alignment tests use them).
+82. **VS Code look:** full width, compact header, a status bar (editor preset, mistake mode, fade, live stats) in the theme's accent colour; line numbers, font and size come from the VS Code appearance preset (Cascadia Mono 14 px), so switching layout alone keeps your font.
+83. **"Show the shape of hidden code" is an appearance option** (optional field, absent = off), so presets saved before it still validate.

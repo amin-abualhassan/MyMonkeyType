@@ -68,9 +68,12 @@ Option 2 (injected text on the cursor line + a view zone with the remaining line
 - **Presets** (`presets/presets.ts`): three kinds (editor behaviour, appearance, practice) with built-ins, quick picks and file decks; save as / rename / overwrite / duplicate / delete / set default / export / import as pure functions over the preset store in `user.json`. Settings (`ui/settings/`) is the full manager; the drawer has quick access.
 - **Commands** (`ui/shortcuts.ts`, `GlobalShortcuts.tsx`, `CommandPalette.tsx`): rebindable app shortcuts with conflict checks (never a key the editor needs, never a bare printable key, never a duplicate); Ctrl+Shift+P opens a fuzzy palette over pages, practice actions, presets, mode, fade, toggles and snippets.
 
-## Theming
+## Theming and appearance
 
-`palettes.json` holds the 187 Monkeytype palettes. `applyPalette()` writes them as CSS variables (`--bg`, `--main`, `--sub-alt`, …) on `<html>`; Tailwind v4 maps them to utilities (`bg-bg`, `text-main`, …) via `@theme inline` in `app/src/index.css`. `theme/monaco-theme.ts` maps a palette to a Monaco theme with transparent editor backgrounds (the page colour shows through; the ghost sits underneath). `index.html` paints serika_dark before the CSS bundle loads.
+- **Themes:** `palettes.json` holds the 187 Monkeytype palettes; `theme/vscode-themes.ts` adds Dark+, Light+, Monokai and High Contrast as palettes with their own token colours (`ALL_THEMES` = both). `applyPalette()` writes a theme as CSS variables (`--bg`, `--main`, `--sub-alt`, …) on `<html>`; Tailwind v4 maps them to utilities (`bg-bg`, `text-main`, …) via `@theme inline` in `app/src/index.css`. `theme/monaco-theme.ts` maps a theme to a Monaco theme (syntax colours from the palette, VS Code tokens, or off) with transparent editor backgrounds (the page colour shows through; the ghost sits underneath). `index.html` paints serika_dark before the CSS bundle loads.
+- **The look in use** (`theme/appearance-rules.ts`, `ui/appearance.ts`): `settings.appearance` in user.json, else the default appearance preset; on the practice page a session's `look=` preset, and a theme preview (picker hover, palette selection) on top. `ui/AppearanceRoot.tsx` applies it: palette variables, `color-scheme`, `data-layout` (monkeytype / vscode), ghost opacity, the Monaco theme and the sound settings. The practice page turns it into editor options (font, size, line height, ligatures, line numbers, minimap, caret, smooth caret).
+- **Sounds** (`theme/sounds.ts`): Monkeytype's click and error sets through Web Audio; the typing session calls `onKey` / `onError`.
+- **Focus mode:** the first key of an attempt sets `typing` in the UI store; the header and preset bar fade out until the mouse moves.
 
 ## Testing tools
 

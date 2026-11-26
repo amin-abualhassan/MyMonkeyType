@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { PracticeSetup, SessionSettings } from "../content/filters.ts";
 import { decodeSetup, withSetup } from "../content/setup-url.ts";
@@ -12,10 +12,29 @@ import {
 import { useData } from "../data/store.ts";
 import { usePresets, useUi } from "./app-state.ts";
 import { activeSession } from "./practice/active-session.ts";
+import type { AppearanceData } from "../presets/presets.ts";
+import { MONOSPACE_FONTS } from "../theme/fonts.ts";
+import { ALL_THEMES, themeLabel } from "../theme/palette.ts";
+import {
+  pickRandomTheme,
+  setAppearance,
+  switchAppearance,
+  useCurrentAppearance,
+  useFavoriteThemes,
+} from "./appearance.ts";
 import { fuzzyFilter } from "./fuzzy.ts";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
 
-type Command = { id: string; group: string; label: string; run: () => void };
+type Command = {
+  id: string;
+  group: string;
+  label: string;
+  run: () => void;
+  /** a theme shown while this command is selected */
+  preview?: string;
+};
+
+const onOff = (b: boolean | undefined) => (b ? "on" : "off");
 
 /** Ctrl+Shift+P: fuzzy search over everything you can switch or jump to (§6.4). */
 export function CommandPalette() {
@@ -32,6 +51,8 @@ function PaletteBody() {
   const appearance = usePresets("appearance");
   const practice = usePresets("practice");
   const lastSession = useData((s) => s.user.lastSession) as LastSession | null;
+  const look = useCurrentAppearance();
+  const favs = useFavoriteThemes();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
 
@@ -116,7 +137,60 @@ function PaletteBody() {
         id: `appearance-${p.id}`,
         group: "appearance preset",
         label: `Appearance: ${p.name}`,
-        run: () => useUi.setState({ activeAppearance: p.id }),
+        run: () => switchAppearance(p),
+      })),
+      ...ALL_THEMES.map((t) => ({
+        id: `theme-${t.name}`,
+        group: favs.includes(t.name) ? "theme ★" : "theme",
+        label: `Theme: ${themeLabel(t.name)}`,
+        run: () => setAppearance({ theme: t.name }),
+        preview: t.name,
+      })),
+      {
+        id: "theme-random",
+        group: "theme",
+        label: "Random theme",
+        run: () =>
+          setAppearance({ theme: pickRandomTheme(look.theme, favs, false) }),
+      },
+      ...MONOSPACE_FONTS.map((f) => ({
+        id: `font-${f.family}`,
+        group: "font",
+        label: `Font: ${f.family}`,
+        run: () => setAppearance({ fontFamily: f.family }),
+      })),
+      ...(["monkeytype", "vscode"] as const).map((l) => ({
+        id: `layout-${l}`,
+        group: "look",
+        label: `Layout: ${l === "vscode" ? "VS Code" : "Monkeytype"}`,
+        run: () => setAppearance({ layout: l }),
+      })),
+      ...(["line", "block", "outline", "underline"] as const).map((c) => ({
+        id: `caret-${c}`,
+        group: "look",
+        label: `Caret: ${c}`,
+        run: () => setAppearance({ caretStyle: c }),
+      })),
+      ...(["palette", "vscode", "off"] as const).map((x) => ({
+        id: `syntax-${x}`,
+        group: "look",
+        label: `Syntax colours: ${x === "palette" ? "from the theme" : x === "vscode" ? "VS Code" : "off"}`,
+        run: () => setAppearance({ syntax: x }),
+      })),
+      ...(
+        [
+          ["focusMode", "focus mode"],
+          ["liveStats", "live stats"],
+          ["lineNumbers", "line numbers"],
+          ["smoothCaret", "smooth caret"],
+          ["showShape", "shape of hidden code"],
+        ] as const
+      ).map(([key, name]) => ({
+        id: `toggle-${key}`,
+        group: "toggle",
+        label: `Toggle ${name} (now ${onOff(look[key])})`,
+        run: () =>
+          setAppearance({ [key]: !look[key] } as Partial<AppearanceData>),
       })),
       {
         id: "mode-strict",
@@ -171,12 +245,29 @@ function PaletteBody() {
       })),
     ];
     return list;
-  }, [location, navigate, snippets, editor, appearance, practice, lastSession]);
+  }, [
+    location,
+    navigate,
+    snippets,
+    editor,
+    appearance,
+    practice,
+    lastSession,
+    look,
+    favs,
+  ]);
 
   const shown = useMemo(
     () => fuzzyFilter(query, commands, (c) => c.label).slice(0, 50),
     [query, commands],
   );
+  // theme commands preview while selected; closing the palette ends the preview
+  const previewing = shown[cursor]?.preview ?? null;
+  useEffect(() => {
+    useUi.setState({ previewTheme: previewing });
+  }, [previewing]);
+  useEffect(() => () => useUi.setState({ previewTheme: null }), []);
+
   const pick = (c: Command | undefined) => {
     if (!c) return;
     close();

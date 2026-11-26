@@ -1,4 +1,5 @@
 import palettesJson from "./palettes.json";
+import { VSCODE_THEME_LABELS, VSCODE_THEMES } from "./vscode-themes.ts";
 
 export const COLOR_KEYS = [
   "bg",
@@ -24,10 +25,18 @@ export const palettes: readonly Palette[] = palettesJson;
 
 export const DEFAULT_PALETTE = "serika_dark";
 
-const byName = new Map(palettes.map((p) => [p.name, p]));
+/** Every theme you can pick: the 187 Monkeytype palettes, then the VS Code themes. */
+export const ALL_THEMES: readonly Palette[] = [...palettes, ...VSCODE_THEMES];
+
+const byName = new Map(ALL_THEMES.map((p) => [p.name, p]));
 
 export function getPalette(name: string): Palette | undefined {
   return byName.get(name);
+}
+
+/** "serika_dark" -> "serika dark"; VS Code themes by their own names. */
+export function themeLabel(name: string): string {
+  return VSCODE_THEME_LABELS[name] ?? name.replace(/_/g, " ");
 }
 
 /** CSS custom property for a palette colour: subAlt -> --sub-alt. */

@@ -26,6 +26,9 @@
   --colorful-error-extra: #7e2a33;
   --font-ui: "Lexend Deca", system-ui, sans-serif;
   --font-code: "Roboto Mono", ui-monospace, monospace;
+  --ghost-opacity: 0.55;
+  color-scheme: dark;
+  accent-color: var(--main);
 }
 
 @theme inline {

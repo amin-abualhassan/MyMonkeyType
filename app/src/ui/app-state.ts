@@ -21,9 +21,14 @@ import {
 import { bindingsFrom, type Bindings } from "./shortcuts.ts";
 
 type UiState = {
-  /** quick-switched presets (null = the default) */
+  /** quick-switched editor preset (null = the default) */
   activeEditor: string | null;
-  activeAppearance: string | null;
+  /** a theme shown without saving it (theme picker hover, palette) */
+  previewTheme: string | null;
+  /** the practice session's appearance preset (`look=`), while on the practice page */
+  sessionLook: string | null;
+  /** keys are being typed (focus mode hides the chrome until the mouse moves) */
+  typing: boolean;
   drawerOpen: boolean;
   paletteOpen: boolean;
   run: RunState | null;
@@ -34,7 +39,9 @@ type UiState = {
 
 export const useUi = create<UiState>(() => ({
   activeEditor: null,
-  activeAppearance: null,
+  previewTheme: null,
+  sessionLook: null,
+  typing: false,
   drawerOpen: false,
   paletteOpen: false,
   run: null,
@@ -67,14 +74,10 @@ export function usePresets<K extends PresetKind>(
   return allPresets(store, kind, kind === "practice" ? (decks as never) : []);
 }
 
-/** The preset in use for a kind: quick-switched, else the default. */
-export function useActivePreset<K extends "editor" | "appearance">(
-  kind: K,
-): Preset<PresetData[K]> {
+/** The editor preset in use: quick-switched, else the default. (Appearance: ui/appearance.ts.) */
+export function useActivePreset(kind: "editor"): Preset<PresetData["editor"]> {
   const store = usePresetStore();
-  const active = useUi((s) =>
-    kind === "editor" ? s.activeEditor : s.activeAppearance,
-  );
+  const active = useUi((s) => s.activeEditor);
   const id = active ?? defaultPresetId(store, kind);
   return (findPreset(store, kind, id) ??
     findPreset(
@@ -84,7 +87,7 @@ export function useActivePreset<K extends "editor" | "appearance">(
         { ...store, defaults: { ...store.defaults, [kind]: null } },
         kind,
       ),
-    )!) as Preset<PresetData[K]>;
+    )!) as Preset<PresetData["editor"]>;
 }
 
 export function saveStore(next: PresetStore): void {

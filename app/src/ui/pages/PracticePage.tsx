@@ -4,21 +4,20 @@ import { selectSnippets, type PracticeSetup } from "../../content/filters.ts";
 import { decodeSetup, withSetup } from "../../content/setup-url.ts";
 import { useContent } from "../../content/store.ts";
 import { useData } from "../../data/store.ts";
-import { DEFAULT_APPEARANCE } from "../../editor/monaco-options.ts";
-import { applyMonacoTheme } from "../../editor/theme.ts";
 import { currentSnippet } from "../../practice/session-runner.ts";
 import {
   findPreset,
   type PracticeData,
   type Preset,
 } from "../../presets/presets.ts";
-import { DEFAULT_PALETTE, getPalette } from "../../theme/palette.ts";
 import {
   useActivePreset,
   useDecks,
   usePresetStore,
   useUi,
 } from "../app-state.ts";
+import { focusClass, useFocusHidden } from "../AppearanceRoot.tsx";
+import { maybeRandomTheme, useEffectiveAppearance } from "../appearance.ts";
 import { AttemptView, type AttemptSettings } from "../practice/AttemptView.tsx";
 import { PauseMenu } from "../practice/PauseMenu.tsx";
 import { readPracticeParams } from "../practice/practice-params.ts";
@@ -40,8 +39,6 @@ import { useFilterEnv, useSelection } from "../practice/selection.ts";
 import { SessionSummaryView } from "../practice/SessionSummaryView.tsx";
 import { SetupDrawer } from "../practice/SetupDrawer.tsx";
 
-applyMonacoTheme(getPalette(DEFAULT_PALETTE)!);
-
 /** Practice (§5.2): the typing screen driven by a session built from the setup in the URL. */
 export function PracticePage() {
   const [search, setSearch] = useSearchParams();
@@ -60,6 +57,15 @@ export function PracticePage() {
   const paused = useUi((s) => s.paused);
   const store = usePresetStore();
   const activeEditor = useActivePreset("editor");
+  const look = useEffectiveAppearance();
+  const focusHidden = useFocusHidden();
+  const lookId = setup.session.appearancePreset;
+
+  // the session's appearance preset applies while you are on this page
+  useEffect(() => {
+    useUi.setState({ sessionLook: lookId === "current" ? null : lookId });
+    return () => useUi.setState({ sessionLook: null });
+  }, [lookId]);
 
   const begin = (s: PracticeSetup, key: string) => {
     const queue = key.startsWith("snippet:")
@@ -116,19 +122,32 @@ export function PracticePage() {
       behavior,
       editorPresetId: preset.id,
       appearance: {
-        ...DEFAULT_APPEARANCE,
-        fontFamily: params.font,
-        fontSize: params.size,
-        lineHeight: Math.round(params.size * 1.6),
-        lineNumbers: params.lineNumbers,
-        ligatures: params.ligatures,
+        fontFamily: params.font ?? look.fontFamily,
+        fontSize: params.size ?? look.fontSize,
+        lineHeight:
+          params.size === null
+            ? look.lineHeight
+            : Math.round(params.size * 1.6),
+        lineNumbers: params.lineNumbers ?? look.lineNumbers,
+        ligatures: params.ligatures ?? look.ligatures,
+        minimap: look.minimap,
+        caretStyle: look.caretStyle,
+        smoothCaret: look.smoothCaret,
+        currentLineHighlight: true,
       },
-      showShape: params.shape,
+      showShape: params.shape || (look.showShape ?? false),
       seed: setup.seed,
+      display: { layout: look.layout, liveStats: look.liveStats },
     };
-  }, [setup, store, activeEditor, params]);
+  }, [setup, store, activeEditor, params, look]);
 
   const id = run ? currentSnippet(run) : null;
+  const step = run ? `${run.id}|${run.index}|${run.repeatsDone}` : null;
+
+  // "random theme": a new theme for every new snippet
+  useEffect(() => {
+    if (step) maybeRandomTheme();
+  }, [step]);
   const snippet = id ? snippets.find((s) => s.id === id) : undefined;
   const settingsKey = JSON.stringify([
     attemptSettings.behavior,
@@ -203,20 +222,27 @@ export function PracticePage() {
   }
 
   return (
-    <section data-testid="page-practice" className="mx-auto max-w-5xl py-2">
-      <PresetBar
-        setup={setup}
-        matching={matching.length}
-        run={run}
-        editorName={
-          attemptSettings.behavior.mistakeMode +
-          " · " +
-          attemptSettings.editorPresetId
-        }
-        onOpen={openDrawer}
-        onRestart={restartSnippet}
-        onSkip={skipSnippet}
-      />
+    <section
+      data-testid="page-practice"
+      className={
+        look.layout === "vscode" ? "w-full py-2" : "mx-auto max-w-5xl py-2"
+      }
+    >
+      <div className={focusClass(focusHidden)}>
+        <PresetBar
+          setup={setup}
+          matching={matching.length}
+          run={run}
+          editorName={
+            attemptSettings.behavior.mistakeMode +
+            " · " +
+            attemptSettings.editorPresetId
+          }
+          onOpen={openDrawer}
+          onRestart={restartSnippet}
+          onSkip={skipSnippet}
+        />
+      </div>
       {body}
       {drawerOpen && (
         <SetupDrawer

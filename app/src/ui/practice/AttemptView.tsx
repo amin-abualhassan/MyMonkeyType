@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import type { SessionSettings } from "../../content/filters.ts";
 import { useContent } from "../../content/store.ts";
@@ -19,6 +19,8 @@ import {
   type MasteryLevel,
 } from "../../practice/mastery.ts";
 import { attemptRecord, fmt } from "../../practice/record.ts";
+import { playClick, playError } from "../../theme/sounds.ts";
+import { useUi } from "../app-state.ts";
 import { ResultsView } from "./ResultsView.tsx";
 import { TypingView } from "./TypingView.tsx";
 
@@ -29,7 +31,18 @@ export type AttemptSettings = {
   appearance: EditorAppearance;
   showShape: boolean;
   seed: number;
+  /** how the attempt is framed (changing these never restarts it) */
+  display: { layout: "monkeytype" | "vscode"; liveStats: boolean };
 };
+
+function startTyping(): void {
+  playClick();
+  if (!useUi.getState().typing) useUi.setState({ typing: true });
+}
+
+function stopTyping(): void {
+  if (useUi.getState().typing) useUi.setState({ typing: false });
+}
 
 type Finished = {
   record: AttemptRecord;
@@ -98,11 +111,17 @@ export function AttemptView({
       showShape: settings.showShape,
       idleMs: 10_000,
       hesitationMs: 2_000,
+      onKey: startTyping,
+      ...(settings.behavior.errorSound ? { onError: playError } : {}),
     }),
     [snippet, settings, s.prefill, fadeLevel, retry],
   );
 
+  // focus mode ends with the attempt
+  useEffect(() => stopTyping, []);
+
   const onComplete = (r: AttemptResult) => {
+    stopTyping();
     const record = attemptRecord(r, { sessionId });
     setFinished({
       record,
@@ -127,6 +146,9 @@ export function AttemptView({
   const lines =
     (s.prefill ? snippet.prefill.split("\n").length : 0) + snippet.typedLines;
   const heightPx = Math.min(lines + 2, 18) * config.appearance.lineHeight + 24;
+  const vscode = settings.display.layout === "vscode";
+  const showStats =
+    settings.display.liveStats && live !== null && live.status !== "ready";
   const showPrompt =
     fadeLevel === 3 || (s.promptPanel && snippet.prompt !== null);
 
@@ -195,19 +217,21 @@ export function AttemptView({
           note: {snippet.notes}
         </p>
       )}
-      <div
-        className="mb-3 flex h-6 gap-6 font-code text-lg text-main"
-        data-testid="live-stats"
-      >
-        {live && live.status !== "ready" && (
-          <>
-            <span data-testid="live-time">{fmt.time(live.elapsedMs)}</span>
-            <span>{fmt.cpm(live.cpm)} cpm</span>
-            <span>{fmt.pct(live.accuracy)} acc</span>
-            <span>{fmt.pct(live.progress)}</span>
-          </>
-        )}
-      </div>
+      {vscode ? null : (
+        <div
+          className="mb-3 flex h-6 gap-6 font-code text-lg text-main"
+          data-testid="live-stats"
+        >
+          {showStats && (
+            <>
+              <span data-testid="live-time">{fmt.time(live.elapsedMs)}</span>
+              <span>{fmt.cpm(live.cpm)} cpm</span>
+              <span>{fmt.pct(live.accuracy)} acc</span>
+              <span>{fmt.pct(live.progress)}</span>
+            </>
+          )}
+        </div>
+      )}
       <TypingView
         config={config}
         attemptKey={`${attemptKey}|${retry}`}
@@ -215,6 +239,24 @@ export function AttemptView({
         onLive={setLive}
         onComplete={onComplete}
       />
+      {vscode && (
+        <div
+          data-testid="status-bar"
+          className="fixed inset-x-0 bottom-0 z-30 flex h-6 items-center gap-4 bg-main px-3 font-code text-xs text-bg"
+        >
+          <span>{config.editorPresetId}</span>
+          <span>{config.behavior.mistakeMode}</span>
+          <span>fade {fadeLevel}</span>
+          {showStats && (
+            <span className="ml-auto flex gap-4" data-testid="live-stats">
+              <span data-testid="live-time">{fmt.time(live.elapsedMs)}</span>
+              <span>{fmt.cpm(live.cpm)} cpm</span>
+              <span>{fmt.pct(live.accuracy)} acc</span>
+              <span>{fmt.pct(live.progress)} done</span>
+            </span>
+          )}
+        </div>
+      )}
     </>
   );
 }

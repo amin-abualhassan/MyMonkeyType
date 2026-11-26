@@ -4,7 +4,14 @@ import { decodeSetup } from "../../content/setup-url.ts";
 import { useData } from "../../data/store.ts";
 import type { EditorBehavior } from "../../editor/behavior.ts";
 import { LAST_SETUP_KEY, type LastSession } from "../practice/run-actions.ts";
-import { useActivePreset, useUi } from "../app-state.ts";
+import { useActivePreset, usePresets, useUi } from "../app-state.ts";
+import {
+  APPEARANCE_FROM_KEY,
+  switchAppearance,
+  useCurrentAppearance,
+} from "../appearance.ts";
+import { AppearanceEditor } from "../settings/AppearanceEditor.tsx";
+import { ThemePicker } from "../settings/ThemePicker.tsx";
 import { EditorBehaviorEditor } from "../settings/EditorBehaviorEditor.tsx";
 import { PresetManager } from "../settings/PresetManager.tsx";
 import { ShortcutEditor } from "../settings/ShortcutEditor.tsx";
@@ -20,7 +27,9 @@ type Block = {
 export function SettingsPage() {
   const [query, setQuery] = useState("");
   const activeEditor = useActivePreset("editor");
-  const activeAppearance = useActivePreset("appearance");
+  const appearance = useCurrentAppearance();
+  const appearancePresets = usePresets("appearance");
+  const appearanceFrom = useData((s) => s.user.settings[APPEARANCE_FROM_KEY]);
   const lastSession = useData((s) => s.user.lastSession) as LastSession | null;
   const lastSetup = useData((s) => s.user.settings[LAST_SETUP_KEY]);
   const problems = useContent((s) => s.problems);
@@ -93,11 +102,55 @@ export function SettingsPage() {
       ),
     },
     {
+      id: "theme",
+      title: "theme",
+      keywords:
+        "theme themes colours colors palette dark light favourite random vscode monokai",
+      node: <ThemePicker />,
+    },
+    {
+      id: "appearance",
+      title: "appearance",
+      keywords:
+        "appearance look layout monkeytype vscode font size line height ligatures line numbers minimap caret smooth focus mode live stats ghost opacity shape sounds click error volume syntax",
+      node: <AppearanceEditor />,
+    },
+    {
       id: "presets-appearance",
       title: "appearance presets",
       keywords:
         "presets appearance look theme font monkeytype vscode default export import",
-      node: <PresetManager kind="appearance" current={activeAppearance.data} />,
+      node: (
+        <div className="space-y-2">
+          <PresetManager kind="appearance" current={appearance} />
+          <p className="text-xs text-sub">
+            switch to a preset:{" "}
+            <select
+              className="rounded bg-sub-alt px-2 py-0.5 text-xs text-text"
+              data-testid="active-appearance"
+              value={
+                typeof appearanceFrom === "string" &&
+                appearancePresets.some((p) => p.id === appearanceFrom)
+                  ? appearanceFrom
+                  : ""
+              }
+              onChange={(e) => {
+                const p = appearancePresets.find(
+                  (x) => x.id === e.target.value,
+                );
+                if (p) switchAppearance(p);
+              }}
+            >
+              <option value="">(your current look)</option>
+              {appearancePresets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </p>
+        </div>
+      ),
     },
     {
       id: "presets-practice",

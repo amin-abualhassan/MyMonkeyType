@@ -41,6 +41,8 @@ export type AppearanceData = {
   focusMode: boolean;
   liveStats: boolean;
   ghostOpacity: number;
+  /** hidden code shown as faint bars of its length (§4.5); absent = off */
+  showShape?: boolean | undefined;
   clickSound: string;
   errorSound: string;
   volume: number;
@@ -62,14 +64,14 @@ export const MONKEYTYPE_APPEARANCE: AppearanceData = {
   liveStats: true,
   ghostOpacity: 0.55,
   clickSound: "off",
-  errorSound: "off",
+  errorSound: "error1",
   volume: 0.5,
 };
 
 export const VSCODE_APPEARANCE: AppearanceData = {
   ...MONKEYTYPE_APPEARANCE,
   layout: "vscode",
-  theme: "vscode-dark-plus",
+  theme: "vscode_dark_plus",
   syntax: "vscode",
   fontFamily: "Cascadia Mono",
   fontSize: 14,
@@ -259,6 +261,7 @@ const appearanceSchema: z.ZodType<AppearanceData> = z.strictObject({
   focusMode: z.boolean(),
   liveStats: z.boolean(),
   ghostOpacity: z.number().min(0.05).max(1),
+  showShape: z.boolean().optional(),
   clickSound: z.string(),
   errorSound: z.string(),
   volume: z.number().min(0).max(1),

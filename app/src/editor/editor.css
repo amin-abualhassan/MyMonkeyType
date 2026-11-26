@@ -2,7 +2,6 @@
 
 .mmt-editor-stack {
   position: relative;
-  --ghost-opacity: 0.55;
 }
 
 .mmt-editor-stack > .mmt-overlay,
@@ -40,7 +39,8 @@
 }
 .mmt-ghost-underlay .cursors-layer,
 .mmt-ghost-underlay .margin-view-overlays,
-.mmt-ghost-underlay .scrollbar {
+.mmt-ghost-underlay .scrollbar,
+.mmt-ghost-underlay .minimap {
   visibility: hidden;
 }
 

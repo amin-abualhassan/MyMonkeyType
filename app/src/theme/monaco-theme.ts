@@ -4,6 +4,11 @@
  * through, and the ghost layer sits underneath the editor.
  */
 import type { Palette } from "./palette.ts";
+import {
+  DARK_PLUS_TOKENS,
+  LIGHT_PLUS_TOKENS,
+  type TokenColors,
+} from "./vscode-themes.ts";
 
 export type SyntaxColors = "palette" | "vscode" | "off";
 
@@ -50,13 +55,11 @@ export function mix(a: string, b: string, t: number): string {
   return `#${out.join("")}`;
 }
 
-const VSCODE_DARK_TOKENS = {
-  keyword: "569cd6",
-  string: "ce9178",
-  number: "b5cea8",
-  comment: "6a9955",
-  type: "4ec9b0",
-};
+/** VS Code token colours: the theme's own, else Dark+ or Light+ by background. */
+export function vscodeTokens(p: Palette): TokenColors {
+  if ("tokens" in p) return (p as Palette & { tokens: TokenColors }).tokens;
+  return luminance(p.bg) < 0.4 ? DARK_PLUS_TOKENS : LIGHT_PLUS_TOKENS;
+}
 
 export function monacoTheme(
   p: Palette,
@@ -68,12 +71,17 @@ export function monacoTheme(
   if (syntax === "off") {
     tokenRules = [];
   } else if (syntax === "vscode") {
+    const t = vscodeTokens(p);
     tokenRules = [
-      { token: "keyword", foreground: VSCODE_DARK_TOKENS.keyword },
-      { token: "string", foreground: VSCODE_DARK_TOKENS.string },
-      { token: "number", foreground: VSCODE_DARK_TOKENS.number },
-      { token: "comment", foreground: VSCODE_DARK_TOKENS.comment },
-      { token: "type", foreground: VSCODE_DARK_TOKENS.type },
+      { token: "keyword", foreground: hex6(t.keyword) },
+      { token: "string", foreground: hex6(t.string) },
+      { token: "number", foreground: hex6(t.number) },
+      { token: "comment", foreground: hex6(t.comment) },
+      { token: "type", foreground: hex6(t.type) },
+      { token: "tag", foreground: hex6(t.tag) },
+      ...(t.identifier
+        ? [{ token: "identifier", foreground: hex6(t.identifier) }]
+        : []),
     ];
   } else {
     tokenRules = [
@@ -82,6 +90,7 @@ export function monacoTheme(
       { token: "number", foreground: hex6(mix(p.text, p.error, 0.45)) },
       { token: "comment", foreground: hex6(p.sub), fontStyle: "italic" },
       { token: "type", foreground: hex6(mix(p.text, p.caret, 0.3)) },
+      { token: "tag", foreground: hex6(mix(p.text, p.main, 0.7)) },
     ];
   }
   return {
@@ -92,6 +101,8 @@ export function monacoTheme(
       "editor.background": "#00000000",
       "editor.foreground": `#${text}`,
       "editorCursor.foreground": `#${hex6(p.caret)}`,
+      // block carets show the character under them in the page colour
+      "editorCursor.background": `#${hex6(p.bg)}`,
       "editorLineNumber.foreground": `#${hex6(p.sub)}`,
       "editorLineNumber.activeForeground": `#${hex6(p.main)}`,
       "editor.selectionBackground": `#${hex6(p.subAlt)}`,

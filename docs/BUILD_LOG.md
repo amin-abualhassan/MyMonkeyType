@@ -15,8 +15,8 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 | M2 typing engine | done | see below |
 | M3 persistence | done | see below |
 | M4 practice | done | see below |
-| M5 appearance | next | |
-| M6 library + stats | – | |
+| M5 appearance | done | see below |
+| M6 library + stats | next | |
 | M7 content | – | |
 | M8 acceptance | – | |
 
@@ -69,6 +69,18 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - Totals: 270 unit, 158 E2E (default), 22 content E2E. `pnpm check` green.
 - Real Chrome (Claude in Chrome, extensions on, :4545): practice page, Alt+P drawer, Escape (no pause menu), palette, Settings; no console errors.
 - Not in M4: applying appearance presets (M5); checkboxes still use the browser accent colour (M5 theming).
+
+## M5 (done)
+
+- Themes: 187 Monkeytype palettes + 4 VS Code themes (Dark+, Light+, Monokai, High Contrast) in one registry (`theme/palette.ts` `ALL_THEMES`, `theme/vscode-themes.ts`); Monaco theme per theme with syntax colours from the palette, VS Code tokens (the theme's own, else Dark+/Light+ by background) or off; block carets keep the character visible.
+- The look in use: `settings.appearance` (saved at once), session `look=`, theme preview; applied by `ui/AppearanceRoot.tsx` (CSS variables, colour scheme, layout, ghost opacity, Monaco theme, sounds). Rules in `theme/appearance-rules.ts`, hooks/actions in `ui/appearance.ts`.
+- Both looks: Monkeytype (centred, large, live stats row, focus mode) and VS Code (full width, line numbers, status bar). Fonts (16 monospace), size, line height, ligatures, line numbers, minimap, 4 caret styles, smooth caret, ghost opacity, shape of hidden code, live stats on/off.
+- Sounds: 20 click + 4 error sets via Web Audio (`theme/sounds.ts`), previews in Settings.
+- Settings: theme picker (search, hover preview, favourites, random now / random per snippet), appearance editor, appearance presets (switching = copying in; default also switches). Command palette: themes (with preview), random theme, fonts, layouts, carets, syntax colours, toggles.
+- Tests: unit +205 (every theme × 3 syntax modes, VS Code tokens, appearance rules, sounds), E2E +18 (`appearance.spec.ts`: all 191 themes reach the page and the caret; picker; random per snippet; both looks; font/size/line height/ligatures; 4 carets + smooth; focus mode; live stats; ghost opacity, minimap, shape; syntax colours; sounds incl. error sound via a saved behaviour preset; session look; palette preview; light colour scheme). Totals: 472 unit, 176 E2E, 22 content E2E; `pnpm check` green.
+- Screenshot review: both looks × serika dark, serika (light), dracula, VS Code Light+, and Settings. Fixed from the review: the font sample overflowed its column (fieldset min-width).
+- Fixes found by tests: "random theme" with only the current theme favourited returned the same theme.
+- Real Chrome (Claude in Chrome, extensions on, :4545): theme hover preview, `look=vscode` session (Dark+, status bar) and back, no console errors.
 
 ## Key paths
 

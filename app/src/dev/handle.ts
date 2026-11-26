@@ -10,12 +10,18 @@ export type DevHandle = {
   sessionCount: number;
   /** ms from navigation start until the latest editor was ready */
   readyMs: number | null;
+  /** sounds played, "set/file" (the latest 50) */
+  sounds: string[];
+  /** preview a theme without saving it (null = back to the saved one) */
+  previewTheme: ((name: string | null) => void) | null;
 };
 
 export const devHandle: DevHandle = {
   session: null,
   sessionCount: 0,
   readyMs: null,
+  sounds: [],
+  previewTheme: null,
 };
 
 if (import.meta.env.DEV && typeof window !== "undefined") {

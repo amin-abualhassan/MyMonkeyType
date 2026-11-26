@@ -4,11 +4,30 @@ import { ContentProblems } from "./components/ContentProblems.tsx";
 import { UnsyncedBadge } from "./components/UnsyncedBadge.tsx";
 import { CommandPalette } from "./CommandPalette.tsx";
 import { GlobalShortcuts } from "./GlobalShortcuts.tsx";
+import {
+  AppearanceRoot,
+  focusClass,
+  useFocusHidden,
+} from "./AppearanceRoot.tsx";
+import { useEffectiveAppearance } from "./appearance.ts";
 
 export function Layout() {
+  const look = useEffectiveAppearance();
+  const hidden = useFocusHidden();
   return (
-    <div className="mx-auto flex min-h-full max-w-6xl flex-col px-8">
-      <header className="flex items-center gap-8 py-6">
+    <div
+      className={
+        look.layout === "vscode"
+          ? "flex min-h-full w-full flex-col px-6"
+          : "mx-auto flex min-h-full max-w-6xl flex-col px-8"
+      }
+    >
+      <AppearanceRoot />
+      <header
+        className={`flex items-center gap-8 ${look.layout === "vscode" ? "py-3" : "py-6"} ${focusClass(hidden)}`}
+        data-testid="app-header"
+        data-focus-hidden={hidden ? "1" : undefined}
+      >
         <NavLink
           to={ROUTES.practice}
           className="text-2xl text-text no-underline"
