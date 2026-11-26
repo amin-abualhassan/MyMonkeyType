@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { selectSnippets, type PracticeSetup } from "../../content/filters.ts";
 import { decodeSetup, withSetup } from "../../content/setup-url.ts";
@@ -107,7 +107,7 @@ export function PracticePage() {
     start(p.data.setup);
   };
 
-  const attemptSettings = useMemo<AttemptSettings>(() => {
+  const liveSettings = useMemo<AttemptSettings>(() => {
     const s = setup.session;
     const preset =
       (s.editorPreset !== "current"
@@ -144,6 +144,19 @@ export function PracticePage() {
       display: { layout: look.layout, liveStats: look.liveStats },
     };
   }, [setup, store, activeEditor, params, look]);
+
+  // While the setup drawer is open, the attempt behind it keeps the settings
+  // it had: every toggle would otherwise rebuild the editor under the drawer
+  // (slow with a big library, and the drawer's controls lag). Changes apply
+  // on close, or with "start".
+  const [held, setHeld] = useState({
+    open: drawerOpen,
+    settings: liveSettings,
+  });
+  if (held.open !== drawerOpen) {
+    setHeld({ open: drawerOpen, settings: liveSettings });
+  }
+  const attemptSettings = drawerOpen ? held.settings : liveSettings;
 
   const id = run ? currentSnippet(run) : null;
   const step = run ? `${run.id}|${run.index}|${run.repeatsDone}` : null;

@@ -30,12 +30,23 @@ const input =
 
 /** The practice setup panel (§5.1): filters, sort, session, presets, live preview. */
 export function SetupDrawer({
-  setup,
-  onChange,
+  setup: fromUrl,
+  onChange: pushToUrl,
   onStart,
   onPreset,
   onClose,
 }: Props) {
+  // The URL is the source of truth, but the router applies it as a
+  // low-priority transition: with a big library a control would show its old
+  // value for a moment. A local copy updates on the same frame; any change of
+  // the URL (back, palette, presets) replaces it.
+  const [local, setLocal] = useState({ from: fromUrl, value: fromUrl });
+  if (local.from !== fromUrl) setLocal({ from: fromUrl, value: fromUrl });
+  const setup = local.from === fromUrl ? local.value : fromUrl;
+  const onChange = (next: PracticeSetup) => {
+    setLocal({ from: fromUrl, value: next });
+    pushToUrl(next);
+  };
   const snippets = useContent((s) => s.snippets);
   const { matching, queue } = useSelection(setup);
   const practicePresets = usePresets("practice");

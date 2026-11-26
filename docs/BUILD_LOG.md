@@ -17,8 +17,8 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 | M4 practice | done | see below |
 | M5 appearance and feel | done | see below (feel: §6.5, added by the addendum) |
 | M6 library + stats | done | see below |
-| M7 content | next | |
-| M8 acceptance | – | |
+| M7 content | done | see below |
+| M8 acceptance | next | |
 
 ## M0 (done)
 
@@ -98,6 +98,14 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 - Tests: unit: overview 6, transfer 4, import store 3, token styles 1, chart y-range 2; E2E +27: `library.spec.ts` (13 incl. 7 column sorts × asc/desc/off), `stats.spec.ts` (4, numbers worked out from the API), `data-transfer.spec.ts` (3; puts the history back). Totals: 488 unit, 202 E2E, 22 content E2E; `pnpm check` green.
 - Screenshot review (library with preview, stats with a tooltip; Monkeytype dark, Monkeytype light, VS Code Dark+) found and fixed: light themes turned dark below the first screen (html background), invisible "not mastered" / empty calendar cells, preview code not highlighted on a fresh load (Monaco token CSS), search placeholder looked like text, wrapping dates.
 - Real Chrome (your data, :4545): library and stats render; found a bug the e2e history couldn't show: with one day of practice the speed chart's ticks collided (duplicate React keys in the console) and the point sat on the edge → `yDomain` pads a flat series (unit-tested); the library and stats specs now fail on any console error.
+
+## M7 (done)
+
+- Skills: `.claude/skills/add-snippet`, `content-batch`, `validate-content` (SKILL.md each).
+- 7 parallel subagents (one per folder; problems in two halves), each validating its own files; integration here: vocabulary unchanged, cross-links added (LRU cache ↔ problem, Cheapest Flights → Bellman-Ford, Kruskal → union-find), `patterns/backtracking/` renamed to `patterns/combinatorics/` (blocked-word substring), one clever walrus idiom replaced with the standard `next(…, None)`.
+- **128 practice units in 102 files** (target ~106; every category ≥ 80%): python 31, gotchas 10, boilerplate 6, data structures 15, algorithms 27, patterns 19, problems 20 (the 19 listed NeetCode 150 problems + Trapping Rain Water).
+- `pnpm validate`: OK, 102 files, 128 units (every file's own tests pass). Parser cross-check: OK. `pnpm e2e:content`: 385 passed (128 units × 3 presets + 1), 100% accuracy, no stuck states, 10.1 min.
+- The new content exposed a lag in the setup drawer: ticking a box showed the old state for a moment (router transition + heavy render) → same-frame local copy in the drawer, and the attempt behind the drawer no longer rebuilds while it is open (DECISIONS #106–107).
 
 ## Key paths
 
