@@ -23,3 +23,19 @@ Choices made during the build where the spec (`docs/PLAN.md`) left room. Each: d
 17. **`start.ps1` installs with `--frozen-lockfile`** and long fetch timeouts. *Why:* never rewrite the lockfile on the user's machine; slow network.
 18. **Prettier ignores `*.md`.** *Why:* keeps `docs/PLAN.md` verbatim and docs as written.
 19. **Playwright runs with `workers: 1`.** *Why:* one dev server, shared scratch data dir; determinism over speed.
+20. **History unshallowed before the first push** (`git fetch --unshallow upstream-archive`, ~176 MB, 13,752 commits). *Alt:* re-root at the fork commit. *Why:* GitHub rejects pushes from a shallow boundary; the spec says history is kept.
+
+## M1
+
+21. **`title`, `prompt` and `notes` are raw folded text, not YAML.** *Why:* the spec's own example (`notes: … if d > dist[u]: continue`) is invalid YAML; free text must allow colons. A fully double-quoted value is read as a JSON string. All other keys are YAML.
+22. **Both parsers use YAML 1.1** (JS `yaml` with `version: "1.1"`, PyYAML). *Why:* identical scalar typing in both.
+23. **Markers may be indented.** *Why:* `ruff format` re-indents comments inside blocks (e.g. `# @type-start` inside a method), and files must be ruff-clean.
+24. **Prefill and typed region are dedented jointly** by their common indentation; a typed region without prefill is dedented on its own. *Why:* a method body keeps its indentation relative to the prefilled signature.
+25. **`kind` must match the category folder; problems require `prompt` and `leetcode`; unknown header keys are errors.** *Why:* folder = category per spec; catches typos.
+26. **Validator extras:** at least 3 `assert`s per file (the M7 quality bar, enforced for all); `# why:` is the only allowed comment form in typed regions; prompts ≤ 400 chars plus a list of copied-phrasing tells. Test timeout 10 s, overridable with `MMT_VALIDATE_TIMEOUT` (validator tests use 3 s).
+27. **Derived fields:** `chars` = code points of the target incl. newlines; `effectiveChars` = `chars` minus leading indentation (newlines count: they are Enter presses); `hash` = SHA-256 of `prefill + "\0" + target`.
+28. **Live updates use a custom HMR event** (`mmt:content`, whole index) plus invalidating `virtual:snippets`. *Alt:* full reload. *Why:* a reload would kill an attempt in progress.
+29. **Repo-wide problems (duplicate ids, dangling `variant_of`/`related`) drop the file from the index**, matching the validator failing.
+30. **Validator compiles with `compile()`**, not `py_compile` (which refuses `cfile=os.devnull` on Windows), and auto-installs PyYAML as well as ruff.
+31. **E2E runs against a scratch copy of content** (`e2e/prepare.mjs` → `e2e/.tmp/content`, `MMT_CONTENT_DIR`). *Why:* live-reload tests edit files.
+32. **M1 ships a minimal Library list** (titles, testids) so live reload is testable; the real Library is M6. The content-problems panel is global (in the layout) and dismissible until the problem set changes.

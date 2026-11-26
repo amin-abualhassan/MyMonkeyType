@@ -11,6 +11,7 @@ export default tseslint.config(
       "test-results/**",
       "playwright-report/**",
       "data/**",
+      "e2e/.tmp/**",
       "app/src/theme/extra/**",
       ".husky/**",
     ],

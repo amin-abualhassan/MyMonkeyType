@@ -1,0 +1,91 @@
+/** Snippet types shared by the content plugin (node) and the app (browser). */
+
+export const KINDS = [
+  "idiom",
+  "gotcha",
+  "boilerplate",
+  "data-structure",
+  "algorithm",
+  "pattern",
+  "problem",
+] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+export type Complexity = { time: string; space: string };
+export type LeetCodeRef = { id: number; slug: string };
+
+/** Metadata of one practice unit (file header merged with its item override). */
+export type SnippetMeta = {
+  title: string;
+  kind: Kind;
+  topics: string[];
+  patterns: string[];
+  structures: string[];
+  difficulty: Difficulty;
+  sources: string[];
+  tags: string[];
+  leetcode: LeetCodeRef | null;
+  complexity: Complexity | null;
+  prompt: string | null;
+  notes: string | null;
+  variantOf: string | null;
+  related: string[];
+};
+
+/** One practice unit, as both parsers (TS and Python) produce it. */
+export type Snippet = SnippetMeta & {
+  /** unit id: file id, or `${fileId}.${itemId}` for multi-item files */
+  id: string;
+  fileId: string;
+  itemId: string | null;
+  /** first folder under content/ */
+  category: string;
+  /** folder path under content/, posix */
+  path: string;
+  /** file path under content/, posix */
+  file: string;
+  /** read-only lines shown before typing ("" if none) */
+  prefill: string;
+  /** the normalised text to type (§4.1) */
+  target: string;
+  typedLines: number;
+  /** characters of target (code points, newlines included) */
+  chars: number;
+  /** chars minus leading indentation */
+  effectiveChars: number;
+  hasPrefill: boolean;
+  /** sha256(prefill + "\0" + target), hex */
+  hash: string;
+  /** 1-based file line of the first typed line */
+  startLine: number;
+};
+
+/** A snippet in the live index, with fields only the indexer knows. */
+export type IndexedSnippet = Snippet & {
+  /** curriculum order: file path order, then item order */
+  order: number;
+  /** file modified time, ms */
+  mtime: number;
+  /** absolute file path with forward slashes (for vscode://file/ links) */
+  absPath: string;
+};
+
+export type ContentProblem = { file: string; line: number; message: string };
+
+export type ContentIndex = {
+  snippets: IndexedSnippet[];
+  problems: ContentProblem[];
+  builtAt: number;
+};
+
+export type Vocab = {
+  kind: string[];
+  categories: Record<string, string>;
+  topics: string[];
+  patterns: string[];
+  structures: string[];
+  sources: string[];
+};

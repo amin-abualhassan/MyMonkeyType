@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
+import { ContentProblems } from "./components/ContentProblems.tsx";
 
 export function Layout() {
   return (
@@ -29,6 +30,7 @@ export function Layout() {
         </nav>
       </header>
       <main className="flex-1 pb-10">
+        <ContentProblems />
         <Outlet />
       </main>
     </div>

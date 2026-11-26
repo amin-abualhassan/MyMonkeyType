@@ -9,3 +9,4 @@ app/src/theme/palettes.json
 app/src/assets
 .husky
 *.md
+e2e/.tmp

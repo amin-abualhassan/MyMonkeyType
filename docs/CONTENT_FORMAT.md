@@ -1,0 +1,210 @@
+# Snippet file format
+
+Every practice unit is a real, runnable Python file under `content/`, with a YAML-style comment header, region markers that say what you type, and tests in the same file. Two parsers read these files and are tested to agree on every one of them: `app/src/content/parser.ts` (the app) and `tools/validate_snippets.py` (`pnpm validate`).
+
+Coding conventions for the code itself: `docs/STYLE_GUIDE.md`. Allowed vocabulary: `content/_vocab.yaml`.
+
+## Where files go
+
+- One folder per category; the folder decides the `kind` (enforced):
+
+  | Folder | `kind` | id prefix (convention) |
+  |---|---|---|
+  | `python/` | `idiom` | `py.` |
+  | `gotchas/` | `gotcha` | `gotcha.` |
+  | `boilerplate/` | `boilerplate` | `bp.` |
+  | `data-structures/` | `data-structure` | `ds.` |
+  | `algorithms/` | `algorithm` | `algo.` (`algo.graph.` in `algorithms/graph/`) |
+  | `patterns/` | `pattern` | `pattern.` |
+  | `problems/` | `problem` | `lc.<leetcode-slug>` |
+
+- Subfolders are allowed (`algorithms/graph/dijkstra.py`); the folder path becomes the "path" filter.
+- File names: `snake_case.py`. Never use ad-blocker words in names (`ads`, `track`, `banner`, `pixel`, …; see `CLAUDE.md`).
+- Files must be UTF-8, LF line endings, final newline, 4-space indentation, no tabs, no trailing whitespace, and `ruff format` clean (`py -3 -m ruff format <file>` fixes formatting).
+
+## A complete single-snippet file
+
+```python
+# ---
+# id: algo.graph.dijkstra
+# title: Dijkstra's shortest paths (heap)
+# kind: algorithm
+# topics: [graph, shortest-path]
+# patterns: [greedy]
+# structures: [heap, adjacency-list]
+# difficulty: medium
+# sources: [core]
+# complexity: {time: "O((V + E) log V)", space: "O(V + E)"}
+# prompt: Given n nodes 0..n-1 and weighted directed edges (u, v, w), return the
+#   shortest distance from src to every node (inf if unreachable).
+# notes: Skip stale heap entries with `if d > dist[u]: continue`.
+# ---
+import heapq
+from collections import defaultdict
+
+
+# @type-start
+def dijkstra(n: int, edges: list[tuple[int, int, int]], src: int) -> list[float]:
+    adj = defaultdict(list)
+    for u, v, w in edges:
+        adj[u].append((v, w))
+    dist = [float("inf")] * n
+    dist[src] = 0
+    heap = [(0, src)]
+    while heap:
+        d, u = heapq.heappop(heap)
+        if d > dist[u]:
+            continue
+        for v, w in adj[u]:
+            if d + w < dist[v]:
+                dist[v] = d + w
+                heapq.heappush(heap, (dist[v], v))
+    return dist
+
+
+# @type-end
+
+
+# @tests
+def test_dijkstra():
+    edges = [(0, 1, 4), (0, 2, 1), (2, 1, 2), (1, 3, 1)]
+    assert dijkstra(4, edges, 0) == [0, 3, 1, 4]
+    assert dijkstra(2, [], 0) == [0, float("inf")]
+    assert dijkstra(1, [], 0) == [0]
+```
+
+Here the imports run but are not typed, because they sit outside `@type-start`/`@type-end`. Move the markers to include them if the imports are part of what you want to practise.
+
+## The header
+
+The file starts with a line `# ---` and the header ends at the next `# ---`. Every header line is `# ` plus content (an empty `#` line is allowed). A line `key: value` starts a field; lines that start with extra spaces (`#   more text`) continue the previous field.
+
+- **Free-text fields** `title`, `prompt`, `notes`: the value is the raw text, continuation lines joined with single spaces. Colons, backticks and brackets are fine (`notes: use \`if d > dist[u]: continue\``). To keep leading/trailing spaces or write escapes, wrap the whole value in double quotes; it is then read as a JSON string.
+- **All other fields** are YAML (1.1), usually flow style: `topics: [graph, heap]`, `complexity: {time: "O(n)", space: "O(1)"}`. `items` may use a block list (see below). Quote strings that contain `:`, `#`, `,` or brackets.
+
+| Field | Required | Value |
+|---|---|---|
+| `id` | yes | unique, stable, dotted lowercase-kebab: `ds.union-find`. History is keyed by id: renaming or moving the file keeps history, changing the id does not. |
+| `title` | yes | text |
+| `kind` | yes | `idiom`, `gotcha`, `boilerplate`, `data-structure`, `algorithm`, `pattern`, `problem`; must match the folder |
+| `topics` | yes | non-empty list from `_vocab.yaml` `topics` |
+| `difficulty` | yes | `easy`, `medium`, `hard` |
+| `patterns` | no | list from `_vocab.yaml` `patterns` |
+| `structures` | no | list from `_vocab.yaml` `structures` |
+| `sources` | no | list from `_vocab.yaml` `sources` (`core`, `neetcode-150`, `blind-75`, `grind-75`, `leetcode`, `custom`) |
+| `tags` | no | free-form list |
+| `leetcode` | problems | `{id: 42, slug: trapping-rain-water}` |
+| `complexity` | no (expected) | `{time: "...", space: "..."}` |
+| `prompt` | problems | short task in **our own words**, ≤ 400 characters; shown at fade level 3 and on results |
+| `notes` | no (expected) | the key insight or trap; shown on results and optionally as a hint |
+| `variant_of` | no | id of the main version (for alternatives such as a brute-force variant) |
+| `related` | no | ids of related snippets |
+| `items` | multi-item files | see below |
+
+Unknown fields are errors (they are usually typos).
+
+## Region markers
+
+Markers are comment lines of exactly `# @name` (indentation in front is fine, since `ruff format` indents comments inside blocks). Anything that looks like a marker but isn't one (`# @typestart`, `#@tests`) is an error.
+
+| Marker | Meaning |
+|---|---|
+| `# @type-start` / `# @type-end` | The code you type. Without them, everything between the header and `# @tests` is typed. |
+| `# @prefill-start` / `# @prefill-end` | Optional, read-only lines shown before typing starts (e.g. `class Solution:` and the method signature). `# @prefill-end` must be **directly** followed by `# @type-start`. |
+| `# @tests` | Required. Everything after it is never shown; the validator runs it. |
+| `# @item <id>` | Starts one unit in a multi-item file (see below). |
+
+Code outside the regions (imports, helpers, setup for tests) runs during validation but is never shown.
+
+How a region becomes the target text:
+
+1. trailing whitespace is removed from every line and tabs become 4 spaces;
+2. blank lines at the start and end of the region are dropped (blank lines inside are kept);
+3. the common indentation of the region (together with its prefill, if any) is removed. A region inside a method body therefore stays indented relative to its prefill, while a region inside a class without prefill is dedented to column 0.
+
+### Prefill example (problems)
+
+```python
+from typing import List
+
+
+# @prefill-start
+class Solution:
+    def trap(self, height: List[int]) -> int:
+        # @prefill-end
+        # @type-start
+        l, r = 0, len(height) - 1
+        ...
+        return res
+
+
+# @type-end
+```
+
+The editor starts with the two prefill lines (read-only) and you type the body, already indented by 8 spaces. With the user setting "prefill off" you type the prefill too.
+
+## Multi-item files
+
+For idioms and gotchas, where several one-liners belong together. Each `# @item <id>` block, up to the next `# @item` or `# @tests`, is a separate practice unit with the id `<file id>.<item id>`.
+
+```python
+# ---
+# id: py.heapq
+# title: heapq essentials
+# kind: idiom
+# topics: [heap, collections]
+# structures: [heap]
+# difficulty: easy
+# notes: heapq is a min-heap over a plain list; push (priority, tiebreak, item) tuples.
+# items:
+#   - {id: push-pop, title: Push and pop}
+#   - {id: max-heap, title: Max-heap via negation, tags: [gotcha]}
+#   - {id: tiebreak, title: Tuple tie-breaker with counter, difficulty: medium}
+# ---
+import heapq
+from itertools import count
+
+# @item push-pop
+h = []
+heapq.heappush(h, 3)
+heapq.heappush(h, 1)
+smallest = heapq.heappop(h)
+
+# @item max-heap
+...
+
+# @tests
+def test_push_pop():
+    assert smallest == 1
+    ...
+```
+
+- `items` lists every item in file order: `id` (a slug) and `title` are required; any of `difficulty`, `topics`, `patterns`, `structures`, `sources`, `tags`, `leetcode`, `complexity`, `prompt`, `notes`, `related` override the file's value (lists are replaced, not merged). Items in YAML flow style follow YAML quoting rules.
+- The ids of the `# @item` markers must match `items` exactly, in order.
+- Multi-item files can't use type or prefill markers.
+- The whole file runs top to bottom during validation, so items can build on each other and the tests can check every item's result.
+
+## Tests
+
+Everything after `# @tests`. The validator runs each file in its own Python process (10 s timeout) and calls every top-level `test_*` function in order.
+
+- At least **3 `assert` statements** per file, and meaningful ones: cover edge cases that matter for the snippet (empty input, single element, duplicates, negatives, disconnected graphs, cycles, ties, …).
+- Tests may use anything from the standard library. No third-party packages.
+- Examples for problems are written by us, not copied from LeetCode.
+
+## What the validator checks (`pnpm validate`)
+
+1. The file compiles.
+2. All `test_*` functions pass (own subprocess, 10 s timeout), and there is at least one.
+3. Header and regions as described above: required fields, vocabulary, kind matches folder, ids unique across the repo (file ids and item ids), `variant_of`/`related` point at existing ids, markers paired and ordered, prefill directly before the typed region, `items` match the `# @item` markers.
+4. Style: LF, final newline, no tabs, no trailing whitespace, indentation in multiples of 4, `ruff format --check` clean, and **no comments inside a typed region** except `# why: …` comments (explanations belong in `notes`).
+5. Tests contain at least 3 asserts.
+6. Prompts: every problem has one, ≤ 400 characters, and none contain tell-tale copied phrasing (`Example 1`, `Constraints:`, `Input:`, `Given an integer array nums`, …; full list in the validator).
+
+Validate one file: `node tools/run_python.mjs tools/validate_snippets.py content/python/heapq_basics.py`. Inspect what the parser extracts: add `--dump`.
+
+## In the app
+
+The running app picks up added, edited and deleted files live (no restart). A file with any problem is left out of the library and listed in the "content problems" panel with its file, line and reason.
+
+Derived per unit (never written by hand): category and folder path, typed lines, characters, characters without leading indentation (used for CPM), whether it has a prefill, the file's modified time, and a content hash (SHA-256 of prefill + target) stored with each attempt so stats can tell when a snippet changed.

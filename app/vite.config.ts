@@ -4,20 +4,29 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { dataPlugin } from "./plugins/data-plugin.ts";
+import { contentPlugin } from "./plugins/content-plugin.ts";
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appDir, "..");
 
-// MMT_PORT / MMT_DATA_DIR let the e2e suite run its own server against a
-// scratch data folder, so tests never touch the user's real history.
+// MMT_PORT / MMT_DATA_DIR / MMT_CONTENT_DIR let the e2e suite run its own
+// server against scratch copies, so tests never touch the user's real files.
 const port = Number(process.env["MMT_PORT"] ?? 4545);
 const dataDir = path.resolve(
   process.env["MMT_DATA_DIR"] ?? path.join(repoRoot, "data"),
 );
+const contentDir = path.resolve(
+  process.env["MMT_CONTENT_DIR"] ?? path.join(repoRoot, "content"),
+);
 
 export default defineConfig({
   root: appDir,
-  plugins: [react(), tailwindcss(), dataPlugin({ dataDir })],
+  plugins: [
+    react(),
+    tailwindcss(),
+    dataPlugin({ dataDir }),
+    contentPlugin({ contentDir }),
+  ],
   server: {
     port,
     strictPort: true,

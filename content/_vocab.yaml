@@ -1,0 +1,158 @@
+# Controlled vocabulary for snippet headers (docs/CONTENT_FORMAT.md).
+# The parser and tools/validate_snippets.py reject terms not listed here.
+# Add a term here first, then use it. Terms are lowercase-kebab-case.
+
+kind:
+  - idiom
+  - gotcha
+  - boilerplate
+  - data-structure
+  - algorithm
+  - pattern
+  - problem
+
+# folder under content/ -> the kind its files must have
+categories:
+  python: idiom
+  gotchas: gotcha
+  boilerplate: boilerplate
+  data-structures: data-structure
+  algorithms: algorithm
+  patterns: pattern
+  problems: problem
+
+topics:
+  - array
+  - string
+  - hashing
+  - math
+  - number-theory
+  - bit
+  - sorting
+  - searching
+  - matrix
+  - grid
+  - linked-list
+  - stack
+  - queue
+  - heap
+  - tree
+  - binary-tree
+  - bst
+  - trie
+  - graph
+  - shortest-path
+  - mst
+  - topological-order
+  - cycle
+  - union-find
+  - interval
+  - dp
+  - recursion
+  - backtracking
+  - greedy
+  - design
+  - iteration
+  - functional
+  - collections
+  - typing
+  - comprehension
+  - slicing
+  - strings-builtin
+  - mutability
+  - copying
+  - scope
+  - control-flow
+  - io
+  - geometry
+  - combinatorics
+  - simulation
+  - range-query
+  - string-matching
+  - parsing
+  - serialization
+  - streaming
+  - median
+
+patterns:
+  - sliding-window
+  - two-pointers
+  - fast-slow-pointers
+  - bfs
+  - multi-source-bfs
+  - dfs
+  - backtracking
+  - binary-search
+  - binary-search-on-answer
+  - monotonic-stack
+  - monotonic-deque
+  - prefix-sum
+  - union-find
+  - topo-sort
+  - greedy
+  - dp-1d
+  - dp-2d
+  - knapsack
+  - memoization
+  - interval
+  - merge-intervals
+  - bit-manip
+  - top-k
+  - two-heaps
+  - divide-and-conquer
+  - quickselect
+  - sweep-line
+  - hashing
+  - counting
+  - simulation
+  - in-place
+  - recursion
+  - iterative-traversal
+  - level-order
+  - kmp
+  - sieve
+  - fast-power
+  - relaxation
+  - shortest-path
+
+structures:
+  - array
+  - list
+  - tuple
+  - string
+  - hashmap
+  - set
+  - counter
+  - defaultdict
+  - ordered-dict
+  - deque
+  - stack
+  - queue
+  - heap
+  - linked-list
+  - doubly-linked-list
+  - binary-tree
+  - bst
+  - trie
+  - graph
+  - adjacency-list
+  - adjacency-matrix
+  - edge-list
+  - matrix
+  - grid
+  - union-find
+  - segment-tree
+  - fenwick-tree
+  - monotonic-stack
+  - monotonic-deque
+  - bitset
+  - iterator
+  - generator
+
+sources:
+  - core
+  - neetcode-150
+  - blind-75
+  - grind-75
+  - leetcode
+  - custom

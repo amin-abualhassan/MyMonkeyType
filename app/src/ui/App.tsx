@@ -2,6 +2,7 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import { Layout } from "./Layout.tsx";
 import { ROUTES } from "./routes.ts";
 import { PagePlaceholder } from "./pages/placeholder.tsx";
+import { LibraryPage } from "./pages/LibraryPage.tsx";
 
 const router = createBrowserRouter([
   {
@@ -19,13 +20,7 @@ const router = createBrowserRouter([
       },
       {
         path: ROUTES.library,
-        element: (
-          <PagePlaceholder
-            id="library"
-            title="library"
-            note="Snippet library arrives in M6."
-          />
-        ),
+        element: <LibraryPage />,
       },
       {
         path: ROUTES.stats,

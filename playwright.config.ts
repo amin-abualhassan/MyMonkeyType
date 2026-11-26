@@ -5,6 +5,7 @@ import { defineConfig } from "@playwright/test";
 // never collides with the user's server on 4545 or touches data/.
 export const E2E_PORT = 4546;
 export const E2E_DATA_DIR = path.resolve("e2e/.tmp/data");
+export const E2E_CONTENT_DIR = path.resolve("e2e/.tmp/content");
 
 export default defineConfig({
   testDir: "e2e",
@@ -29,13 +30,14 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev",
+    command: "node e2e/prepare.mjs && pnpm dev",
     url: `http://localhost:${E2E_PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
       MMT_PORT: String(E2E_PORT),
       MMT_DATA_DIR: E2E_DATA_DIR,
+      MMT_CONTENT_DIR: E2E_CONTENT_DIR,
     },
   },
 });
