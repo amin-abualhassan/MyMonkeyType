@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import "./dev/handle.ts";
 import { App } from "./ui/App.tsx";
 import { applyPalette, DEFAULT_PALETTE, getPalette } from "./theme/palette.ts";
 

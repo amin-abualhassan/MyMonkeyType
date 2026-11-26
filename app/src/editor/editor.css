@@ -1,0 +1,82 @@
+/* Typing editor: overlay (you type here) above the ghost layer. */
+
+.mmt-editor-stack {
+  position: relative;
+  --ghost-opacity: 0.55;
+}
+
+.mmt-editor-stack > .mmt-overlay,
+.mmt-editor-stack > .mmt-ghost-underlay {
+  position: absolute;
+  inset: 0;
+}
+
+.mmt-editor-stack > .mmt-ghost-underlay {
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--ghost-opacity);
+}
+
+.mmt-editor-stack > .mmt-overlay {
+  z-index: 1;
+}
+
+/* ghost text: one dim colour, whatever the token */
+.mmt-ghost-underlay .view-line span {
+  color: var(--sub) !important;
+}
+.mmt-ghost-underlay .view-line span.mmt-ghost-typed,
+.mmt-ghost-underlay .view-line span.mmt-ghost-hidden {
+  color: transparent !important;
+}
+.mmt-ghost-underlay .view-line span.mmt-ghost-shape {
+  color: transparent !important;
+  background: var(--sub);
+  border-radius: 2px;
+  opacity: 0.35;
+}
+.mmt-ghost-underlay .view-line span.mmt-ghost-revealed {
+  color: var(--main) !important;
+}
+.mmt-ghost-underlay .cursors-layer,
+.mmt-ghost-underlay .margin-view-overlays,
+.mmt-ghost-underlay .scrollbar {
+  visibility: hidden;
+}
+
+/* option 2 prototype */
+.mmt-ghost-inline {
+  color: var(--sub) !important;
+  opacity: var(--ghost-opacity);
+}
+.mmt-ghost-zone {
+  color: var(--sub);
+  opacity: var(--ghost-opacity);
+  white-space: pre;
+}
+
+/* auto-inserted closers wait invisibly until typed over */
+.mmt-overlay .view-line span.mmt-pending {
+  color: transparent !important;
+}
+
+.mmt-overlay .view-line span.mmt-typed-error {
+  color: var(--error) !important;
+  text-decoration: underline wavy var(--error);
+  text-decoration-skip-ink: none;
+}
+
+/* strict-mode error flash on the caret */
+.mmt-editor-stack.mmt-flash .mmt-overlay .cursor {
+  animation: mmt-caret-flash 0.25s ease-out;
+}
+@keyframes mmt-caret-flash {
+  0% {
+    background: var(--error);
+    border-color: var(--error);
+  }
+}
+
+.mmt-editor-stack.mmt-done .mmt-overlay .cursor {
+  visibility: hidden !important;
+}

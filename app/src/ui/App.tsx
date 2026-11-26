@@ -3,6 +3,7 @@ import { Layout } from "./Layout.tsx";
 import { ROUTES } from "./routes.ts";
 import { PagePlaceholder } from "./pages/placeholder.tsx";
 import { LibraryPage } from "./pages/LibraryPage.tsx";
+import { PracticePage } from "./pages/PracticePage.tsx";
 
 const router = createBrowserRouter([
   {
@@ -10,13 +11,7 @@ const router = createBrowserRouter([
     children: [
       {
         path: ROUTES.practice,
-        element: (
-          <PagePlaceholder
-            id="practice"
-            title="practice"
-            note="Typing screen arrives in M2."
-          />
-        ),
+        element: <PracticePage />,
       },
       {
         path: ROUTES.library,
