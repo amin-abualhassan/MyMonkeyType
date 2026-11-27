@@ -1,0 +1,48 @@
+# Standard-library API vocabulary (docs/PLAN_PHASE2.md P2-1.2), a sibling of
+# _vocab.yaml. Token classification marks calls to these as API calls
+# (`stdlib-call` for module functions, `method-call` + api for the methods),
+# which cloze's `api` strategy and symbol drills rely on.
+
+# module -> its functions, classes and constants
+modules:
+  heapq: [heappush, heappop, heapify, heappushpop, heapreplace, nlargest, nsmallest, merge]
+  bisect: [bisect_left, bisect_right, bisect, insort, insort_left, insort_right]
+  collections: [deque, Counter, defaultdict, OrderedDict, namedtuple, ChainMap]
+  itertools:
+    [accumulate, chain, combinations, combinations_with_replacement, permutations, product,
+     groupby, islice, zip_longest, starmap, count, cycle, repeat, pairwise, takewhile,
+     dropwhile, compress, tee, filterfalse, batched]
+  functools: [cache, lru_cache, reduce, partial, cmp_to_key, total_ordering, wraps]
+  math:
+    [inf, gcd, lcm, sqrt, isqrt, ceil, floor, log, log2, log10, comb, perm, factorial,
+     prod, hypot, dist, isclose, pi, fsum, exp, pow, copysign, trunc]
+  operator: [itemgetter, attrgetter, add, mul, neg]
+  string: [ascii_lowercase, ascii_uppercase, ascii_letters, digits, punctuation]
+  sys: [setrecursionlimit, maxsize, stdin, getrecursionlimit]
+  dataclasses: [dataclass, field, astuple, asdict]
+  copy: [copy, deepcopy]
+  array: [array]
+  random: [random, randint, choice, shuffle, sample, seed, randrange, Random]
+
+# well-known methods of str, list, dict, set, deque, Counter, OrderedDict, int
+methods:
+  # str
+  [split, rsplit, join, strip, lstrip, rstrip, startswith, endswith, find, rfind, index,
+   rindex, count, replace, lower, upper, isdigit, isalpha, isalnum, isspace, islower,
+   isupper, translate, maketrans, zfill, format, partition, rpartition, splitlines, ljust,
+   rjust, center, title, capitalize, swapcase, casefold, encode, decode,
+   # list
+   append, extend, insert, pop, remove, sort, reverse, copy, clear,
+   # dict
+   get, items, keys, values, setdefault, update, popitem, fromkeys,
+   # set
+   add, discard, union, intersection, difference, issubset, issuperset,
+   symmetric_difference, isdisjoint,
+   # deque
+   appendleft, popleft, extendleft, rotate,
+   # Counter
+   most_common, elements, subtract, total,
+   # OrderedDict
+   move_to_end,
+   # int
+   bit_length, bit_count, to_bytes, from_bytes]

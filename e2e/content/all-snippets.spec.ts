@@ -3,11 +3,19 @@
  * keystroke planner in each built-in editor preset (real key presses),
  * finishing at 100% accuracy. Then, per snippet, one strict run with a
  * wrong key in the middle and one run with the prefill off, rotating
- * through the presets so each preset meets every kind of run. Slow by
+ * through the presets so each preset meets every kind of run. Phase 2 adds
+ * a gap-mode run and a chunk run per snippet (locked ranges). Slow by
  * design; run it when the engine, the editor or the content changes. (The
  * default suite types only the samples.)
  */
 import { expect, test } from "@playwright/test";
+import {
+  middleLines,
+  openHarness,
+  randomTokenGaps,
+  startLayout,
+  typeGaps,
+} from "../gaps.ts";
 import {
   loadSnippets,
   openSnippet,
@@ -73,6 +81,48 @@ test.describe("prefill off", () => {
       expect(info.errors).toBe(0);
       expect(info.accuracy).toBe(1);
       await expect(page.getByTestId("attempt-result")).toBeVisible();
+    });
+  });
+});
+
+// P2-1.1 / P2-8: every snippet once with random token gaps (locked text
+// around them), and every snippet of 6+ lines once as a chunk (its middle
+// lines typed, the rest locked); presets rotate, mistake modes alternate
+test.describe("gap mode", () => {
+  snippets.forEach((s, i) => {
+    const preset = PRESETS[(i + 1) % PRESETS.length]!;
+    const mode = i % 2 === 0 ? "strict" : "free";
+    test(`${s.id} (${preset}, ${mode})`, async ({ page }) => {
+      await openHarness(page);
+      const specs = await startLayout(page, {
+        preset,
+        prefill: s.prefill,
+        target: s.target,
+        gaps: randomTokenGaps(s.target, 1000 + i),
+        mode,
+      });
+      const info = await typeGaps(page, specs, preset);
+      expect(info.done).toBe(true);
+      expect(info.accuracy).toBe(1);
+    });
+  });
+});
+
+test.describe("chunk, middle window", () => {
+  const long = snippets.filter((s) => s.typedLines >= 6);
+  long.forEach((s, i) => {
+    const preset = PRESETS[(i + 2) % PRESETS.length]!;
+    test(`${s.id} (${preset})`, async ({ page }) => {
+      await openHarness(page);
+      const specs = await startLayout(page, {
+        preset,
+        prefill: s.prefill,
+        target: s.target,
+        lines: middleLines(s.target),
+      });
+      const info = await typeGaps(page, specs, preset);
+      expect(info.done).toBe(true);
+      expect(info.accuracy).toBe(1);
     });
   });
 });

@@ -2,21 +2,53 @@
  * One attempt at one snippet: the Monaco editor you type in, the ghost layer,
  * and the engine deciding after every change whether you're on track.
  *
+ * The document is a locked-range layout (P2-1.1): read-only text with
+ * editable gaps. Phase 1's prefill is one locked range before one gap; chunks
+ * lock everything outside some lines; cloze locks everything but the blanks.
+ * Edits that touch locked text are reverted and never counted.
+ *
  * Strict mode reverts an off-track edit with the inverse edit (no undo stop,
  * so it nets out inside the same undo group). Free mode keeps it and
  * underlines the wrong range. Errors are counted when made.
  */
 import "./editor.css";
-import { evaluate, type Cursor, type Evaluation } from "../engine/evaluate.ts";
-import { fadeHiddenLines, type FadeLevel } from "../engine/fade.ts";
-import { ghostMask } from "../engine/ghost.ts";
+import type { Cursor, Evaluation } from "../engine/evaluate.ts";
+import type { FadeLevel } from "../engine/fade.ts";
+import {
+  fadeMask,
+  hiddenShare,
+  type ColRanges,
+  type FadeStyle,
+} from "../engine/fade-styles.ts";
+import { gapTypedCols, layoutRuns } from "../engine/ghost.ts";
 import {
   nextTokenRange,
   restOfLineRange,
   type TargetRange,
 } from "../engine/hints.ts";
+import {
+  atLineStart,
+  combineGaps,
+  docErrors,
+  effectiveGapChars,
+  evaluateGapIn,
+  gapAt,
+  gapContext,
+  gapCursor,
+  gapTarget,
+  initialDoc,
+  mapRanges,
+  prefillLayout,
+  recordedPos,
+  type DocRange,
+  type GapState,
+  type LayoutEvaluation,
+  type LockedLayout,
+  type TextChange,
+} from "../engine/locked.ts";
 import { MetricsRecorder, type AttemptMetrics } from "../engine/metrics.ts";
-import { indentOf, normalize, offsetToPos } from "../engine/text.ts";
+import { indentOf, lineStarts } from "../engine/text.ts";
+import type { ApiVocab } from "../engine/tokens.ts";
 import { loadFont } from "../theme/fonts.ts";
 import { engineProfile, type EditorBehavior } from "./behavior.ts";
 import { UnderlayGhost } from "./ghost-underlay.ts";
@@ -57,6 +89,16 @@ export type SessionConfig = {
   onError?: () => void;
   /** called on every content keystroke (click sound) */
   onKey?: () => void;
+  /** P2-1.1: locked ranges; absent = Phase 1 (the prefill, if shown, locked before the target) */
+  layout?: LockedLayout;
+  /** P2-1.3: fade style (default "lines", Phase 1's levels) */
+  fadeStyle?: FadeStyle;
+  /** blocks style: which block is hidden */
+  blockIndex?: number;
+  /** stdlib vocabulary for token classification (fade styles) */
+  api?: ApiVocab;
+  /** P2-3: the gaps are cloze blanks, drawn as placeholders */
+  cloze?: { showLength: boolean };
 };
 
 export type SessionStatus = "ready" | "typing" | "complete" | "submitted";
@@ -71,6 +113,17 @@ export type LiveState = {
   accuracy: number;
   errors: number;
   hints: number;
+};
+
+/** Per gap (cloze blank, chunk): what happened in it. */
+export type GapResult = {
+  target: string;
+  /** what was in the gap at its first mistake (else the answer) */
+  firstTry: string;
+  errors: number;
+  hints: number;
+  /** no mistake and no hint */
+  correctFirstTry: boolean;
 };
 
 export type AttemptResult = {
@@ -89,6 +142,12 @@ export type AttemptResult = {
   startedAt: number;
   finishedAt: number;
   fadeSeed: number;
+  /** P2-1.3 */
+  fadeStyle: FadeStyle;
+  /** share of the typed characters the fade hid (0..1) */
+  hiddenShare: number;
+  /** per gap, when the layout has locked text between or after gaps */
+  gaps: GapResult[] | null;
 };
 
 type PendingChange = { inserted: string; undoRedo: boolean };
@@ -102,29 +161,40 @@ const MODIFIER_KEYS = new Set([
   "AltGraph",
 ]);
 
+type GapStat = { errors: number; hints: number; firstTry: string | null };
+
 export class TypingSession {
   readonly editor: monaco.editor.IStandaloneCodeEditor;
   readonly ghost: UnderlayGhost;
   readonly latency: number[] = [];
+  /** ms from a gap completing to the caret landing in the next one (smoothness tests) */
+  readonly gapJumps: number[] = [];
+  readonly layout: LockedLayout;
   private readonly model: monaco.editor.ITextModel;
   private readonly overlayHost: HTMLElement;
-  private readonly target: string;
-  private readonly targetLines: string[];
-  private readonly prefixText: string;
-  private readonly typedStartLine: number;
-  private readonly fadeHidden: boolean[];
+  private readonly textLines: string[];
+  private readonly gapTargets: string[];
+  /** more than Phase 1's shape: locked text after a gap, or several gaps */
+  private readonly lockedMode: boolean;
+  private readonly hiddenCols: ColRanges[];
+  private readonly share: number;
   private readonly metrics: MetricsRecorder;
   private readonly overlayDecorations: monaco.editor.IEditorDecorationsCollection;
   private readonly disposables: (() => void)[] = [];
   private readonly listeners = new Set<(s: LiveState) => void>();
   private readonly completionListeners = new Set<(r: AttemptResult) => void>();
+  private readonly gapStats: GapStat[];
   private prev: {
     text: string;
     selections: monaco.Selection[];
-    evaluation: Evaluation;
+    ranges: DocRange[];
+    states: GapState[];
+    layoutEval: LayoutEvaluation;
   };
   private pending: PendingChange | null = null;
+  private pendingChanges: TextChange[] = [];
   private reverting = false;
+  private moving = false;
   private revealed: TargetRange[] = [];
   private lastHint: { progress: number; kind: "token" | "line" } | null = null;
   private status: SessionStatus = "ready";
@@ -135,6 +205,11 @@ export class TypingSession {
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   /** where followCaret last sent the view (a glide may still be under way) */
   private wantedScrollTop = 0;
+  /** the gap the caret was last in (the caret is kept inside gaps) */
+  private activeGap = 0;
+  private zones = new Map<number, { id: string; lines: number }>();
+  private atGapEnd: monaco.editor.IContextKey<boolean> | null = null;
+  private canGoBack: monaco.editor.IContextKey<boolean> | null = null;
 
   /** Loads the font first: Monaco measures glyphs when the editor is created. */
   static async create(
@@ -156,21 +231,26 @@ export class TypingSession {
     const { snippet, behavior, appearance } = config;
     applyPythonRules(behavior);
 
-    const showPrefill = config.usePrefill && snippet.prefill !== "";
-    this.target =
-      showPrefill || !snippet.prefill
-        ? snippet.target
-        : normalize(`${snippet.prefill}\n${snippet.target}`);
-    this.targetLines = this.target.split("\n");
-    this.prefixText = showPrefill ? `${snippet.prefill}\n` : "";
-    this.typedStartLine = showPrefill
-      ? snippet.prefill.split("\n").length + 1
-      : 1;
-    this.fadeHidden = fadeHiddenLines(
-      this.target,
-      config.fadeLevel,
-      config.fadeSeed,
-    );
+    this.layout =
+      config.layout ??
+      prefillLayout(
+        snippet.prefill,
+        snippet.target,
+        config.usePrefill && snippet.prefill !== "",
+      );
+    const layout = this.layout;
+    this.textLines = layout.text.split("\n");
+    this.gapTargets = layout.gaps.map((_, k) => gapTarget(layout, k));
+    this.lockedMode =
+      layout.gaps.length > 1 ||
+      (layout.gaps[0] !== undefined && layout.gaps[0].end < layout.text.length);
+    this.gapStats = layout.gaps.map(() => ({
+      errors: 0,
+      hints: 0,
+      firstTry: null,
+    }));
+    this.hiddenCols = this.computeHidden();
+    this.share = this.computeShare();
 
     const container = document.createElement("div");
     container.className = "mmt-editor-stack";
@@ -182,6 +262,7 @@ export class TypingSession {
       `${SMOOTH_CARET_MS[appearance.smoothCaret]}ms`,
     );
     container.classList.toggle("mmt-fade-typed", appearance.typedFadeIn);
+    container.classList.toggle("mmt-cloze", Boolean(config.cloze));
     container.classList.add("mmt-idle");
     host.append(container);
     this.container = container;
@@ -189,12 +270,10 @@ export class TypingSession {
     this.overlayHost.className = "mmt-overlay";
     container.append(this.overlayHost);
 
-    const initialText = showPrefill
-      ? `${this.prefixText}${" ".repeat(indentOf(this.targetLines[0] ?? ""))}`
-      : "";
+    const start = initialDoc(layout);
     this.editor = monaco.editor.create(this.overlayHost, {
       ...overlayOptions(behavior, appearance),
-      value: initialText,
+      value: start.doc,
     });
     this.model = this.editor.getModel()!;
     // Monaco defaults to CRLF on Windows; targets and content are LF
@@ -206,36 +285,33 @@ export class TypingSession {
     this.overlayDecorations = this.editor.createDecorationsCollection();
 
     this.ghost = new UnderlayGhost(container, this.editor, appearance);
-    this.ghost.setTarget(
-      `${this.prefixText}${this.target}`,
-      this.targetLines,
-      this.typedStartLine,
-    );
+    this.ghost.setText(layout.text);
 
     this.metrics = new MetricsRecorder({
-      effectiveChars: this.effectiveChars(),
-      targetLines: this.targetLines.length,
+      effectiveChars: effectiveGapChars(layout),
+      targetLines: Math.max(1, this.textLines.length - layout.originLine),
       idleMs: config.idleMs,
       hesitationMs: config.hesitationMs,
     });
 
-    const end = this.model.getFullModelRange().getEndPosition();
-    this.editor.setPosition(end);
-    forceTokenization(this.model, end.lineNumber);
-    const cursor = this.typedCursor();
+    const first = this.model.getPositionAt(start.ranges[0]?.end ?? 0);
+    this.editor.setPosition(first);
+    forceTokenization(this.model, first.lineNumber);
+    const states = this.evaluateAll(start.doc, start.ranges);
     this.prev = {
-      text: initialText,
+      text: start.doc,
       selections: this.editor.getSelections() ?? [],
-      evaluation: evaluate(
-        this.typedDoc(initialText),
-        cursor,
-        this.target,
-        this.profile,
-      ),
+      ranges: start.ranges,
+      states,
+      layoutEval: combineGaps(layout, states, this.cursorGapOf(start.ranges)),
     };
 
     this.installHandlers();
-    this.render(this.typedDoc(initialText), cursor, this.prev.evaluation);
+    this.render();
+    if (this.lockedMode) {
+      // a chunk deep in a long snippet: show it, with the lines above as context
+      this.editor.revealPositionInCenterIfOutsideViewport(first);
+    }
     this.editor.focus();
   }
 
@@ -246,34 +322,57 @@ export class TypingSession {
     const elapsed = this.result
       ? m.activeMs
       : this.metrics.elapsed(performance.now());
-    const typed = this.prev.evaluation.progressIndex;
+    const total = this.totalGapChars();
     return {
       status: this.status,
-      onTrack: this.prev.evaluation.status !== "off-track",
-      progress: this.target.length ? typed / this.target.length : 1,
+      onTrack: this.prev.layoutEval.status !== "off-track",
+      progress: total ? this.prev.layoutEval.progress / total : 1,
       elapsedMs: elapsed,
-      cpm:
-        elapsed > 0 ? (this.charsTypedEffective(typed) / elapsed) * 60000 : 0,
+      cpm: elapsed > 0 ? (this.typedEffective() / elapsed) * 60000 : 0,
       accuracy: m.accuracy,
       errors: m.errors.length,
       hints: m.hints.length,
     };
   }
 
+  /** Phase 1: the one gap's evaluation; with locked ranges, the combined one. */
   get evaluation(): Evaluation {
-    return this.prev.evaluation;
+    if (!this.lockedMode) return this.prev.states[0]!.evaluation;
+    const le = this.prev.layoutEval;
+    const k = Math.max(0, le.cursorGap);
+    return {
+      status: le.status,
+      progressIndex: le.progress,
+      errors: this.allErrors(),
+      pendingAutoClose: this.prev.states[k]?.evaluation.pendingAutoClose ?? "",
+    };
+  }
+
+  /** P2-1.1: per-gap state (tests, results). */
+  get gapStates(): readonly GapState[] {
+    return this.prev.states;
+  }
+
+  /** P2-1.1: where each gap sits in the document now. */
+  get gapRanges(): readonly DocRange[] {
+    return this.prev.ranges;
+  }
+
+  get gapTargetTexts(): readonly string[] {
+    return this.gapTargets;
   }
 
   get attempt(): AttemptResult | null {
     return this.result;
   }
 
+  /** Phase 1: the typed text (after the prefill); with locked ranges, the whole document. */
   get docText(): string {
-    return this.finalDoc ?? this.typedDoc(this.model.getValue());
+    return this.finalDoc ?? this.docOf(this.model.getValue());
   }
 
   get targetText(): string {
-    return this.target;
+    return this.lockedMode ? this.layout.text : this.gapTargets[0]!;
   }
 
   subscribe(fn: (s: LiveState) => void): () => void {
@@ -286,28 +385,31 @@ export class TypingSession {
     return () => this.completionListeners.delete(fn);
   }
 
-  /** Reveal the next token; a second press in a row reveals the rest of the line. */
+  /** Reveal the next token of the current gap; a second press in a row reveals the rest of the line. */
   hint(): void {
     if (this.result) return;
-    const p = this.prev.evaluation.progressIndex;
+    const k = this.currentGap();
+    const g = this.layout.gaps[k];
+    if (!g) return;
+    const p = this.prev.states[k]!.evaluation.progressIndex;
+    const at = g.start + p;
     const again =
-      this.lastHint?.progress === p && this.lastHint.kind === "token";
+      this.lastHint?.progress === at && this.lastHint.kind === "token";
     const kind =
       again || this.config.behavior.hintReveals === "line" ? "line" : "token";
+    const target = this.gapTargets[k]!;
     const range =
-      kind === "line"
-        ? restOfLineRange(this.target, p)
-        : nextTokenRange(this.target, p);
+      kind === "line" ? restOfLineRange(target, p) : nextTokenRange(target, p);
     if (!range) return;
-    this.revealed.push(range);
-    this.lastHint = { progress: p, kind };
-    const at = offsetToPos(this.targetLines, range.start);
-    this.metrics.hint({ line: at.line, col: at.col, kind });
-    this.render(
-      this.typedDoc(this.prev.text),
-      this.typedCursor(),
-      this.prev.evaluation,
-    );
+    this.revealed.push({
+      start: g.start + range.start,
+      end: g.start + range.end,
+    });
+    this.lastHint = { progress: at, kind };
+    const pos = recordedPos(this.layout, g.start + range.start);
+    this.metrics.hint({ line: pos.line, col: pos.col, kind });
+    this.gapStats[k]!.hints++;
+    this.render();
   }
 
   /** Free mode Ctrl+Enter: score the attempt as it is. */
@@ -317,17 +419,19 @@ export class TypingSession {
     if (
       this.result ||
       this.config.behavior.mistakeMode !== "free" ||
-      this.typedDoc(this.prev.text).trim() === ""
+      this.prev.ranges.every(
+        (r) => this.prev.text.slice(r.start, r.end).trim() === "",
+      )
     )
       return;
     // everything after the correct prefix is still wrong or missing
     const remaining = Math.max(
       0,
-      this.target.length - this.prev.evaluation.progressIndex,
+      this.totalGapChars() - this.prev.layoutEval.progress,
     );
     this.finish(
       false,
-      this.prev.evaluation.status === "complete" ? 0 : remaining,
+      this.prev.layoutEval.status === "complete" ? 0 : remaining,
     );
   }
 
@@ -348,6 +452,125 @@ export class TypingSession {
 
   private get profile() {
     return engineProfile(this.config.behavior);
+  }
+
+  /** Fade masks per gap, mapped onto the layout's lines (none for cloze). */
+  private computeHidden(): ColRanges[] {
+    const out: ColRanges[] = this.textLines.map(() => []);
+    if (this.config.cloze) return out;
+    const starts = lineStarts(this.textLines);
+    this.layout.gaps.forEach((g, k) => {
+      const mask = fadeMask(
+        this.gapTargets[k]!,
+        this.config.fadeStyle ?? "lines",
+        {
+          level: this.config.fadeLevel,
+          seed: this.config.fadeSeed,
+          blockIndex: this.config.blockIndex ?? 0,
+          ...(this.config.api ? { api: this.config.api } : {}),
+        },
+      );
+      const line0 = this.layout.text.slice(0, g.start).split("\n").length - 1;
+      const base = g.start - starts[line0]!;
+      mask.forEach((ranges, j) => {
+        const shift = j === 0 ? base : 0;
+        for (const [a, b] of ranges)
+          out[line0 + j]?.push([a + shift, b + shift]);
+      });
+    });
+    return out;
+  }
+
+  private computeShare(): number {
+    if (this.config.cloze) return 0;
+    let hidden = 0;
+    let total = 0;
+    const starts = lineStarts(this.textLines);
+    this.layout.gaps.forEach((g) => {
+      const t = this.layout.text.slice(g.start, g.end);
+      const line0 = this.layout.text.slice(0, g.start).split("\n").length - 1;
+      const base = g.start - starts[line0]!;
+      const mask = t
+        .split("\n")
+        .map((_, j) =>
+          (this.hiddenCols[line0 + j] ?? []).map(
+            ([a, b]) =>
+              [a - (j === 0 ? base : 0), b - (j === 0 ? base : 0)] as [
+                number,
+                number,
+              ],
+          ),
+        );
+      const chars = t.replace(/\s/g, "").length;
+      total += chars;
+      hidden += hiddenShare(t, mask) * chars;
+    });
+    return total === 0 ? 0 : hidden / total;
+  }
+
+  private totalGapChars(): number {
+    return this.gapTargets.reduce((n, t) => n + t.length, 0);
+  }
+
+  /** Effective characters typed correctly so far (CPM). */
+  private typedEffective(): number {
+    let n = 0;
+    this.layout.gaps.forEach((g, k) => {
+      const st = this.prev.states[k]!;
+      const t = this.gapTargets[k]!;
+      const upTo = st.complete ? t.length : st.evaluation.progressIndex;
+      const typed = t.slice(0, upTo).split("\n");
+      typed.forEach((l, i) => {
+        const lineStart = i > 0 || atLineStart(this.layout.text, g.start);
+        n += l.length - (lineStart ? indentOf(l) : 0);
+      });
+      n += typed.length - 1;
+    });
+    return n;
+  }
+
+  /** The document text the way Phase 1 exposed it (typed part only), or all of it. */
+  private docOf(text: string): string {
+    if (this.lockedMode) return text;
+    const r = this.prev?.ranges[0];
+    return r ? text.slice(r.start) : text;
+  }
+
+  private cursorOffset(): number {
+    const pos = this.editor.getPosition() ?? new monaco.Position(1, 1);
+    return this.model.getOffsetAt(pos);
+  }
+
+  private cursorGapOf(ranges: readonly DocRange[]): number {
+    return gapAt(ranges, this.cursorOffset());
+  }
+
+  /** The gap hints and key positions refer to: the caret's, else the one it was last in. */
+  private currentGap(): number {
+    const k = this.prev.layoutEval.cursorGap;
+    return k >= 0 ? k : Math.min(this.activeGap, this.layout.gaps.length - 1);
+  }
+
+  /** Phase 1: the caret is clamped into the gap; with locked ranges, other gaps count to their end. */
+  private caretFor(k: number, ranges: readonly DocRange[]): number {
+    const r = ranges[k]!;
+    const at = this.cursorOffset();
+    if (at >= r.start && at <= r.end) return at;
+    if (!this.lockedMode) return at < r.start ? r.start : r.end;
+    return r.end;
+  }
+
+  private evaluateAll(text: string, ranges: readonly DocRange[]): GapState[] {
+    return this.layout.gaps.map((_, k) =>
+      evaluateGapIn(
+        this.layout,
+        k,
+        text,
+        ranges,
+        this.caretFor(k, ranges),
+        this.profile,
+      ),
+    );
   }
 
   /** A key: the caret stops blinking until the keys stop for IDLE_BLINK_MS. */
@@ -371,7 +594,7 @@ export class TypingSession {
     if (anchor === null || !pos) return;
     const height = this.editor.getLayoutInfo().height;
     const lineHeight = this.config.appearance.lineHeight;
-    const lines = this.typedStartLine - 1 + this.targetLines.length;
+    const lines = this.textLines.length;
     // the overlay only holds what is typed so far: size the whole snippet (padding 12 + 12)
     const content = 24 + lines * lineHeight;
     const max = Math.max(0, content - height);
@@ -382,31 +605,6 @@ export class TypingSession {
     if (Math.abs(want - this.wantedScrollTop) < 1) return;
     this.wantedScrollTop = want;
     this.editor.setScrollTop(want, monaco.editor.ScrollType.Smooth);
-  }
-
-  private effectiveChars(): number {
-    return (
-      this.targetLines.reduce((n, l) => n + l.length - indentOf(l), 0) +
-      this.targetLines.length -
-      1
-    );
-  }
-
-  private charsTypedEffective(progress: number): number {
-    const typed = this.target.slice(0, progress).split("\n");
-    return (
-      typed.reduce((n, l) => n + l.length - indentOf(l), 0) + typed.length - 1
-    );
-  }
-
-  private typedDoc(text: string): string {
-    return text.slice(this.prefixText.length);
-  }
-
-  private typedCursor(): Cursor {
-    const pos = this.editor.getPosition() ?? new monaco.Position(1, 1);
-    const line = pos.lineNumber - this.typedStartLine;
-    return line < 0 ? { line: 0, col: 0 } : { line, col: pos.column - 1 };
   }
 
   private installHandlers(): void {
@@ -427,6 +625,13 @@ export class TypingSession {
         if (this.reverting || this.result) return;
         const inserted = e.changes.map((c) => c.text).join("");
         const undoRedo = e.isUndoing || e.isRedoing;
+        for (const c of e.changes) {
+          this.pendingChanges.push({
+            offset: c.rangeOffset,
+            length: c.rangeLength,
+            text: c.text,
+          });
+        }
         if (this.pending) {
           this.pending.inserted += inserted;
           this.pending.undoRedo ||= undoRedo;
@@ -441,21 +646,20 @@ export class TypingSession {
     sub(
       ed.onDidChangeCursorSelection(() => {
         if (this.pending || this.reverting || this.result) return;
+        if (this.lockedMode && !this.moving && this.keepCaretInGap()) return;
         this.prev.selections = ed.getSelections() ?? [];
-        const cursor = this.typedCursor();
-        const doc = this.typedDoc(this.prev.text);
-        this.prev.evaluation = evaluate(doc, cursor, this.target, this.profile);
-        this.render(doc, cursor, this.prev.evaluation);
+        this.reevaluate();
+        this.render();
       }),
     );
 
     sub(
       ed.onKeyDown((e) => {
         if (MODIFIER_KEYS.has(e.browserEvent.key) || this.result) return;
-        const at = offsetToPos(
-          this.targetLines,
-          this.prev.evaluation.progressIndex,
-        );
+        const k = this.currentGap();
+        const g = this.layout.gaps[k];
+        const p = this.prev.states[k]?.evaluation.progressIndex ?? 0;
+        const at = recordedPos(this.layout, (g?.start ?? 0) + p);
         this.metrics.key(performance.now(), at.line, at.col);
         this.markActive();
         if (this.status === "ready") {
@@ -489,33 +693,120 @@ export class TypingSession {
     // app shortcuts (hint, submit, …) are handled by the app (ui/shortcuts);
     // F1 must not open anything
     ed.addCommand(monaco.KeyCode.F1, () => undefined);
+
+    if (this.lockedMode && this.layout.gaps.length > 1) {
+      // P2-1.1 navigation: Tab at the end of a completed gap jumps to the
+      // next one (else Tab indents as usual); Shift+Tab goes back one gap
+      this.atGapEnd = ed.createContextKey("mmtAtGapEnd", false);
+      this.canGoBack = ed.createContextKey("mmtGapBack", false);
+      ed.addCommand(
+        monaco.KeyCode.Tab,
+        () => this.jumpFrom(this.currentGap(), 1),
+        "mmtAtGapEnd",
+      );
+      ed.addCommand(
+        monaco.KeyMod.Shift | monaco.KeyCode.Tab,
+        () => this.jumpFrom(this.currentGap(), -1),
+        "mmtGapBack",
+      );
+    }
+  }
+
+  /** Locked text can't hold the caret: put it back in the gap it was in. */
+  private keepCaretInGap(): boolean {
+    const sel = this.editor.getSelection();
+    if (!sel || !sel.isEmpty()) return false;
+    const at = this.cursorOffset();
+    const k = gapAt(this.prev.ranges, at);
+    if (k >= 0) {
+      this.activeGap = k;
+      return false;
+    }
+    const r = this.prev.ranges[this.activeGap] ?? this.prev.ranges[0]!;
+    this.moveCaret(at < r.start ? r.start : r.end);
+    return true;
+  }
+
+  private moveCaret(offset: number): void {
+    this.moving = true;
+    try {
+      const pos = this.model.getPositionAt(offset);
+      this.editor.setPosition(pos);
+      this.editor.revealPosition(pos);
+    } finally {
+      this.moving = false;
+    }
+    this.prev.selections = this.editor.getSelections() ?? [];
+    this.reevaluate();
+    this.render();
+  }
+
+  /** The next (dir 1) or previous (dir -1) gap; forward skips completed gaps. */
+  private jumpFrom(k: number, dir: 1 | -1): void {
+    const n = this.layout.gaps.length;
+    let j = -1;
+    if (dir === -1) j = k - 1;
+    else {
+      for (let step = 1; step < n; step++) {
+        const c = (k + step) % n;
+        if (!this.prev.states[c]!.complete) {
+          j = c;
+          break;
+        }
+      }
+    }
+    if (j < 0 || j >= n) return;
+    this.activeGap = j;
+    this.moveCaret(this.prev.ranges[j]!.end);
+  }
+
+  private reevaluate(): void {
+    const states = this.evaluateAll(this.prev.text, this.prev.ranges);
+    this.prev.states = states;
+    this.prev.layoutEval = combineGaps(
+      this.layout,
+      states,
+      this.cursorGapOf(this.prev.ranges),
+    );
+    if (this.prev.layoutEval.cursorGap >= 0)
+      this.activeGap = this.prev.layoutEval.cursorGap;
   }
 
   private processChange(): void {
     const change = this.pending;
+    const changes = this.pendingChanges;
     this.pending = null;
+    this.pendingChanges = [];
     if (!change || this.result) return;
     const t0 = performance.now();
     // keep tokens up to the cursor so the next Enter applies the indent rules
     forceTokenization(this.model, this.editor.getPosition()?.lineNumber ?? 1);
     const text = this.model.getValue();
 
-    // the prefill is read-only
-    if (this.prefixText && !text.startsWith(this.prefixText)) {
+    // locked text is read-only; in strict mode so are completed gaps
+    const mapped = mapRanges(this.prev.ranges, changes);
+    if (
+      !mapped ||
+      (this.lockedMode &&
+        this.config.behavior.mistakeMode === "strict" &&
+        mapped.edited.some((k) => this.prev.states[k]!.complete))
+    ) {
       this.revert(text);
       this.recordLatency(t0);
       return;
     }
 
-    const doc = this.typedDoc(text);
-    const cursor = this.typedCursor();
-    const ev = evaluate(doc, cursor, this.target, this.profile);
+    const states = this.evaluateAll(text, mapped.ranges);
+    const cursorGap = gapAt(mapped.ranges, this.cursorOffset());
+    const k = mapped.edited[0] ?? Math.max(0, cursorGap);
+    const before = this.prev.states[k]!.evaluation;
+    const ev = states[k]!.evaluation;
 
     // free mode: a mistake counts once, when it is made; keys typed while the
     // code is already off track are neither right nor wrong (§4.3)
     const alreadyOff =
       this.config.behavior.mistakeMode === "free" &&
-      this.prev.evaluation.status === "off-track";
+      before.status === "off-track";
     if (change.inserted.length > 0 && !change.undoRedo && alreadyOff) {
       this.config.onKey?.();
     } else if (change.inserted.length > 0 && !change.undoRedo) {
@@ -523,15 +814,22 @@ export class TypingSession {
       this.metrics.content(correct);
       this.config.onKey?.();
       if (!correct) {
-        const p = this.prev.evaluation.progressIndex;
-        const at = offsetToPos(this.targetLines, p);
-        const expected = this.target[p] ?? "";
+        const p = before.progressIndex;
+        const g = this.layout.gaps[k]!;
+        const at = recordedPos(this.layout, g.start + p);
+        const expected = this.gapTargets[k]![p] ?? "";
         this.metrics.error(performance.now(), {
           line: at.line,
           col: at.col,
           expected: expected === "\n" ? "⏎" : expected,
           typed: change.inserted,
         });
+        const stat = this.gapStats[k]!;
+        stat.errors++;
+        stat.firstTry ??= text.slice(
+          mapped.ranges[k]!.start,
+          mapped.ranges[k]!.end,
+        );
         this.signalError();
         if (this.config.behavior.mistakeMode === "strict") {
           this.revert(text);
@@ -542,13 +840,28 @@ export class TypingSession {
       }
     }
 
+    const wasComplete = this.prev.states[k]!.complete;
     this.prev = {
       text,
       selections: this.editor.getSelections() ?? [],
-      evaluation: ev,
+      ranges: mapped.ranges,
+      states,
+      layoutEval: combineGaps(this.layout, states, cursorGap),
     };
-    this.render(doc, cursor, ev);
-    if (ev.status === "complete") this.finish(true, 0);
+    if (cursorGap >= 0) this.activeGap = cursorGap;
+    this.render();
+    if (this.prev.layoutEval.status === "complete") this.finish(true, 0);
+    else if (
+      this.lockedMode &&
+      states[k]!.complete &&
+      !wasComplete &&
+      this.cursorOffset() === mapped.ranges[k]!.end
+    ) {
+      // P2-1.1: a completed gap sends the caret to the next one
+      const tj = performance.now();
+      this.jumpFrom(k, 1);
+      this.gapJumps.push(performance.now() - tj);
+    }
     this.recordLatency(t0);
   }
 
@@ -593,27 +906,63 @@ export class TypingSession {
     this.container.classList.add("mmt-flash");
   }
 
-  private render(doc: string, cursor: Cursor, ev: Evaluation): void {
-    const docLines = doc.split("\n");
-    const mask = ghostMask({
-      docLines,
-      cursor,
-      targetLines: this.targetLines,
-      fadeHidden: this.fadeHidden,
-      revealed: this.revealed,
-      showShape: this.config.showShape,
+  /** Free-mode error ranges of every gap, in document lines. */
+  private allErrors() {
+    return this.prev.states.flatMap((st, k) =>
+      docErrors(this.prev.text, this.prev.ranges[k]!, st.evaluation.errors),
+    );
+  }
+
+  /** Per text line: columns the editor above draws (Phase 1's typed rule, per gap). */
+  private typedCols(): number[] {
+    const cols = this.textLines.map(() => 0);
+    const starts = lineStarts(this.textLines);
+    const text = this.prev.text;
+    this.layout.gaps.forEach((g, k) => {
+      const r = this.prev.ranges[k]!;
+      const docLines = text.slice(r.start, r.end).split("\n");
+      const cursor: Cursor = gapCursor(
+        text,
+        r,
+        this.caretFor(k, this.prev.ranges),
+      );
+      const targetLines = this.gapTargets[k]!.split("\n");
+      const line0 = this.layout.text.slice(0, g.start).split("\n").length - 1;
+      const base = g.start - starts[line0]!;
+      gapTypedCols(docLines, cursor, targetLines).forEach((c, j) => {
+        cols[line0 + j] = (j === 0 ? base : 0) + c;
+      });
     });
-    this.ghost.render(mask);
+    return cols;
+  }
+
+  private render(): void {
+    this.ghost.renderRuns(
+      layoutRuns({
+        textLines: this.textLines,
+        gaps: this.layout.gaps,
+        typedCols: this.typedCols(),
+        hidden: this.hiddenCols,
+        revealed: this.revealed,
+        showShape: this.config.showShape,
+        blanks: Boolean(this.config.cloze),
+      }),
+    );
 
     const decorations: monaco.editor.IModelDeltaDecoration[] = [];
-    const line0 = this.typedStartLine;
-    if (ev.status === "on-track" && ev.pendingAutoClose) {
+    const text = this.prev.text;
+    const k = this.prev.layoutEval.cursorGap;
+    const pos = this.editor.getPosition() ?? new monaco.Position(1, 1);
+    const cev = k >= 0 ? this.prev.states[k]!.evaluation : null;
+    const pendingClose =
+      cev !== null && cev.status === "on-track" && cev.pendingAutoClose !== "";
+    if (pendingClose) {
       // auto-inserted closers wait invisibly; the ghost shows where they belong
-      const end = this.model.getFullModelRange().getEndPosition();
+      const end = this.model.getPositionAt(this.prev.ranges[k]!.end);
       decorations.push({
         range: new monaco.Range(
-          line0 + cursor.line,
-          cursor.col + 1,
+          pos.lineNumber,
+          pos.column,
           end.lineNumber,
           end.column,
         ),
@@ -621,42 +970,146 @@ export class TypingSession {
       });
     }
     if (this.config.behavior.mistakeMode === "free") {
-      for (const e of ev.errors) {
+      for (const e of this.allErrors()) {
         decorations.push({
           range: new monaco.Range(
-            line0 + e.line,
+            e.line + 1,
             e.startCol + 1,
-            line0 + e.line,
+            e.line + 1,
             e.endCol + 1,
           ),
           options: { inlineClassName: "mmt-typed-error" },
         });
       }
     }
-    if (this.config.appearance.typedFadeIn && cursor.col > 0) {
+    if (this.config.appearance.typedFadeIn && pos.column > 1) {
       // the character just typed fades in (a CSS animation on this one span)
       decorations.push({
         range: new monaco.Range(
-          line0 + cursor.line,
-          cursor.col,
-          line0 + cursor.line,
-          cursor.col + 1,
+          pos.lineNumber,
+          pos.column - 1,
+          pos.lineNumber,
+          pos.column,
         ),
         options: { inlineClassName: "mmt-just-typed" },
       });
     }
+    if (this.lockedMode) decorations.push(...this.placeholders(text));
     this.overlayDecorations.set(decorations);
+    if (this.lockedMode) {
+      this.layoutZones(text);
+      this.updateNavigationKeys();
+    }
     this.followCaret();
     // a bracket-match box around an invisible pending closer only confuses
-    this.container.classList.toggle(
-      "mmt-pending-close",
-      ev.status === "on-track" && ev.pendingAutoClose !== "",
-    );
+    this.container.classList.toggle("mmt-pending-close", pendingClose);
     this.emit();
+  }
+
+  /**
+   * Locked text after a gap stays where it belongs: the untyped rest of a
+   * gap's last line is padded with injected text (a cloze blank's placeholder:
+   * underscores sized to the answer, hint reveals in place).
+   */
+  private placeholders(text: string): monaco.editor.IModelDeltaDecoration[] {
+    const out: monaco.editor.IModelDeltaDecoration[] = [];
+    const cloze = this.config.cloze;
+    this.layout.gaps.forEach((g, k) => {
+      const ctx = gapContext(this.layout, k, text, this.prev.ranges);
+      if (!ctx.endsMidLine && !cloze) return;
+      const r = this.prev.ranges[k]!;
+      const docLines = text.slice(r.start, r.end).split("\n");
+      const tLines = this.gapTargets[k]!.split("\n");
+      if (docLines.length !== tLines.length) return;
+      const last = tLines.length - 1;
+      const typedLen = docLines[last]!.length;
+      const restFrom = typedLen;
+      const lineOffset = this.gapTargets[k]!.length - tLines[last]!.length;
+      let content = "";
+      for (let c = restFrom; c < tLines[last]!.length; c++) {
+        const off = g.start + lineOffset + c;
+        const shown = this.revealed.some(
+          (rv) => off >= rv.start && off < rv.end,
+        );
+        content += shown ? tLines[last]![c]! : cloze ? "_" : " ";
+      }
+      if (cloze && !cloze.showLength && !this.prev.states[k]!.complete)
+        content = content.replace(/_+/g, "…");
+      if (content === "") return;
+      const at = this.model.getPositionAt(r.end);
+      out.push({
+        range: new monaco.Range(
+          at.lineNumber,
+          at.column,
+          at.lineNumber,
+          at.column,
+        ),
+        options: {
+          after: {
+            content,
+            inlineClassName: cloze ? "mmt-blank" : "mmt-pad",
+          },
+          showIfCollapsed: true,
+        },
+      });
+    });
+    return out;
+  }
+
+  /** Lines a gap still lacks are held open below it (view zones), so locked lines after it stay in place. */
+  private layoutZones(text: string): void {
+    const want = new Map<number, { after: number; lines: number }>();
+    this.layout.gaps.forEach((_, k) => {
+      const r = this.prev.ranges[k]!;
+      const ctx = gapContext(this.layout, k, text, this.prev.ranges);
+      if (!ctx.followedByLocked) return;
+      const docLines = text.slice(r.start, r.end).split("\n").length;
+      const tLines = this.gapTargets[k]!.split("\n").length;
+      const missing = tLines - docLines;
+      if (missing > 0) {
+        want.set(k, {
+          after: this.model.getPositionAt(r.end).lineNumber,
+          lines: missing,
+        });
+      }
+    });
+    const lineHeight = this.config.appearance.lineHeight;
+    const same =
+      want.size === this.zones.size &&
+      [...want].every(([k, w]) => this.zones.get(k)?.lines === w.lines);
+    if (same) return;
+    this.editor.changeViewZones((acc) => {
+      for (const z of this.zones.values()) acc.removeZone(z.id);
+      this.zones.clear();
+      for (const [k, w] of want) {
+        const id = acc.addZone({
+          afterLineNumber: w.after,
+          heightInPx: w.lines * lineHeight,
+          domNode: document.createElement("div"),
+        });
+        this.zones.set(k, { id, lines: w.lines });
+      }
+    });
+  }
+
+  private updateNavigationKeys(): void {
+    const k = this.prev.layoutEval.cursorGap;
+    const r = k >= 0 ? this.prev.ranges[k] : undefined;
+    const sel = this.editor.getSelection();
+    this.atGapEnd?.set(
+      Boolean(
+        r &&
+        sel?.isEmpty() &&
+        this.cursorOffset() === r.end &&
+        this.prev.states[k]!.complete,
+      ),
+    );
+    this.canGoBack?.set(this.currentGap() > 0);
   }
 
   private finish(completed: boolean, mistakesLeft: number): void {
     this.status = completed ? "complete" : "submitted";
+    const text = this.prev.text;
     this.result = {
       snippetId: this.config.snippet.id,
       contentHash: this.config.snippet.hash,
@@ -669,12 +1122,25 @@ export class TypingSession {
       usedPrefill: this.config.usePrefill && this.config.snippet.prefill !== "",
       metrics: completed
         ? this.metrics.snapshot()
-        : this.metrics.snapshot(
-            this.charsTypedEffective(this.prev.evaluation.progressIndex),
-          ),
+        : this.metrics.snapshot(this.typedEffective()),
       startedAt: this.startedAt ?? Date.now(),
       finishedAt: Date.now(),
       fadeSeed: this.config.fadeSeed,
+      fadeStyle: this.config.fadeStyle ?? "lines",
+      hiddenShare: this.share,
+      gaps: this.lockedMode
+        ? this.layout.gaps.map((_, k) => {
+            const s = this.gapStats[k]!;
+            const r = this.prev.ranges[k]!;
+            return {
+              target: this.gapTargets[k]!,
+              firstTry: s.firstTry ?? text.slice(r.start, r.end),
+              errors: s.errors,
+              hints: s.hints,
+              correctFirstTry: s.errors === 0 && s.hints === 0,
+            };
+          })
+        : null,
     };
     this.editor.updateOptions({ readOnly: true });
     this.container.classList.add("mmt-done");

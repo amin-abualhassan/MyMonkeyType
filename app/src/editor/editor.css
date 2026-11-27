@@ -107,3 +107,15 @@
     opacity: 0.25;
   }
 }
+
+/* P2-1.1 locked ranges: padding that keeps locked text after an unfinished
+   gap in place (the ghost shows the gap's target underneath) */
+.mmt-overlay .view-line .mmt-pad {
+  color: transparent !important;
+}
+
+/* P2-3 cloze: a blank's placeholder, sized to the answer (hint reveals in place) */
+.mmt-overlay .view-line .mmt-blank {
+  color: var(--sub) !important;
+  opacity: 0.8;
+}

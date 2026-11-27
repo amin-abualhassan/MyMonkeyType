@@ -3,8 +3,7 @@
  * behind the transparent editor you type in, with identical layout options
  * and synced scrolling. Decorations hide the typed part and faded lines.
  */
-import { maskKey, type LineMask } from "../engine/ghost.ts";
-import { indentOf } from "../engine/text.ts";
+import type { LineRuns } from "../engine/ghost.ts";
 import { monaco } from "./monaco-setup.ts";
 import { underlayOptions, type EditorAppearance } from "./monaco-options.ts";
 
@@ -17,8 +16,6 @@ export class UnderlayGhost {
   private readonly disposables: monaco.IDisposable[] = [];
   private lineDecorations: string[][] = [];
   private lineKeys: string[] = [];
-  private targetLines: readonly string[] = [];
-  private firstTargetLine = 1;
 
   constructor(
     container: HTMLElement,
@@ -40,83 +37,32 @@ export class UnderlayGhost {
     );
   }
 
-  setTarget(
-    editorText: string,
-    targetLines: readonly string[],
-    firstTargetLine: number,
-  ): void {
-    this.targetLines = targetLines;
-    this.firstTargetLine = firstTargetLine;
-    this.editor.setValue(editorText);
+  /** The whole layout text (locked text + gap targets); every line starts hidden. */
+  setText(text: string): void {
+    this.editor.setValue(text);
     this.editor.getModel()!.setEOL(monaco.editor.EndOfLineSequence.LF);
     this.lineDecorations = [];
     this.lineKeys = [];
-    // prefill lines: the editor above shows the real text
-    if (firstTargetLine > 1) {
-      this.editor.createDecorationsCollection([
-        {
-          range: new monaco.Range(
-            1,
-            1,
-            firstTargetLine - 1,
-            Number.MAX_SAFE_INTEGER,
-          ),
-          options: { inlineClassName: "mmt-ghost-typed" },
-        },
-      ]);
-    }
   }
 
-  private decorationsFor(
-    m: LineMask,
-    i: number,
-  ): monaco.editor.IModelDeltaDecoration[] {
-    const line = this.firstTargetLine + i;
-    const text = this.targetLines[i] ?? "";
-    const out: monaco.editor.IModelDeltaDecoration[] = [];
-    const span = (from: number, to: number, cls: string) => {
-      if (to > from) {
-        out.push({
-          range: new monaco.Range(line, from + 1, line, to + 1),
-          options: { inlineClassName: cls },
-        });
-      }
-    };
-    span(0, m.typedCols, "mmt-ghost-typed");
-    if (m.faded) {
-      const start = Math.max(m.typedCols, indentOf(text));
-      const cls = m.shape ? "mmt-ghost-shape" : "mmt-ghost-hidden";
-      let at = start;
-      for (const [rs, re] of m.revealed) {
-        if (re <= at) continue;
-        span(at, Math.max(at, rs), cls);
-        span(Math.max(at, rs), re, "mmt-ghost-revealed");
-        at = re;
-      }
-      span(at, text.length, cls);
-    } else {
-      for (const [rs, re] of m.revealed)
-        span(Math.max(rs, m.typedCols), re, "mmt-ghost-revealed");
-    }
-    return out;
-  }
-
-  /** Applies the engine's mask; only lines whose mask changed are touched. */
-  render(mask: readonly LineMask[]): void {
-    // only lines whose mask changed (usually just the cursor line), in one call
+  /** Applies the engine's runs; only lines whose runs changed are touched. */
+  renderRuns(lines: readonly LineRuns[]): void {
     const changed: number[] = [];
     const oldIds: string[] = [];
     const fresh: monaco.editor.IModelDeltaDecoration[] = [];
     const counts: number[] = [];
-    mask.forEach((m, i) => {
-      const key = maskKey(m);
-      if (this.lineKeys[i] === key) return;
-      this.lineKeys[i] = key;
+    lines.forEach((l, i) => {
+      if (this.lineKeys[i] === l.key) return;
+      this.lineKeys[i] = l.key;
       changed.push(i);
       oldIds.push(...(this.lineDecorations[i] ?? []));
-      const decs = this.decorationsFor(m, i);
-      counts.push(decs.length);
-      fresh.push(...decs);
+      for (const r of l.runs) {
+        fresh.push({
+          range: new monaco.Range(i + 1, r.from + 1, i + 1, r.to + 1),
+          options: { inlineClassName: `mmt-ghost-${r.cls}` },
+        });
+      }
+      counts.push(l.runs.length);
     });
     if (changed.length > 0) {
       const ids = this.editor.getModel()!.deltaDecorations(oldIds, fresh);

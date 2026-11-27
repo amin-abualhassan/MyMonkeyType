@@ -168,7 +168,7 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 | Q | Status | Notes |
 |---|---|---|
 | Q0 pre-flight | done | see below |
-| Q1 engine generalisation | pending | |
+| Q1 engine generalisation | done | see below |
 | Q2 chunk practice | pending | |
 | Q3 cloze | pending | |
 | Q4 sprints + symbol drills | pending | |
@@ -183,6 +183,13 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Baseline on unchanged `main` code (e6129fd51 + the data snapshot): `pnpm check` green (typecheck, lint, 617 unit tests, validate 102 files / 128 units, 217 E2E in 5.4 min); `pnpm e2e:content` 539 passed in 11.9 min (closes Phase 1's gap: its content run predated the last fix). Nothing red.
 - Data isolation: already in place since Phase 1 (`MMT_DATA_DIR` → `e2e/.tmp/data`, also for the media projects and the second-server persistence test). Proven on every run by the new data guard (DECISIONS #134), which fails the run if `data/` changes and logs `data guard: data/ unchanged (N files, byte-for-byte)`.
 - `docs/PLAN_PHASE2.md` added verbatim. Problem lists, authored-blanks syntax (both parsers + validator, 5 malformed fixtures, a valid-blanks cross-check), the cross-check report and the "problems need a prefill" rule were done in Q0 so the content writers could start (DECISIONS #127–#133).
+
+## Q1 (done)
+
+- Engine: `engine/locked.ts` (layouts, gap tracking through edits, per-gap §4.2), `engine/tokens.ts` (lexer, semantic classes, structural spans), `engine/fade-styles.ts` (lines / identifiers / first letters / blocks, hidden share), `engine/ghost.ts` `layoutRuns`. `content/_api.yaml` (13 modules, 77 methods) and `content/_lists` in the content index.
+- Editor: `session.ts` runs every attempt through a locked-range layout (prefill = one locked range); edits to locked text reverted and not counted; caret kept in gaps; auto jump + Tab / Shift+Tab; strict mode locks completed gaps; padding (injected text, view zones) keeps locked text in place; per-gap results (first try, errors, hints). `editor/tokens.ts` adds Monaco token types.
+- Planner: `planKeys` knows the locked character after a gap (auto-close), `planGaps`; harness sessions (`/harness.html`).
+- Tests: unit 630 → 667 (locked ranges incl. 2 × 400 fast-check runs over all content × 3 presets, tokens, fade styles, ghost runs); E2E `locked-ranges.spec.ts` (39: token gaps + chunks × 5 samples × 3 presets, locked edits, caret, navigation in both modes, Tab indent, padding alignment); every Phase 1 engine/editor test unchanged and green (typing, behaviour, ghost alignment, latency, persistence: 54 passed before the commit). `e2e:content` + 230 runs (128 gap mode, 102 chunk), all green.
 
 ## Open issues (Phase 2)
 

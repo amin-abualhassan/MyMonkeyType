@@ -1,4 +1,5 @@
 /** Snippet types shared by the content plugin (node) and the app (browser). */
+import type { ApiVocab } from "../engine/tokens.ts";
 import type { PracticeData, Preset } from "../presets/presets.ts";
 
 export const KINDS = [
@@ -80,8 +81,21 @@ export type IndexedSnippet = Snippet & {
 
 export type ContentProblem = { file: string; line: number; message: string };
 
+/** A curated problem list (content/_lists/*.yaml): names and slugs only. */
+export type ProblemList = {
+  name: string;
+  title: string;
+  source: string;
+  retrieved: string;
+  problems: { id: number; slug: string; name: string }[];
+};
+
 export type ContentIndex = {
   snippets: IndexedSnippet[];
+  /** stdlib API vocabulary (content/_api.yaml) for token classification */
+  api: ApiVocab;
+  /** NeetCode 150, Blind 75, Grind 75 (content/_lists/) */
+  lists: ProblemList[];
   /** file-based practice presets from content/decks/*.yaml */
   decks: Preset<PracticeData>[];
   problems: ContentProblem[];
