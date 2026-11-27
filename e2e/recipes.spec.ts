@@ -83,6 +83,8 @@ test.beforeEach(async ({ request }) => {
 });
 
 test("Today → Daily recipe → summary", async ({ page, request }) => {
+  // new cards left today, whatever earlier specs typed today
+  await resetUser(request, { settings: { srs: { newPerDay: 999 } } });
   // a card mastered 20 days ago is overdue now (any other spec's due cards
   // are reviewed in the same step)
   const recent = new Set(
@@ -574,10 +576,12 @@ test("a stream step after a session ended from the pause menu is its own mode", 
   request,
 }) => {
   await withRecipe(request, [
+    // a fixed snippet (new cards could be used up by earlier specs today)
     {
       ...STEP,
-      mode: "new-cards",
-      size: { kind: "count", n: 8 },
+      mode: "normal",
+      source: "q:ids=algo.math.fast-power",
+      size: { kind: "count", n: 1 },
     },
     { ...STEP, mode: "symbol-drill", size: { kind: "seconds", n: 30 } },
   ]);
