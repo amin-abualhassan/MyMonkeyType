@@ -322,7 +322,7 @@ export function LibraryPage() {
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 overflow-x-auto">
           <table className="w-full text-sm" data-testid="library-table">
             <thead>
@@ -343,7 +343,7 @@ export function LibraryPage() {
                 {columns.map((c) => (
                   <th
                     key={c.col}
-                    className={`py-2 pr-3 font-normal ${c.numeric ? "text-right" : ""}`}
+                    className={`py-2 pr-2 font-normal ${c.numeric ? "text-right" : ""}`}
                     aria-sort={
                       col === c.col
                         ? desc
@@ -397,42 +397,42 @@ export function LibraryPage() {
                         }
                       />
                     </td>
-                    <td className="py-1.5 pr-3 text-text">
+                    <td className="py-1.5 pr-2 text-text [overflow-wrap:anywhere]">
                       {s.title}
                       {marks && <span className="ml-2 text-main">{marks}</span>}
                       {user.hidden.includes(s.id) && (
                         <span className="ml-2 text-xs text-sub">hidden</span>
                       )}
                     </td>
-                    <td className="py-1.5 pr-3 text-sub">{s.kind}</td>
-                    <td className="py-1.5 pr-3 text-sub">{s.difficulty}</td>
-                    <td className="py-1.5 pr-3 text-right font-code text-xs">
+                    <td className="py-1.5 pr-2 text-sub">{s.kind}</td>
+                    <td className="py-1.5 pr-2 text-sub">{s.difficulty}</td>
+                    <td className="py-1.5 pr-2 text-right font-code text-xs">
                       {!st || st.mastered < 0 ? "–" : st.mastered}
                     </td>
-                    <td className="py-1.5 pr-3 text-right font-code text-xs">
+                    <td className="py-1.5 pr-2 text-right font-code text-xs">
                       {st?.attempts ?? 0}
                     </td>
-                    <td className="py-1.5 pr-3 text-right font-code text-xs">
+                    <td className="py-1.5 pr-2 text-right font-code text-xs">
                       {st ? fmt.cpm(st.bestCpm) : "–"}
                     </td>
-                    <td className="py-1.5 pr-3 text-right font-code text-xs">
+                    <td className="py-1.5 pr-2 text-right font-code text-xs">
                       {st ? fmt.pct(st.bestAccuracy) : "–"}
                     </td>
-                    <td className="py-1.5 pr-3 text-right text-xs whitespace-nowrap text-sub">
+                    <td className="py-1.5 pr-2 text-right text-xs whitespace-nowrap text-sub">
                       {st ? ago(st.lastPractisedAt, now) : "never"}
                     </td>
                     {cardColumnsOn && (
                       <>
                         <td
-                          className="py-1.5 pr-3 text-xs text-sub"
+                          className="py-1.5 pr-2 text-xs text-sub"
                           data-card-state={card?.state ?? "new"}
                         >
                           {card?.state ?? "new"}
                         </td>
-                        <td className="py-1.5 pr-3 text-right text-xs whitespace-nowrap text-sub">
+                        <td className="py-1.5 pr-2 text-right text-xs whitespace-nowrap text-sub">
                           {dueLabel(card, now)}
                         </td>
-                        <td className="py-1.5 pr-3 text-right font-code text-xs">
+                        <td className="py-1.5 pr-2 text-right font-code text-xs">
                           {card?.retrievability == null
                             ? "–"
                             : `${Math.round(card.retrievability * 100)}%`}

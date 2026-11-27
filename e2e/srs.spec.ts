@@ -172,3 +172,16 @@ test("stats: forecast, card states and true retention", async ({ page }) => {
   expect(dueToday).toBeGreaterThanOrEqual(1);
   await expect(page.getByTestId("stats-retention")).toContainText("reviews");
 });
+
+test("library: the card columns fit a 1366 px window without scrolling sideways", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 746 });
+  await page.goto("/library");
+  await expect(page.locator("[data-card-state]").first()).toBeVisible();
+  const fit = await page.evaluate(() => {
+    const t = document.querySelector("[data-testid=library-table]")!;
+    return { table: t.scrollWidth, box: t.parentElement!.clientWidth };
+  });
+  expect(fit.table).toBeLessThanOrEqual(fit.box);
+});
