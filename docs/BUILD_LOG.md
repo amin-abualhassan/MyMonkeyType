@@ -239,7 +239,7 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Correctness: `pnpm validate` OK; **cross-checks in 148 of 167 problem files** (seeded brute-force comparisons, 200+ cases); every problem has a prefill; authored blanks in 147 of 147 new problems (target 30%). Mutation spot-check (`tools/mutation_check.py`, seed 2026, 20 new problems × up to 3 mutants): **53/58 killed (91%)**, every file killed at least one; the 5 survivors are equivalent mutants (union-by-rank tie handling ×3, a spare array slot, `>=` vs `>` on equal heap values).
 - `e2e:content` split at the 40-minute budget (DECISIONS #183): core `e2e:content` (1,476 runs: 3 presets + strict wrong key + prefill off) and `e2e:content:extended` (1,175 runs: gaps, chunks, cloze, fade styles). Times: see the Q8 gate below.
 
-## Q9 (acceptance, in progress)
+## Q9 (done)
 
 - Gate on the Q7/Q8 commit: unit 929/929; E2E 286/287 (Phase 1's "filter: kind" listed only 40 of 52 idioms in the drawer preview: cap raised to 400, DECISIONS #185).
 - Independent review (subagent; engine, FSRS, recipes, 20 random new content files): cloze clean over 5,850 generated runs; the 20 content files correct; 10 findings fixed with regression tests (DECISIONS #186): unit +4 (reset re-entry, new-card budget, hidden snippets, causal ratings) and recipe/limit tests; E2E +7 (End past an auto-closer ×2, skip if empty, reload on last results, paused sprint clock, items kept across a resumed stream, Interview cap label).
@@ -250,6 +250,10 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 
 - Final gate, first pass (`0e8e0a28c`): check 295/296 (a recipe test depended on today's new-card budget left by earlier specs: made independent); core content **1,476/1,476** (31.2 min); extended 1,170/1,175 (16.0 min): 2 cloze blanks before a locked closer, an f-string gap, 2 chunk windows of blank lines — fixed in the session and in `linesLayout` (DECISIONS #189; E2E +3, unit +1).
 
+- **Final gate on `b56ba2c9b`**: `pnpm check` green (typecheck, lint, unit **936/936**, validator OK, E2E **299/299** in 8.6 min); `e2e:content` **1,476/1,476** (31.9 min); `e2e:content:extended` **1,175/1,175** (16.1 min); `e2e:screens` 6/6 (84 screenshots, no console errors, reviewed). Budgets: sprint keystroke → frame p95 7.1 ms, next item 15–35 ms; cloze p95 8.5–9.0 ms, next blank ≤ 20 ms (Phase 1's §6.5 budgets still pass in `smoothness.spec.ts` and `latency.spec.ts`).
+- Real-Chrome re-check after the editor fixes (isolated data, port 4560): brackets inside strings in strict mode, the cloze blank before a locked closer, no console errors.
+- `data/`: byte-identical to `data/backups/pre-phase2-20261127-114440/` (`history.jsonl`, `user.json`); no migration was needed. Every E2E run reported "data guard: data/ unchanged".
+
 ## Open issues (Phase 2)
 
-- none open.
+- none blocking. Known gaps: recipe steps are edited as practice URL keys rather than with the drawer's own controls (DECISIONS #178); "blanks never touch" allows two blanks separated by a single space.
