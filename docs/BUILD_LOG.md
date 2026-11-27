@@ -261,6 +261,9 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 
 - Gate: the random-seeded property "every gap of a random layout types to completion" (`app/src/engine/locked.test.ts`) hit `lc.valid-parentheses` (seed 542944029): its simplified editor model still auto-closed a bracket typed inside a string literal, which the session stopped doing in the content-gate fix (DECISIONS #188). The model now follows the session's rule; the failing seed replays clean and six fresh random runs pass. The engine itself is unchanged.
 
+- Real-Chrome check (isolated data, port 4560): the library shows its card columns by default, and at 1,366 px they overflowed the table (827 px in a 684 px box) — fixed and covered by an E2E fit check (DECISIONS #190); a recipe step's settings panel with the drawer's chips (37 → 45 matching after adding gotchas), no query fields; Interview mode's cap counting from when the problem is shown (24:57 → 24:54 before any key); no console errors. `data/` unchanged.
+- Gate: `pnpm check` on `b85013132` green (unit **938/938**, validator OK, E2E **304/304**); `e2e:content` **1,476/1,476** (29.9 min) and `e2e:content:extended` **1,175/1,175** (15.1 min) on `63953ef4f` (later commits change no app code they exercise: a test model, the library layout, a screenshot option); `e2e:screens` 6/6 (90 shots; the library is now captured at window size, since Chromium repeats a full-page capture past 16,384 px).
+
 ## Open issues (Phase 2)
 
 - none blocking. Known gap: "blanks never touch" allows two blanks separated by a single space.

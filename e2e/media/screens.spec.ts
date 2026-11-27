@@ -45,12 +45,16 @@ async function chooseLook(page: Page, look: string, theme: string) {
   await expect.poll(savedTheme).toBe(theme);
 }
 
-async function shoot(page: Page, name: string) {
+/**
+ * @param fullPage false for very long pages: Chromium repeats a full-page
+ *   capture past 16,384 px (the 330-row library table is longer than that)
+ */
+async function shoot(page: Page, name: string, fullPage = true) {
   // let caret glides, fades and charts settle
   await page.waitForTimeout(400);
   await page.screenshot({
     path: path.join(OUT, `${name}.png`),
-    fullPage: true,
+    fullPage,
   });
 }
 
@@ -82,7 +86,7 @@ for (const { look, themes } of LOOKS) {
 
       await page.getByTestId("nav-library").click();
       await expect(page.getByTestId("page-library")).toBeVisible();
-      await shoot(page, name("library"));
+      await shoot(page, name("library"), false);
 
       await page.getByTestId("nav-stats").click();
       await expect(page.getByTestId("page-stats")).toBeVisible();
