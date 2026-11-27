@@ -5,6 +5,7 @@ import { decodeSetup, withSetup } from "../content/setup-url.ts";
 import { useContent } from "../content/store.ts";
 import type { LastSession } from "./practice/run-actions.ts";
 import {
+  chunkQuery,
   requestStart,
   restartSnippet,
   resumeRun,
@@ -25,7 +26,6 @@ import {
 } from "./appearance.ts";
 import { fuzzyFilter } from "./fuzzy.ts";
 import { worstLines } from "../practice/worst-lines.ts";
-import { chunkQuery } from "./practice/AttemptView.tsx";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
 
 type Command = {

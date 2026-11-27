@@ -12,8 +12,7 @@ import { useEffectiveAppearance } from "../appearance.ts";
 import { fmt } from "../../practice/record.ts";
 import type { SnippetStats } from "../../practice/stats.ts";
 import { FilterSections } from "../components/FilterSections.tsx";
-import { requestStart } from "../practice/run-actions.ts";
-import { chunkQuery } from "../practice/AttemptView.tsx";
+import { chunkQuery, requestStart } from "../practice/run-actions.ts";
 import { useLineSelect } from "../components/LineSelect.ts";
 import { useFilterEnv, useStatsById } from "../practice/selection.ts";
 

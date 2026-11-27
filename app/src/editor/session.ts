@@ -11,7 +11,6 @@
  * so it nets out inside the same undo group). Free mode keeps it and
  * underlines the wrong range. Errors are counted when made.
  */
-import "./editor.css";
 import type { Cursor, Evaluation } from "../engine/evaluate.ts";
 import type { FadeLevel } from "../engine/fade.ts";
 import {
@@ -63,6 +62,9 @@ import {
   SMOOTH_CARET_MS,
   type EditorAppearance,
 } from "./monaco-options.ts";
+// after monaco-setup: these rules tie with Monaco's on specificity, so they
+// must be injected after Monaco's CSS
+import "./editor.css";
 
 /** The caret starts blinking after this long without a key (§6.5). */
 export const IDLE_BLINK_MS = 1000;
