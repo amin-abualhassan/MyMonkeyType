@@ -229,7 +229,7 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 
 - Every mode reachable: drawer (practice mode select), quick picks (Symbol drill, Cloze review presets; Daily and Worst lines actions), palette (practice modes, recipes, start today, worst lines), practice presets keep their mode (DECISIONS #182). Settings sections: spaced repetition, fill in the blanks, sprints, symbol drills (`settings.modeDefaults`).
 - Library card columns made opt-in after the Q5 gate showed Phase 1's library test pinning the table (#181).
-- `e2e:screens` adds Today, recipe interstitial, recipe editor, cloze, sprint, symbol drill, card drawer and weak symbols (both looks × 3 themes, 6 runs green, reviewed). `e2e/smoothness-modes.spec.ts`: sprint and cloze at 160 WPM, keystroke → frame p95 < 16 ms, next item / next blank < 100 ms. `e2e/modes-reachable.spec.ts` (5). README and ARCHITECTURE describe Phase 2.
+- `e2e:screens` adds Today, recipe interstitial, recipe editor, cloze, sprint, symbol drill, card drawer and weak symbols (both looks × 3 themes, 6 runs green, reviewed). `e2e/smoothness-modes.spec.ts`: sprint and cloze at 160 WPM, keystroke → frame p95 < 16 ms, next item / next blank < 100 ms (measured: sprint p95 7.1 ms, next item 15–35 ms; cloze p95 8.5–9.0 ms, next blank ≤ 20 ms). `e2e/modes-reachable.spec.ts` (5). README and ARCHITECTURE describe Phase 2.
 
 ## Q8 (done)
 

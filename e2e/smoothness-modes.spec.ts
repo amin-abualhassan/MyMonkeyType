@@ -50,6 +50,22 @@ async function instrument(page: Page) {
       const at = model.getOffsetAt(s.editor.getPosition());
       return s.gapRanges.findIndex((r) => r.start <= at && at <= r.end);
     };
+    // a new item (a new session): from the last key before it to the
+    // first frame painted after it
+    let lastKey = 0;
+    let seen = w.__mmt.sessionCount;
+    const watch = () => {
+      if (!probe.on) return;
+      if (w.__mmt.sessionCount !== seen) {
+        seen = w.__mmt.sessionCount;
+        const t0 = lastKey;
+        requestAnimationFrame(() =>
+          probe.switches.push(performance.now() - t0),
+        );
+      }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
     addEventListener(
       "keydown",
       (e) => {
@@ -72,18 +88,7 @@ async function instrument(page: Page) {
           };
           ch.port2.postMessage(0);
         });
-        // a new item (a new session) after this key: when its first frame is up
-        let frames = 0;
-        const watch = () => {
-          if (w.__mmt.sessionCount !== count) {
-            requestAnimationFrame(() =>
-              probe.switches.push(performance.now() - t0),
-            );
-            return;
-          }
-          if (++frames < 30) requestAnimationFrame(watch);
-        };
-        requestAnimationFrame(watch);
+        lastKey = t0;
       },
       true,
     );
