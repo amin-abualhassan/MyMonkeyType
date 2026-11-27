@@ -4,50 +4,112 @@
   "flags": [],
   "hidden": [],
   "settings": {
-    "lastSetup": "fade=0&mode=free&preset=leetcode"
+    "lastSetup": "kind=data-structure&sort=shortest&size=all",
+    "appearance": {
+      "layout": "monkeytype",
+      "theme": "earthsong",
+      "syntax": "palette",
+      "fontFamily": "Roboto Mono",
+      "fontSize": 20,
+      "lineHeight": 32,
+      "ligatures": false,
+      "lineNumbers": false,
+      "minimap": false,
+      "caretStyle": "line",
+      "smoothCaret": "fast",
+      "focusMode": true,
+      "liveStats": true,
+      "ghostOpacity": 0.55,
+      "clickSound": "off",
+      "errorSound": "error1",
+      "volume": 0.5
+    }
   },
   "presets": {
-    "editor": [],
+    "editor": [
+      {
+        "id": "my-p1",
+        "name": "P1",
+        "builtIn": false,
+        "data": {
+          "autoIndentOnEnter": true,
+          "indentAfterColon": true,
+          "autoDedentKeywords": true,
+          "autoDedentAfterExit": true,
+          "backspaceIndent": true,
+          "tabInsertsSpaces": true,
+          "tabSize": 4,
+          "autoCloseBrackets": true,
+          "autoCloseQuotes": true,
+          "typeOverClosing": true,
+          "autoSurround": false,
+          "suggestions": false,
+          "wordBasedSuggestions": false,
+          "bracketPairColors": false,
+          "matchBrackets": true,
+          "indentGuides": false,
+          "mistakeMode": "free",
+          "errorSound": false,
+          "errorFlash": true,
+          "hintReveals": "token"
+        }
+      }
+    ],
     "appearance": [],
     "practice": []
   },
   "defaults": {
-    "editor": null,
+    "editor": "my-p1",
     "appearance": null,
     "practice": null
   },
   "lastSession": {
     "run": {
-      "id": "f3705535-0223-4bd8-bee0-9ae0426ecaf6",
+      "id": "478325ac-9e7f-46e6-9a98-d24d42daad8c",
       "queue": [
-        "gotcha.grid-aliasing"
+        "ds.linked-list.middle",
+        "ds.linked-list.reverse",
+        "ds.linked-list.has-cycle",
+        "ds.monotonic-stack",
+        "ds.monotonic-deque",
+        "ds.linked-list.merge-two-sorted",
+        "ds.min-stack",
+        "ds.fenwick-tree",
+        "ds.lru-cache",
+        "ds.union-find",
+        "ds.segment-tree",
+        "ds.bst-insert-delete",
+        "ds.trie",
+        "ds.binary-heap",
+        "ds.lru-cache-linked-list"
       ],
-      "index": 1,
+      "index": 2,
       "repeatsDone": 0,
       "attemptIds": [
-        "0e758d7c-50e8-4c8b-b70f-76e54672e8b0"
+        "bda329ba-25e1-4c48-a7a1-98b8dd6f773b"
       ],
-      "skipped": [],
-      "startedAt": 1795717341781,
+      "skipped": [
+        "ds.linked-list.middle"
+      ],
+      "startedAt": 1795779076092,
       "pausedMs": 0,
-      "pausedAt": null,
+      "pausedAt": 1795779214916,
       "settings": {
         "size": {
-          "kind": "count",
-          "n": 10
+          "kind": "all"
         },
         "repeatEach": 1,
         "repeatUntilAccuracy": null,
-        "fade": 0,
-        "mistakeMode": "free",
-        "editorPreset": "leetcode",
+        "fade": "auto",
+        "mistakeMode": "current",
+        "editorPreset": "current",
         "appearancePreset": "current",
         "prefill": true,
         "notes": "after",
         "promptPanel": true
       },
-      "finished": true
+      "finished": false
     },
-    "query": "fade=0&mode=free&preset=leetcode"
+    "query": "kind=data-structure&sort=shortest&size=all"
   }
 }
