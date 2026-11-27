@@ -465,14 +465,12 @@ export class TypingSession {
     );
   }
 
-  /** When the first key was pressed (epoch ms), or null before it. */
-  get typingSince(): number | null {
-    return this.startedAt;
-  }
-
-  /** P2-6 time cap: the attempt ends as it is (not completed), in any mode. */
+  /**
+   * P2-6 time cap: the attempt ends as it is (not completed), in any mode,
+   * even when nothing was typed (the time ran out while reading).
+   */
   timeUp(): void {
-    if (this.result || this.startedAt === null) return;
+    if (this.result) return;
     const remaining = Math.max(
       0,
       this.totalGapChars() - this.prev.layoutEval.progress,

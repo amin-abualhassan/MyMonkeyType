@@ -38,6 +38,8 @@ type Props = {
   ) => void;
   /** test id prefix (the recipe editor has one per step) */
   testPrefix?: string;
+  /** controls a recipe step sets on its own (mode, fade style, stream length) */
+  hide?: { mode?: boolean; fadeStyle?: boolean; stream?: boolean };
 };
 
 export function streamLabel(s: StreamSize): string {
@@ -48,6 +50,7 @@ export function ModeSettings({
   session: s,
   set,
   testPrefix = "session",
+  hide = {},
 }: Props) {
   const mode = practiceModeOf(s);
   // what the session would use: its own values, else your defaults (Settings)
@@ -58,25 +61,27 @@ export function ModeSettings({
   const t = (id: string) => `${testPrefix}-${id}`;
   return (
     <>
-      <label className="flex items-center gap-2 text-xs text-sub">
-        <span className="w-32">practice</span>
-        <select
-          className={input}
-          data-testid={t("pmode")}
-          value={mode}
-          onChange={(e) => {
-            const m = e.target.value as PracticeMode;
-            set("practiceMode", m === "normal" ? undefined : m);
-          }}
-        >
-          {(Object.keys(MODE_LABELS) as PracticeMode[]).map((m) => (
-            <option key={m} value={m}>
-              {MODE_LABELS[m]}
-            </option>
-          ))}
-        </select>
-      </label>
-      {mode !== "symbol-drill" && mode !== "cloze" && (
+      {!hide.mode && (
+        <label className="flex items-center gap-2 text-xs text-sub">
+          <span className="w-32">practice</span>
+          <select
+            className={input}
+            data-testid={t("pmode")}
+            value={mode}
+            onChange={(e) => {
+              const m = e.target.value as PracticeMode;
+              set("practiceMode", m === "normal" ? undefined : m);
+            }}
+          >
+            {(Object.keys(MODE_LABELS) as PracticeMode[]).map((m) => (
+              <option key={m} value={m}>
+                {MODE_LABELS[m]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!hide.fadeStyle && mode !== "symbol-drill" && mode !== "cloze" && (
         <label className="flex items-center gap-2 text-xs text-sub">
           <span className="w-32">fade style</span>
           <select
@@ -180,7 +185,7 @@ export function ModeSettings({
           </label>
         </>
       )}
-      {(mode === "sprint" || mode === "symbol-drill") && (
+      {!hide.stream && (mode === "sprint" || mode === "symbol-drill") && (
         <label className="flex items-center gap-2 text-xs text-sub">
           <span className="w-32">length</span>
           <select

@@ -254,6 +254,16 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Real-Chrome re-check after the editor fixes (isolated data, port 4560): brackets inside strings in strict mode, the cloze blank before a locked closer, no console errors.
 - `data/`: byte-identical to `data/backups/pre-phase2-20261127-114440/` (`history.jsonl`, `user.json`); no migration was needed. Every E2E run reported "data guard: data/ unchanged".
 
+## After Phase 2: your answers to the open questions (2026-11-27)
+
+- Library card columns on by default; recipe steps edited with the setup drawer's own controls (no query text; "use last setup" kept); Interview mode's cap from when the problem is shown, visible from the start (DECISIONS #190).
+- Tests: unit +2 (a step as a setup and back for every built-in step; filters vs options, use last setup); E2E: recipe editor rewritten to point and click (topic chip, mistake mode, cloze density; no query fields), use last setup, the cap from when shown (pause stops it, time up with nothing typed is recorded not completed), Interview from the palette shows 24:5x before a key, the drawer's time cap, card columns on by default and toggled off/on (remembered). Phase 1's library test gets the three card cells appended (#190). `e2e:screens` adds a recipe step's settings panel.
+
+- Gate: the random-seeded property "every gap of a random layout types to completion" (`app/src/engine/locked.test.ts`) hit `lc.valid-parentheses` (seed 542944029): its simplified editor model still auto-closed a bracket typed inside a string literal, which the session stopped doing in the content-gate fix (DECISIONS #188). The model now follows the session's rule; the failing seed replays clean and six fresh random runs pass. The engine itself is unchanged.
+
+- Real-Chrome check (isolated data, port 4560): the library shows its card columns by default, and at 1,366 px they overflowed the table (827 px in a 684 px box) — fixed and covered by an E2E fit check (DECISIONS #190); a recipe step's settings panel with the drawer's chips (37 → 45 matching after adding gotchas), no query fields; Interview mode's cap counting from when the problem is shown (24:57 → 24:54 before any key); no console errors. `data/` unchanged.
+- Gate: `pnpm check` on `b85013132` green (unit **938/938**, validator OK, E2E **304/304**); `e2e:content` **1,476/1,476** (29.9 min) and `e2e:content:extended` **1,175/1,175** (15.1 min) on `63953ef4f` (later commits change no app code they exercise: a test model, the library layout, a screenshot option); `e2e:screens` 6/6 (90 shots; the library is now captured at window size, since Chromium repeats a full-page capture past 16,384 px).
+
 ## Open issues (Phase 2)
 
-- none blocking. Known gaps: recipe steps are edited as practice URL keys rather than with the drawer's own controls (DECISIONS #178); "blanks never touch" allows two blanks separated by a single space.
+- none blocking. Known gap: "blanks never touch" allows two blanks separated by a single space.

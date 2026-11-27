@@ -56,6 +56,7 @@ test("the table shows each snippet's numbers", async ({ page }) => {
   await expect(page.getByTestId("snippet-count")).toContainText("4 of ");
   expect(await rows(page)).toEqual([H1, H2, H3, H4]);
   // title, kind, difficulty, mastered, attempts, best cpm, best acc, last practised
+  // (then the Phase 2 card columns, shown by default at the user's request)
   expect(await cells(page, H1)).toEqual([
     snippet(H1).title,
     "algorithm",
@@ -65,6 +66,10 @@ test("the table shows each snippet's numbers", async ({ page }) => {
     "240",
     "100%",
     "2 days ago",
+    // Phase 2 card columns (on by default since 2026-11-27): card, due, recall
+    "learning",
+    "–",
+    "–",
   ]);
   expect(await cells(page, H2)).toEqual([
     snippet(H2).title,
@@ -75,6 +80,10 @@ test("the table shows each snippet's numbers", async ({ page }) => {
     "300",
     "85%",
     "20 days ago",
+    // Phase 2 card columns (on by default since 2026-11-27): card, due, recall
+    "learning",
+    "–",
+    "–",
   ]);
   expect(await cells(page, H4)).toEqual([
     snippet(H4).title,
@@ -85,6 +94,10 @@ test("the table shows each snippet's numbers", async ({ page }) => {
     "–",
     "–",
     "never",
+    // Phase 2 card columns (on by default since 2026-11-27): card, due, recall
+    "new",
+    "–",
+    "–",
   ]);
 });
 

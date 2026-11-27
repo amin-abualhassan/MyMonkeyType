@@ -15,7 +15,10 @@ import {
   recipeRunSchema,
   resolveStep,
   startRecipe,
+  stepFromLastSetup,
   stepLabel,
+  stepSetup,
+  withStepSetup,
   type RecipeStep,
   type StepContext,
 } from "./recipes.ts";
@@ -346,6 +349,75 @@ describe("recipes (P2-6)", () => {
         rec("normal", 40_000),
       ]),
     ).toBe(50_000);
+  });
+
+  it("the step editor: a step as a setup and back, nothing lost", () => {
+    for (const r of BUILTIN_RECIPES)
+      for (const st of r.data.steps) {
+        const back = withStepSetup(st, stepSetup(st));
+        expect(back.mode).toBe(st.mode);
+        expect(back.size).toEqual(st.size);
+        expect(back.fade).toEqual(st.fade);
+        // the same practice setup, whichever way it was split
+        expect(decodeSetup(q(resolveStep(back, ctx()).query))).toEqual(
+          decodeSetup(q(resolveStep(st, ctx()).query)),
+        );
+      }
+    const interview = BUILTIN_RECIPES.find((r) => r.id === "interview")!.data
+      .steps[0]!;
+    const s0 = stepSetup(interview);
+    expect(s0.filters.kinds?.values).toEqual({ problem: "include" });
+    expect(s0.session.mistakeMode).toBe("strict");
+    expect(s0.session.attemptCap).toBe(25 * 60);
+  });
+
+  it("the step editor: filters go to the source, session settings to the options", () => {
+    const st: RecipeStep = {
+      mode: "cloze",
+      source: "q:kind=idiom&mode=strict",
+      size: { kind: "count", n: 3 },
+      fade: { style: "lines", level: 0 },
+      options: "",
+      skipIfEmpty: true,
+    };
+    const setup = stepSetup(st);
+    // the cloze options show for a cloze step
+    expect(setup.session.practiceMode).toBe("cloze");
+    const edited = withStepSetup(st, {
+      ...setup,
+      filters: {
+        ...setup.filters,
+        topics: { values: { graph: "include" }, mode: "any" },
+      },
+      session: {
+        ...setup.session,
+        mistakeMode: "free",
+        cloze: { strategies: ["api"], density: "high", showLength: false },
+      },
+    });
+    const src = q(edited.source.slice(2));
+    const opt = q(edited.options);
+    expect(src.get("kind")).toBe("idiom");
+    expect(src.get("topic")).toBe("graph");
+    expect(src.has("mode")).toBe(false);
+    expect(opt.get("mode")).toBe("free");
+    expect(opt.get("density")).toBe("high");
+    // the step's own mode, size and fade never end up in its options
+    expect(opt.has("pmode")).toBe(false);
+    expect(opt.has("size")).toBe(false);
+    expect(opt.has("fade")).toBe(false);
+    // an auto source stays auto; only its options change
+    const auto = withStepSetup({ ...st, source: "auto" }, setup);
+    expect(auto.source).toBe("auto");
+    // use last setup
+    const last = stepFromLastSetup(
+      { ...st, source: "auto" },
+      "kind=problem&diff=hard&mode=free&size=5&fade=2",
+    );
+    expect(q(last.source.slice(2)).get("kind")).toBe("problem");
+    expect(q(last.source.slice(2)).get("diff")).toBe("hard");
+    expect(q(last.options).get("mode")).toBe("free");
+    expect(q(last.options).has("size")).toBe(false);
   });
 
   it("estimates the total time", () => {

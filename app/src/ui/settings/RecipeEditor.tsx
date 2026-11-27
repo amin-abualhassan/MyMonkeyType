@@ -4,8 +4,9 @@
  * estimated total time, then save it with the usual preset operations.
  *
  * A step's source is "auto" (what the mode picks by itself), a practice
- * preset, or a custom setup (the practice URL's query; "use last setup"
- * copies the setup you practised last from the drawer).
+ * preset, or your own filters. Its "settings" panel uses the setup drawer's
+ * own controls (filters, order, session options); "use last setup" copies
+ * the setup you practised last. No query text is shown anywhere.
  */
 import { useMemo, useState } from "react";
 import { useData } from "../../data/store.ts";
@@ -18,12 +19,20 @@ import {
   NEW_STEP,
   RECIPE_MODE_LABELS,
   RECIPE_MODES,
+  stepFromLastSetup,
+  stepSetup,
+  withStepSetup,
   type RecipeData,
   type RecipeMode,
   type RecipeStep,
 } from "../../practice/recipes.ts";
+import { selectSnippets, type PracticeSetup } from "../../content/filters.ts";
+import { useContent } from "../../content/store.ts";
 import { usePresets } from "../app-state.ts";
+import { FilterSections } from "../components/FilterSections.tsx";
 import { useStepContext } from "../practice/RecipeHost.tsx";
+import { useFilterEnv } from "../practice/selection.ts";
+import { SessionSection, SortSection } from "../practice/SetupSections.tsx";
 import { PresetManager } from "./PresetManager.tsx";
 
 const field =
@@ -45,6 +54,10 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
     () => ({ base: recipes[0]!.id, data: recipes[0]!.data }),
   );
   const [dragging, setDragging] = useState<number | null>(null);
+  // the step whose settings panel is open
+  const [open, setOpen] = useState<number | null>(null);
+  const snippets = useContent((s) => s.snippets);
+  const env = useFilterEnv();
   const steps = draft.data.steps;
 
   const est = useMemo(() => {
@@ -61,8 +74,12 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
     setDraft((d) => ({ ...d, data: { ...d.data, steps: next } }));
   const setStep = (i: number, patch: Partial<RecipeStep>) =>
     setSteps(steps.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const move = (from: number, to: number) =>
+  const move = (from: number, to: number) => {
     setSteps(moveStep(steps, from, to));
+    setOpen(null);
+  };
+  const editSetup = (i: number, next: PracticeSetup) =>
+    setStep(i, withStepSetup(steps[i]!, next));
 
   const sourceKind = (s: RecipeStep) =>
     s.source === "auto"
@@ -172,9 +189,8 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
               value={sourceKind(s)}
               onChange={(e) => {
                 const v = e.target.value;
-                setStep(i, {
-                  source: v === "custom" ? `q:${lastQuery}` : v,
-                });
+                setStep(i, { source: v === "custom" ? "q:" : v });
+                if (v === "custom") setOpen(i);
               }}
             >
               <option value="auto">auto source</option>
@@ -183,29 +199,9 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
                   preset: {p.name}
                 </option>
               ))}
-              <option value="custom">custom setup</option>
+              <option value="custom">your own filters</option>
             </select>
-            {sourceKind(s) === "custom" && (
-              <>
-                <input
-                  className={`${field} w-56 font-code`}
-                  data-field="source-query"
-                  aria-label="custom setup (practice URL keys)"
-                  value={s.source.slice(2)}
-                  onChange={(e) =>
-                    setStep(i, { source: `q:${e.target.value}` })
-                  }
-                />
-                <button
-                  type="button"
-                  className={btn}
-                  data-action="use-last"
-                  onClick={() => setStep(i, { source: `q:${lastQuery}` })}
-                >
-                  use last setup
-                </button>
-              </>
-            )}
+
             <input
               type="number"
               min={1}
@@ -279,14 +275,7 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
                 </option>
               ))}
             </select>
-            <input
-              className={`${field} w-40 font-code`}
-              data-field="options"
-              aria-label="options (practice URL keys)"
-              placeholder="options, e.g. mistakes=strict"
-              value={s.options}
-              onChange={(e) => setStep(i, { options: e.target.value })}
-            />
+
             <label className="flex items-center gap-1 text-xs text-sub">
               <input
                 type="checkbox"
@@ -300,6 +289,15 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
               {minutes(est.each[i] ?? 0)}
             </span>
             <span className="ml-auto flex gap-0.5">
+              <button
+                type="button"
+                className={btn}
+                data-action="step-settings"
+                aria-expanded={open === i}
+                onClick={() => setOpen(open === i ? null : i)}
+              >
+                settings {open === i ? "▴" : "▾"}
+              </button>
               <button
                 type="button"
                 className={btn}
@@ -335,11 +333,36 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
                 className={btn}
                 data-action="remove-step"
                 disabled={steps.length === 1}
-                onClick={() => setSteps(steps.filter((_, j) => j !== i))}
+                onClick={() => {
+                  setSteps(steps.filter((_, j) => j !== i));
+                  setOpen(null);
+                }}
               >
                 remove
               </button>
             </span>
+            {open === i && (
+              <StepSettings
+                index={i}
+                step={s}
+                lastQuery={lastQuery}
+                matching={
+                  s.source.startsWith("q:")
+                    ? selectSnippets(snippets, stepSetup(s), env).matching
+                        .length
+                    : null
+                }
+                presetName={
+                  s.source.startsWith("preset:")
+                    ? (practice.find((p) => `preset:${p.id}` === s.source)
+                        ?.name ?? s.source.slice(7))
+                    : null
+                }
+                onSetup={(next) => editSetup(i, next)}
+                onUseLast={() => setStep(i, stepFromLastSetup(s, lastQuery))}
+                onClose={() => setOpen(null)}
+              />
+            )}
           </li>
         ))}
       </ol>
@@ -347,11 +370,103 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
         type="button"
         className={btn}
         data-testid="recipe-add-step"
-        onClick={() => setSteps([...steps, NEW_STEP])}
+        onClick={() => {
+          setSteps([...steps, NEW_STEP]);
+          setOpen(steps.length);
+        }}
       >
         + add step
       </button>
       <PresetManager kind="recipe" current={draft.data} />
+    </div>
+  );
+}
+
+/** One step's settings: the setup drawer's own controls, point and click. */
+function StepSettings({
+  index,
+  step,
+  lastQuery,
+  matching,
+  presetName,
+  onSetup,
+  onUseLast,
+  onClose,
+}: {
+  index: number;
+  step: RecipeStep;
+  lastQuery: string;
+  /** snippets the step's own filters match (null: not a custom source) */
+  matching: number | null;
+  presetName: string | null;
+  onSetup: (s: PracticeSetup) => void;
+  onUseLast: () => void;
+  onClose: () => void;
+}) {
+  const setup = stepSetup(step);
+  return (
+    <div
+      className="mt-2 w-full basis-full space-y-5 rounded bg-sub-alt/30 p-4"
+      data-step-settings={index}
+    >
+      <div className="flex flex-wrap items-center gap-2 text-xs text-sub">
+        <span className="text-sm text-text">
+          step {index + 1}: what to practise
+        </span>
+        {matching !== null ? (
+          <span data-testid="step-matching">{matching} matching</span>
+        ) : presetName !== null ? (
+          <span>the filters of the practice preset “{presetName}”</span>
+        ) : (
+          <span>
+            picked by the step's mode (due cards, new cards, idioms for a
+            sprint…)
+          </span>
+        )}
+        <button
+          type="button"
+          className={`${btn} ml-auto`}
+          data-action="use-last"
+          disabled={!lastQuery}
+          title="your last practice setup: its filters and options"
+          onClick={onUseLast}
+        >
+          use last setup
+        </button>
+        <button
+          type="button"
+          className={btn}
+          data-action="close-settings"
+          onClick={onClose}
+        >
+          done
+        </button>
+      </div>
+      {matching !== null && (
+        <>
+          <FilterSections
+            filters={setup.filters}
+            onChange={(filters) => onSetup({ ...setup, filters })}
+          />
+          <SortSection setup={setup} onChange={onSetup} testPrefix="step" />
+        </>
+      )}
+      <SessionSection
+        session={setup.session}
+        set={(key, value) =>
+          onSetup({ ...setup, session: { ...setup.session, [key]: value } })
+        }
+        testPrefix="step"
+        sectionTestId="step-session"
+        title="options"
+        hide={{
+          mode: true,
+          fadeStyle: true,
+          stream: true,
+          size: true,
+          fade: true,
+        }}
+      />
     </div>
   );
 }

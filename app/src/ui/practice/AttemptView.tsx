@@ -378,7 +378,10 @@ export function AttemptView({
           {showStats && <LiveStats variant="monkeytype" />}
         </div>
       )}
-      {s.attemptCap ? <AttemptCap seconds={s.attemptCap} /> : null}
+      {s.attemptCap ? (
+        // one clock per attempt: from when this problem is shown
+        <AttemptCap key={`${attemptKey}|${retry}`} seconds={s.attemptCap} />
+      ) : null}
       <TypingView
         config={config}
         attemptKey={`${attemptKey}|${retry}`}

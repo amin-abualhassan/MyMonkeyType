@@ -15,7 +15,7 @@ import {
 } from "../content/filters.ts";
 import { decodeSetup, withSetup } from "../content/setup-url.ts";
 import type { IndexedSnippet } from "../content/types.ts";
-import type { AttemptRecord } from "../data/schema.ts";
+import type { AttemptRecord, PracticeMode } from "../data/schema.ts";
 import { FADE_STYLES, type FadeStyle } from "../engine/fade-styles.ts";
 import {
   localDay,
@@ -453,6 +453,115 @@ export function pickOne(data: RecipeData, ctx: StepContext): string | null {
   if (!first) return null;
   const r = resolveStep(first, { ...ctx, pinned: null });
   return r.queue[0] ?? null;
+}
+
+// ---- the step editor (the setup drawer's controls) ------------------------------
+
+/** URL keys of session settings: a step's options. Everything else is its source's filters and order. */
+const SESSION_KEYS = new Set([
+  "size",
+  "repeat",
+  "until",
+  "fade",
+  "mode",
+  "preset",
+  "look",
+  "prefill",
+  "notes",
+  "promptpanel",
+  "pmode",
+  "chunk",
+  "clean",
+  "fstyle",
+  "cloze",
+  "density",
+  "showlen",
+  "stream",
+  "drillmix",
+  "drillk",
+  "cap",
+]);
+/** set by the step itself (its mode, size and fade), never kept in its options */
+const STEP_OWNED = new Set([
+  "size",
+  "fade",
+  "fstyle",
+  "pmode",
+  "stream",
+  "chunk",
+]);
+
+/** The practice mode whose options a step shows (worst lines are a chunk). */
+export const STEP_PRACTICE_MODE: Record<RecipeMode, PracticeMode> = {
+  normal: "normal",
+  sprint: "sprint",
+  cloze: "cloze",
+  "symbol-drill": "symbol-drill",
+  "chunk-worst": "chunk",
+  "due-reviews": "normal",
+  "new-cards": "normal",
+};
+
+/** The setup the step editor shows: its own filters (a custom source) and its options. */
+export function stepSetup(st: RecipeStep): PracticeSetup {
+  const q = new URLSearchParams(
+    st.source.startsWith("q:") ? st.source.slice(2) : "",
+  );
+  for (const [k, v] of new URLSearchParams(st.options)) q.set(k, v);
+  const setup = decodeSetup(q);
+  const mode = STEP_PRACTICE_MODE[st.mode];
+  return {
+    ...setup,
+    session: {
+      ...setup.session,
+      ...(mode === "normal" ? {} : { practiceMode: mode }),
+    },
+  };
+}
+
+/**
+ * An edited setup back into the step: filters and order into its source
+ * (when it is a custom one), session settings into its options. The step's
+ * own mode, size and fade stay as they are.
+ */
+export function withStepSetup(
+  st: RecipeStep,
+  setup: PracticeSetup,
+): RecipeStep {
+  const src = new URLSearchParams();
+  const opt = new URLSearchParams();
+  for (const [k, v] of withSetup(new URLSearchParams(), setup)) {
+    if (STEP_OWNED.has(k)) continue;
+    (SESSION_KEYS.has(k) ? opt : src).set(k, v);
+  }
+  // a step's own cloze and drill settings stay explicit even when they equal
+  // the built-in defaults, so your mode defaults (Settings) don't override them
+  const { cloze, drill } = setup.session;
+  if (cloze) {
+    opt.set("cloze", cloze.strategies.join(",") || "none");
+    opt.set("density", cloze.density);
+    opt.set("showlen", cloze.showLength ? "1" : "0");
+  }
+  if (drill) {
+    opt.set("drillmix", String(Math.round(drill.realShare * 100)));
+    opt.set("drillk", String(drill.k));
+  }
+  return {
+    ...st,
+    source: st.source.startsWith("q:") ? `q:${src.toString()}` : st.source,
+    options: opt.toString(),
+  };
+}
+
+/** "Use last setup": the setup you practised last, as this step's filters and options. */
+export function stepFromLastSetup(
+  st: RecipeStep,
+  lastQuery: string,
+): RecipeStep {
+  return withStepSetup(
+    { ...st, source: "q:" },
+    decodeSetup(new URLSearchParams(lastQuery)),
+  );
 }
 
 /** A new step in the recipe editor. */

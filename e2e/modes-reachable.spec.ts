@@ -152,3 +152,11 @@ test("Settings: your defaults for fill in the blanks, sprints and symbol drills"
   await page.goto("/?pmode=sprint&stream=15s&preset=leetcode");
   await expect(page.getByTestId("stream-clock")).toHaveText("15s");
 });
+
+test("the drawer sets a time cap per attempt", async ({ page }) => {
+  const drawer = await openSetup(page, "ids=algo.math.fast-power&size=all");
+  await drawer.getByTestId("session-cap").fill("25");
+  await expect.poll(() => query(page).get("cap")).toBe("25m");
+  await drawer.getByTestId("session-cap").fill("");
+  await expect.poll(() => query(page).get("cap")).toBeNull();
+});
