@@ -352,6 +352,12 @@ export function FilterSections({
           value={f.changedSinceLast}
           onChange={(v) => setF("changedSinceLast", v)}
         />
+        <YesNoSelect
+          label="has struggling lines"
+          testId="struggling"
+          value={f.struggling}
+          onChange={(v) => setF("struggling", v)}
+        />
       </Section>
     </>
   );

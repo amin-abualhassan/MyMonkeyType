@@ -13,6 +13,8 @@ import { fmt } from "../../practice/record.ts";
 import type { SnippetStats } from "../../practice/stats.ts";
 import { FilterSections } from "../components/FilterSections.tsx";
 import { requestStart } from "../practice/run-actions.ts";
+import { chunkQuery } from "../practice/AttemptView.tsx";
+import { useLineSelect } from "../components/LineSelect.ts";
 import { useFilterEnv, useStatsById } from "../practice/selection.ts";
 
 type Col =
@@ -380,6 +382,25 @@ function Preview({
 }) {
   const code = s.prefill ? `${s.prefill}\n${s.target}` : s.target;
   const look = useEffectiveAppearance();
+  const navigate = useNavigate();
+  // P2-2: drag over lines of the code, then "practise selection" (a chunk)
+  const select = useLineSelect(true);
+  const offset = s.prefill ? s.prefill.split("\n").length : 0;
+  const typedLines = s.target.split("\n").length;
+  const picked = select.range
+    ? {
+        first: Math.min(
+          typedLines - 1,
+          Math.max(0, select.range.first - offset),
+        ),
+        last: Math.min(typedLines - 1, Math.max(0, select.range.last - offset)),
+      }
+    : null;
+  const [selFor, setSelFor] = useState(s.id);
+  if (selFor !== s.id) {
+    setSelFor(s.id);
+    select.setRange(null);
+  }
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let live = true;
@@ -456,7 +477,7 @@ function Preview({
       >
         <code>
           {lines.map((line, i) => (
-            <span key={i} className="block min-h-5">
+            <span key={i} className="block min-h-5" {...select.lineProps(i)}>
               {line.map((t, j) => (
                 <span key={j} data-token={t.type} style={t.style}>
                   {t.text}
@@ -489,6 +510,20 @@ function Preview({
         >
           practise this
         </Link>
+        {picked && (
+          <button
+            type="button"
+            className="rounded bg-main px-3 py-1 text-xs text-bg"
+            data-testid="preview-practise-selection"
+            onClick={() => {
+              const q = chunkQuery(s.id, picked.first, picked.last);
+              requestStart(q);
+              void navigate(`/?${q}`);
+            }}
+          >
+            practise selection ({picked.first + 1}–{picked.last + 1})
+          </button>
+        )}
         <button
           type="button"
           className={btn}

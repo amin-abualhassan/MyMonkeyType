@@ -3,7 +3,8 @@
  * data and pure functions. Shared by the setup drawer, the library, quick
  * picks, presets and decks. Ignored filters are simply absent.
  */
-import type { AttemptRecord } from "../data/schema.ts";
+import type { AttemptRecord, PracticeMode } from "../data/schema.ts";
+import type { FadeStyle } from "../engine/fade-styles.ts";
 import { prng } from "../engine/fade.ts";
 import type { SnippetStats } from "../practice/stats.ts";
 import { weaknessScore } from "../practice/weakness.ts";
@@ -59,6 +60,9 @@ export type PracticeFilters = {
   /** hidden snippets are excluded unless this is "yes" (only hidden) or "any" */
   hidden?: YesNo | "any";
   changedSinceLast?: YesNo;
+  // Phase 2
+  /** chunks (P2-2): some line's worst-lines score is above the threshold */
+  struggling?: YesNo;
 };
 
 /** What filters and sorts know about a snippet beyond its metadata. */
@@ -69,6 +73,8 @@ export type SnippetContext = {
   hidden: boolean;
   /** some snippet is a variant of this one, or this is a variant */
   hasVariants: boolean;
+  /** P2-2: a line struggles (worst-lines score above the threshold) */
+  struggling?: boolean;
 };
 
 export type FilterEnv = {
@@ -162,6 +168,7 @@ export function matches(s: IndexedSnippet, f: PracticeFilters, env: FilterEnv): 
   if (!yesNo(f.starred, ctx.starred)) return false;
   if (!yesNo(f.flagged, ctx.flagged)) return false;
   if (f.changedSinceLast && !yesNo(f.changedSinceLast, st?.changedSinceLast ?? false)) return false;
+  if (f.struggling && !yesNo(f.struggling, ctx.struggling ?? false)) return false;
   return true;
 }
 
@@ -263,7 +270,41 @@ export type SessionSettings = {
   prefill: boolean;
   notes: "after" | "before" | "off";
   promptPanel: boolean;
+  // ---- Phase 2 (optional: presets saved before Phase 2 stay valid) ----
+  /** how to practise (P2-2..P2-4); absent = normal */
+  practiceMode?: PracticeMode;
+  /** chunk: target lines (0-based, inclusive); absent = the worst lines */
+  chunk?: { first: number; last: number } | null;
+  /** repeat until this many clean attempts in a row (98%+, no hints) */
+  repeatUntilClean?: number | null;
+  /** P2-1.3; absent = lines */
+  fadeStyle?: FadeStyle;
+  cloze?: ClozeSettings;
+  /** sprints and symbol drills: a time or an item count */
+  stream?: StreamSize;
+  drill?: DrillSettings;
 };
+
+export const CLOZE_STRATEGIES = ["api", "args", "conditions", "returns", "operators", "lines", "authored"] as const;
+export type ClozeStrategy = (typeof CLOZE_STRATEGIES)[number];
+export type ClozeDensity = "low" | "medium" | "high";
+export type ClozeSettings = { strategies: ClozeStrategy[]; density: ClozeDensity; showLength: boolean };
+export const DEFAULT_CLOZE: ClozeSettings = { strategies: [...CLOZE_STRATEGIES], density: "medium", showLength: true };
+
+export type StreamSize = { kind: "seconds"; n: number } | { kind: "items"; n: number };
+export const STREAM_SECONDS = [15, 30, 60, 120] as const;
+export const STREAM_ITEMS = [10, 25, 50] as const;
+export const DEFAULT_STREAM: StreamSize = { kind: "seconds", n: 60 };
+
+export type DrillSettings = { realShare: number; k: number };
+export const DEFAULT_DRILL: DrillSettings = { realShare: 0.7, k: 8 };
+
+/** A clean attempt (P2-2): 98% or better, no hints. */
+export const CLEAN_ACCURACY = 0.98;
+
+export function practiceModeOf(s: SessionSettings): PracticeMode {
+  return s.practiceMode ?? "normal";
+}
 
 /** Safety cap for "repeat until accuracy X". */
 export const MAX_REPEATS = 10;
@@ -317,6 +358,8 @@ export function contextFor(
   snippets: readonly IndexedSnippet[],
   statsById: ReadonlyMap<string, SnippetStats>,
   marks: { stars: readonly string[]; flags: readonly string[]; hidden: readonly string[] },
+  /** Phase 2 derived sets (P2-2 struggling lines, …) */
+  extra: { struggling?: ReadonlySet<string> } = {},
 ): (s: IndexedSnippet) => SnippetContext {
   const variants = new Set<string>();
   for (const s of snippets) {
@@ -331,6 +374,7 @@ export function contextFor(
     flagged: marks.flags.includes(s.id),
     hidden: marks.hidden.includes(s.id),
     hasVariants: variants.has(s.id) || variants.has(s.fileId),
+    struggling: extra.struggling?.has(s.id) ?? false,
   });
 }
 

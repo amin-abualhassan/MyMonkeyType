@@ -6,6 +6,7 @@
  */
 import type { FadeLevel } from "../engine/fade.ts";
 import type { AttemptRecord } from "../data/schema.ts";
+import { countsForMastery } from "./attempt-kinds.ts";
 
 export type MasteryOptions = { minAccuracy: number; window: number };
 export const DEFAULT_MASTERY: MasteryOptions = { minAccuracy: 0.95, window: 2 };
@@ -16,7 +17,8 @@ export type MasteryLevel = -1 | 0 | 1 | 2 | 3;
 type MasteryInput = Pick<
   AttemptRecord,
   "fadeLevel" | "accuracy" | "hints" | "completed"
->;
+> &
+  Partial<Pick<AttemptRecord, "mode" | "chunk" | "fadeStyle">>;
 
 export function qualifiesForMastery(
   a: MasteryInput,
@@ -25,13 +27,17 @@ export function qualifiesForMastery(
   return a.completed && a.accuracy >= opts.minAccuracy && a.hints.length === 0;
 }
 
-/** @param attempts one snippet's attempts, oldest first */
+/**
+ * @param attempts one snippet's attempts, oldest first. Only whole-snippet
+ *   attempts on the lines ladder count (P2-1.3, P2-2; attempt-kinds.ts).
+ */
 export function masteredLevel(
   attempts: readonly MasteryInput[],
   opts: MasteryOptions = DEFAULT_MASTERY,
 ): MasteryLevel {
+  const ladder = attempts.filter(countsForMastery);
   for (let level = 3; level >= 0; level--) {
-    const recent = attempts
+    const recent = ladder
       .filter((a) => a.fadeLevel >= level)
       .slice(-opts.window);
     if (

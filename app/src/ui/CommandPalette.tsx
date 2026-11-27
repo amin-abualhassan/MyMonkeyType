@@ -24,6 +24,8 @@ import {
   useFavoriteThemes,
 } from "./appearance.ts";
 import { fuzzyFilter } from "./fuzzy.ts";
+import { worstLines } from "../practice/worst-lines.ts";
+import { chunkQuery } from "./practice/AttemptView.tsx";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
 
 type Command = {
@@ -240,6 +242,21 @@ function PaletteBody() {
         group: "toggle",
         label: `Notes: ${n === "off" ? "don't show" : `show ${n}`}`,
         run: () => session("notes", n),
+      })),
+      // P2-2: a chunk of the snippet's worst lines, until 3 clean in a row
+      ...snippets.map((s) => ({
+        id: `worst-${s.id}`,
+        group: "snippet",
+        label: `Practise worst lines of ${s.title}`,
+        run: () => {
+          const mine = useData
+            .getState()
+            .attempts.filter((a) => a.snippetId === s.id);
+          const w = worstLines(s, mine, { now: Date.now() });
+          const q = chunkQuery(s.id, w.first, w.last);
+          requestStart(q);
+          void navigate(`${ROUTES.practice}?${q}`);
+        },
       })),
       ...snippets.map((s) => ({
         id: `snippet-${s.id}`,

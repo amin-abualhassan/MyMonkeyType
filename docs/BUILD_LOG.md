@@ -169,7 +169,7 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 |---|---|---|
 | Q0 pre-flight | done | see below |
 | Q1 engine generalisation | done | see below |
-| Q2 chunk practice | pending | |
+| Q2 chunk practice | done | see below |
 | Q3 cloze | pending | |
 | Q4 sprints + symbol drills | pending | |
 | Q5 spaced repetition | pending | |
@@ -189,7 +189,16 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Engine: `engine/locked.ts` (layouts, gap tracking through edits, per-gap §4.2), `engine/tokens.ts` (lexer, semantic classes, structural spans), `engine/fade-styles.ts` (lines / identifiers / first letters / blocks, hidden share), `engine/ghost.ts` `layoutRuns`. `content/_api.yaml` (13 modules, 77 methods) and `content/_lists` in the content index.
 - Editor: `session.ts` runs every attempt through a locked-range layout (prefill = one locked range); edits to locked text reverted and not counted; caret kept in gaps; auto jump + Tab / Shift+Tab; strict mode locks completed gaps; padding (injected text, view zones) keeps locked text in place; per-gap results (first try, errors, hints). `editor/tokens.ts` adds Monaco token types.
 - Planner: `planKeys` knows the locked character after a gap (auto-close), `planGaps`; harness sessions (`/harness.html`).
+- Gate: `pnpm check` green in the second checkout (661 unit, 256 E2E: 217 + 39 locked ranges, 5.9 min); `pnpm e2e:content` 769 passed in 14.5 min (539 Phase 1 + 230 gap/chunk). Pushed 7fb287e0b.
 - Tests: unit 630 → 667 (locked ranges incl. 2 × 400 fast-check runs over all content × 3 presets, tokens, fade styles, ghost runs); E2E `locked-ranges.spec.ts` (39: token gaps + chunks × 5 samples × 3 presets, locked edits, caret, navigation in both modes, Tab indent, padding alignment); every Phase 1 engine/editor test unchanged and green (typing, behaviour, ghost alignment, latency, persistence: 54 passed before the commit). `e2e:content` + 230 runs (128 gap mode, 102 chunk), all green.
+
+## Q2 (done)
+
+- `practice/worst-lines.ts` (line scores, worst window, block widening, struggling), `practice/attempt-kinds.ts`; mastery and speed stats ignore chunks/cloze/other styles; session runner: repeat until N clean in a row (`cleanStreak`).
+- Setup: Phase 2 session settings + URL keys (DECISIONS #151), `ModeSettings` in the drawer, "has struggling lines" filter.
+- Entry points: results "practise worst lines" / "select lines…" (drag on the heatmap), library preview drag + "practise selection", palette "Practise worst lines of …". Results show the chunk's lines and the clean streak.
+- Recording: `mode: "chunk"`, `chunk: {startLine, endLine}` (optional attempt fields, DECISIONS #145).
+- Tests: unit +9 (worst lines); E2E `chunk.spec.ts` (5: results → worst lines → 3 clean → done, streak reset, select lines, library selection, struggling filter).
 
 ## Open issues (Phase 2)
 

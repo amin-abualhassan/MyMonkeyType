@@ -161,7 +161,13 @@ const MODIFIER_KEYS = new Set([
   "AltGraph",
 ]);
 
-type GapStat = { errors: number; hints: number; firstTry: string | null };
+type GapStat = {
+  errors: number;
+  hints: number;
+  /** the gap's text at its first mistake, grown while more is typed wrong (free mode) */
+  firstTry: string | null;
+  tryOpen: boolean;
+};
 
 export class TypingSession {
   readonly editor: monaco.editor.IStandaloneCodeEditor;
@@ -248,6 +254,7 @@ export class TypingSession {
       errors: 0,
       hints: 0,
       firstTry: null,
+      tryOpen: false,
     }));
     this.hiddenCols = this.computeHidden();
     this.share = this.computeShare();
@@ -801,6 +808,15 @@ export class TypingSession {
     const k = mapped.edited[0] ?? Math.max(0, cursorGap);
     const before = this.prev.states[k]!.evaluation;
     const ev = states[k]!.evaluation;
+    const gapText = () =>
+      text.slice(mapped.ranges[k]!.start, mapped.ranges[k]!.end);
+    // free mode: the first try is what you typed before you started fixing it
+    const stat0 = this.gapStats[k]!;
+    if (stat0.tryOpen) {
+      if (change.inserted.length > 0 && ev.status === "off-track")
+        stat0.firstTry = gapText();
+      else stat0.tryOpen = false;
+    }
 
     // free mode: a mistake counts once, when it is made; keys typed while the
     // code is already off track are neither right nor wrong (§4.3)
@@ -826,10 +842,10 @@ export class TypingSession {
         });
         const stat = this.gapStats[k]!;
         stat.errors++;
-        stat.firstTry ??= text.slice(
-          mapped.ranges[k]!.start,
-          mapped.ranges[k]!.end,
-        );
+        if (stat.firstTry === null) {
+          stat.firstTry = gapText();
+          stat.tryOpen = this.config.behavior.mistakeMode === "free";
+        }
         this.signalError();
         if (this.config.behavior.mistakeMode === "strict") {
           this.revert(text);

@@ -15,6 +15,7 @@ import {
 import { saveStore, usePresetStore, usePresets } from "../app-state.ts";
 import { Section } from "../components/FilterControls.tsx";
 import { FilterSections } from "../components/FilterSections.tsx";
+import { ModeSettings } from "./ModeSettings.tsx";
 import { useSelection } from "./selection.ts";
 
 type Props = {
@@ -193,6 +194,7 @@ export function SetupDrawer({
           </Section>
 
           <Section title="session" testId="setup-session">
+            <ModeSettings session={s} set={setS} />
             <div className="flex flex-wrap items-center gap-2 text-xs text-sub">
               <span className="w-32">size</span>
               <select

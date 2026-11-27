@@ -121,9 +121,19 @@ export type LayoutInfo = {
   doc: string;
 };
 
-export async function layoutInfo(page: Page): Promise<LayoutInfo> {
-  return page.evaluate(() => {
-    const s = (window as unknown as { __harness: HarnessHandle }).__harness.s!;
+/** Which session: the harness page's, or the app's (window.__mmt). */
+export type SessionSource = "harness" | "app";
+
+export async function layoutInfo(
+  page: Page,
+  src: SessionSource = "harness",
+): Promise<LayoutInfo> {
+  return page.evaluate((src) => {
+    const w = window as unknown as {
+      __harness?: HarnessHandle;
+      __mmt?: { session: HarnessHandle["s"] };
+    };
+    const s = (src === "app" ? w.__mmt!.session : w.__harness!.s)!;
     return {
       complete: s.gapStates.map((g) => g.complete),
       errors: s.liveState.errors,
@@ -132,7 +142,23 @@ export async function layoutInfo(page: Page): Promise<LayoutInfo> {
       done: s.attempt !== null,
       doc: s.docText,
     };
-  });
+  }, src);
+}
+
+/** Gap specs of the session on the page now. */
+export async function sessionGapSpecs(
+  page: Page,
+  src: SessionSource = "app",
+): Promise<GapSpec[]> {
+  const layout = await page.evaluate((src) => {
+    const w = window as unknown as {
+      __harness?: HarnessHandle;
+      __mmt?: { session: HarnessHandle["s"] };
+    };
+    const s = (src === "app" ? w.__mmt!.session : w.__harness!.s)!;
+    return { text: s.layout.text, gaps: s.layout.gaps };
+  }, src);
+  return gapSpecs(layout);
 }
 
 /** Types every gap with the planner's keys; after each gap it must be complete with no errors. */
@@ -140,15 +166,32 @@ export async function typeGaps(
   page: Page,
   specs: readonly GapSpec[],
   preset: PresetId,
-  opts: { baselineErrors?: number } = {},
+  opts: { baselineErrors?: number; src?: SessionSource } = {},
 ): Promise<LayoutInfo> {
+  const src = opts.src ?? "harness";
   const plans: Action[][] = planGaps(specs, PLANNER_PRESETS[preset]);
   for (let k = 0; k < plans.length; k++) {
     await perform(page, plans[k]!);
-    const info = await layoutInfo(page);
+    const info = await layoutInfo(page, src);
     const where = `gap ${k} ${JSON.stringify(specs[k]!.target)}\n--- doc ---\n${info.doc}`;
     expect(info.errors, `errors after ${where}`).toBe(opts.baselineErrors ?? 0);
     expect(info.complete[k], `gap not complete: ${where}`).toBe(true);
   }
-  return layoutInfo(page);
+  return layoutInfo(page, src);
+}
+
+/**
+ * Waits for the app's typing session and focuses it without clicking: a
+ * click would move the caret into whichever gap it lands on.
+ */
+export async function waitForSession(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const h = (window as unknown as { __mmt?: { session: unknown } }).__mmt;
+    return Boolean(h?.session);
+  });
+  await page.evaluate(() =>
+    (
+      window as unknown as { __mmt: { session: { focus(): void } } }
+    ).__mmt.session.focus(),
+  );
 }

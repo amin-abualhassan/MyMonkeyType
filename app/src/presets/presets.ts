@@ -5,10 +5,13 @@
  */
 import { z } from "zod";
 import {
+  CLOZE_STRATEGIES,
   DEFAULT_SESSION,
   SORTS,
   type PracticeSetup,
 } from "../content/filters.ts";
+import { PRACTICE_MODES } from "../data/schema.ts";
+import { FADE_STYLES } from "../engine/fade-styles.ts";
 import {
   BUILTIN_EDITOR_PRESETS,
   type EditorBehavior,
@@ -357,6 +360,36 @@ const practiceSchema: z.ZodType<PracticeData> = z.object({
       prefill: z.boolean(),
       notes: z.enum(["after", "before", "off"]),
       promptPanel: z.boolean(),
+      // Phase 2: optional, so presets saved before it stay valid
+      practiceMode: z.enum(PRACTICE_MODES).optional(),
+      chunk: z
+        .object({
+          first: z.number().int().min(0),
+          last: z.number().int().min(0),
+        })
+        .nullable()
+        .optional(),
+      repeatUntilClean: z.number().int().min(1).nullable().optional(),
+      fadeStyle: z.enum(FADE_STYLES).optional(),
+      cloze: z
+        .object({
+          strategies: z.array(z.enum(CLOZE_STRATEGIES)),
+          density: z.enum(["low", "medium", "high"]),
+          showLength: z.boolean(),
+        })
+        .optional(),
+      stream: z
+        .union([
+          z.object({ kind: z.literal("seconds"), n: z.number().int().min(1) }),
+          z.object({ kind: z.literal("items"), n: z.number().int().min(1) }),
+        ])
+        .optional(),
+      drill: z
+        .object({
+          realShare: z.number().min(0).max(1),
+          k: z.number().int().min(1),
+        })
+        .optional(),
     }),
   }),
 }) as z.ZodType<PracticeData>;

@@ -83,3 +83,11 @@ body {
     opacity: 0;
   }
 }
+
+/* P2-2: lines picked for chunk practice */
+[data-line] {
+  cursor: pointer;
+}
+[data-line][data-selected="1"] {
+  background: color-mix(in srgb, var(--main) 18%, transparent);
+}
