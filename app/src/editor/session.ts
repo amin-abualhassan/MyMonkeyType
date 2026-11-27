@@ -47,7 +47,7 @@ import {
 } from "../engine/locked.ts";
 import { MetricsRecorder, type AttemptMetrics } from "../engine/metrics.ts";
 import { indentOf, lineStarts } from "../engine/text.ts";
-import type { ApiVocab } from "../engine/tokens.ts";
+import { lexPython, type ApiVocab } from "../engine/tokens.ts";
 import { loadFont } from "../theme/fonts.ts";
 import { engineProfile, type EditorBehavior } from "./behavior.ts";
 import { UnderlayGhost } from "./ghost-underlay.ts";
@@ -182,6 +182,8 @@ export class TypingSession {
   private readonly overlayHost: HTMLElement;
   private readonly textLines: string[];
   private readonly gapTargets: string[];
+  /** string literals of each gap's target (lexed on first use) */
+  private readonly stringSpans: { start: number; end: number }[][] = [];
   /** more than Phase 1's shape: locked text after a gap, or several gaps */
   private readonly lockedMode: boolean;
   private readonly hiddenCols: ColRanges[];
@@ -585,6 +587,71 @@ export class TypingSession {
     return r.end;
   }
 
+  /** See processChange: removes an auto-inserted closer the target doesn't want there. */
+  private dropUnwantedCloser(
+    text: string,
+    mapped: { ranges: DocRange[]; edited: number[] },
+    inserted: string,
+  ): { text: string; mapped: { ranges: DocRange[]; edited: number[] } } | null {
+    if (inserted !== "()" && inserted !== "[]" && inserted !== "{}")
+      return null;
+    const at = this.cursorOffset();
+    if (text[at - 1] !== inserted[0] || text[at] !== inserted[1]) return null;
+    const k = gapAt(mapped.ranges, at);
+    if (k < 0) return null;
+    const text2 = text.slice(0, at) + text.slice(at + 1);
+    const m2 = mapRanges(mapped.ranges, [{ offset: at, length: 1, text: "" }]);
+    if (!m2) return null;
+    const without = this.evaluateAll(text2, m2.ranges)[k]!.evaluation;
+    if (without.status === "off-track") return null;
+    // the closer is what the target wants right here: keep it (overtype)
+    const target = this.gapTargets[k]!;
+    if (target[without.progressIndex] === inserted[1]) return null;
+    // drop it when it makes the key wrong, or when the opener sits inside a
+    // string literal (there the closer, if any, is typed by hand later; left
+    // in place it would be pushed along and end up in the wrong spot)
+    const withCloser = this.evaluateAll(text, mapped.ranges)[k]!.evaluation;
+    if (
+      withCloser.status !== "off-track" &&
+      !this.inTargetString(k, without.progressIndex - 1)
+    )
+      return null;
+    const sel = this.editor.getSelections();
+    this.reverting = true;
+    try {
+      this.editor.executeEdits(
+        "mmt-autoclose",
+        [
+          {
+            range: monaco.Range.fromPositions(
+              this.model.getPositionAt(at),
+              this.model.getPositionAt(at + 1),
+            ),
+            text: "",
+          },
+        ],
+        sel ?? undefined,
+      );
+      if (sel) this.editor.setSelections(sel);
+    } finally {
+      this.reverting = false;
+    }
+    return {
+      text: text2,
+      mapped: { ranges: m2.ranges, edited: mapped.edited },
+    };
+  }
+
+  /** Is character i of gap k's target inside a string literal (not its quotes)? */
+  private inTargetString(k: number, i: number): boolean {
+    let spans = this.stringSpans[k];
+    if (!spans) {
+      spans = lexPython(this.gapTargets[k]!).filter((t) => t.kind === "string");
+      this.stringSpans[k] = spans;
+    }
+    return spans.some((t) => t.start < i && i < t.end - 1);
+  }
+
   private evaluateAll(text: string, ranges: readonly DocRange[]): GapState[] {
     return this.layout.gaps.map((_, k) =>
       evaluateGapIn(
@@ -830,10 +897,10 @@ export class TypingSession {
     const t0 = performance.now();
     // keep tokens up to the cursor so the next Enter applies the indent rules
     forceTokenization(this.model, this.editor.getPosition()?.lineNumber ?? 1);
-    const text = this.model.getValue();
+    let text = this.model.getValue();
 
     // locked text is read-only; in strict mode so are completed gaps
-    const mapped = mapRanges(this.prev.ranges, changes);
+    let mapped = mapRanges(this.prev.ranges, changes);
     if (
       !mapped ||
       (this.lockedMode &&
@@ -843,6 +910,18 @@ export class TypingSession {
       this.revert(text);
       this.recordLatency(t0);
       return;
+    }
+
+    // an opener typed right before a closing quote or bracket: the editor
+    // auto-closes it there (as VS Code does), and if the target wants no
+    // closer, that closer alone would make the right key count as wrong
+    // (and strict mode reject it). Drop the closer instead.
+    if (!change.undoRedo && change.inserted.length === 2) {
+      const fixed = this.dropUnwantedCloser(text, mapped, change.inserted);
+      if (fixed) {
+        text = fixed.text;
+        mapped = fixed.mapped;
+      }
     }
 
     const states = this.evaluateAll(text, mapped.ranges);

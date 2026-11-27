@@ -246,6 +246,8 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 
 - Real-Chrome check (Claude in Chrome, the user's Chrome with its extensions) against an **isolated data folder** on port 4560 (`MMT_DATA_DIR` in the session scratchpad; `/api/health` confirmed it): Today panel; Daily recipe (timed 60 s sprint ending on its own, due reviews passed over, new cards, symbol drill, worst lines passed over, summary); cloze with auto-jump, Shift+Tab and Tab; a 15 s sprint to its end screen; worst lines from an attempt's results (chunk of lines 3–5, until 3 clean); the card drawer; Stats, Settings, Library with no console errors. GIF: `e2e/screenshots/daily-recipe-real-chrome.gif`. Found and fixed: a stream step mounted from a stale URL (a symbol drill came up as a sprint), early-ended stream steps lost their items, estimates averaged in sprint items (DECISIONS #187; E2E +2, unit +1). `data/` byte-identical before and after, and identical to `data/backups/pre-phase2-20261127-114440/` (no migration was needed: every Phase 2 field is optional).
 
+- Content gate on the review-fix commit: core `e2e:content` 1,466/1,476 in 32.8 min; the 10 failures were 3 new problems with brackets inside strings, where the editor's auto-closer made a correct key count as wrong (DECISIONS #188, fixed in the session; E2E +2). Final gate below.
+
 ## Open issues (Phase 2)
 
 - none open.

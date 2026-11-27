@@ -338,3 +338,30 @@ for (const mode of ["strict", "free"] as const) {
     expect(info.done).toBe(true);
   });
 }
+
+// content gate finding: the editor auto-closes a bracket typed just before a
+// closing quote (as VS Code does); inside a string that closer is never the
+// target's, so it is dropped, and the right key isn't counted wrong
+for (const mode of ["strict", "free"] as const) {
+  test(`${mode}: brackets inside strings type as they are`, async ({
+    page,
+  }) => {
+    await openHarness(page);
+    const target = 'pairs = {")": "(", "]": "["}\nprint("(a)", f(x), "()")';
+    await startLayout(page, {
+      preset: "leetcode",
+      prefill: "",
+      target,
+      gaps: [{ start: 0, end: target.length }],
+      mode,
+    });
+    const [one, two] = target.split("\n") as [string, string];
+    await page.keyboard.type(one);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(two);
+    const info = await layoutInfo(page);
+    expect(info.errors).toBe(0);
+    expect(info.doc).toBe(target);
+    expect(info.done).toBe(true);
+  });
+}
