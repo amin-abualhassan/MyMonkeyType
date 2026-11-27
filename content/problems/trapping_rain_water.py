@@ -5,7 +5,7 @@
 # topics: [array]
 # patterns: [two-pointers]
 # difficulty: hard
-# sources: [neetcode-150]
+# sources: [neetcode-150, grind-75]
 # leetcode: {id: 42, slug: trapping-rain-water}
 # complexity: {time: "O(n)", space: "O(1)"}
 # prompt: Bars of width 1 stand side by side with the given heights. After it rains,

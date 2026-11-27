@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { listSnippetFiles, loadVocab } from "../app/src/content/indexer.ts";
 import { parseSnippetFile } from "../app/src/content/parser.ts";
+import { BLANKS_FILES } from "./fixtures/blanks.ts";
 import { MALFORMED } from "./fixtures/malformed.ts";
 
 const repoRoot = path.resolve(
@@ -80,6 +81,26 @@ describe("TS parser vs Python validator", () => {
     for (const file of Object.keys(ts)) {
       expect(py[file], file).toEqual(ts[file]);
       expect(ts[file]!.errorLines, `${file} parses cleanly`).toEqual([]);
+    }
+  });
+
+  it("agree on authored cloze blanks", { timeout: 60_000 }, () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "mmt-blanks-"));
+    tmpDirs.push(dir);
+    copyFileSync(
+      path.join(contentDir, "_vocab.yaml"),
+      path.join(dir, "_vocab.yaml"),
+    );
+    for (const [rel, text] of Object.entries(BLANKS_FILES)) {
+      mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      writeFileSync(path.join(dir, rel), text);
+    }
+    const py = pythonDump(dir);
+    const ts = tsDump(dir);
+    expect(Object.keys(ts).sort()).toEqual(Object.keys(BLANKS_FILES).sort());
+    for (const file of Object.keys(ts)) {
+      expect(ts[file]!.errorLines, file).toEqual([]);
+      expect(py[file], file).toEqual(ts[file]);
     }
   });
 

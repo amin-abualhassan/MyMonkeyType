@@ -5,13 +5,14 @@ import { decodeSetup, withSetup } from "../content/setup-url.ts";
 import { useContent } from "../content/store.ts";
 import type { LastSession } from "./practice/run-actions.ts";
 import {
+  chunkQuery,
   requestStart,
   restartSnippet,
   resumeRun,
   skipSnippet,
 } from "./practice/run-actions.ts";
 import { useData } from "../data/store.ts";
-import { usePresets, useUi } from "./app-state.ts";
+import { usePresets, usePresetStore, useUi } from "./app-state.ts";
 import { activeSession } from "./practice/active-session.ts";
 import type { AppearanceData } from "../presets/presets.ts";
 import { MONOSPACE_FONTS } from "../theme/fonts.ts";
@@ -24,6 +25,14 @@ import {
   useFavoriteThemes,
 } from "./appearance.ts";
 import { fuzzyFilter } from "./fuzzy.ts";
+import { worstLines } from "../practice/worst-lines.ts";
+import { beginRecipe } from "./practice/recipe-actions.ts";
+import { MODE_LABELS } from "./practice/ModeSettings.tsx";
+import {
+  defaultRecipe,
+  latestWorstLinesQuery,
+} from "./practice/quick-actions.ts";
+import type { PracticeMode } from "../data/schema.ts";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
 
 type Command = {
@@ -51,6 +60,9 @@ function PaletteBody() {
   const editor = usePresets("editor");
   const appearance = usePresets("appearance");
   const practice = usePresets("practice");
+  const recipes = usePresets("recipe");
+  const presetStore = usePresetStore();
+  const fileRecipes = useContent((s) => s.recipes);
   const lastSession = useData((s) => s.user.lastSession) as LastSession | null;
   const look = useCurrentAppearance();
   const favs = useFavoriteThemes();
@@ -122,6 +134,56 @@ function PaletteBody() {
             requestStart(q.toString());
             void navigate(`${ROUTES.practice}?${q.toString()}`);
           }
+        },
+      })),
+      // P2-7: the practice modes, on the current setup (a new session)
+      ...(Object.keys(MODE_LABELS) as PracticeMode[]).map((m) => ({
+        id: `pmode-${m}`,
+        group: "practice mode",
+        label: `Practice mode: ${MODE_LABELS[m]}`,
+        run: () => {
+          const q = withSetup(new URLSearchParams(), {
+            ...setup,
+            session: {
+              ...setup.session,
+              practiceMode: m === "normal" ? undefined : m,
+            },
+          }).toString();
+          requestStart(q);
+          void navigate(`${ROUTES.practice}?${q}`);
+        },
+      })),
+      {
+        id: "start-today",
+        group: "recipe",
+        label: "Start today (default recipe)",
+        run: () => {
+          beginRecipe(defaultRecipe(presetStore, fileRecipes ?? []), null);
+          void navigate(ROUTES.practice);
+        },
+      },
+      {
+        id: "worst-latest",
+        group: "practice",
+        label: "Practise worst lines of the last snippet",
+        run: () => {
+          const q = latestWorstLinesQuery(
+            snippets,
+            useData.getState().attempts,
+          );
+          if (!q) return;
+          requestStart(q);
+          void navigate(`${ROUTES.practice}?${q}`);
+        },
+      },
+      // P2-6: start a recipe (its first interstitial on the practice page)
+      ...recipes.map((p) => ({
+        id: `recipe-${p.id}`,
+        group: "recipe",
+        label: `Start recipe: ${p.name}`,
+        run: () => {
+          beginRecipe(p, null);
+          void navigate(ROUTES.practice);
         },
       })),
       ...editor.map((p) => ({
@@ -241,6 +303,21 @@ function PaletteBody() {
         label: `Notes: ${n === "off" ? "don't show" : `show ${n}`}`,
         run: () => session("notes", n),
       })),
+      // P2-2: a chunk of the snippet's worst lines, until 3 clean in a row
+      ...snippets.map((s) => ({
+        id: `worst-${s.id}`,
+        group: "snippet",
+        label: `Practise worst lines of ${s.title}`,
+        run: () => {
+          const mine = useData
+            .getState()
+            .attempts.filter((a) => a.snippetId === s.id);
+          const w = worstLines(s, mine, { now: Date.now() });
+          const q = chunkQuery(s.id, w.first, w.last);
+          requestStart(q);
+          void navigate(`${ROUTES.practice}?${q}`);
+        },
+      })),
       ...snippets.map((s) => ({
         id: `snippet-${s.id}`,
         group: "snippet",
@@ -259,6 +336,9 @@ function PaletteBody() {
     editor,
     appearance,
     practice,
+    recipes,
+    presetStore,
+    fileRecipes,
     lastSession,
     look,
     favs,

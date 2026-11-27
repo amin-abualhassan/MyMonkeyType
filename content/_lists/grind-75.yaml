@@ -1,0 +1,85 @@
+# Grind 75: problem names and slugs only (no problem text).
+# Used for `sources` and list coverage (docs/PLAN_PHASE2.md P2-7).
+name: grind-75
+title: "Grind 75"
+source: https://www.techinterviewhandbook.org/grind75
+data: question data bundled in the page's script (first 75 of the 169, the original Grind 75)
+retrieved: 2026-11-27
+# ids are LeetCode problem numbers (from NeetCode's data where it has the problem, else corrected by hand: the page's own ids are internal)
+count: 75
+problems:
+  - {id: 1, slug: two-sum, name: "Two Sum"}
+  - {id: 20, slug: valid-parentheses, name: "Valid Parentheses"}
+  - {id: 21, slug: merge-two-sorted-lists, name: "Merge Two Sorted Lists"}
+  - {id: 121, slug: best-time-to-buy-and-sell-stock, name: "Best Time to Buy and Sell Stock"}
+  - {id: 125, slug: valid-palindrome, name: "Valid Palindrome"}
+  - {id: 226, slug: invert-binary-tree, name: "Invert Binary Tree"}
+  - {id: 242, slug: valid-anagram, name: "Valid Anagram"}
+  - {id: 704, slug: binary-search, name: "Binary Search"}
+  - {id: 733, slug: flood-fill, name: "Flood Fill"}
+  - {id: 53, slug: maximum-subarray, name: "Maximum Subarray"}
+  - {id: 235, slug: lowest-common-ancestor-of-a-binary-search-tree, name: "Lowest Common Ancestor of a Binary Search Tree"}
+  - {id: 57, slug: insert-interval, name: "Insert Interval"}
+  - {id: 542, slug: 01-matrix, name: "01 Matrix"}
+  - {id: 973, slug: k-closest-points-to-origin, name: "K Closest Points to Origin"}
+  - {id: 110, slug: balanced-binary-tree, name: "Balanced Binary Tree"}
+  - {id: 141, slug: linked-list-cycle, name: "Linked List Cycle"}
+  - {id: 232, slug: implement-queue-using-stacks, name: "Implement Queue using Stacks"}
+  - {id: 278, slug: first-bad-version, name: "First Bad Version"}
+  - {id: 383, slug: ransom-note, name: "Ransom Note"}
+  - {id: 3, slug: longest-substring-without-repeating-characters, name: "Longest Substring Without Repeating Characters"}
+  - {id: 15, slug: 3sum, name: "3Sum"}
+  - {id: 102, slug: binary-tree-level-order-traversal, name: "Binary Tree Level Order Traversal"}
+  - {id: 133, slug: clone-graph, name: "Clone Graph"}
+  - {id: 150, slug: evaluate-reverse-polish-notation, name: "Evaluate Reverse Polish Notation"}
+  - {id: 207, slug: course-schedule, name: "Course Schedule"}
+  - {id: 208, slug: implement-trie-prefix-tree, name: "Implement Trie (Prefix Tree)"}
+  - {id: 322, slug: coin-change, name: "Coin Change"}
+  - {id: 238, slug: product-of-array-except-self, name: "Product of Array Except Self"}
+  - {id: 70, slug: climbing-stairs, name: "Climbing Stairs"}
+  - {id: 409, slug: longest-palindrome, name: "Longest Palindrome"}
+  - {id: 155, slug: min-stack, name: "Min Stack"}
+  - {id: 206, slug: reverse-linked-list, name: "Reverse Linked List"}
+  - {id: 98, slug: validate-binary-search-tree, name: "Validate Binary Search Tree"}
+  - {id: 200, slug: number-of-islands, name: "Number of Islands"}
+  - {id: 994, slug: rotting-oranges, name: "Rotting Oranges"}
+  - {id: 33, slug: search-in-rotated-sorted-array, name: "Search in Rotated Sorted Array"}
+  - {id: 39, slug: combination-sum, name: "Combination Sum"}
+  - {id: 46, slug: permutations, name: "Permutations"}
+  - {id: 56, slug: merge-intervals, name: "Merge Intervals"}
+  - {id: 236, slug: lowest-common-ancestor-of-a-binary-tree, name: "Lowest Common Ancestor of a Binary Tree"}
+  - {id: 981, slug: time-based-key-value-store, name: "Time Based Key-Value Store"}
+  - {id: 76, slug: minimum-window-substring, name: "Minimum Window Substring"}
+  - {id: 297, slug: serialize-and-deserialize-binary-tree, name: "Serialize and Deserialize Binary Tree"}
+  - {id: 42, slug: trapping-rain-water, name: "Trapping Rain Water"}
+  - {id: 295, slug: find-median-from-data-stream, name: "Find Median from Data Stream"}
+  - {id: 169, slug: majority-element, name: "Majority Element"}
+  - {id: 67, slug: add-binary, name: "Add Binary"}
+  - {id: 543, slug: diameter-of-binary-tree, name: "Diameter of Binary Tree"}
+  - {id: 876, slug: middle-of-the-linked-list, name: "Middle of the Linked List"}
+  - {id: 721, slug: accounts-merge, name: "Accounts Merge"}
+  - {id: 75, slug: sort-colors, name: "Sort Colors"}
+  - {id: 139, slug: word-break, name: "Word Break"}
+  - {id: 416, slug: partition-equal-subset-sum, name: "Partition Equal Subset Sum"}
+  - {id: 8, slug: string-to-integer-atoi, name: "String to Integer (atoi)"}
+  - {id: 54, slug: spiral-matrix, name: "Spiral Matrix"}
+  - {id: 78, slug: subsets, name: "Subsets"}
+  - {id: 199, slug: binary-tree-right-side-view, name: "Binary Tree Right Side View"}
+  - {id: 5, slug: longest-palindromic-substring, name: "Longest Palindromic Substring"}
+  - {id: 127, slug: word-ladder, name: "Word Ladder"}
+  - {id: 224, slug: basic-calculator, name: "Basic Calculator"}
+  - {id: 1235, slug: maximum-profit-in-job-scheduling, name: "Maximum Profit in Job Scheduling"}
+  - {id: 23, slug: merge-k-sorted-lists, name: "Merge k Sorted Lists"}
+  - {id: 84, slug: largest-rectangle-in-histogram, name: "Largest Rectangle in Histogram"}
+  - {id: 104, slug: maximum-depth-of-binary-tree, name: "Maximum Depth of Binary Tree"}
+  - {id: 217, slug: contains-duplicate, name: "Contains Duplicate"}
+  - {id: 62, slug: unique-paths, name: "Unique Paths"}
+  - {id: 105, slug: construct-binary-tree-from-preorder-and-inorder-traversal, name: "Construct Binary Tree from Preorder and Inorder Traversal"}
+  - {id: 11, slug: container-with-most-water, name: "Container With Most Water"}
+  - {id: 17, slug: letter-combinations-of-a-phone-number, name: "Letter Combinations of a Phone Number"}
+  - {id: 79, slug: word-search, name: "Word Search"}
+  - {id: 438, slug: find-all-anagrams-in-a-string, name: "Find All Anagrams in a String"}
+  - {id: 310, slug: minimum-height-trees, name: "Minimum Height Trees"}
+  - {id: 621, slug: task-scheduler, name: "Task Scheduler"}
+  - {id: 146, slug: lru-cache, name: "LRU Cache"}
+  - {id: 230, slug: kth-smallest-element-in-a-bst, name: "Kth Smallest Element in a BST"}

@@ -5,7 +5,13 @@
  * A "-" prefix excludes a chip value; ranges are "min-max", "min-" or "-max".
  * Defaults are left out, so an empty query means the default setup.
  */
+import { PRACTICE_MODES, type PracticeMode } from "../data/schema.ts";
+import { FADE_STYLES, type FadeStyle } from "../engine/fade-styles.ts";
 import {
+  CLOZE_STRATEGIES,
+  DEFAULT_CLOZE,
+  DEFAULT_DRILL,
+  type ClozeStrategy,
   DEFAULT_SESSION,
   SORTS,
   type ChipFilter,
@@ -28,6 +34,7 @@ const CHIP_KEYS = {
   sources: "src",
   trend: "trend",
   mastered: "mastered",
+  srState: "srstate",
 } as const satisfies Partial<Record<keyof PracticeFilters, string>>;
 
 const RANGE_KEYS = {
@@ -43,6 +50,9 @@ const RANGE_KEYS = {
   bestTimeSec: "besttime",
   mistakeRate: "mistakes",
   hintRate: "hints",
+  retrievability: "retr",
+  stability: "stab",
+  lapses: "lapses",
 } as const satisfies Partial<Record<keyof PracticeFilters, string>>;
 
 const YESNO_KEYS = {
@@ -52,6 +62,7 @@ const YESNO_KEYS = {
   starred: "starred",
   flagged: "flagged",
   changedSinceLast: "changed",
+  struggling: "struggling",
 } as const satisfies Partial<Record<keyof PracticeFilters, string>>;
 
 /** Every query key the setup uses (others, like `snippet`, are left alone). */
@@ -78,6 +89,19 @@ export const SETUP_KEYS: readonly string[] = [
   "prefill",
   "notes",
   "promptpanel",
+  // Phase 2
+  "due",
+  "pmode",
+  "chunk",
+  "clean",
+  "fstyle",
+  "cloze",
+  "density",
+  "showlen",
+  "stream",
+  "drillmix",
+  "drillk",
+  "cap",
 ];
 
 const num = (s: string) => (s === "" ? undefined : Number(s));
@@ -145,6 +169,7 @@ export function encodeSetup(setup: PracticeSetup): URLSearchParams {
   if (f.lastPractised?.after) q.set("after", f.lastPractised.after);
   if (f.lastPractised?.before) q.set("before", f.lastPractised.before);
   if (f.lastPractised?.olderThanDays !== undefined) q.set("older", String(f.lastPractised.olderThanDays));
+  if (f.due) q.set("due", f.due.kind === "next" || f.due.kind === "overdue" ? f.due.kind + String(f.due.days) : f.due.kind);
 
   if (setup.sort !== "curriculum") q.set("sort", setup.sort);
   if (setup.sort === "random" || setup.sort === "weighted-random") q.set("seed", String(setup.seed));
@@ -161,7 +186,32 @@ export function encodeSetup(setup: PracticeSetup): URLSearchParams {
   if (!s.prefill) q.set("prefill", "0");
   if (s.notes !== d.notes) q.set("notes", s.notes);
   if (!s.promptPanel) q.set("promptpanel", "0");
+  encodePhase2(s, q);
   return q;
+}
+
+/** Phase 2 session keys (left out when absent or default). */
+function encodePhase2(s: SessionSettings, q: URLSearchParams): void {
+  if (s.practiceMode && s.practiceMode !== "normal") q.set("pmode", s.practiceMode);
+  if (s.chunk) q.set("chunk", String(s.chunk.first + 1) + "-" + String(s.chunk.last + 1));
+  if (s.repeatUntilClean) q.set("clean", String(s.repeatUntilClean));
+  if (s.fadeStyle && s.fadeStyle !== "lines") q.set("fstyle", s.fadeStyle);
+  if (s.cloze) {
+    const all = s.cloze.strategies.length === CLOZE_STRATEGIES.length;
+    if (!all) q.set("cloze", s.cloze.strategies.join(",") || "none");
+    if (s.cloze.density !== DEFAULT_CLOZE.density) q.set("density", s.cloze.density);
+    if (!s.cloze.showLength) q.set("showlen", "0");
+  }
+  if (s.stream) q.set("stream", s.stream.kind === "seconds" ? String(s.stream.n) + "s" : String(s.stream.n));
+  if (s.attemptCap)
+    q.set(
+      "cap",
+      s.attemptCap % 60 === 0 ? `${s.attemptCap / 60}m` : `${s.attemptCap}s`,
+    );
+  if (s.drill) {
+    if (s.drill.realShare !== DEFAULT_DRILL.realShare) q.set("drillmix", String(Math.round(s.drill.realShare * 100)));
+    if (s.drill.k !== DEFAULT_DRILL.k) q.set("drillk", String(s.drill.k));
+  }
 }
 
 const yesNoOf = (v: string | null): YesNo | undefined => (v === "yes" || v === "no" ? v : undefined);
@@ -199,6 +249,11 @@ export function decodeSetup(q: URLSearchParams): PracticeSetup {
     };
   }
 
+  const due = q.get("due") ?? "";
+  const dueN = DUE_RE.exec(due);
+  if (due === "now" || due === "today") filters.due = { kind: due };
+  else if (dueN) filters.due = { kind: dueN[1] as "next" | "overdue", days: Number(dueN[2]) };
+
   const sortRaw = q.get("sort");
   const sort: SortKey = (SORTS as readonly string[]).includes(sortRaw ?? "") ? (sortRaw as SortKey) : "curriculum";
   const seed = Number.parseInt(q.get("seed") ?? "", 10);
@@ -222,8 +277,63 @@ export function decodeSetup(q: URLSearchParams): PracticeSetup {
   const notes = q.get("notes");
   if (notes === "before" || notes === "after" || notes === "off") session.notes = notes;
   session.promptPanel = q.get("promptpanel") !== "0";
+  decodePhase2(q, session);
 
   return { filters, sort, session, seed: Number.isFinite(seed) ? seed : 1 };
+}
+
+const RANGE_RE = /^(\d+)-(\d+)$/;
+const DUE_RE = /^(next|overdue)(\d+)$/;
+const SECONDS_RE = /^(\d+)s$/;
+const DIGITS_RE = /^\d+$/;
+
+/** Phase 2 session keys; absent keys leave the Phase 1 defaults untouched. */
+function decodePhase2(q: URLSearchParams, session: SessionSettings): void {
+  const pmode = q.get("pmode");
+  if ((PRACTICE_MODES as readonly string[]).includes(pmode ?? "") && pmode !== "normal")
+    session.practiceMode = pmode as PracticeMode;
+  const chunk = RANGE_RE.exec(q.get("chunk") ?? "");
+  if (chunk) {
+    const a = Number(chunk[1]) - 1;
+    const b = Number(chunk[2]) - 1;
+    if (a >= 0 && b >= a) session.chunk = { first: a, last: b };
+  }
+  const clean = Number.parseInt(q.get("clean") ?? "", 10);
+  if (clean >= 1) session.repeatUntilClean = clean;
+  const fstyle = q.get("fstyle");
+  if ((FADE_STYLES as readonly string[]).includes(fstyle ?? "") && fstyle !== "lines")
+    session.fadeStyle = fstyle as FadeStyle;
+  const cloze = q.get("cloze");
+  const density = q.get("density");
+  const showlen = q.get("showlen");
+  if (cloze !== null || density !== null || showlen !== null) {
+    const strategies =
+      cloze === null
+        ? [...CLOZE_STRATEGIES]
+        : cloze
+            .split(",")
+            .filter((x): x is ClozeStrategy => (CLOZE_STRATEGIES as readonly string[]).includes(x));
+    session.cloze = {
+      strategies,
+      density: density === "low" || density === "high" || density === "medium" ? density : DEFAULT_CLOZE.density,
+      showLength: showlen !== "0",
+    };
+  }
+  const stream = q.get("stream") ?? "";
+  const secs = SECONDS_RE.exec(stream);
+  if (secs) session.stream = { kind: "seconds", n: Number(secs[1]) };
+  else if (DIGITS_RE.test(stream)) session.stream = { kind: "items", n: Number(stream) };
+  const cap = /^(\d+)(m|s)$/.exec(q.get("cap") ?? "");
+  if (cap && Number(cap[1]) > 0)
+    session.attemptCap = Number(cap[1]) * (cap[2] === "m" ? 60 : 1);
+  const mix = Number.parseInt(q.get("drillmix") ?? "", 10);
+  const k = Number.parseInt(q.get("drillk") ?? "", 10);
+  if ((mix >= 0 && mix <= 100) || k >= 1) {
+    session.drill = {
+      realShare: mix >= 0 && mix <= 100 ? mix / 100 : DEFAULT_DRILL.realShare,
+      k: k >= 1 ? k : DEFAULT_DRILL.k,
+    };
+  }
 }
 
 /** Replaces the setup keys of `current` with `setup`'s, keeping other keys. */

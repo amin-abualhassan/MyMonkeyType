@@ -2,10 +2,16 @@
  * `pnpm e2e:screens`: a screenshot of every page in both looks and three
  * themes each (§10 "Visual"), written to test-results/screens/ for review.
  * Not part of `pnpm check`; run it after a UI change and look at the files.
+ *
+ * Phase 2 (docs/PLAN_PHASE2.md Q7) adds the Today panel, a recipe's
+ * interstitial, the recipe editor, fill in the blanks, a sprint, a symbol
+ * drill, a card's detail drawer and the weak-symbols panel.
  */
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { openSnippet, plan, typeSnippet } from "../typing.ts";
+import { openSnippet, perform, plan, typeSnippet } from "../typing.ts";
+import { sessionGapSpecs, waitForSession } from "../gaps.ts";
+import { PLANNER_PRESETS, planGaps } from "../planner.ts";
 import {
   H1,
   resetUser,
@@ -51,6 +57,7 @@ async function shoot(page: Page, name: string) {
 for (const { look, themes } of LOOKS) {
   for (const theme of themes) {
     test(`${look} · ${theme}`, async ({ page, request }) => {
+      test.setTimeout(240_000);
       const errors: string[] = [];
       page.on("console", (m) => {
         if (m.type() === "error") errors.push(m.text());
@@ -91,6 +98,72 @@ for (const { look, themes } of LOOKS) {
       await page.getByTestId("open-setup").click();
       await expect(page.getByTestId("setup-drawer")).toBeVisible();
       await shoot(page, name("setup"));
+      await page.keyboard.press("Escape");
+
+      // ---- Phase 2 ----
+      // the Today panel (the seeded history gives cards to count)
+      await page.goto("/");
+      await waitForEditor(page);
+      await expect(page.getByTestId("today-panel")).toBeVisible();
+      await shoot(page, name("today"));
+
+      // a recipe between its steps
+      await page.getByTestId("today-start").click();
+      await expect(page.getByTestId("recipe-interstitial")).toBeVisible();
+      await shoot(page, name("recipe-interstitial"));
+      await page.getByTestId("recipe-end").click();
+      await expect(page.getByTestId("recipe-interstitial")).toHaveCount(0);
+
+      // fill in the blanks, the first blank done
+      await page.goto(
+        "/?snippet=algo.graph.dijkstra&preset=leetcode&mode=strict&fade=0&seed=5&pmode=cloze",
+      );
+      await waitForSession(page);
+      const gaps = await sessionGapSpecs(page);
+      await perform(page, planGaps(gaps, PLANNER_PRESETS.leetcode)[0]!);
+      await shoot(page, name("cloze"));
+
+      // a sprint, its first item part typed
+      await page.goto(
+        "/?pmode=sprint&stream=60s&preset=leetcode&mode=strict&seed=3",
+      );
+      await expect(page.getByTestId("stream")).toBeVisible();
+      await waitForSession(page);
+      const item = (await sessionGapSpecs(page))[0]!;
+      await page.keyboard.type(
+        item.target.slice(item.startIndent, item.startIndent + 8),
+        { delay: 20 },
+      );
+      await shoot(page, name("sprint"));
+
+      // a symbol drill
+      await page.goto(
+        "/?pmode=symbol-drill&stream=60s&preset=leetcode&mode=strict",
+      );
+      await expect(page.getByTestId("stream")).toBeVisible();
+      await waitForSession(page);
+      await shoot(page, name("symbol-drill"));
+
+      // the recipe editor
+      await page.goto("/settings");
+      await page.getByTestId("settings-search").fill("recipes");
+      await expect(page.getByTestId("recipe-editor")).toBeVisible();
+      await shoot(page, name("recipe-editor"));
+
+      // a card's detail drawer
+      await page.goto(`/library?card=${H1}`);
+      await expect(page.getByTestId("card-drawer")).toBeVisible();
+      await shoot(page, name("card"));
+
+      // the weak-symbols panel
+      await page.goto("/stats");
+      const weak = page.getByTestId("stats-weak-symbols");
+      await expect(weak).toBeVisible();
+      await weak.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+      await weak.screenshot({
+        path: path.join(OUT, `${name("weak-symbols")}.png`),
+      });
 
       expect(errors, errors.join("\n")).toEqual([]);
     });

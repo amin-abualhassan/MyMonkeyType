@@ -188,3 +188,14 @@ export function endRun(): void {
   useUi.setState({ run: done, paused: false });
   remember(done);
 }
+
+/** A chunk session on one snippet (P2-2): repeat until 3 clean in a row. */
+export function chunkQuery(id: string, first: number, last: number): string {
+  return new URLSearchParams({
+    ids: id,
+    size: "all",
+    pmode: "chunk",
+    chunk: `${first + 1}-${last + 1}`,
+    clean: "3",
+  }).toString();
+}

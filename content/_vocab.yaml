@@ -73,6 +73,8 @@ topics:
   - serialization
   - streaming
   - median
+  - connectivity
+  - bitmask
 
 patterns:
   - sliding-window
@@ -114,6 +116,23 @@ patterns:
   - fast-power
   - relaxation
   - shortest-path
+  - bitmask-dp
+  - digit-dp
+  - interval-dp
+  - tree-dp
+  - state-machine-dp
+  - dp-on-subsequences
+  - binary-lifting
+  - sparse-table
+  - zero-one-bfs
+  - a-star
+  - scc
+  - bridges
+  - manacher
+  - z-function
+  - matrix-exponentiation
+  - eulerian-path
+  - design
 
 structures:
   - array
@@ -148,6 +167,7 @@ structures:
   - bitset
   - iterator
   - generator
+  - sparse-table
 
 sources:
   - core

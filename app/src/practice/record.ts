@@ -2,11 +2,34 @@
 import type { AttemptResult } from "../editor/session.ts";
 import { ATTEMPT_VERSION, type AttemptRecord } from "../data/schema.ts";
 
+/** Phase 2 fields the practice page knows about an attempt (all optional). */
+export type AttemptExtras = Partial<
+  Pick<
+    AttemptRecord,
+    | "mode"
+    | "chunk"
+    | "cloze"
+    | "sprintId"
+    | "drill"
+    | "recipeRunId"
+    | "blockIndex"
+  >
+>;
+
 export function attemptRecord(
   r: AttemptResult,
-  extra: { id?: string; sessionId?: string | null } = {},
+  extra: { id?: string; sessionId?: string | null } & AttemptExtras = {},
 ): AttemptRecord {
   const m = r.metrics;
+  const { id: _id, sessionId: _sid, ...phase2 } = extra;
+  // Phase 1 records stay byte-for-byte the same shape: Phase 2 fields only when used
+  const style =
+    r.fadeStyle && r.fadeStyle !== "lines"
+      ? {
+          fadeStyle: r.fadeStyle,
+          hiddenShare: Math.round(r.hiddenShare * 1000) / 1000,
+        }
+      : {};
   return {
     v: ATTEMPT_VERSION,
     id: extra.id ?? crypto.randomUUID(),
@@ -37,6 +60,10 @@ export function attemptRecord(
     hesitations: m.hesitations.map((h) => ({ ...h, ms: Math.round(h.ms) })),
     hints: m.hints,
     timePerLine: m.timePerLine.map((t) => Math.round(t)),
+    ...style,
+    ...Object.fromEntries(
+      Object.entries(phase2).filter(([, v]) => v !== undefined),
+    ),
   };
 }
 

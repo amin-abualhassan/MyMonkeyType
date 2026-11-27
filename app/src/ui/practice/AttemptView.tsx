@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import type { SessionSettings } from "../../content/filters.ts";
+import { practiceModeOf, type SessionSettings } from "../../content/filters.ts";
 import { useContent } from "../../content/store.ts";
 import type { IndexedSnippet } from "../../content/types.ts";
 import type { AttemptRecord } from "../../data/schema.ts";
@@ -9,6 +9,20 @@ import type { EditorBehavior } from "../../editor/behavior.ts";
 import type { EditorAppearance } from "../../editor/monaco-options.ts";
 import type { AttemptResult, SessionConfig } from "../../editor/session.ts";
 import type { FadeLevel } from "../../engine/fade.ts";
+import { clozeBlanks } from "../../engine/cloze.ts";
+import {
+  linesLayout,
+  rangesLayout,
+  recordedPos,
+  type LockedLayout,
+} from "../../engine/locked.ts";
+import { DEFAULT_CLOZE } from "../../content/filters.ts";
+import { worstLines } from "../../practice/worst-lines.ts";
+import { isClean } from "../../practice/session-runner.ts";
+import { requestStart } from "./run-actions.ts";
+import { reviewFadeFor } from "../../practice/srs.ts";
+import { sinceForget, useCards, useSrEvents, useSrSettings } from "./cards.ts";
+import { chunkQuery } from "./run-actions.ts";
 import {
   autoFadeLevel,
   masteredLevel,
@@ -21,6 +35,7 @@ import { ResultsView } from "./ResultsView.tsx";
 import { LiveStats } from "./LiveStats.tsx";
 import { usePracticeOptions } from "./selection.ts";
 import { TypingView } from "./TypingView.tsx";
+import { AttemptCap } from "./AttemptCap.tsx";
 
 export type AttemptSettings = {
   session: SessionSettings;
@@ -32,6 +47,13 @@ export type AttemptSettings = {
   /** how the attempt is framed (changing these never restarts it) */
   display: { layout: "monkeytype" | "vscode"; liveStats: boolean };
 };
+
+/** A small stable number per snippet, so blanks differ between snippets of one run. */
+function seedOf(id: string): number {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(h) % 100_000;
+}
 
 function startTyping(): void {
   playClick();
@@ -48,6 +70,8 @@ type Finished = {
   masteryBefore: MasteryLevel;
   masteryAfter: MasteryLevel;
   saved: "saving" | "saved" | "queued";
+  /** "repeat until N clean": the streak with this attempt (P2-2) */
+  clean: { streak: number; of: number } | null;
 };
 
 type Props = {
@@ -59,6 +83,8 @@ type Props = {
   onRecorded: (r: AttemptRecord) => void;
   onNext: () => void;
   nextLabel: string;
+  /** P2-6: the recipe run this attempt belongs to */
+  recipeRunId?: string;
 };
 
 /** One attempt: typing, then its results (§5.2). */
@@ -70,8 +96,10 @@ export function AttemptView({
   onRecorded,
   onNext,
   nextLabel,
+  recipeRunId,
 }: Props) {
   const snippets = useContent((s) => s.snippets);
+  const api = useContent((s) => s.api);
   const navigate = useNavigate();
   const attempts = useData((s) => s.attempts);
   const user = useData((s) => s.user);
@@ -84,13 +112,76 @@ export function AttemptView({
     [attempts, snippet.id],
   );
   const options = usePracticeOptions();
-  const mastery = masteredLevel(mine, options.mastery);
-  const s = settings.session;
-  // fixed when the attempt starts (mastery changing on the results screen must not restart it)
-  const [fade] = useState<FadeLevel>(() =>
-    s.fade === "auto" ? autoFadeLevel(mastery) : s.fade,
+  const events = useSrEvents();
+  const cards = useCards();
+  const sr = useSrSettings();
+  // P2-5.2 "forget mastery": the lines ladder starts over
+  const mastery = masteredLevel(
+    sinceForget(mine, events, snippet.id),
+    options.mastery,
   );
+  const s = settings.session;
+  // fixed when the attempt starts (mastery changing on the results screen
+  // must not restart it). Auto fade: mastered + 1; a card in review gets the
+  // review fade (P2-5.1: lines 3 by default)
+  const [auto] = useState(() => {
+    if (s.fade !== "auto") return null;
+    const card = cards.card(snippet.id);
+    if (card?.state === "review")
+      return reviewFadeFor(sr, settings.seed + mine.length);
+    return { style: "lines" as const, level: autoFadeLevel(mastery) };
+  });
+  const fade: FadeLevel = auto ? auto.level : (s.fade as FadeLevel);
   const fadeLevel = fadeOverride ?? fade;
+  const mode = practiceModeOf(s);
+  const fadeStyle =
+    s.fadeStyle ?? (auto && fadeOverride === null ? auto.style : "lines");
+  // P2-1.3 blocks: the hidden block rotates with this style's attempts
+  // (and with each retry, which doesn't remount this view)
+  const [blocksBefore] = useState(
+    () => mine.filter((a) => a.fadeStyle === "blocks").length,
+  );
+  const blockIndex = blocksBefore + retry;
+  // P2-2: the chunk is fixed when the attempt starts (the URL's lines, else the worst lines)
+  const [chunk] = useState(() =>
+    mode === "chunk"
+      ? (s.chunk ?? worstLines(snippet, mine, { now: Date.now() }))
+      : null,
+  );
+
+  // P2-3: the blanks of this attempt (seeded: reproducible from the record)
+  const cloze = mode === "cloze" ? (s.cloze ?? DEFAULT_CLOZE) : null;
+  const clozeSeed = settings.seed + retry + seedOf(snippet.id);
+  const clozeKey = cloze ? JSON.stringify(cloze) : "";
+  const showLength = cloze?.showLength;
+  const blanks = useMemo(() => {
+    const c = clozeKey ? (JSON.parse(clozeKey) as typeof DEFAULT_CLOZE) : null;
+    return c
+      ? clozeBlanks({
+          target: snippet.target,
+          strategies: c.strategies,
+          density: c.density,
+          seed: clozeSeed,
+          authored: {
+            blanks: snippet.blanks ?? [],
+            blankLines: snippet.blankLines ?? [],
+          },
+          api,
+        })
+      : null;
+  }, [clozeKey, clozeSeed, snippet, api]);
+  const layout = useMemo<LockedLayout | null>(() => {
+    if (chunk)
+      return linesLayout(
+        snippet.prefill,
+        snippet.target,
+        chunk.first,
+        chunk.last,
+      );
+    if (blanks)
+      return rangesLayout(snippet.prefill, snippet.target, blanks.gaps);
+    return null;
+  }, [chunk, blanks, snippet]);
 
   const config = useMemo<SessionConfig>(
     () => ({
@@ -111,6 +202,11 @@ export function AttemptView({
       hesitationMs: options.hesitationSec * 1000,
       onKey: startTyping,
       ...(settings.behavior.errorSound ? { onError: playError } : {}),
+      fadeStyle,
+      blockIndex,
+      api,
+      ...(layout ? { layout } : {}),
+      ...(showLength !== undefined ? { cloze: { showLength } } : {}),
     }),
     [
       snippet,
@@ -120,6 +216,11 @@ export function AttemptView({
       retry,
       options.idleSec,
       options.hesitationSec,
+      fadeStyle,
+      blockIndex,
+      api,
+      layout,
+      showLength,
     ],
   );
 
@@ -128,13 +229,48 @@ export function AttemptView({
 
   const onComplete = (r: AttemptResult) => {
     stopTyping();
-    const record = attemptRecord(r, { sessionId });
+    const record = attemptRecord(r, {
+      sessionId,
+      ...(recipeRunId ? { recipeRunId } : {}),
+      ...(chunk
+        ? {
+            mode: "chunk" as const,
+            chunk: { startLine: chunk.first, endLine: chunk.last },
+          }
+        : {}),
+      ...(fadeStyle === "blocks" ? { blockIndex } : {}),
+      ...(cloze && layout && blanks
+        ? {
+            mode: "cloze" as const,
+            cloze: {
+              density: cloze.density,
+              strategies: [...cloze.strategies],
+              seed: clozeSeed,
+              blanks: (r.gaps ?? []).map((g, k) => ({
+                ...recordedPos(layout, layout.gaps[k]!.start),
+                answer: g.target,
+                firstTry: g.firstTry,
+                errors: g.errors,
+                hints: g.hints,
+              })),
+            },
+          }
+        : {}),
+    });
     setFinished({
       record,
       previous: mine,
       masteryBefore: mastery,
       masteryAfter: masteredLevel([...mine, record], options.mastery),
       saved: "saving",
+      clean: s.repeatUntilClean
+        ? {
+            streak: isClean(record)
+              ? (useUi.getState().run?.cleanStreak ?? 0) + 1
+              : 0,
+            of: s.repeatUntilClean,
+          }
+        : null,
     });
     onRecorded(record);
     void addAttempt(record).then((saved) =>
@@ -164,6 +300,7 @@ export function AttemptView({
         previous={finished.previous}
         masteryBefore={finished.masteryBefore}
         masteryAfter={finished.masteryAfter}
+        clean={finished.clean}
         saved={finished.saved}
         marks={{
           starred: user.stars.includes(snippet.id),
@@ -186,6 +323,18 @@ export function AttemptView({
               : null,
           next: onNext,
           toggle: (kind) => toggleMark(kind, snippet.id),
+          practiseLines: (first, last) =>
+            requestStart(chunkQuery(snippet.id, first, last)),
+          worstLines: () => {
+            const w = worstLines(
+              snippet,
+              [...finished.previous, finished.record],
+              {
+                now: Date.now(),
+              },
+            );
+            requestStart(chunkQuery(snippet.id, w.first, w.last));
+          },
         }}
       />
     );
@@ -229,6 +378,7 @@ export function AttemptView({
           {showStats && <LiveStats variant="monkeytype" />}
         </div>
       )}
+      {s.attemptCap ? <AttemptCap seconds={s.attemptCap} /> : null}
       <TypingView
         config={config}
         attemptKey={`${attemptKey}|${retry}`}

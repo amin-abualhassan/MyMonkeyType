@@ -1,6 +1,6 @@
 # Build log
 
-Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIONS.md` and `docs/PLAN.md` first.**
+Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, `docs/DECISIONS.md`, `docs/PLAN.md` and `docs/PLAN_PHASE2.md` first.** Phase 2 is at the end.
 
 - Fork point: `63ea5370b7bb155633fd22f26975887afa4165c7` (monkeytypegame/monkeytype master, shallow clone)
 - Branch: `trainer`. Remotes: `origin` = github.com/amin-abualhassan/MyMonkeyType (private), `upstream-archive` = monkeytype.
@@ -154,3 +154,106 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 ## Open issues
 
 - (none)
+
+---
+
+# Phase 2 (docs/PLAN_PHASE2.md)
+
+- Branch `phase2` from `main` = e6129fd51. Long runs in a second checkout: `../MyMonkeyType-run` (git worktree, detached at the commit under test; `pnpm install --frozen-lockfile` there after lockfile changes). DECISIONS #126.
+- `data/` backed up to `data/backups/pre-phase2-20261127-114440/` before any Phase 2 code ran (history.jsonl sha256 d89b2bfd…, user.json fa82f6f3…); the user's practice since the Phase 1 merge was committed first (22519caf0).
+- Content writers run in isolated worktrees from Q0 on (DECISIONS #127); wave 1 = batches A–F (problems), wave 2 = G–K.
+
+## Status
+
+| Q | Status | Notes |
+|---|---|---|
+| Q0 pre-flight | done | see below |
+| Q1 engine generalisation | done | see below |
+| Q2 chunk practice | done | see below |
+| Q3 cloze | done | see below |
+| Q4 sprints + symbol drills | done | see below |
+| Q5 spaced repetition | done | see below |
+| Q6 Today + recipes | pending | |
+| Q7 integration | pending | |
+| Q8 content | pending | writers started early (wave 1) |
+| Q9 acceptance | pending | |
+
+## Q0 (done)
+
+- Baseline on unchanged `main` code (e6129fd51 + the data snapshot): `pnpm check` green (typecheck, lint, 617 unit tests, validate 102 files / 128 units, 217 E2E in 5.4 min); `pnpm e2e:content` 539 passed in 11.9 min (closes Phase 1's gap: its content run predated the last fix). Nothing red.
+- Data isolation: already in place since Phase 1 (`MMT_DATA_DIR` → `e2e/.tmp/data`, also for the media projects and the second-server persistence test). Proven on every run by the new data guard (DECISIONS #134), which fails the run if `data/` changes and logs `data guard: data/ unchanged (N files, byte-for-byte)`.
+- `docs/PLAN_PHASE2.md` added verbatim. Problem lists, authored-blanks syntax (both parsers + validator, 5 malformed fixtures, a valid-blanks cross-check), the cross-check report and the "problems need a prefill" rule were done in Q0 so the content writers could start (DECISIONS #127–#133).
+
+## Q1 (done)
+
+- Engine: `engine/locked.ts` (layouts, gap tracking through edits, per-gap §4.2), `engine/tokens.ts` (lexer, semantic classes, structural spans), `engine/fade-styles.ts` (lines / identifiers / first letters / blocks, hidden share), `engine/ghost.ts` `layoutRuns`. `content/_api.yaml` (13 modules, 77 methods) and `content/_lists` in the content index.
+- Editor: `session.ts` runs every attempt through a locked-range layout (prefill = one locked range); edits to locked text reverted and not counted; caret kept in gaps; auto jump + Tab / Shift+Tab; strict mode locks completed gaps; padding (injected text, view zones) keeps locked text in place; per-gap results (first try, errors, hints). `editor/tokens.ts` adds Monaco token types.
+- Planner: `planKeys` knows the locked character after a gap (auto-close), `planGaps`; harness sessions (`/harness.html`).
+- Gate: `pnpm check` green in the second checkout (661 unit, 256 E2E: 217 + 39 locked ranges, 5.9 min); `pnpm e2e:content` 769 passed in 14.5 min (539 Phase 1 + 230 gap/chunk). Pushed 7fb287e0b.
+- Tests: unit 630 → 667 (locked ranges incl. 2 × 400 fast-check runs over all content × 3 presets, tokens, fade styles, ghost runs); E2E `locked-ranges.spec.ts` (39: token gaps + chunks × 5 samples × 3 presets, locked edits, caret, navigation in both modes, Tab indent, padding alignment); every Phase 1 engine/editor test unchanged and green (typing, behaviour, ghost alignment, latency, persistence: 54 passed before the commit). `e2e:content` + 230 runs (128 gap mode, 102 chunk), all green.
+
+## Q2 (done)
+
+- `practice/worst-lines.ts` (line scores, worst window, block widening, struggling), `practice/attempt-kinds.ts`; mastery and speed stats ignore chunks/cloze/other styles; session runner: repeat until N clean in a row (`cleanStreak`).
+- Setup: Phase 2 session settings + URL keys (DECISIONS #151), `ModeSettings` in the drawer, "has struggling lines" filter.
+- Entry points: results "practise worst lines" / "select lines…" (drag on the heatmap), library preview drag + "practise selection", palette "Practise worst lines of …". Results show the chunk's lines and the clean streak.
+- Recording: `mode: "chunk"`, `chunk: {startLine, endLine}` (optional attempt fields, DECISIONS #145).
+- Tests: unit +9 (worst lines); E2E `chunk.spec.ts` (5: results → worst lines → 3 clean → done, streak reset, select lines, library selection, struggling filter).
+
+## Q3 (done)
+
+- `engine/cloze.ts`: strategies, authored blanks, density with seeded picking (DECISIONS #153–#154). Authored blanks: both parsers + validator + cross-check (done in Q0).
+- Practice: `pmode=cloze` with strategies / density / show length in the drawer; blanks as placeholders sized to the answer; hints reveal the current blank's next token in place; Tab / Shift+Tab between blanks; per-blank first try, errors, hints recorded; results list each blank.
+- Tests: unit +7 (candidates per strategy, authored, token alignment over all content, determinism, density ±5% × 300 fast-check runs, no touching blanks); E2E `cloze.spec.ts` (6: placeholders, both mistake modes with Tab navigation, first try recorded, hint, show length off). `e2e:content` gains a cloze run per unit (medium, every strategy, seed 13, strict/free alternating) and fade-style runs for 25% of units × 3 styles.
+
+## Q4 (done)
+
+- Streams: `ui/practice/StreamView.tsx` (one editor area, items advance on completion, countdown or count, next-item strip, end screen with per-item misses and comparison with previous streams of the same source), `StreamHost.tsx` (sprint items from the setup or idioms+gotchas ≤6 lines; drill items), `practice/stream.ts` (summary, comparison). Sprint summaries in user.json `sprints` (DECISIONS #159).
+- Weak symbols: `practice/weak-symbols.ts` (smoothed rates, decay, trend, series), Stats "weak symbols" panel (top 20 with sparklines, keyboard heat). Symbol drills: `practice/symbol-drill.ts` (fragments, set cover, 45 templates, general-set fallback under 500 characters).
+- Tests: unit +9 (weak symbols, drills); E2E `stream.spec.ts` (4: counted sprint of 10 with records + summary + comparison, timed 15 s sprint, symbol drill from a history of misses + stats panel, next item ready in 11–14 ms).
+
+## Q5 (done)
+
+- `ts-fsrs` 5.4.2 (DECISIONS #166). `practice/srs.ts`: settings, events, recall attempts, rating rules, replay (`replayAll` / `cardAt` / `deriveCards`), today, forecast, true retention, state counts, review fade.
+- UI: `ui/practice/cards.ts` (memoised replay, card actions, forget-mastery for Phase 1 mastery); SR filters + sorts in the drawer/library/presets/URL; library columns + card drawer (`ui/library/CardDrawer.tsx`); Stats SR panel; Settings → spaced repetition; review fade under auto fade.
+- Tests: unit +12 (rating rules at every threshold boundary, recall attempts, learning → review at the mastery moment, a fixed history replays to fixed ratings/dates, first review of the day (on/off), bury/suspend/unsuspend/reset/forget, today/forecast/retention, 5,000 attempts < 200 ms); E2E `srs.spec.ts` (4: filters + sorts, library columns + every card action with undo + user.json events, library sorts, stats panel).
+
+## Q6 (done)
+
+- Today panel (`ui/practice/TodayPanel.tsx`): due / learning / new counts and the estimated time, "start today" (the default recipe), "all caught up" with the next due time and extras, collapsible (remembered), "resume" for a recipe set aside.
+- Recipes (`practice/recipes.ts`, `ui/practice/RecipeHost.tsx`, `recipe-actions.ts`): four built-ins + file recipes, steps resolved to practice queries, interstitials, summary, resume incl. a timed step's time left (DECISIONS #174–#179); recipe editor in Settings, palette "Start recipe: …"; import/merge keeps srEvents, sprints and recipe presets (#180).
+- Tests: unit +26 (`recipes.test.ts` 10: step resolution, estimates, the run state machine; `recipe-presets.test.ts` 15: preset operations, user.json round trip, recipe files, reorder; merge of Phase 2 user data); E2E `recipes.spec.ts` (3, also passed 3× repeated: Today → Daily → summary with a seeded due card, editor + preset operations + palette, reload mid timed step resumes with the time left).
+- Fixed on the way: the sprint countdown stayed at its start value in development builds (the stream state was dropped by React's StrictMode remount; now held per component). `stream.spec.ts` now checks the countdown runs.
+
+## Q7 (done)
+
+- Every mode reachable: drawer (practice mode select), quick picks (Symbol drill, Cloze review presets; Daily and Worst lines actions), palette (practice modes, recipes, start today, worst lines), practice presets keep their mode (DECISIONS #182). Settings sections: spaced repetition, fill in the blanks, sprints, symbol drills (`settings.modeDefaults`).
+- Library card columns made opt-in after the Q5 gate showed Phase 1's library test pinning the table (#181).
+- `e2e:screens` adds Today, recipe interstitial, recipe editor, cloze, sprint, symbol drill, card drawer and weak symbols (both looks × 3 themes, 6 runs green, reviewed). `e2e/smoothness-modes.spec.ts`: sprint and cloze at 160 WPM, keystroke → frame p95 < 16 ms, next item / next blank < 100 ms (measured: sprint p95 7.1 ms, next item 15–35 ms; cloze p95 8.5–9.0 ms, next blank ≤ 20 ms). `e2e/modes-reachable.spec.ts` (5). README and ARCHITECTURE describe Phase 2.
+
+## Q8 (done)
+
+- Merged the 11 content batches (184 new files, all additions): **325 practice units** in 286 files. By folder: problems 167, python idioms 52, algorithms 38, patterns 26, data structures 18, gotchas 18, boilerplate 6. Top topics: array 70, graph 53, string 53, dp 44, recursion 41, hashing 37, sorting 34, tree 27.
+- Lists (`content/_lists/`, retrieved 2026-11-27): **NeetCode 150 150/150, Blind 75 75/75, Grind 75 75/75** (union 167 problems, none off-list). Every problem's `sources` matches the lists by slug (one fix: trapping-rain-water is on Grind 75); `tests/list-coverage.test.ts` keeps it so. Coverage: Library strip (list × practised / not yet) and Stats "list coverage" panel (practised and mastered per list).
+- Targets: advanced algorithms (Tarjan, Kosaraju, bridges + articulation points, A*, 0-1 BFS, Manacher, Z, sparse table, LCA by binary lifting, matrix power, Hierholzer, topological sort with cycle report, Fenwick range update) and DP families (bitmask TSP, digit, interval, tree, subsequences ×2, state-machine stock) all present; +20 idioms; +8 gotchas.
+- Correctness: `pnpm validate` OK; **cross-checks in 148 of 167 problem files** (seeded brute-force comparisons, 200+ cases); every problem has a prefill; authored blanks in 147 of 147 new problems (target 30%). Mutation spot-check (`tools/mutation_check.py`, seed 2026, 20 new problems × up to 3 mutants): **53/58 killed (91%)**, every file killed at least one; the 5 survivors are equivalent mutants (union-by-rank tie handling ×3, a spare array slot, `>=` vs `>` on equal heap values).
+- `e2e:content` split at the 40-minute budget (DECISIONS #183): core `e2e:content` (1,476 runs: 3 presets + strict wrong key + prefill off) and `e2e:content:extended` (1,175 runs: gaps, chunks, cloze, fade styles). Times: see the Q8 gate below.
+
+## Q9 (done)
+
+- Gate on the Q7/Q8 commit: unit 929/929; E2E 286/287 (Phase 1's "filter: kind" listed only 40 of 52 idioms in the drawer preview: cap raised to 400, DECISIONS #185).
+- Independent review (subagent; engine, FSRS, recipes, 20 random new content files): cloze clean over 5,850 generated runs; the 20 content files correct; 10 findings fixed with regression tests (DECISIONS #186): unit +4 (reset re-entry, new-card budget, hidden snippets, causal ratings) and recipe/limit tests; E2E +7 (End past an auto-closer ×2, skip if empty, reload on last results, paused sprint clock, items kept across a resumed stream, Interview cap label).
+
+- Real-Chrome check (Claude in Chrome, the user's Chrome with its extensions) against an **isolated data folder** on port 4560 (`MMT_DATA_DIR` in the session scratchpad; `/api/health` confirmed it): Today panel; Daily recipe (timed 60 s sprint ending on its own, due reviews passed over, new cards, symbol drill, worst lines passed over, summary); cloze with auto-jump, Shift+Tab and Tab; a 15 s sprint to its end screen; worst lines from an attempt's results (chunk of lines 3–5, until 3 clean); the card drawer; Stats, Settings, Library with no console errors. GIF: `e2e/screenshots/daily-recipe-real-chrome.gif`. Found and fixed: a stream step mounted from a stale URL (a symbol drill came up as a sprint), early-ended stream steps lost their items, estimates averaged in sprint items (DECISIONS #187; E2E +2, unit +1). `data/` byte-identical before and after, and identical to `data/backups/pre-phase2-20261127-114440/` (no migration was needed: every Phase 2 field is optional).
+
+- Content gate on the review-fix commit: core `e2e:content` 1,466/1,476 in 32.8 min; the 10 failures were 3 new problems with brackets inside strings, where the editor's auto-closer made a correct key count as wrong (DECISIONS #188, fixed in the session; E2E +2). Final gate below.
+
+- Final gate, first pass (`0e8e0a28c`): check 295/296 (a recipe test depended on today's new-card budget left by earlier specs: made independent); core content **1,476/1,476** (31.2 min); extended 1,170/1,175 (16.0 min): 2 cloze blanks before a locked closer, an f-string gap, 2 chunk windows of blank lines — fixed in the session and in `linesLayout` (DECISIONS #189; E2E +3, unit +1).
+
+- **Final gate on `b56ba2c9b`**: `pnpm check` green (typecheck, lint, unit **936/936**, validator OK, E2E **299/299** in 8.6 min); `e2e:content` **1,476/1,476** (31.9 min); `e2e:content:extended` **1,175/1,175** (16.1 min); `e2e:screens` 6/6 (84 screenshots, no console errors, reviewed). Budgets: sprint keystroke → frame p95 7.1 ms, next item 15–35 ms; cloze p95 8.5–9.0 ms, next blank ≤ 20 ms (Phase 1's §6.5 budgets still pass in `smoothness.spec.ts` and `latency.spec.ts`).
+- Real-Chrome re-check after the editor fixes (isolated data, port 4560): brackets inside strings in strict mode, the cloze blank before a locked closer, no console errors.
+- `data/`: byte-identical to `data/backups/pre-phase2-20261127-114440/` (`history.jsonl`, `user.json`); no migration was needed. Every E2E run reported "data guard: data/ unchanged".
+
+## Open issues (Phase 2)
+
+- none blocking. Known gaps: recipe steps are edited as practice URL keys rather than with the drawer's own controls (DECISIONS #178); "blanks never touch" allows two blanks separated by a single space.

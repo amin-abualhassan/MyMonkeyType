@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+
+/** The preview lists the whole session up to this many snippets. */
+const PREVIEW_LIMIT = 400;
 import {
   SORT_LABELS,
   SORTS,
@@ -15,7 +18,12 @@ import {
 import { saveStore, usePresetStore, usePresets } from "../app-state.ts";
 import { Section } from "../components/FilterControls.tsx";
 import { FilterSections } from "../components/FilterSections.tsx";
+import { ModeSettings } from "./ModeSettings.tsx";
 import { useSelection } from "./selection.ts";
+import { useData } from "../../data/store.ts";
+import { defaultRecipe, latestWorstLinesQuery } from "./quick-actions.ts";
+import { beginRecipe } from "./recipe-actions.ts";
+import { requestStart } from "./run-actions.ts";
 
 type Props = {
   setup: PracticeSetup;
@@ -49,7 +57,14 @@ export function SetupDrawer({
   };
   const snippets = useContent((s) => s.snippets);
   const { matching, queue } = useSelection(setup);
+  const titles = useMemo(
+    () => new Map(snippets.map((x) => [x.id, x.title])),
+    [snippets],
+  );
   const practicePresets = usePresets("practice");
+  // P2-7: the quick picks that are actions
+  const history = useData((s) => s.attempts);
+  const fileRecipes = useContent((s) => s.recipes);
   const editorPresets = usePresets("editor");
   const appearancePresets = usePresets("appearance");
   const store = usePresetStore();
@@ -132,6 +147,35 @@ export function SetupDrawer({
                   {p.name}
                 </button>
               ))}
+              <button
+                type="button"
+                data-quick="daily"
+                title="run your default recipe (Daily unless you changed it)"
+                onClick={() => {
+                  onClose();
+                  beginRecipe(defaultRecipe(store, fileRecipes ?? []), null);
+                }}
+                className="rounded bg-sub-alt px-2 py-1 text-xs text-text hover:bg-main hover:text-bg"
+              >
+                {defaultRecipe(store, fileRecipes ?? []).name}
+              </button>
+              <button
+                type="button"
+                data-quick="worst-lines"
+                title="the worst lines of the snippet you struggled with last, until clean"
+                disabled={history.length === 0}
+                onClick={() => {
+                  const q = latestWorstLinesQuery(
+                    snippets,
+                    history,
+                    Date.now(),
+                  );
+                  if (q) requestStart(q);
+                }}
+                className="rounded bg-sub-alt px-2 py-1 text-xs text-text hover:bg-main hover:text-bg disabled:opacity-40"
+              >
+                Worst lines
+              </button>
             </div>
             <div className="flex gap-2">
               <input
@@ -193,6 +237,7 @@ export function SetupDrawer({
           </Section>
 
           <Section title="session" testId="setup-session">
+            <ModeSettings session={s} set={setS} />
             <div className="flex flex-wrap items-center gap-2 text-xs text-sub">
               <span className="w-32">size</span>
               <select
@@ -380,20 +425,20 @@ export function SetupDrawer({
         >
           <h3 className="mb-2 text-xs text-sub">session preview</h3>
           <ol className="space-y-1 text-xs">
-            {queue.slice(0, 40).map((id, i) => (
+            {queue.slice(0, PREVIEW_LIMIT).map((id, i) => (
               <li
                 key={`${id}-${i}`}
                 className="truncate text-text"
                 data-preview={id}
               >
                 <span className="text-sub">{i + 1}.</span>{" "}
-                {snippets.find((x) => x.id === id)?.title ?? id}
+                {titles.get(id) ?? id}
               </li>
             ))}
           </ol>
-          {queue.length > 40 && (
+          {queue.length > PREVIEW_LIMIT && (
             <p className="mt-2 text-xs text-sub">
-              … and {queue.length - 40} more
+              … and {queue.length - PREVIEW_LIMIT} more
             </p>
           )}
         </aside>

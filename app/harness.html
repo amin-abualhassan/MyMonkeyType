@@ -10,15 +10,26 @@
         margin: 0;
         background: #323437;
       }
-      #editor {
+      #editor,
+      #session {
         width: 900px;
         height: 500px;
+      }
+      #session {
+        display: none;
+      }
+      body.session #editor {
+        display: none;
+      }
+      body.session #session {
+        display: block;
       }
     </style>
   </head>
   <body>
     <!-- dev-only page: bare Monaco with the app's Python rules, for e2e tests -->
     <div id="editor"></div>
+    <div id="session"></div>
     <script type="module" src="/src/dev/harness.ts"></script>
   </body>
 </html>

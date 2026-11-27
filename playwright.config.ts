@@ -3,7 +3,8 @@ import { defineConfig } from "@playwright/test";
 
 // The suite runs its own dev server on 4546 with a scratch data folder, so it
 // never collides with the user's server on 4545 or touches data/.
-export const E2E_PORT = 4546;
+// MMT_E2E_PORT: a second checkout can run its own suite at the same time
+export const E2E_PORT = Number(process.env["MMT_E2E_PORT"] ?? 4546);
 export const E2E_DATA_DIR = path.resolve("e2e/.tmp/data");
 export const E2E_CONTENT_DIR = path.resolve("e2e/.tmp/content");
 
@@ -14,6 +15,8 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   timeout: 30_000,
+  // fails the run if any file under the real data/ changed (P2-8 data safety)
+  globalSetup: "./e2e/data-guard.ts",
   use: {
     baseURL: `http://localhost:${E2E_PORT}`,
     // installed Chrome instead of Playwright's download (see DECISIONS.md)

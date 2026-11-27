@@ -1,0 +1,53 @@
+{
+  "v": 1,
+  "stars": [],
+  "flags": [],
+  "hidden": [],
+  "settings": {
+    "lastSetup": "fade=0&mode=free&preset=leetcode"
+  },
+  "presets": {
+    "editor": [],
+    "appearance": [],
+    "practice": []
+  },
+  "defaults": {
+    "editor": null,
+    "appearance": null,
+    "practice": null
+  },
+  "lastSession": {
+    "run": {
+      "id": "f3705535-0223-4bd8-bee0-9ae0426ecaf6",
+      "queue": [
+        "gotcha.grid-aliasing"
+      ],
+      "index": 1,
+      "repeatsDone": 0,
+      "attemptIds": [
+        "0e758d7c-50e8-4c8b-b70f-76e54672e8b0"
+      ],
+      "skipped": [],
+      "startedAt": 1795717341781,
+      "pausedMs": 0,
+      "pausedAt": null,
+      "settings": {
+        "size": {
+          "kind": "count",
+          "n": 10
+        },
+        "repeatEach": 1,
+        "repeatUntilAccuracy": null,
+        "fade": 0,
+        "mistakeMode": "free",
+        "editorPreset": "leetcode",
+        "appearancePreset": "current",
+        "prefill": true,
+        "notes": "after",
+        "promptPanel": true
+      },
+      "finished": true
+    },
+    "query": "fade=0&mode=free&preset=leetcode"
+  }
+}

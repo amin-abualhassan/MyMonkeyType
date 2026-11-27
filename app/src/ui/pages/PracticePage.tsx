@@ -47,6 +47,32 @@ import { activeSession } from "../practice/active-session.ts";
 import { useFilterEnv, useSelection } from "../practice/selection.ts";
 import { SessionSummaryView } from "../practice/SessionSummaryView.tsx";
 import { SetupDrawer } from "../practice/SetupDrawer.tsx";
+import {
+  STREAM_ID_PREFIX,
+  StreamHost,
+  isStreamId,
+  isStreamMode,
+} from "../practice/StreamHost.tsx";
+import { practiceModeOf } from "../../content/filters.ts";
+import { RecipeHost } from "../practice/RecipeHost.tsx";
+import {
+  MODE_DEFAULTS_KEY,
+  readModeDefaults,
+  withModeDefaults,
+} from "../../practice/mode-defaults.ts";
+import { TodayPanel } from "../practice/TodayPanel.tsx";
+import { stepLabel } from "../../practice/recipes.ts";
+import {
+  endRecipe,
+  recipeSetAside,
+  recipeStepEnded,
+  recipeStepRestart,
+  recipeStepRunId,
+  recipeStreamUsed,
+  resumeRecipe,
+  savedRecipe,
+  useRecipe,
+} from "../practice/recipe-actions.ts";
 
 /** Practice (§5.2): the typing screen driven by a session built from the setup in the URL. */
 export function PracticePage() {
@@ -62,6 +88,13 @@ export function PracticePage() {
   const env = useFilterEnv();
   const { matching } = useSelection(setup);
   const run = useUi((s) => s.run);
+  // P2-6: a recipe in progress (its steps run as ordinary sessions)
+  const recipe = useRecipe((s) => s.run);
+  const modeDefaultsRaw = useData((s) => s.user.settings[MODE_DEFAULTS_KEY]);
+  const modeDefaults = useMemo(
+    () => readModeDefaults(modeDefaultsRaw),
+    [modeDefaultsRaw],
+  );
   const runAttempts = useUi((s) => s.runAttempts);
   const drawerOpen = useUi((s) => s.drawerOpen);
   const paused = useUi((s) => s.paused);
@@ -78,9 +111,12 @@ export function PracticePage() {
   }, [lookId]);
 
   const begin = (s: PracticeSetup, key: string) => {
-    const queue = key.startsWith("snippet:")
-      ? [key.slice(8)]
-      : selectSnippets(snippets, s, env).queue;
+    // P2-4: a sprint or symbol drill is one step holding the whole stream
+    const queue = isStreamMode(s.session)
+      ? [`${STREAM_ID_PREFIX}${practiceModeOf(s.session)}`]
+      : key.startsWith("snippet:")
+        ? [key.slice(8)]
+        : selectSnippets(snippets, s, env).queue;
     beginRun(queue, s, key, withSetup(new URLSearchParams(), s).toString());
   };
 
@@ -104,6 +140,38 @@ export function PracticePage() {
     if (direct) {
       if (!run || runMeta().key !== `snippet:${direct}`)
         begin(setup, `snippet:${direct}`);
+      return;
+    }
+    // P2-6: a recipe left unfinished is resumed like a session, on "/" or
+    // on its running step's own URL (a reload in the middle of a step)
+    const saved = !run && !useRecipe.getState().run ? savedRecipe() : null;
+    const stepHere =
+      saved?.phase === "running" &&
+      saved.query !== null &&
+      withSetup(
+        new URLSearchParams(),
+        decodeSetup(new URLSearchParams(saved.query)),
+      ).toString() === withSetup(new URLSearchParams(), setup).toString();
+    if (saved && (bare || stepHere)) {
+      resumeRecipe(saved);
+      if (saved.phase !== "running") return; // its interstitial
+      const q = new URLSearchParams(saved.query ?? "");
+      setSearch(q, { replace: true });
+      if (lastSession && lastSession.run.id === saved.stepRunId) {
+        if (!lastSession.run.finished) {
+          resumeRun(lastSession); // a timed step keeps its time used
+          return;
+        }
+        // a reload on the step's last results: the step is done, not redone
+        recipeStepEnded({
+          skipped: false,
+          attemptIds: [...lastSession.run.attemptIds],
+        });
+        return;
+      }
+      // the step's session is gone: run the step again
+      recipeStepRestart();
+      begin(decodeSetup(q), "setup");
       return;
     }
     if (bare) {
@@ -136,8 +204,33 @@ export function PracticePage() {
     decide();
   }, [loaded, snippets.length, direct, startRequest, noRun]);
 
+  // P2-6: the running step's session id, and its end
+  const runId = run?.id ?? null;
+  const runDone = run?.finished ?? false;
+  useLayoutEffect(() => {
+    const r = useRecipe.getState().run;
+    if (!r || r.phase !== "running" || !runId) return;
+    if (r.stepRunId === null) recipeStepRunId(runId);
+    else if (r.stepRunId === runId) {
+      if (runDone) {
+        const ids = useUi.getState().run?.attemptIds ?? [];
+        // a stream step ended early (pause menu): its items are in history
+        // under the step's stream id
+        const streamed = useData
+          .getState()
+          .attempts.filter((a) => a.sprintId === `${r.id}-${r.index}`)
+          .map((a) => a.id);
+        recipeStepEnded({
+          skipped: false,
+          attemptIds: [...new Set([...ids, ...streamed])],
+        });
+      }
+    } else recipeSetAside(); // you started something else
+  }, [runId, runDone, recipe?.phase, recipe?.stepRunId]);
+
   // the snippet on screen left the library (deleted, or its file is broken)
-  const missing = run && !run.finished ? currentSnippet(run) : null;
+  const current = run && !run.finished ? currentSnippet(run) : null;
+  const missing = isStreamId(current) ? null : current;
   const missingGone =
     missing !== null && !snippets.some((s) => s.id === missing);
   useEffect(() => {
@@ -175,7 +268,8 @@ export function PracticePage() {
   };
 
   const liveSettings = useMemo<AttemptSettings>(() => {
-    const s = setup.session;
+    // P2-7: your mode defaults fill in what the setup leaves out
+    const s = withModeDefaults(setup.session, modeDefaults);
     const preset =
       (s.editorPreset !== "current"
         ? findPreset(store, "editor", s.editorPreset)
@@ -210,7 +304,7 @@ export function PracticePage() {
       seed: setup.seed,
       display: { layout: look.layout, liveStats: look.liveStats },
     };
-  }, [setup, store, activeEditor, params, look]);
+  }, [setup, store, activeEditor, params, look, modeDefaults]);
 
   // While the setup drawer is open, the attempt behind it keeps the settings
   // it had: every toggle would otherwise rebuild the editor under the drawer
@@ -250,6 +344,17 @@ export function PracticePage() {
     body = (
       <p className="text-sub">No snippets yet: add files under content/.</p>
     );
+  } else if (recipe && recipe.phase !== "running") {
+    body = (
+      <RecipeHost
+        run={recipe}
+        onClose={() => {
+          endRecipe();
+          setSearch(new URLSearchParams(), { replace: true });
+          useUi.setState({ run: null });
+        }}
+      />
+    );
   } else if (run?.finished) {
     body =
       run.queue.length > 1 || run.settings.size.kind === "minutes" ? (
@@ -284,6 +389,38 @@ export function PracticePage() {
         </button>
       </p>
     );
+  } else if (run && isStreamId(id)) {
+    // the stream fixes its items when it mounts: from the run's own setup,
+    // not the URL, which can lag a run started by requestStart (a recipe
+    // step, the palette, Today's extras)
+    const q = runMeta().query;
+    const streamSetup = q ? decodeSetup(new URLSearchParams(q)) : setup;
+    body = (
+      <StreamHost
+        key={`${run.id}|${runMeta().restarts}`}
+        setup={{
+          ...streamSetup,
+          session: withModeDefaults(streamSetup.session, modeDefaults),
+        }}
+        settings={attemptSettings}
+        sessionId={run.id}
+        onAgain={() => start(setup)}
+        {...(recipe?.phase === "running"
+          ? {
+              recipeRunId: recipe.id,
+              usedMs: recipe.streamUsedMs,
+              streamId: `${recipe.id}-${recipe.index}`,
+              onUsed: recipeStreamUsed,
+              onDone: (rec: { id: string; attemptIds: string[] }) =>
+                recipeStepEnded({
+                  skipped: false,
+                  attemptIds: rec.attemptIds,
+                  sprintId: rec.id,
+                }),
+            }
+          : {})}
+      />
+    );
   } else if (run && snippet) {
     body = (
       <AttemptView
@@ -294,6 +431,7 @@ export function PracticePage() {
         attemptKey={`${run.id}|${run.index}|${run.repeatsDone}`}
         onRecorded={recordAttempt}
         onNext={nextAttempt}
+        {...(recipe?.phase === "running" ? { recipeRunId: recipe.id } : {})}
         nextLabel={nextEndsRun() ? "finish" : "next"}
       />
     );
@@ -324,7 +462,18 @@ export function PracticePage() {
           onOpen={openDrawer}
           onRestart={restartSnippet}
           onSkip={skipSnippet}
+          {...(recipe
+            ? {
+                onEndRecipe: recipeSetAside,
+                recipeLabel: `${recipe.name} · step ${Math.min(recipe.index + 1, recipe.data.steps.length)}/${recipe.data.steps.length}${
+                  recipe.phase === "running" && recipe.data.steps[recipe.index]
+                    ? ` · ${stepLabel(recipe.data.steps[recipe.index]!)}`
+                    : ""
+                }`,
+              }
+            : {})}
         />
+        {!recipe && <TodayPanel />}
       </div>
       {body}
       {drawerOpen && (

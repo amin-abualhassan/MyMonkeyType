@@ -50,6 +50,7 @@ const itemSchema = z.strictObject({
   prompt: z.string().min(1).optional(),
   notes: z.string().min(1).optional(),
   related: z.array(z.string().regex(ID)).optional(),
+  blanks: z.array(z.string().min(1)).min(1).optional(),
 });
 
 const headerSchema = z.strictObject({
@@ -69,6 +70,7 @@ const headerSchema = z.strictObject({
   variant_of: z.string().regex(ID).optional(),
   related: z.array(z.string().regex(ID)).optional(),
   items: z.array(itemSchema).min(1).optional(),
+  blanks: z.array(z.string().min(1)).min(1).optional(),
 });
 
 type Header = z.infer<typeof headerSchema>;
@@ -111,6 +113,47 @@ function dedent(groups: string[][]): string[][] {
     .map(indentOf);
   const min = indents.length ? Math.min(...indents) : 0;
   return groups.map((g) => g.map((l) => (l === "" ? "" : l.slice(min))));
+}
+
+/** A trailing `# @blank` marks a typed line as an authored cloze blank (P2-3). */
+export const BLANK_MARK = "  # @blank";
+const BLANK_MARK_RE = /\s+# @blank$/;
+const WORD = /[A-Za-z0-9_]/;
+
+/** Brackets and quotes balanced (quote-aware), so a blank never leaves a pair half typed. */
+export function balanced(s: string): boolean {
+  const stack: string[] = [];
+  const pairs: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
+  let quote: string | null = null;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]!;
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"') quote = c;
+    else if (c === "(" || c === "[" || c === "{") stack.push(c);
+    else if (c in pairs) {
+      if (stack.pop() !== pairs[c]) return false;
+    }
+  }
+  return stack.length === 0 && quote === null;
+}
+
+/** Start offsets where `needle` occurs in `text` without splitting a word. */
+export function wholeOccurrences(text: string, needle: string): number[] {
+  const out: number[] = [];
+  if (!needle) return out;
+  const wordStart = WORD.test(needle[0]!);
+  const wordEnd = WORD.test(needle[needle.length - 1]!);
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) {
+    const end = at + needle.length;
+    if (wordStart && at > 0 && WORD.test(text[at - 1]!)) continue;
+    if (wordEnd && end < text.length && WORD.test(text[end]!)) continue;
+    out.push(at);
+  }
+  return out;
 }
 
 export function hashSnippet(prefill: string, target: string): string {
@@ -378,16 +421,34 @@ export function parseSnippetFile(
     itemId: string | null,
     prefillLines: string[],
     typed: { lines: string[]; start: number },
+    blankList: { list: string[]; line: number } | null,
   ): Snippet | null => {
     if (typed.lines.length === 0) {
       err(typed.start + 1, `typed region of '${id}' is empty`);
       return null;
     }
-    const [pre, tgt] = dedent([prefillLines, typed.lines]) as [string[], string[]];
+    for (const l of prefillLines) {
+      if (BLANK_MARK_RE.test(l)) err(1, "'# @blank' only marks typed lines, not the prefill");
+    }
+    // authored blank lines (P2-3): the marker is never part of the target
+    const blankLines: number[] = [];
+    const typedLines = typed.lines.map((l, i) => {
+      if (!BLANK_MARK_RE.test(l)) return l;
+      const code = l.replace(BLANK_MARK_RE, "");
+      blankLines.push(i);
+      if (!balanced(code.trim())) {
+        err(typed.start + i + 1, "an authored blank line needs balanced brackets and quotes");
+      }
+      return code;
+    });
+    const [pre, tgt] = dedent([prefillLines, typedLines]) as [string[], string[]];
     const prefill = pre.join("\n");
     const target = tgt.join("\n");
+    const blanks = (blankList?.list ?? []).filter((b) => wholeOccurrences(target, b).length > 0);
     return {
       ...meta,
+      blanks,
+      blankLines,
       id,
       fileId: header.id,
       itemId,
@@ -403,6 +464,9 @@ export function parseSnippetFile(
     };
   };
 
+  const fileBlanks = header.blanks
+    ? { list: header.blanks, line: lineOf.get("blanks") ?? 1 }
+    : null;
   const units: Snippet[] = [];
   if (header.items) {
     const bounds = [...itemMarkers.map((mk) => mk.index), testsIndex];
@@ -415,6 +479,11 @@ export function parseSnippetFile(
         item.id,
         [],
         { lines: ded, start: typed.start },
+        item.blanks
+          ? { list: item.blanks, line: lineOf.get("items") ?? 1 }
+          : header.blanks
+            ? { list: header.blanks, line: lineOf.get("blanks") ?? 1 }
+            : null,
       );
       if (unit) units.push(unit);
     });
@@ -422,11 +491,42 @@ export function parseSnippetFile(
     const typed = region(lines, typeStart.index + 1, typeEnd.index);
     const prefill =
       preStart && preEnd ? region(lines, preStart.index + 1, preEnd.index).lines : [];
-    const unit = makeUnit(fileMeta, header.id, null, prefill, typed);
+    const unit = makeUnit(fileMeta, header.id, null, prefill, typed, fileBlanks);
     if (unit) units.push(unit);
   } else {
-    const unit = makeUnit(fileMeta, header.id, null, [], region(lines, end + 1, testsIndex));
+    const unit = makeUnit(
+      fileMeta,
+      header.id,
+      null,
+      [],
+      region(lines, end + 1, testsIndex),
+      fileBlanks,
+    );
     if (unit) units.push(unit);
+  }
+  // every authored blank must occur (as whole tokens) and be balanced
+  const checkBlanks = (list: string[] | undefined, line: number, targets: string[]) => {
+    for (const b of list ?? []) {
+      if (!balanced(b)) err(line, `blank '${b}' needs balanced brackets and quotes`);
+      else if (!targets.some((t) => wholeOccurrences(t, b).length > 0)) {
+        err(line, `blank '${b}' does not occur in the typed code`);
+      }
+    }
+  };
+  if (header.items) {
+    header.items.forEach((item) => {
+      const t = units.find((u) => u.itemId === item.id)?.target;
+      checkBlanks(item.blanks, lineOf.get("items") ?? 1, t === undefined ? [] : [t]);
+    });
+    if (!header.items.every((it) => it.blanks)) {
+      checkBlanks(
+        header.blanks,
+        lineOf.get("blanks") ?? 1,
+        units.filter((u) => !header.items!.find((it) => it.id === u.itemId)?.blanks).map((u) => u.target),
+      );
+    }
+  } else {
+    checkBlanks(header.blanks, lineOf.get("blanks") ?? 1, units.map((u) => u.target));
   }
   return errors.length ? { units: [], errors } : { units, errors };
 }

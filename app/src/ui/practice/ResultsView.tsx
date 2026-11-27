@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { IndexedSnippet } from "../../content/types.ts";
+import { useLineSelect } from "../components/LineSelect.ts";
 import type { AttemptRecord } from "../../data/schema.ts";
 import type { MasteryLevel } from "../../practice/mastery.ts";
 import { fmt } from "../../practice/record.ts";
@@ -22,6 +24,10 @@ export type ResultsActions = {
   retryNextFade: (() => void) | null;
   next: (() => void) | null;
   toggle: (kind: "stars" | "flags" | "hidden") => void;
+  /** P2-2: practise these target lines as a chunk */
+  practiseLines?: (first: number, last: number) => void;
+  /** P2-2: practise the worst lines (from history and this attempt) */
+  worstLines?: () => void;
 };
 
 type Props = {
@@ -31,6 +37,8 @@ type Props = {
   previous: readonly AttemptRecord[];
   masteryBefore: MasteryLevel;
   masteryAfter: MasteryLevel;
+  /** "repeat until N clean in a row" (P2-2) */
+  clean?: { streak: number; of: number } | null;
   marks: { starred: boolean; flagged: boolean; hidden: boolean };
   related: readonly IndexedSnippet[];
   actions: ResultsActions;
@@ -63,6 +71,19 @@ function Stat({
 /** Results after one snippet (§5.2.3). */
 export function ResultsView(p: Props) {
   const a = p.attempt;
+  const [selecting, setSelecting] = useState(false);
+  const select = useLineSelect(selecting);
+  // line numbers of the target (with the prefill off, the signature came first)
+  const shift =
+    a.usedPrefill || !p.snippet.prefill
+      ? 0
+      : p.snippet.prefill.split("\n").length;
+  const picked = select.range
+    ? {
+        first: Math.max(0, select.range.first - shift),
+        last: Math.max(0, select.range.last - shift),
+      }
+    : null;
   const cmp = comparison(p.previous);
   const history = [...p.previous, a].slice(-20).map((x) => x.cpm);
   const btn =
@@ -140,7 +161,90 @@ export function ResultsView(p: Props) {
         </p>
       )}
 
-      <HeatmapCode target={typedTarget(p.snippet, a)} attempt={a} />
+      {a.cloze && (
+        <section data-testid="cloze-results" className="space-y-2">
+          <p className="text-sm text-sub">
+            blanks{" "}
+            <span className="text-text" data-testid="cloze-correct">
+              {
+                a.cloze.blanks.filter((b) => b.errors === 0 && b.hints === 0)
+                  .length
+              }
+            </span>
+            {" / "}
+            <span className="text-text" data-testid="cloze-total">
+              {a.cloze.blanks.length}
+            </span>{" "}
+            right on the first try · {a.cloze.density} density
+          </p>
+          <ol className="space-y-1 font-code text-sm">
+            {a.cloze.blanks.map((b, i) => {
+              const ok = b.errors === 0 && b.hints === 0;
+              return (
+                <li key={i} data-testid="cloze-blank" className="flex gap-3">
+                  <span className="w-14 text-sub">l{b.line + 1}</span>
+                  <span className={ok ? "text-main" : "text-error"}>
+                    {ok ? "✓" : "✗"}
+                  </span>
+                  <span className="text-text">{b.answer}</span>
+                  {!ok && (
+                    <span className="text-sub">
+                      first try:{" "}
+                      <span className="text-error">
+                        {b.firstTry || "(empty)"}
+                      </span>
+                      {b.hints > 0
+                        ? ` · ${b.hints} hint${b.hints > 1 ? "s" : ""}`
+                        : ""}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+      {p.clean && (
+        <p className="text-sm text-sub" data-testid="result-clean">
+          clean in a row: {p.clean.streak} / {p.clean.of}
+        </p>
+      )}
+      {a.chunk && (
+        <p className="text-sm text-sub" data-testid="result-chunk">
+          chunk: lines {a.chunk.startLine + 1}–{a.chunk.endLine + 1}
+        </p>
+      )}
+      {selecting && (
+        <p className="text-sm text-sub" data-testid="select-hint">
+          drag over the lines to practise, then{" "}
+          <button
+            type="button"
+            className="text-main hover:underline disabled:text-sub"
+            disabled={!picked}
+            data-testid="btn-practise-selection"
+            onClick={() =>
+              picked && p.actions.practiseLines?.(picked.first, picked.last)
+            }
+          >
+            {picked
+              ? `practise lines ${picked.first + 1}–${picked.last + 1}`
+              : "practise selection"}
+          </button>
+        </p>
+      )}
+      <HeatmapCode
+        target={typedTarget(p.snippet, a)}
+        attempt={a}
+        lineProps={select.lineProps}
+        dim={
+          a.chunk
+            ? {
+                first: a.chunk.startLine + shift,
+                last: a.chunk.endLine + shift,
+              }
+            : null
+        }
+      />
 
       <div className="space-y-2 text-sm">
         {p.snippet.prompt && (
@@ -230,6 +334,26 @@ export function ResultsView(p: Props) {
         >
           {p.marks.hidden ? "hidden" : "hide"}
         </button>
+        {p.actions.worstLines && (
+          <button
+            type="button"
+            className={btn}
+            onClick={p.actions.worstLines}
+            data-testid="btn-worst-lines"
+          >
+            practise worst lines
+          </button>
+        )}
+        {p.actions.practiseLines && (
+          <button
+            type="button"
+            className={btn}
+            onClick={() => setSelecting((v) => !v)}
+            data-testid="btn-select-lines"
+          >
+            {selecting ? "cancel selection" : "select lines…"}
+          </button>
+        )}
         {p.actions.next && (
           <button
             type="button"

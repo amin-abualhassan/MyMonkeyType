@@ -5,6 +5,16 @@
 import { z } from "zod";
 
 export const ATTEMPT_VERSION = 1;
+
+/** Phase 2 practice modes an attempt can be recorded with (absent = "normal"). */
+export const PRACTICE_MODES = [
+  "normal",
+  "chunk",
+  "cloze",
+  "sprint",
+  "symbol-drill",
+] as const;
+export type PracticeMode = (typeof PRACTICE_MODES)[number];
 export const USER_VERSION = 1;
 
 const pos = { line: z.number().int().min(0), col: z.number().int().min(0) };
@@ -41,6 +51,42 @@ export const attemptSchema = z.object({
   hesitations: z.array(z.object({ ...pos, ms: z.number().min(0) })),
   hints: z.array(z.object({ ...pos, kind: z.enum(["token", "line"]) })),
   timePerLine: z.array(z.number().min(0)),
+  // ---- Phase 2 (docs/PLAN_PHASE2.md); all optional, absent = Phase 1 ----
+  /** how the attempt was practised; absent = normal */
+  mode: z.enum(PRACTICE_MODES).optional(),
+  /** chunk practice (P2-2): the target lines typed, 0-based inclusive */
+  chunk: z
+    .object({ startLine: z.number().int().min(0), endLine: z.number().int().min(0) })
+    .optional(),
+  /** P2-1.3; absent = lines */
+  fadeStyle: z.enum(["lines", "identifiers", "first-letters", "blocks"]).optional(),
+  /** share of the typed characters the fade hid */
+  hiddenShare: z.number().min(0).max(1).optional(),
+  /** blocks style: which block was hidden */
+  blockIndex: z.number().int().min(0).optional(),
+  /** cloze (P2-3) */
+  cloze: z
+    .object({
+      density: z.enum(["low", "medium", "high"]),
+      strategies: z.array(z.string()),
+      seed: z.number().int(),
+      blanks: z.array(
+        z.object({
+          ...pos,
+          answer: z.string(),
+          firstTry: z.string(),
+          errors: z.number().int().min(0),
+          hints: z.number().int().min(0),
+        }),
+      ),
+    })
+    .optional(),
+  /** sprint / symbol drill (P2-4): the stream this item belonged to */
+  sprintId: z.string().optional(),
+  /** symbol drill items are fragments, not snippets: what was typed */
+  drill: z.object({ text: z.string(), source: z.string() }).optional(),
+  /** a recipe run (P2-6) this attempt belonged to */
+  recipeRunId: z.string().optional(),
 });
 
 export type AttemptRecord = z.infer<typeof attemptSchema>;
@@ -56,14 +102,46 @@ export const userSchema = z.object({
     editor: z.array(z.unknown()),
     appearance: z.array(z.unknown()),
     practice: z.array(z.unknown()),
+    /** P2-6: recipes, the fourth preset kind (absent before Phase 2) */
+    recipe: z.array(z.unknown()).optional(),
   }),
   defaults: z.object({
     editor: z.string().nullable(),
     appearance: z.string().nullable(),
     practice: z.string().nullable(),
+    recipe: z.string().nullable().optional(),
   }),
   lastSession: z.unknown().nullable(),
+  // ---- Phase 2: optional, so a Phase 1 user.json reads unchanged ----
+  /** P2-5.2: card actions (reset, bury, suspend, unsuspend, forget mastery) */
+  srEvents: z.array(z.unknown()).optional(),
+  /** P2-4.1: one summary per sprint or symbol drill (kind "sprint") */
+  sprints: z.array(z.unknown()).optional(),
 });
+
+/** P2-4.1: the summary of one sprint (its items are attempts with its sprintId). */
+export const sprintRecordSchema = z.object({
+  v: z.literal(1),
+  kind: z.literal("sprint"),
+  id: z.string().min(1),
+  mode: z.enum(["sprint", "symbol-drill"]),
+  /** what the items came from: a setup query or a preset id */
+  source: z.string(),
+  sourceLabel: z.string(),
+  startedAt: z.string(),
+  finishedAt: z.string(),
+  size: z.union([
+    z.object({ kind: z.literal("seconds"), n: z.number().int().min(1) }),
+    z.object({ kind: z.literal("items"), n: z.number().int().min(1) }),
+  ]),
+  attemptIds: z.array(z.string()),
+  items: z.number().int().min(0),
+  activeMs: z.number().min(0),
+  cpm: z.number().min(0),
+  accuracy: z.number().min(0).max(1),
+  errors: z.number().int().min(0),
+});
+export type SprintRecord = z.infer<typeof sprintRecordSchema>;
 
 export type UserState = z.infer<typeof userSchema>;
 

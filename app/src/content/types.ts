@@ -1,5 +1,7 @@
 /** Snippet types shared by the content plugin (node) and the app (browser). */
+import type { ApiVocab } from "../engine/tokens.ts";
 import type { PracticeData, Preset } from "../presets/presets.ts";
+import type { RecipeData } from "../practice/recipes.ts";
 
 export const KINDS = [
   "idiom",
@@ -62,6 +64,10 @@ export type Snippet = SnippetMeta & {
   hash: string;
   /** 1-based file line of the first typed line */
   startLine: number;
+  /** authored cloze blanks (P2-3): substrings from the `blanks:` header that occur in the target */
+  blanks?: string[];
+  /** authored cloze blanks: target lines marked `# @blank` (0-based) */
+  blankLines?: number[];
 };
 
 /** A snippet in the live index, with fields only the indexer knows. */
@@ -76,10 +82,25 @@ export type IndexedSnippet = Snippet & {
 
 export type ContentProblem = { file: string; line: number; message: string };
 
+/** A curated problem list (content/_lists/*.yaml): names and slugs only. */
+export type ProblemList = {
+  name: string;
+  title: string;
+  source: string;
+  retrieved: string;
+  problems: { id: number; slug: string; name: string }[];
+};
+
 export type ContentIndex = {
   snippets: IndexedSnippet[];
+  /** stdlib API vocabulary (content/_api.yaml) for token classification */
+  api: ApiVocab;
+  /** NeetCode 150, Blind 75, Grind 75 (content/_lists/) */
+  lists: ProblemList[];
   /** file-based practice presets from content/decks/*.yaml */
   decks: Preset<PracticeData>[];
+  /** file-based recipes from content/decks/*.yaml (`type: recipe`, P2-6) */
+  recipes?: Preset<RecipeData>[];
   problems: ContentProblem[];
   builtAt: number;
 };

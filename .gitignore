@@ -8,3 +8,6 @@ e2e/.tmp
 .shortcut-created
 # data/ is tracked on purpose (history backup); only scratch files are ignored
 data/*.tmp
+
+# subagent worktrees (Phase 2 content writers)
+.claude/worktrees/

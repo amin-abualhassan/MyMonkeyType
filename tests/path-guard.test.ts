@@ -24,6 +24,8 @@ const SKIP = new Set([
   ".tmp",
   "test-results",
   "playwright-report",
+  // .claude/worktrees: gitignored scratch checkouts of this repo (subagents)
+  "worktrees",
 ]);
 
 function walk(dir: string): string[] {

@@ -9,7 +9,8 @@
     "test": "vitest run",
     "validate": "node tools/run_python.mjs tools/validate_snippets.py",
     "e2e": "playwright test --project=default",
-    "e2e:content": "playwright test --project=content",
+    "e2e:content": "playwright test --project=content e2e/content/all-snippets.spec.ts",
+    "e2e:content:extended": "playwright test --project=content e2e/content/extended.spec.ts",
     "e2e:gif": "playwright test --project=media e2e/media/smooth-typing.spec.ts",
     "e2e:screens": "playwright test --project=media e2e/media/screens.spec.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -26,6 +27,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3",
+    "ts-fsrs": "5.4.2",
     "yaml": "^2.9.1",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"

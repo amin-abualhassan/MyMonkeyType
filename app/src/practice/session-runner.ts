@@ -3,7 +3,14 @@
  * repeats ("N times", "until accuracy X%"), time-limited sessions, skip,
  * restart and pause.
  */
-import { MAX_REPEATS, type SessionSettings } from "../content/filters.ts";
+import {
+  CLEAN_ACCURACY,
+  MAX_REPEATS,
+  type SessionSettings,
+} from "../content/filters.ts";
+
+/** Safety cap for "repeat until N clean in a row" (P2-2). */
+export const MAX_CLEAN_REPEATS = 20;
 
 export type RunState = {
   id: string;
@@ -20,7 +27,21 @@ export type RunState = {
   pausedAt: number | null;
   settings: SessionSettings;
   finished: boolean;
+  /** clean attempts in a row on the current snippet (P2-2; absent in runs saved before Phase 2) */
+  cleanStreak?: number;
 };
+
+/** What the runner needs to know about a finished attempt. */
+export type RunAttempt = {
+  id: string;
+  accuracy: number;
+  hints?: readonly unknown[];
+};
+
+/** P2-2: 98% or better and no hints. */
+export function isClean(a: RunAttempt): boolean {
+  return a.accuracy >= CLEAN_ACCURACY && (a.hints?.length ?? 0) === 0;
+}
 
 export function startRun(
   queue: string[],
@@ -64,14 +85,17 @@ function advance(run: RunState, now: number): RunState {
     ...run,
     index,
     repeatsDone: 0,
+    cleanStreak: 0,
     finished: index >= run.queue.length || timeUp(run, now),
   };
 }
 
 /** Does the current snippet need another attempt? */
 export function needsRepeat(run: RunState, accuracy: number): boolean {
-  const { repeatEach, repeatUntilAccuracy } = run.settings;
+  const { repeatEach, repeatUntilAccuracy, repeatUntilClean } = run.settings;
   if (run.repeatsDone < repeatEach) return true;
+  if (repeatUntilClean && (run.cleanStreak ?? 0) < repeatUntilClean)
+    return run.repeatsDone < MAX_CLEAN_REPEATS;
   if (repeatUntilAccuracy !== null && accuracy < repeatUntilAccuracy) {
     return run.repeatsDone < Math.max(repeatEach, MAX_REPEATS);
   }
@@ -81,12 +105,13 @@ export function needsRepeat(run: RunState, accuracy: number): boolean {
 /** Record a finished attempt and move on (or repeat the same snippet). */
 export function afterAttempt(
   run: RunState,
-  attempt: { id: string; accuracy: number },
+  attempt: RunAttempt,
   now: number,
 ): RunState {
   const next: RunState = {
     ...run,
     repeatsDone: run.repeatsDone + 1,
+    cleanStreak: isClean(attempt) ? (run.cleanStreak ?? 0) + 1 : 0,
     attemptIds: [...run.attemptIds, attempt.id],
   };
   if (needsRepeat(next, attempt.accuracy) && !timeUp(next, now)) return next;
@@ -121,7 +146,11 @@ export function finish(run: RunState): RunState {
 /** "3 / 10", or for a time-limited session "3 · 12:34 left". */
 export function progressLabel(run: RunState, now: number): string {
   const n = Math.min(run.index + 1, run.queue.length);
-  const repeat = run.repeatsDone > 0 ? ` (again ×${run.repeatsDone + 1})` : "";
+  const clean = run.settings.repeatUntilClean;
+  const repeat =
+    run.repeatsDone > 0
+      ? ` (again ×${run.repeatsDone + 1}${clean ? `, ${run.cleanStreak ?? 0}/${clean} clean` : ""})`
+      : "";
   if (run.settings.size.kind === "minutes") {
     const left = Math.max(0, run.settings.size.n * 60_000 - elapsed(run, now));
     const m = Math.floor(left / 60_000);

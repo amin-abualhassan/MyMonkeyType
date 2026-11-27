@@ -5,7 +5,8 @@
  * wrong key in the middle and one run with the prefill off, rotating
  * through the presets so each preset meets every kind of run. Slow by
  * design; run it when the engine, the editor or the content changes. (The
- * default suite types only the samples.)
+ * default suite types only the samples.) Phase 2's runs (gaps, chunks,
+ * cloze, fade styles) are in extended.spec.ts (`pnpm e2e:content:extended`).
  */
 import { expect, test } from "@playwright/test";
 import {

@@ -103,6 +103,8 @@ type State = {
   pending: string[];
   /** closer lines created below the cursor by Enter between brackets, nearest first */
   below: { indent: number; text: string }[];
+  /** locked text right after the cursor (a gap ending mid-line, P2-1.1); "" = line end */
+  after: string;
 };
 
 function typeContent(
@@ -128,7 +130,10 @@ function typeContent(
       continue;
     }
     out.push({ kind: "type", text: ch });
-    const nextIsFree = top === undefined || AUTO_CLOSE_BEFORE.includes(top);
+    // the editor auto-closes only before whitespace, a closer or punctuation:
+    // an auto-inserted closer, else the locked text after a gap, else line end
+    const next = top ?? st.after;
+    const nextIsFree = next === "" || AUTO_CLOSE_BEFORE.includes(next);
     if (quote !== null) {
       if (ch === quote) quote = null;
     } else if (ch === '"' || ch === "'") {
@@ -193,9 +198,15 @@ export function planKeys(
   target: string,
   preset: PlannerPreset,
   startIndent: number,
+  after = "",
 ): LinePlan[] {
   const lines = target.split("\n");
-  const st: State = { cur: startIndent, pending: [], below: [] };
+  const st: State = {
+    cur: startIndent,
+    pending: [],
+    below: [],
+    after: after[0] ?? "",
+  };
   const plans: LinePlan[] = [];
   let offset = 0;
 
@@ -249,6 +260,29 @@ export function planKeys(
     offset += 1;
   });
   return plans;
+}
+
+/** One editable gap of a locked-range layout (P2-1.1). */
+export type GapSpec = {
+  /** the gap's target text */
+  target: string;
+  /** indentation already in the gap (a gap starting a line has it pre-typed) */
+  startIndent: number;
+  /** the locked text that follows the gap on its line ("" = the line ends) */
+  after: string;
+};
+
+/**
+ * Keys for each gap, in order. The editor moves the caret to the next gap
+ * by itself once a gap is complete, so typing simply goes on.
+ */
+export function planGaps(
+  gaps: readonly GapSpec[],
+  preset: PlannerPreset,
+): Action[][] {
+  return gaps.map((g) =>
+    flatten(planKeys(g.target, preset, g.startIndent, g.after)),
+  );
 }
 
 export function flatten(plans: LinePlan[]): Action[] {

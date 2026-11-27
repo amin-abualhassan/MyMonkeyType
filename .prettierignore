@@ -10,3 +10,4 @@ app/src/assets
 .husky
 *.md
 e2e/.tmp
+.claude/worktrees

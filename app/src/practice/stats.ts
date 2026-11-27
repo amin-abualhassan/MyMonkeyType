@@ -3,6 +3,7 @@
  * sorting, the library and the weakness score). Pure.
  */
 import type { AttemptRecord } from "../data/schema.ts";
+import { isSnippetAttempt, isWholeAttempt } from "./attempt-kinds.ts";
 import {
   DEFAULT_MASTERY,
   masteredLevel,
@@ -68,6 +69,8 @@ export function groupBySnippet(
 ): Map<string, AttemptRecord[]> {
   const out = new Map<string, AttemptRecord[]>();
   for (const a of attempts) {
+    // symbol drills type fragments, not the snippet (P2-4.2)
+    if (!isSnippetAttempt(a)) continue;
     const list = out.get(a.snippetId);
     if (list) list.push(a);
     else out.set(a.snippetId, [a]);
@@ -86,8 +89,10 @@ export function snippetStats(
   const last = attempts[attempts.length - 1]!;
   const acc = attempts.map((a) => a.accuracy);
   const completed = attempts.filter((a) => a.completed);
-  // speed only from finished attempts: a submit part-way is not a speed
-  const cpm = completed.map((a) => a.cpm);
+  // speed only from finished attempts of the whole snippet: a submit
+  // part-way, a chunk or a cloze attempt is not a speed (P2-2, P2-3)
+  const whole = completed.filter(isWholeAttempt);
+  const cpm = whole.map((a) => a.cpm);
   const chars = attempts.reduce((n, a) => n + a.effectiveChars, 0);
   const per100 = (count: number) => (chars > 0 ? (count / chars) * 100 : 0);
   return {
@@ -100,11 +105,9 @@ export function snippetStats(
     bestCpm: cpm.length ? Math.max(...cpm) : 0,
     lastCpm: cpm.length ? cpm[cpm.length - 1]! : 0,
     avgCpm: mean(cpm),
-    bestTimeMs: completed.length
-      ? Math.min(...completed.map((a) => a.activeMs))
-      : null,
+    bestTimeMs: whole.length ? Math.min(...whole.map((a) => a.activeMs)) : null,
     lastPractisedAt: Date.parse(last.finishedAt),
-    trend: trendOf(completed.map((a) => a.cpm)),
+    trend: trendOf(whole.map((a) => a.cpm)),
     mistakeRate: per100(attempts.reduce((n, a) => n + a.errors.length, 0)),
     hesitationRate: per100(
       attempts.reduce((n, a) => n + a.hesitations.length, 0),
@@ -119,7 +122,9 @@ export function snippetStats(
 /** Best and average of earlier attempts, for "vs best / vs average" on the results screen. */
 export function comparison(previous: readonly AttemptRecord[]) {
   if (previous.length === 0) return null;
-  const cpm = previous.filter((a) => a.completed).map((a) => a.cpm);
+  const cpm = previous
+    .filter((a) => a.completed && isWholeAttempt(a))
+    .map((a) => a.cpm);
   return {
     bestCpm: cpm.length ? Math.max(...cpm) : 0,
     avgCpm: mean(cpm),
