@@ -14,6 +14,9 @@ import type { SnippetStats } from "../../practice/stats.ts";
 import { FilterSections } from "../components/FilterSections.tsx";
 import { chunkQuery, requestStart } from "../practice/run-actions.ts";
 import { useLineSelect } from "../components/LineSelect.ts";
+import { CardDrawer, dueLabel } from "../library/CardDrawer.tsx";
+import { useCards, useSrEvents } from "../practice/cards.ts";
+import type { DerivedCard } from "../../practice/srs.ts";
 import { useFilterEnv, useStatsById } from "../practice/selection.ts";
 
 type Col =
@@ -24,7 +27,11 @@ type Col =
   | "attempts"
   | "cpm"
   | "accuracy"
-  | "last";
+  | "last"
+  // spaced repetition (P2-5.3)
+  | "state"
+  | "due"
+  | "retr";
 
 const COLUMNS: { col: Col; label: string; numeric?: boolean }[] = [
   { col: "title", label: "title" },
@@ -35,13 +42,24 @@ const COLUMNS: { col: Col; label: string; numeric?: boolean }[] = [
   { col: "cpm", label: "best cpm", numeric: true },
   { col: "accuracy", label: "best acc", numeric: true },
   { col: "last", label: "last practised", numeric: true },
+  { col: "state", label: "card" },
+  { col: "due", label: "due", numeric: true },
+  { col: "retr", label: "recall", numeric: true },
 ];
+const STATE_ORDER = {
+  review: 0,
+  learning: 1,
+  new: 2,
+  buried: 3,
+  suspended: 4,
+} as const;
 const DIFFICULTY = { easy: 0, medium: 1, hard: 2 } as const;
 
 function sortValue(
   s: IndexedSnippet,
   st: SnippetStats | undefined,
   col: Col,
+  card: DerivedCard | null = null,
 ): number | string {
   switch (col) {
     case "title":
@@ -60,6 +78,12 @@ function sortValue(
       return st?.bestAccuracy ?? -1;
     case "last":
       return st?.lastPractisedAt ?? -1;
+    case "state":
+      return STATE_ORDER[card?.state ?? "new"];
+    case "due":
+      return card?.due ?? Number.MAX_SAFE_INTEGER;
+    case "retr":
+      return card?.retrievability ?? 2;
   }
 }
 
@@ -83,6 +107,9 @@ export function LibraryPage() {
   const user = useData((s) => s.user);
   const statsById = useStatsById();
   const env = useFilterEnv();
+  const cards = useCards();
+  const srEvents = useSrEvents();
+  const cardOf = (id: string) => cards.card(id);
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -107,17 +134,18 @@ export function LibraryPage() {
     if (!col) return list;
     const dir = desc ? -1 : 1;
     return [...list].sort((a, b) => {
-      const va = sortValue(a, statsById.get(a.id), col);
-      const vb = sortValue(b, statsById.get(b.id), col);
+      const va = sortValue(a, statsById.get(a.id), col, cards.card(a.id));
+      const vb = sortValue(b, statsById.get(b.id), col, cards.card(b.id));
       const c = va < vb ? -1 : va > vb ? 1 : 0;
       return c * dir || a.order - b.order;
     });
-  }, [snippets, filters, env, col, desc, statsById]);
+  }, [snippets, filters, env, col, desc, statsById, cards]);
   const hiddenCount = useMemo(
     () => snippets.filter((s) => user.hidden.includes(s.id)).length,
     [snippets, user.hidden],
   );
   const preview = snippets.find((s) => s.id === previewId) ?? null;
+  const cardFor = snippets.find((s) => s.id === search.get("card")) ?? null;
   const shownIds = new Set(shown.map((s) => s.id));
   const chosen = selected.filter((id) => shownIds.has(id));
   const allChosen = shown.length > 0 && chosen.length === shown.length;
@@ -275,6 +303,7 @@ export function LibraryPage() {
             <tbody>
               {shown.map((s) => {
                 const st = statsById.get(s.id);
+                const card = cardOf(s.id);
                 const marks = [
                   user.stars.includes(s.id) ? "★" : "",
                   user.flags.includes(s.id) ? "⚑" : "",
@@ -327,6 +356,20 @@ export function LibraryPage() {
                     <td className="py-1.5 pr-3 text-right text-xs whitespace-nowrap text-sub">
                       {st ? ago(st.lastPractisedAt, now) : "never"}
                     </td>
+                    <td
+                      className="py-1.5 pr-3 text-xs text-sub"
+                      data-card-state={card?.state ?? "new"}
+                    >
+                      {card?.state ?? "new"}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right text-xs whitespace-nowrap text-sub">
+                      {dueLabel(card, now)}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right font-code text-xs">
+                      {card?.retrievability == null
+                        ? "–"
+                        : `${Math.round(card.retrievability * 100)}%`}
+                    </td>
                   </tr>
                 );
               })}
@@ -354,6 +397,7 @@ export function LibraryPage() {
               }}
               now={now}
               onClose={() => setParam("sel", null)}
+              onCard={() => setParam("card", preview.id)}
             />
           ) : (
             <p className="rounded-lg bg-sub-alt/40 p-4 text-sm text-sub">
@@ -362,6 +406,15 @@ export function LibraryPage() {
           )}
         </aside>
       </div>
+      {cardFor && (
+        <CardDrawer
+          snippet={cardFor}
+          card={cards.card(cardFor.id)}
+          events={srEvents}
+          now={now}
+          onClose={() => setParam("card", null)}
+        />
+      )}
     </section>
   );
 }
@@ -372,12 +425,14 @@ function Preview({
   marks,
   now,
   onClose,
+  onCard,
 }: {
   snippet: IndexedSnippet;
   stats: SnippetStats | undefined;
   marks: { starred: boolean; flagged: boolean; hidden: boolean };
   now: number;
   onClose: () => void;
+  onCard: () => void;
 }) {
   const code = s.prefill ? `${s.prefill}\n${s.target}` : s.target;
   const look = useEffectiveAppearance();
@@ -509,6 +564,14 @@ function Preview({
         >
           practise this
         </Link>
+        <button
+          type="button"
+          className="rounded bg-sub-alt px-2 py-1 text-xs text-sub hover:text-text"
+          data-testid="preview-card"
+          onClick={onCard}
+        >
+          card ▸
+        </button>
         {picked && (
           <button
             type="button"

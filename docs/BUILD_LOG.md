@@ -172,7 +172,7 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 | Q2 chunk practice | done | see below |
 | Q3 cloze | done | see below |
 | Q4 sprints + symbol drills | done | see below |
-| Q5 spaced repetition | pending | |
+| Q5 spaced repetition | done | see below |
 | Q6 Today + recipes | pending | |
 | Q7 integration | pending | |
 | Q8 content | pending | writers started early (wave 1) |
@@ -211,6 +211,12 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Streams: `ui/practice/StreamView.tsx` (one editor area, items advance on completion, countdown or count, next-item strip, end screen with per-item misses and comparison with previous streams of the same source), `StreamHost.tsx` (sprint items from the setup or idioms+gotchas ≤6 lines; drill items), `practice/stream.ts` (summary, comparison). Sprint summaries in user.json `sprints` (DECISIONS #159).
 - Weak symbols: `practice/weak-symbols.ts` (smoothed rates, decay, trend, series), Stats "weak symbols" panel (top 20 with sparklines, keyboard heat). Symbol drills: `practice/symbol-drill.ts` (fragments, set cover, 45 templates, general-set fallback under 500 characters).
 - Tests: unit +9 (weak symbols, drills); E2E `stream.spec.ts` (4: counted sprint of 10 with records + summary + comparison, timed 15 s sprint, symbol drill from a history of misses + stats panel, next item ready in 11–14 ms).
+
+## Q5 (done)
+
+- `ts-fsrs` 5.4.2 (DECISIONS #166). `practice/srs.ts`: settings, events, recall attempts, rating rules, replay (`replayAll` / `cardAt` / `deriveCards`), today, forecast, true retention, state counts, review fade.
+- UI: `ui/practice/cards.ts` (memoised replay, card actions, forget-mastery for Phase 1 mastery); SR filters + sorts in the drawer/library/presets/URL; library columns + card drawer (`ui/library/CardDrawer.tsx`); Stats SR panel; Settings → spaced repetition; review fade under auto fade.
+- Tests: unit +12 (rating rules at every threshold boundary, recall attempts, learning → review at the mastery moment, a fixed history replays to fixed ratings/dates, first review of the day (on/off), bury/suspend/unsuspend/reset/forget, today/forecast/retention, 5,000 attempts < 200 ms); E2E `srs.spec.ts` (4: filters + sorts, library columns + every card action with undo + user.json events, library sorts, stats panel).
 
 ## Open issues (Phase 2)
 

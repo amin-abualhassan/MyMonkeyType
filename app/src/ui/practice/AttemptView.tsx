@@ -19,7 +19,10 @@ import {
 import { DEFAULT_CLOZE } from "../../content/filters.ts";
 import { worstLines } from "../../practice/worst-lines.ts";
 import { isClean } from "../../practice/session-runner.ts";
-import { chunkQuery, requestStart } from "./run-actions.ts";
+import { requestStart } from "./run-actions.ts";
+import { reviewFadeFor } from "../../practice/srs.ts";
+import { sinceForget, useCards, useSrEvents, useSrSettings } from "./cards.ts";
+import { chunkQuery } from "./run-actions.ts";
 import {
   autoFadeLevel,
   masteredLevel,
@@ -105,15 +108,30 @@ export function AttemptView({
     [attempts, snippet.id],
   );
   const options = usePracticeOptions();
-  const mastery = masteredLevel(mine, options.mastery);
-  const s = settings.session;
-  // fixed when the attempt starts (mastery changing on the results screen must not restart it)
-  const [fade] = useState<FadeLevel>(() =>
-    s.fade === "auto" ? autoFadeLevel(mastery) : s.fade,
+  const events = useSrEvents();
+  const cards = useCards();
+  const sr = useSrSettings();
+  // P2-5.2 "forget mastery": the lines ladder starts over
+  const mastery = masteredLevel(
+    sinceForget(mine, events, snippet.id),
+    options.mastery,
   );
+  const s = settings.session;
+  // fixed when the attempt starts (mastery changing on the results screen
+  // must not restart it). Auto fade: mastered + 1; a card in review gets the
+  // review fade (P2-5.1: lines 3 by default)
+  const [auto] = useState(() => {
+    if (s.fade !== "auto") return null;
+    const card = cards.card(snippet.id);
+    if (card?.state === "review")
+      return reviewFadeFor(sr, settings.seed + mine.length);
+    return { style: "lines" as const, level: autoFadeLevel(mastery) };
+  });
+  const fade: FadeLevel = auto ? auto.level : (s.fade as FadeLevel);
   const fadeLevel = fadeOverride ?? fade;
   const mode = practiceModeOf(s);
-  const fadeStyle = s.fadeStyle ?? "lines";
+  const fadeStyle =
+    s.fadeStyle ?? (auto && fadeOverride === null ? auto.style : "lines");
   // P2-1.3 blocks: the hidden block rotates with this style's attempts
   const [blockIndex] = useState(
     () => mine.filter((a) => a.fadeStyle === "blocks").length,

@@ -327,6 +327,21 @@ const practiceSchema: z.ZodType<PracticeData> = z.object({
         flagged: yesNo,
         changedSinceLast: yesNo,
         hidden: z.enum(["yes", "no", "any"]),
+        // Phase 2
+        struggling: yesNo,
+        srState: chip,
+        due: z.union([
+          z.object({ kind: z.literal("now") }),
+          z.object({ kind: z.literal("today") }),
+          z.object({ kind: z.literal("next"), days: z.number().int().min(0) }),
+          z.object({
+            kind: z.literal("overdue"),
+            days: z.number().int().min(0),
+          }),
+        ]),
+        retrievability: range,
+        stability: range,
+        lapses: range,
         text: z.string(),
         ids: z.array(z.string()),
         practised: z.enum(["never", "practised"]),

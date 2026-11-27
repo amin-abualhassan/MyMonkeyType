@@ -19,6 +19,8 @@ import {
   type SnippetStats,
 } from "../../practice/stats.ts";
 import { hasStrugglingLines, lineScores } from "../../practice/worst-lines.ts";
+import { masteredLevel } from "../../practice/mastery.ts";
+import { sinceForget, useCards, useSrEvents } from "./cards.ts";
 
 /** P2-2: snippets with a struggling line (the chunks filter), from history. */
 export function useStruggling(): ReadonlySet<string> {
@@ -44,13 +46,28 @@ export function useStatsById(): Map<string, SnippetStats> {
   const attempts = useData((s) => s.attempts);
   const snippets = useContent((s) => s.snippets);
   const mastery = usePracticeOptions().mastery;
+  const events = useSrEvents();
   return useMemo(() => {
     const hashes = new Map(snippets.map((s) => [s.id, s.hash]));
     const out = new Map<string, SnippetStats>();
-    for (const [id, list] of groupBySnippet(attempts))
-      out.set(id, snippetStats(list, hashes.get(id) ?? "", mastery));
+    for (const [id, list] of groupBySnippet(attempts)) {
+      const st = snippetStats(list, hashes.get(id) ?? "", mastery);
+      // P2-5.2 "forget mastery": the lines ladder starts over
+      const forgotten = events.some(
+        (e) => e.cardId === id && e.type === "forget-mastery",
+      );
+      out.set(
+        id,
+        forgotten
+          ? {
+              ...st,
+              mastered: masteredLevel(sinceForget(list, events, id), mastery),
+            }
+          : st,
+      );
+    }
     return out;
-  }, [attempts, snippets, mastery]);
+  }, [attempts, snippets, mastery, events]);
 }
 
 /** The configurable practice options (§4.6, §5.3). */
@@ -64,15 +81,19 @@ export function useFilterEnv(): FilterEnv {
   const user = useData((s) => s.user);
   const stats = useStatsById();
   const struggling = useStruggling();
+  const cards = useCards();
   return useMemo(
     () => ({
       // read at filter time, not during render
       get now() {
         return Date.now();
       },
-      context: contextFor(snippets, stats, user, { struggling }),
+      context: contextFor(snippets, stats, user, {
+        struggling,
+        card: cards.card,
+      }),
     }),
-    [snippets, stats, user, struggling],
+    [snippets, stats, user, struggling, cards],
   );
 }
 

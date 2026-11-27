@@ -13,6 +13,7 @@ import {
 import { AppearanceEditor } from "../settings/AppearanceEditor.tsx";
 import { DataTransfer } from "../settings/DataTransfer.tsx";
 import { PracticeOptionsEditor } from "../settings/PracticeOptionsEditor.tsx";
+import { SrSettingsEditor } from "../settings/SrSettingsEditor.tsx";
 import { ThemePicker } from "../settings/ThemePicker.tsx";
 import { EditorBehaviorEditor } from "../settings/EditorBehaviorEditor.tsx";
 import { PresetManager } from "../settings/PresetManager.tsx";
@@ -173,6 +174,13 @@ export function SettingsPage() {
       keywords:
         "practice idle pause clock hesitation mastery mastered accuracy attempts threshold fade",
       node: <PracticeOptionsEditor />,
+    },
+    {
+      id: "srs",
+      title: "spaced repetition",
+      keywords:
+        "spaced repetition srs fsrs review retention interval due new cards per day rating again hard good easy bury suspend",
+      node: <SrSettingsEditor />,
     },
     {
       id: "data",

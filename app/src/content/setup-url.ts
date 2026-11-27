@@ -34,6 +34,7 @@ const CHIP_KEYS = {
   sources: "src",
   trend: "trend",
   mastered: "mastered",
+  srState: "srstate",
 } as const satisfies Partial<Record<keyof PracticeFilters, string>>;
 
 const RANGE_KEYS = {
@@ -49,6 +50,9 @@ const RANGE_KEYS = {
   bestTimeSec: "besttime",
   mistakeRate: "mistakes",
   hintRate: "hints",
+  retrievability: "retr",
+  stability: "stab",
+  lapses: "lapses",
 } as const satisfies Partial<Record<keyof PracticeFilters, string>>;
 
 const YESNO_KEYS = {
@@ -86,6 +90,7 @@ export const SETUP_KEYS: readonly string[] = [
   "notes",
   "promptpanel",
   // Phase 2
+  "due",
   "pmode",
   "chunk",
   "clean",
@@ -163,6 +168,7 @@ export function encodeSetup(setup: PracticeSetup): URLSearchParams {
   if (f.lastPractised?.after) q.set("after", f.lastPractised.after);
   if (f.lastPractised?.before) q.set("before", f.lastPractised.before);
   if (f.lastPractised?.olderThanDays !== undefined) q.set("older", String(f.lastPractised.olderThanDays));
+  if (f.due) q.set("due", f.due.kind === "next" || f.due.kind === "overdue" ? f.due.kind + String(f.due.days) : f.due.kind);
 
   if (setup.sort !== "curriculum") q.set("sort", setup.sort);
   if (setup.sort === "random" || setup.sort === "weighted-random") q.set("seed", String(setup.seed));
@@ -237,6 +243,11 @@ export function decodeSetup(q: URLSearchParams): PracticeSetup {
     };
   }
 
+  const due = q.get("due") ?? "";
+  const dueN = DUE_RE.exec(due);
+  if (due === "now" || due === "today") filters.due = { kind: due };
+  else if (dueN) filters.due = { kind: dueN[1] as "next" | "overdue", days: Number(dueN[2]) };
+
   const sortRaw = q.get("sort");
   const sort: SortKey = (SORTS as readonly string[]).includes(sortRaw ?? "") ? (sortRaw as SortKey) : "curriculum";
   const seed = Number.parseInt(q.get("seed") ?? "", 10);
@@ -266,6 +277,7 @@ export function decodeSetup(q: URLSearchParams): PracticeSetup {
 }
 
 const RANGE_RE = /^(\d+)-(\d+)$/;
+const DUE_RE = /^(next|overdue)(\d+)$/;
 const SECONDS_RE = /^(\d+)s$/;
 const DIGITS_RE = /^\d+$/;
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { PracticeFilters } from "../../content/filters.ts";
+import { SR_STATES, type PracticeFilters } from "../../content/filters.ts";
 import { useContent } from "../../content/store.ts";
 import { useFacetOptions } from "../practice/selection.ts";
 import {
@@ -357,6 +357,80 @@ export function FilterSections({
           testId="struggling"
           value={f.struggling}
           onChange={(v) => setF("struggling", v)}
+        />
+      </Section>
+      <Section title="spaced repetition" testId="filters-sr">
+        <ChipGroup
+          label="card state"
+          testId="srState"
+          options={[...SR_STATES]}
+          value={f.srState}
+          onChange={(v) => setF("srState", v)}
+        />
+        <div className="flex flex-wrap items-center gap-2 text-xs text-sub">
+          <span className="w-32">due</span>
+          <select
+            className={input}
+            data-testid="filter-due"
+            value={f.due ? f.due.kind : ""}
+            onChange={(e) => {
+              const k = e.target.value;
+              setF(
+                "due",
+                k === ""
+                  ? undefined
+                  : k === "now" || k === "today"
+                    ? { kind: k }
+                    : {
+                        kind: k as "next" | "overdue",
+                        days: f.due && "days" in f.due ? f.due.days : 7,
+                      },
+              );
+            }}
+          >
+            <option value="">any</option>
+            <option value="now">due now</option>
+            <option value="today">due today</option>
+            <option value="next">due in the next…</option>
+            <option value="overdue">overdue by more than…</option>
+          </select>
+          {f.due && "days" in f.due && (
+            <>
+              <input
+                type="number"
+                min={0}
+                className={`${input} w-16`}
+                data-testid="filter-due-days"
+                value={f.due.days}
+                onChange={(e) =>
+                  setF("due", {
+                    kind: (f.due as { kind: "next" | "overdue" }).kind,
+                    days: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                  })
+                }
+              />
+              <span>days</span>
+            </>
+          )}
+        </div>
+        <RangeInput
+          label="retrievability"
+          testId="retrievability"
+          unit="%"
+          value={f.retrievability}
+          onChange={(v) => setF("retrievability", v)}
+        />
+        <RangeInput
+          label="stability (days)"
+          testId="stability"
+          value={f.stability}
+          onChange={(v) => setF("stability", v)}
+        />
+        <RangeInput
+          label="lapses"
+          testId="lapses"
+          value={f.lapses}
+          onChange={(v) => setF("lapses", v)}
         />
       </Section>
     </>

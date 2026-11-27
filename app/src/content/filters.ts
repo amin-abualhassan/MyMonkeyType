@@ -5,6 +5,7 @@
  */
 import type { AttemptRecord, PracticeMode } from "../data/schema.ts";
 import type { FadeStyle } from "../engine/fade-styles.ts";
+import type { DerivedCard } from "../practice/srs.ts";
 import { prng } from "../engine/fade.ts";
 import type { SnippetStats } from "../practice/stats.ts";
 import { weaknessScore } from "../practice/weakness.ts";
@@ -63,7 +64,25 @@ export type PracticeFilters = {
   // Phase 2
   /** chunks (P2-2): some line's worst-lines score is above the threshold */
   struggling?: YesNo;
+  // spaced repetition (P2-5.3)
+  /** values new, learning, review, suspended, buried */
+  srState?: ChipFilter;
+  due?: DueFilter;
+  /** percent */
+  retrievability?: Range;
+  /** days */
+  stability?: Range;
+  lapses?: Range;
 };
+
+/** P2-5.3: due now / today / in the next N days / overdue by more than N days. */
+export type DueFilter =
+  | { kind: "now" }
+  | { kind: "today" }
+  | { kind: "next"; days: number }
+  | { kind: "overdue"; days: number };
+
+export const SR_STATES = ["new", "learning", "review", "suspended", "buried"] as const;
 
 /** What filters and sorts know about a snippet beyond its metadata. */
 export type SnippetContext = {
@@ -75,6 +94,8 @@ export type SnippetContext = {
   hasVariants: boolean;
   /** P2-2: a line struggles (worst-lines score above the threshold) */
   struggling?: boolean;
+  /** P2-5: the spaced-repetition card now (null = not known) */
+  card?: DerivedCard | null;
 };
 
 export type FilterEnv = {
@@ -169,7 +190,30 @@ export function matches(s: IndexedSnippet, f: PracticeFilters, env: FilterEnv): 
   if (!yesNo(f.flagged, ctx.flagged)) return false;
   if (f.changedSinceLast && !yesNo(f.changedSinceLast, st?.changedSinceLast ?? false)) return false;
   if (f.struggling && !yesNo(f.struggling, ctx.struggling ?? false)) return false;
+  // spaced repetition
+  const card = ctx.card ?? null;
+  if (f.srState && !chipMatch(f.srState, [card?.state ?? "new"])) return false;
+  if (f.due && !dueMatch(f.due, card, env.now)) return false;
+  if (!inRange(f.retrievability, card?.retrievability == null ? null : card.retrievability * 100)) return false;
+  if (!inRange(f.stability, card?.stability ?? null)) return false;
+  if (!inRange(f.lapses, card ? card.lapses : 0)) return false;
   return true;
+}
+
+function dueMatch(f: DueFilter, card: DerivedCard | null, now: number): boolean {
+  if (!card || card.state !== "review" || card.due === null) return false;
+  switch (f.kind) {
+    case "now":
+      return card.due <= now;
+    case "today": {
+      const d = new Date(now);
+      return card.due < new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+    }
+    case "next":
+      return card.due <= now + f.days * DAY;
+    case "overdue":
+      return card.due <= now - f.days * DAY;
+  }
 }
 
 // ---- sorting ------------------------------------------------------------------
@@ -185,6 +229,9 @@ export const SORTS = [
   "difficulty",
   "curriculum",
   "alphabetical",
+  // spaced repetition (P2-5.3)
+  "due",
+  "retrievability",
 ] as const;
 export type SortKey = (typeof SORTS)[number];
 
@@ -199,6 +246,8 @@ export const SORT_LABELS: Record<SortKey, string> = {
   difficulty: "difficulty",
   curriculum: "curriculum order",
   alphabetical: "alphabetical",
+  due: "due first, then by retrievability",
+  retrievability: "lowest retrievability",
 };
 
 const DIFFICULTY_RANK = { easy: 0, medium: 1, hard: 2 } as const;
@@ -247,6 +296,19 @@ export function sortSnippets(
       return out.sort(byOrder);
     case "alphabetical":
       return out.sort((a, b) => a.title.localeCompare(b.title) || byOrder(a, b));
+    case "due": {
+      // due cards first (earliest first, then least retrievable), then the rest
+      const key = (s: IndexedSnippet) => {
+        const c = ctx.get(s.id)!.card;
+        return c && c.state === "review" && c.due !== null ? c.due : Infinity;
+      };
+      const r = (s: IndexedSnippet) => ctx.get(s.id)!.card?.retrievability ?? 2;
+      return out.sort((a, b) => key(a) - key(b) || r(a) - r(b) || byOrder(a, b));
+    }
+    case "retrievability": {
+      const r = (s: IndexedSnippet) => ctx.get(s.id)!.card?.retrievability ?? 2;
+      return out.sort((a, b) => r(a) - r(b) || byOrder(a, b));
+    }
   }
 }
 
@@ -358,8 +420,11 @@ export function contextFor(
   snippets: readonly IndexedSnippet[],
   statsById: ReadonlyMap<string, SnippetStats>,
   marks: { stars: readonly string[]; flags: readonly string[]; hidden: readonly string[] },
-  /** Phase 2 derived sets (P2-2 struggling lines, …) */
-  extra: { struggling?: ReadonlySet<string> } = {},
+  /** Phase 2 derived data (P2-2 struggling lines, P2-5 cards) */
+  extra: {
+    struggling?: ReadonlySet<string>;
+    card?: (id: string) => DerivedCard | null;
+  } = {},
 ): (s: IndexedSnippet) => SnippetContext {
   const variants = new Set<string>();
   for (const s of snippets) {
@@ -375,6 +440,7 @@ export function contextFor(
     hidden: marks.hidden.includes(s.id),
     hasVariants: variants.has(s.id) || variants.has(s.fileId),
     struggling: extra.struggling?.has(s.id) ?? false,
+    card: extra.card ? extra.card(s.id) : null,
   });
 }
 
