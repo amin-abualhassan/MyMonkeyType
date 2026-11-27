@@ -21,7 +21,7 @@ import {
   type DocRange,
   type LockedLayout,
 } from "./locked.ts";
-import { classifyTokens } from "./tokens.ts";
+import { classifyTokens, lexPython } from "./tokens.ts";
 
 // the three built-in editor presets' engine profiles (editor/behavior.ts)
 const PROFILES: Record<string, EngineProfile> = {
@@ -220,6 +220,11 @@ function typeGap(
   let caret = ranges[k]!.end;
   const pending: string[] = [];
   const pairs: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
+  // as the session does (DECISIONS #188): no auto-closed bracket inside a
+  // string literal unless the target wants that closer next
+  const strings = lexPython(target).filter((t) => t.kind === "string");
+  const inString = (i: number) =>
+    strings.some((t) => t.start < i && i < t.end - 1);
   for (let i = init.length; i < target.length; i++) {
     const ch = wrongAt === i ? "~" : target[i]!;
     if (pending[0] === ch) {
@@ -231,7 +236,11 @@ function typeGap(
       continue;
     }
     const closer =
-      ch in pairs && profile.closers.includes(pairs[ch]!) ? pairs[ch]! : "";
+      ch in pairs &&
+      profile.closers.includes(pairs[ch]!) &&
+      !(inString(i) && target[i + 1] !== pairs[ch])
+        ? pairs[ch]!
+        : "";
     const change = { offset: caret, length: 0, text: ch + closer };
     const mapped = mapRanges(ranges, [change]);
     expect(mapped).not.toBe(null);
