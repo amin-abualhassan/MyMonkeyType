@@ -123,10 +123,10 @@ export function LibraryPage() {
   const filters = setup.filters;
   const col = (COLUMNS.find((c) => c.col === search.get("col"))?.col ??
     null) as Col | null;
-  // P2-5: the card columns are yours to switch on (Phase 1's table stays as
-  // it was); sorting by one of them shows them
+  // P2-5: the card columns show unless you switched them off (remembered);
+  // sorting by one of them shows them anyway
   const cardColumnsOn =
-    user.settings[CARD_COLUMNS_KEY] === true ||
+    user.settings[CARD_COLUMNS_KEY] !== false ||
     (col !== null && CARD_COLS.has(col));
   const columns = cardColumnsOn
     ? COLUMNS

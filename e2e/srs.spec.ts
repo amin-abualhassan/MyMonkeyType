@@ -81,12 +81,26 @@ test("library: card columns and the card drawer's actions, each undone", async (
   page,
 }) => {
   await page.goto(`/library?${SCOPE}`);
-  // the card columns are off until you switch them on (remembered)
+  // the card columns show by default; you can switch them off (remembered)
+  // and on again
+  const toggle = page.getByTestId("toggle-card-columns");
+  await expect(toggle).toHaveText("card columns on");
+  await expect(page.locator("[data-card-state]").first()).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveText("card columns off");
   await expect(page.locator("[data-card-state]")).toHaveCount(0);
-  await page.getByTestId("toggle-card-columns").click();
-  await expect(page.getByTestId("toggle-card-columns")).toHaveText(
-    "card columns on",
-  );
+  await expect
+    .poll(async () => {
+      const u = (await (await page.request.get("/api/user")).json()) as {
+        settings: Record<string, unknown>;
+      };
+      return u.settings["libraryCardColumns"];
+    })
+    .toBe(false);
+  await page.reload();
+  await expect(toggle).toHaveText("card columns off");
+  await toggle.click();
+  await expect(toggle).toHaveText("card columns on");
   const state = (id: string) =>
     page.locator(`[data-row="${id}"] [data-card-state]`);
   await expect(state(DUE)).toHaveText("review");

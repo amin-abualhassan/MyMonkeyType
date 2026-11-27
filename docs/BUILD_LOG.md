@@ -254,6 +254,11 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Real-Chrome re-check after the editor fixes (isolated data, port 4560): brackets inside strings in strict mode, the cloze blank before a locked closer, no console errors.
 - `data/`: byte-identical to `data/backups/pre-phase2-20261127-114440/` (`history.jsonl`, `user.json`); no migration was needed. Every E2E run reported "data guard: data/ unchanged".
 
+## After Phase 2: your answers to the open questions (2026-11-27)
+
+- Library card columns on by default; recipe steps edited with the setup drawer's own controls (no query text; "use last setup" kept); Interview mode's cap from when the problem is shown, visible from the start (DECISIONS #190).
+- Tests: unit +2 (a step as a setup and back for every built-in step; filters vs options, use last setup); E2E: recipe editor rewritten to point and click (topic chip, mistake mode, cloze density; no query fields), use last setup, the cap from when shown (pause stops it, time up with nothing typed is recorded not completed), Interview from the palette shows 24:5x before a key, the drawer's time cap, card columns on by default and toggled off/on (remembered). Phase 1's library test gets the three card cells appended (#190). `e2e:screens` adds a recipe step's settings panel.
+
 ## Open issues (Phase 2)
 
-- none blocking. Known gaps: recipe steps are edited as practice URL keys rather than with the drawer's own controls (DECISIONS #178); "blanks never touch" allows two blanks separated by a single space.
+- none blocking. Known gap: "blanks never touch" allows two blanks separated by a single space.

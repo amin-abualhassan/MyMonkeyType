@@ -149,6 +149,15 @@ for (const { look, themes } of LOOKS) {
       await page.getByTestId("settings-search").fill("recipes");
       await expect(page.getByTestId("recipe-editor")).toBeVisible();
       await shoot(page, name("recipe-editor"));
+      // a step's settings: the setup drawer's own controls
+      await page
+        .getByTestId("recipe-editor")
+        .locator("[data-step-row]")
+        .first()
+        .locator("[data-action=step-settings]")
+        .click();
+      await expect(page.locator("[data-step-settings]")).toBeVisible();
+      await shoot(page, name("recipe-step"));
 
       // a card's detail drawer
       await page.goto(`/library?card=${H1}`);

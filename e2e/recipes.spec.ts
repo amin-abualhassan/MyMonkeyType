@@ -217,9 +217,33 @@ test("recipe editor: steps, estimate, preset operations; palette starts a recipe
   await rows.nth(1).locator("[data-action=remove-step]").click();
   await expect(rows).toHaveCount(6);
 
-  // a custom source for the cloze step
+  // the cloze step practises your own filters, set with the setup drawer's
+  // own controls (point and click, no query text)
   await rows.nth(4).locator("[data-field=source]").selectOption("custom");
-  await rows.nth(4).locator("[data-field=source-query]").fill("topic=graph");
+  const panel = rows.nth(4).locator("[data-step-settings]");
+  await expect(panel).toBeVisible();
+  const matching = async () =>
+    Number(
+      ((await panel.getByTestId("step-matching").textContent()) ?? "").split(
+        " ",
+      )[0],
+    );
+  const all = await matching();
+  expect(all).toBeGreaterThan(100);
+  await panel
+    .getByTestId("filter-topics")
+    .locator('[data-chip="graph"]')
+    .click();
+  await expect.poll(matching).toBeLessThan(all);
+  expect(await matching()).toBeGreaterThan(0);
+  await panel.getByTestId("step-mode").selectOption("strict");
+  // a cloze step shows the cloze options (its blanks' density)
+  await panel.getByTestId("step-density").selectOption("high");
+  await expect(
+    editor.locator("[data-field=source-query], [data-field=options]"),
+  ).toHaveCount(0);
+  await panel.locator("[data-action=close-settings]").click();
+  await expect(panel).toHaveCount(0);
 
   // save as, set default, rename, duplicate, delete
   const presets = page.getByTestId("presets-recipe");
@@ -232,7 +256,14 @@ test("recipe editor: steps, estimate, preset operations; palette starts a recipe
     .toBe(1);
   const saved = ((await user(page)).presets.recipe ?? [])[0] as {
     id: string;
-    data: { steps: { mode: string; source: string; size: { n: number } }[] };
+    data: {
+      steps: {
+        mode: string;
+        source: string;
+        options: string;
+        size: { n: number };
+      }[];
+    };
   };
   expect(saved.id).toBe("my-evening");
   expect(saved.data.steps.map((s) => s.mode)).toEqual([
@@ -243,10 +274,13 @@ test("recipe editor: steps, estimate, preset operations; palette starts a recipe
     "cloze",
     "chunk-worst",
   ]);
-  expect(saved.data.steps[4]).toMatchObject({
-    source: "q:topic=graph",
-    size: { n: 4 },
-  });
+  const cloze = saved.data.steps[4]!;
+  expect(cloze.size.n).toBe(4);
+  expect(cloze.source.startsWith("q:")).toBe(true);
+  expect(new URLSearchParams(cloze.source.slice(2)).get("topic")).toBe("graph");
+  const opts = new URLSearchParams(cloze.options);
+  expect(opts.get("mode")).toBe("strict");
+  expect(opts.get("density")).toBe("high");
 
   await row.locator("[data-action=default]").click();
   await expect
@@ -610,4 +644,86 @@ test("a stream step after a session ended from the pause menu is its own mode", 
   await expect(
     page.getByTestId("recipe-steps").locator("tr").nth(1),
   ).toContainText("1 attempt ·");
+});
+
+test("recipe editor: use last setup fills a step's filters and options", async ({
+  page,
+  request,
+}) => {
+  await resetUser(request, {
+    settings: { lastSetup: "kind=gotcha&mode=free" },
+  });
+  await page.goto("/settings");
+  await page.getByTestId("settings-search").fill("recipes");
+  const editor = page.getByTestId("recipe-editor");
+  const row = editor.locator("[data-step-row]").first();
+  await row.locator("[data-action=step-settings]").click();
+  const panel = row.locator("[data-step-settings]");
+  await panel.locator("[data-action=use-last]").click();
+  await expect(row.locator("[data-field=source]")).toHaveValue("custom");
+  await expect(
+    panel.getByTestId("filter-kinds").locator('[data-chip="gotcha"]'),
+  ).toHaveAttribute("data-state", /include/);
+  await expect(panel.getByTestId("step-mode")).toHaveValue("free");
+  await page.getByTestId("saveas-recipe-name").fill("Gotchas");
+  await page.getByTestId("saveas-recipe").click();
+  await expect
+    .poll(async () => ((await user(page)).presets.recipe ?? []).length)
+    .toBe(1);
+  const step = (
+    ((await user(page)).presets.recipe ?? [])[0] as {
+      data: { steps: { source: string; options: string }[] };
+    }
+  ).data.steps[0]!;
+  expect(new URLSearchParams(step.source.slice(2)).get("kind")).toBe("gotcha");
+  expect(new URLSearchParams(step.options).get("mode")).toBe("free");
+});
+
+test("Interview mode: the time cap runs from when the problem is shown", async ({
+  page,
+}) => {
+  // a short cap on any problem: shown at once, counting before any key
+  await page.goto(
+    "/?snippet=algo.math.fast-power&preset=leetcode&mode=strict&fade=0&cap=8s",
+  );
+  await waitForSession(page);
+  const cap = page.getByTestId("attempt-cap");
+  await expect(cap).toBeVisible();
+  const left = async () => {
+    const [m, sec] = ((await cap.textContent()) ?? "0:00").split(":");
+    return Number(m) * 60 + Number(sec);
+  };
+  await expect.poll(left, { timeout: 4_000 }).toBeLessThanOrEqual(6);
+  // the pause menu stops it
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  // (the display catches up with the paused clock within a tick)
+  await page.waitForTimeout(500);
+  const atPause = await left();
+  await page.waitForTimeout(2_000);
+  expect(await left()).toBe(atPause);
+  await page.getByTestId("pause-resume").click();
+  // time up with nothing typed: the attempt ends as it is, not completed
+  await expect(page.getByTestId("attempt-result")).toBeVisible({
+    timeout: 12_000,
+  });
+  const last = (await attempts(page))
+    .filter((a) => a.snippetId === "algo.math.fast-power")
+    .at(-1)!;
+  expect(last.completed).toBe(false);
+});
+
+test("Interview mode from the palette shows its cap before any key", async ({
+  page,
+}) => {
+  await home(page);
+  await page.keyboard.press("Control+Shift+P");
+  await page.getByTestId("palette-input").fill("start recipe interview");
+  await page.keyboard.press("Enter");
+  expect(await stepLabel(page)).toBe("whole snippets · 1 item · 25 min cap");
+  await page.keyboard.press("Enter");
+  await waitForSession(page);
+  const cap = page.getByTestId("attempt-cap");
+  await expect(cap).toBeVisible();
+  await expect.poll(async () => cap.textContent()).toMatch(/^24:5\d$/);
 });

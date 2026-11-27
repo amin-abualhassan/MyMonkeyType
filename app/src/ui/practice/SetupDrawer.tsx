@@ -2,13 +2,7 @@ import { useMemo, useState } from "react";
 
 /** The preview lists the whole session up to this many snippets. */
 const PREVIEW_LIMIT = 400;
-import {
-  SORT_LABELS,
-  SORTS,
-  type PracticeSetup,
-  type SessionSettings,
-  type SortKey,
-} from "../../content/filters.ts";
+import type { PracticeSetup, SessionSettings } from "../../content/filters.ts";
 import { useContent } from "../../content/store.ts";
 import {
   saveAs,
@@ -18,7 +12,7 @@ import {
 import { saveStore, usePresetStore, usePresets } from "../app-state.ts";
 import { Section } from "../components/FilterControls.tsx";
 import { FilterSections } from "../components/FilterSections.tsx";
-import { ModeSettings } from "./ModeSettings.tsx";
+import { SessionSection, SortSection } from "./SetupSections.tsx";
 import { useSelection } from "./selection.ts";
 import { useData } from "../../data/store.ts";
 import { defaultRecipe, latestWorstLinesQuery } from "./quick-actions.ts";
@@ -65,8 +59,6 @@ export function SetupDrawer({
   // P2-7: the quick picks that are actions
   const history = useData((s) => s.attempts);
   const fileRecipes = useContent((s) => s.recipes);
-  const editorPresets = usePresets("editor");
-  const appearancePresets = usePresets("appearance");
   const store = usePresetStore();
   const [presetName, setPresetName] = useState("");
   const f = setup.filters;
@@ -207,216 +199,9 @@ export function SetupDrawer({
             onChange={(filters) => onChange({ ...setup, filters })}
           />
 
-          <Section title="order">
-            <select
-              className={input}
-              data-testid="setup-sort"
-              value={setup.sort}
-              onChange={(e) =>
-                onChange({ ...setup, sort: e.target.value as SortKey })
-              }
-            >
-              {SORTS.map((k) => (
-                <option key={k} value={k}>
-                  {SORT_LABELS[k]}
-                </option>
-              ))}
-            </select>
-            {(setup.sort === "random" || setup.sort === "weighted-random") && (
-              <button
-                type="button"
-                className={`${input} ml-2`}
-                data-testid="setup-reshuffle"
-                onClick={() =>
-                  onChange({ ...setup, seed: Math.floor(Math.random() * 1e6) })
-                }
-              >
-                reshuffle
-              </button>
-            )}
-          </Section>
+          <SortSection setup={setup} onChange={onChange} />
 
-          <Section title="session" testId="setup-session">
-            <ModeSettings session={s} set={setS} />
-            <div className="flex flex-wrap items-center gap-2 text-xs text-sub">
-              <span className="w-32">size</span>
-              <select
-                className={input}
-                data-testid="session-size-kind"
-                value={s.size.kind}
-                onChange={(e) => {
-                  const kind = e.target.value as "count" | "minutes" | "all";
-                  setS(
-                    "size",
-                    kind === "all"
-                      ? { kind }
-                      : { kind, n: "n" in s.size ? s.size.n : 10 },
-                  );
-                }}
-              >
-                <option value="count">snippets</option>
-                <option value="minutes">minutes</option>
-                <option value="all">all matching</option>
-              </select>
-              {s.size.kind !== "all" && (
-                <input
-                  type="number"
-                  min={1}
-                  className={`${input} w-16`}
-                  data-testid="session-size-n"
-                  value={s.size.n}
-                  onChange={(e) =>
-                    setS("size", {
-                      kind: s.size.kind as "count" | "minutes",
-                      n: Math.max(1, Number(e.target.value) || 1),
-                    })
-                  }
-                />
-              )}
-            </div>
-            <label className="flex items-center gap-2 text-xs text-sub">
-              <span className="w-32">repeat each</span>
-              <input
-                type="number"
-                min={1}
-                className={`${input} w-16`}
-                data-testid="session-repeat"
-                value={s.repeatEach}
-                onChange={(e) =>
-                  setS("repeatEach", Math.max(1, Number(e.target.value) || 1))
-                }
-              />
-              <span>times; and until accuracy</span>
-              <input
-                type="number"
-                min={1}
-                max={100}
-                className={`${input} w-16`}
-                data-testid="session-until"
-                value={
-                  s.repeatUntilAccuracy === null
-                    ? ""
-                    : Math.round(s.repeatUntilAccuracy * 100)
-                }
-                onChange={(e) =>
-                  setS(
-                    "repeatUntilAccuracy",
-                    e.target.value === ""
-                      ? null
-                      : Math.min(100, Math.max(1, Number(e.target.value))) /
-                          100,
-                  )
-                }
-              />
-              <span>%</span>
-            </label>
-            <label className="flex items-center gap-2 text-xs text-sub">
-              <span className="w-32">fade</span>
-              <select
-                className={input}
-                data-testid="session-fade"
-                value={String(s.fade)}
-                onChange={(e) =>
-                  setS(
-                    "fade",
-                    e.target.value === "auto"
-                      ? "auto"
-                      : (Number(e.target.value) as 0 | 1 | 2 | 3),
-                  )
-                }
-              >
-                <option value="auto">auto (mastered + 1)</option>
-                {[0, 1, 2, 3].map((l) => (
-                  <option key={l} value={l}>
-                    level {l}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-xs text-sub">
-              <span className="w-32">mistake mode</span>
-              <select
-                className={input}
-                data-testid="session-mode"
-                value={s.mistakeMode}
-                onChange={(e) =>
-                  setS(
-                    "mistakeMode",
-                    e.target.value as SessionSettings["mistakeMode"],
-                  )
-                }
-              >
-                <option value="current">use current</option>
-                <option value="strict">strict</option>
-                <option value="free">free</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-xs text-sub">
-              <span className="w-32">editor preset</span>
-              <select
-                className={input}
-                data-testid="session-editor"
-                value={s.editorPreset}
-                onChange={(e) => setS("editorPreset", e.target.value)}
-              >
-                <option value="current">use current</option>
-                {editorPresets.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-xs text-sub">
-              <span className="w-32">appearance preset</span>
-              <select
-                className={input}
-                data-testid="session-appearance"
-                value={s.appearancePreset}
-                onChange={(e) => setS("appearancePreset", e.target.value)}
-              >
-                <option value="current">use current</option>
-                {appearancePresets.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-xs text-sub">
-              <input
-                type="checkbox"
-                data-testid="session-prefill"
-                checked={s.prefill}
-                onChange={(e) => setS("prefill", e.target.checked)}
-              />
-              <span>prefill signatures</span>
-            </label>
-            <label className="flex items-center gap-2 text-xs text-sub">
-              <span className="w-32">notes</span>
-              <select
-                className={input}
-                data-testid="session-notes"
-                value={s.notes}
-                onChange={(e) =>
-                  setS("notes", e.target.value as SessionSettings["notes"])
-                }
-              >
-                <option value="after">show after</option>
-                <option value="before">show before</option>
-                <option value="off">don't show</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-xs text-sub">
-              <input
-                type="checkbox"
-                data-testid="session-prompt"
-                checked={s.promptPanel}
-                onChange={(e) => setS("promptPanel", e.target.checked)}
-              />
-              <span>show the prompt panel</span>
-            </label>
-          </Section>
+          <SessionSection session={s} set={setS} />
         </div>
 
         <aside
