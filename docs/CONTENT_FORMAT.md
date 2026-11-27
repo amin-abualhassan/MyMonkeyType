@@ -192,6 +192,46 @@ Everything after `# @tests`. The validator runs each file in its own Python proc
 - Tests may use anything from the standard library. No third-party packages.
 - Examples for problems are written by us, not copied from LeetCode.
 
+## Authored cloze blanks (Phase 2, P2-3)
+
+Cloze mode ("fill in the blanks") picks blanks by strategy; authors can also mark handpicked blanks. The file stays valid Python either way.
+
+- **Whole line:** a trailing `# @blank` comment on a typed line (two spaces before the `#`, as ruff formats it). The marker is never part of the target: it is stripped in every mode, so it never changes what you type or the snippet's hash.
+
+  ```python
+          heapq.heappush(heap, (d, v))  # @blank
+  ```
+
+- **Substrings:** a header key `blanks:` lists text to blank, every occurrence inside the typed region (only whole tokens: `heappush` never matches inside `heappushpop`). Items can have their own `blanks:` (else they use the file's).
+
+  ```python
+  # blanks: ["key=lambda x: (-x[1], x[0])", "heapq.heappush"]
+  ```
+
+- Rules both parsers enforce: each listed substring must occur in the typed code as whole tokens; brackets and quotes inside a blank (or a `# @blank` line) must be balanced, so a blank never leaves a pair half typed; `# @blank` marks typed lines only, never the prefill. Pick the **key lines**: the recurrence, the heap push with its tuple, the loop condition, the `key=` lambda, the line people get wrong.
+
+## Randomised cross-checks (Phase 2, P2-7)
+
+Wherever a brute-force answer is easy to write, a problem's tests also compare the solution against it on random inputs. The validator recognises a cross-check by three things in the tests section, and reports `cross-checks: N of M problem file(s)` (`--crosschecks` lists them):
+
+1. a reference function whose name starts with `brute` (defined in the tests section, obviously correct, slow is fine);
+2. a seeded generator: `rng = random.Random(<int>)` (or `random.seed(<int>)`);
+3. a loop `for _ in range(N)` with a literal `N >= 200`.
+
+```python
+def brute_max_profit(prices):
+    return max([0] + [b - a for i, a in enumerate(prices) for b in prices[i + 1 :]])
+
+
+def test_random_against_brute():
+    rng = random.Random(150)
+    for _ in range(300):
+        prices = [rng.randint(0, 20) for _ in range(rng.randint(0, 8))]
+        assert Solution().maxProfit(prices) == brute_max_profit(prices)
+```
+
+Keep inputs small (the whole file has a 10 s budget). `import random` goes at the top of the file with the other imports.
+
 ## What the validator checks (`pnpm validate`)
 
 1. The file compiles.
@@ -200,6 +240,7 @@ Everything after `# @tests`. The validator runs each file in its own Python proc
 4. Style: LF, final newline, no tabs, no trailing whitespace, indentation in multiples of 4, `ruff format --check` clean, and **no comments inside a typed region** except `# why: …` comments (explanations belong in `notes`).
 5. Tests contain at least 3 asserts.
 6. Prompts: every problem has one, ≤ 400 characters, and none contain tell-tale copied phrasing (`Example 1`, `Constraints:`, `Input:`, `Given an integer array nums`, …; full list in the validator).
+7. Phase 2: every problem has a prefill; authored blanks occur and are balanced (above); `# @blank` is the only comment besides `# why:` allowed in a typed region. The report ends with the cross-check count.
 
 Validate one file: `node tools/run_python.mjs tools/validate_snippets.py content/python/heapq_basics.py`. Inspect what the parser extracts: add `--dump`.
 

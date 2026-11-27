@@ -62,6 +62,10 @@ export type Snippet = SnippetMeta & {
   hash: string;
   /** 1-based file line of the first typed line */
   startLine: number;
+  /** authored cloze blanks (P2-3): substrings from the `blanks:` header that occur in the target */
+  blanks?: string[];
+  /** authored cloze blanks: target lines marked `# @blank` (0-based) */
+  blankLines?: number[];
 };
 
 /** A snippet in the live index, with fields only the indexer knows. */

@@ -30,6 +30,22 @@ Each brief says:
 
 Launch them in one message so they run in parallel.
 
+### Phase 2 additions (P2-7)
+
+- Problem lists live in `content/_lists/{neetcode-150,blind-75,grind-75}.yaml`
+  (names and slugs only). Give each subagent its exact slugs and LeetCode
+  numbers, and the `sources` each one gets (every list it is on).
+- Batches of about 15–25 units per subagent, one topic each; each batch
+  passes `pnpm validate` before the next wave starts.
+- Brief them on rules 11–12 of `add-snippet`: cross-checks wherever a brute
+  force is easy, authored blanks on at least 30% of new problems.
+- When the main checkout is busy (code changes, long test runs), run the
+  subagents with worktree isolation and merge their branches afterwards; they
+  only add files under `content/`, so merges don't conflict.
+- After merging: a mutation spot-check (mutate ~20 random new solutions with
+  an off-by-one, a wrong comparison or a missing edge case; the tests must
+  fail; strengthen any that don't).
+
 ## 3. Integrate
 
 1. `pnpm validate` over everything; fix or send back.

@@ -1,0 +1,85 @@
+# Blind 75: problem names and slugs only (no problem text).
+# Used for `sources` and list coverage (docs/PLAN_PHASE2.md P2-7).
+name: blind-75
+title: "Blind 75"
+source: https://neetcode.io/practice
+data: https://raw.githubusercontent.com/neetcode-gh/leetcode/main/.problemSiteData.json
+retrieved: 2026-11-27
+note: "entries with blind75: true (NeetCode's copy of the Blind 75 list)"
+count: 75
+problems:
+  - {id: 217, slug: contains-duplicate, name: "Contains Duplicate"}
+  - {id: 242, slug: valid-anagram, name: "Valid Anagram"}
+  - {id: 1, slug: two-sum, name: "Two Sum"}
+  - {id: 49, slug: group-anagrams, name: "Group Anagrams"}
+  - {id: 347, slug: top-k-frequent-elements, name: "Top K Frequent Elements"}
+  - {id: 238, slug: product-of-array-except-self, name: "Product of Array Except Self"}
+  - {id: 271, slug: encode-and-decode-strings, name: "Encode and Decode Strings"}
+  - {id: 128, slug: longest-consecutive-sequence, name: "Longest Consecutive Sequence"}
+  - {id: 125, slug: valid-palindrome, name: "Valid Palindrome"}
+  - {id: 15, slug: 3sum, name: "3Sum"}
+  - {id: 11, slug: container-with-most-water, name: "Container With Most Water"}
+  - {id: 121, slug: best-time-to-buy-and-sell-stock, name: "Best Time to Buy And Sell Stock"}
+  - {id: 3, slug: longest-substring-without-repeating-characters, name: "Longest Substring Without Repeating Characters"}
+  - {id: 424, slug: longest-repeating-character-replacement, name: "Longest Repeating Character Replacement"}
+  - {id: 76, slug: minimum-window-substring, name: "Minimum Window Substring"}
+  - {id: 20, slug: valid-parentheses, name: "Valid Parentheses"}
+  - {id: 153, slug: find-minimum-in-rotated-sorted-array, name: "Find Minimum In Rotated Sorted Array"}
+  - {id: 33, slug: search-in-rotated-sorted-array, name: "Search In Rotated Sorted Array"}
+  - {id: 206, slug: reverse-linked-list, name: "Reverse Linked List"}
+  - {id: 21, slug: merge-two-sorted-lists, name: "Merge Two Sorted Lists"}
+  - {id: 143, slug: reorder-list, name: "Reorder List"}
+  - {id: 19, slug: remove-nth-node-from-end-of-list, name: "Remove Nth Node From End of List"}
+  - {id: 141, slug: linked-list-cycle, name: "Linked List Cycle"}
+  - {id: 23, slug: merge-k-sorted-lists, name: "Merge K Sorted Lists"}
+  - {id: 226, slug: invert-binary-tree, name: "Invert Binary Tree"}
+  - {id: 104, slug: maximum-depth-of-binary-tree, name: "Maximum Depth of Binary Tree"}
+  - {id: 100, slug: same-tree, name: "Same Tree"}
+  - {id: 572, slug: subtree-of-another-tree, name: "Subtree of Another Tree"}
+  - {id: 235, slug: lowest-common-ancestor-of-a-binary-search-tree, name: "Lowest Common Ancestor of a Binary Search Tree"}
+  - {id: 102, slug: binary-tree-level-order-traversal, name: "Binary Tree Level Order Traversal"}
+  - {id: 98, slug: validate-binary-search-tree, name: "Validate Binary Search Tree"}
+  - {id: 230, slug: kth-smallest-element-in-a-bst, name: "Kth Smallest Element In a Bst"}
+  - {id: 105, slug: construct-binary-tree-from-preorder-and-inorder-traversal, name: "Construct Binary Tree From Preorder And Inorder Traversal"}
+  - {id: 124, slug: binary-tree-maximum-path-sum, name: "Binary Tree Maximum Path Sum"}
+  - {id: 297, slug: serialize-and-deserialize-binary-tree, name: "Serialize And Deserialize Binary Tree"}
+  - {id: 208, slug: implement-trie-prefix-tree, name: "Implement Trie Prefix Tree"}
+  - {id: 211, slug: design-add-and-search-words-data-structure, name: "Design Add And Search Words Data Structure"}
+  - {id: 212, slug: word-search-ii, name: "Word Search II"}
+  - {id: 295, slug: find-median-from-data-stream, name: "Find Median From Data Stream"}
+  - {id: 39, slug: combination-sum, name: "Combination Sum"}
+  - {id: 79, slug: word-search, name: "Word Search"}
+  - {id: 200, slug: number-of-islands, name: "Number of Islands"}
+  - {id: 133, slug: clone-graph, name: "Clone Graph"}
+  - {id: 417, slug: pacific-atlantic-water-flow, name: "Pacific Atlantic Water Flow"}
+  - {id: 207, slug: course-schedule, name: "Course Schedule"}
+  - {id: 323, slug: number-of-connected-components-in-an-undirected-graph, name: "Number of Connected Components In An Undirected Graph"}
+  - {id: 261, slug: graph-valid-tree, name: "Graph Valid Tree"}
+  - {id: 269, slug: alien-dictionary, name: "Alien Dictionary"}
+  - {id: 70, slug: climbing-stairs, name: "Climbing Stairs"}
+  - {id: 198, slug: house-robber, name: "House Robber"}
+  - {id: 213, slug: house-robber-ii, name: "House Robber II"}
+  - {id: 5, slug: longest-palindromic-substring, name: "Longest Palindromic Substring"}
+  - {id: 647, slug: palindromic-substrings, name: "Palindromic Substrings"}
+  - {id: 91, slug: decode-ways, name: "Decode Ways"}
+  - {id: 322, slug: coin-change, name: "Coin Change"}
+  - {id: 152, slug: maximum-product-subarray, name: "Maximum Product Subarray"}
+  - {id: 139, slug: word-break, name: "Word Break"}
+  - {id: 300, slug: longest-increasing-subsequence, name: "Longest Increasing Subsequence"}
+  - {id: 62, slug: unique-paths, name: "Unique Paths"}
+  - {id: 1143, slug: longest-common-subsequence, name: "Longest Common Subsequence"}
+  - {id: 53, slug: maximum-subarray, name: "Maximum Subarray"}
+  - {id: 55, slug: jump-game, name: "Jump Game"}
+  - {id: 57, slug: insert-interval, name: "Insert Interval"}
+  - {id: 56, slug: merge-intervals, name: "Merge Intervals"}
+  - {id: 435, slug: non-overlapping-intervals, name: "Non Overlapping Intervals"}
+  - {id: 252, slug: meeting-rooms, name: "Meeting Rooms"}
+  - {id: 253, slug: meeting-rooms-ii, name: "Meeting Rooms II"}
+  - {id: 48, slug: rotate-image, name: "Rotate Image"}
+  - {id: 54, slug: spiral-matrix, name: "Spiral Matrix"}
+  - {id: 73, slug: set-matrix-zeroes, name: "Set Matrix Zeroes"}
+  - {id: 191, slug: number-of-1-bits, name: "Number of 1 Bits"}
+  - {id: 338, slug: counting-bits, name: "Counting Bits"}
+  - {id: 190, slug: reverse-bits, name: "Reverse Bits"}
+  - {id: 268, slug: missing-number, name: "Missing Number"}
+  - {id: 371, slug: sum-of-two-integers, name: "Sum of Two Integers"}

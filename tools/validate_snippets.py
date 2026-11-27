@@ -91,6 +91,7 @@ HEADER_KEYS = {
     "variant_of",
     "related",
     "items",
+    "blanks",
 }
 ITEM_KEYS = {
     "id",
@@ -106,7 +107,57 @@ ITEM_KEYS = {
     "prompt",
     "notes",
     "related",
+    "blanks",
 }
+# a trailing "# @blank" marks a typed line as an authored cloze blank (P2-3)
+BLANK_MARK_RE = re.compile(r"\s+# @blank$")
+WORD_RE = re.compile(r"[A-Za-z0-9_]")
+
+
+def balanced(s: str) -> bool:
+    """Brackets and quotes balanced, quote-aware (mirror of parser.ts)."""
+    stack: list[str] = []
+    pairs = {")": "(", "]": "[", "}": "{"}
+    quote = None
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if quote:
+            if c == "\\":
+                i += 1
+            elif c == quote:
+                quote = None
+        elif c in ("'", '"'):
+            quote = c
+        elif c in "([{":
+            stack.append(c)
+        elif c in pairs and (not stack or stack.pop() != pairs[c]):
+            return False
+        i += 1
+    return not stack and quote is None
+
+
+def whole_occurrences(text: str, needle: str) -> list[int]:
+    """Start offsets where needle occurs without splitting a word."""
+    out: list[int] = []
+    if not needle:
+        return out
+    word_start = bool(WORD_RE.match(needle[0]))
+    word_end = bool(WORD_RE.match(needle[-1]))
+    at = text.find(needle)
+    while at >= 0:
+        end = at + len(needle)
+        ok = not (word_start and at > 0 and WORD_RE.match(text[at - 1])) and not (
+            word_end and end < len(text) and WORD_RE.match(text[end])
+        )
+        if ok:
+            out.append(at)
+        at = text.find(needle, at + 1)
+    return out
+
+
+def is_blank_list(v) -> bool:
+    return is_str_list(v, 1) and all(x != "" for x in v)
 
 
 def ensure_module(module: str, pip_name: str):
@@ -233,6 +284,8 @@ def check_item(item) -> list[str]:
         is_str_list(item["related"]) and all(ID_RE.match(x) for x in item["related"])
     ):
         out.append("bad item related")
+    if "blanks" in item and not is_blank_list(item["blanks"]):
+        out.append("item blanks must be a non-empty list of text")
     return out
 
 
@@ -272,6 +325,8 @@ def check_header(values: dict, err, line) -> None:
         is_str_list(v["related"]) and all(ID_RE.match(x) for x in v["related"])
     ):
         err(line("related"), "related must be a list of ids")
+    if "blanks" in v and not is_blank_list(v["blanks"]):
+        err(line("blanks"), "blanks must be a non-empty list of text")
     if "items" in v:
         items = v["items"]
         if not (isinstance(items, list) and len(items) >= 1):
@@ -519,16 +574,37 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
     file_meta = base_meta(header, None)
     folder = "/".join(parts[:-1])
 
-    def make_unit(meta, uid, item_id, prefill_lines, typed_lines, start):
+    def make_unit(meta, uid, item_id, prefill_lines, typed_lines, start, blank_list):
         if not typed_lines:
             err(start + 1, f"typed region of '{uid}' is empty")
             return None
-        pre, tgt = dedent([prefill_lines, typed_lines])
+        for ln in prefill_lines:
+            if BLANK_MARK_RE.search(ln):
+                err(1, "'# @blank' only marks typed lines, not the prefill")
+        # authored blank lines (P2-3): the marker is never part of the target
+        blank_lines: list[int] = []
+        stripped: list[str] = []
+        for i, ln in enumerate(typed_lines):
+            if not BLANK_MARK_RE.search(ln):
+                stripped.append(ln)
+                continue
+            code = BLANK_MARK_RE.sub("", ln)
+            blank_lines.append(i)
+            if not balanced(code.strip()):
+                err(
+                    start + i + 1,
+                    "an authored blank line needs balanced brackets and quotes",
+                )
+            stripped.append(code)
+        pre, tgt = dedent([prefill_lines, stripped])
         prefill = "\n".join(pre)
         target = "\n".join(tgt)
         res.typed_ranges.append((uid, start + 1, start + len(typed_lines)))
+        blanks = [b for b in (blank_list or []) if whole_occurrences(target, b)]
         return {
             **meta,
+            "blanks": blanks,
+            "blankLines": blank_lines,
             "id": uid,
             "fileId": header["id"],
             "itemId": item_id,
@@ -543,6 +619,7 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
             "startLine": start + 1,
         }
 
+    file_blanks = header.get("blanks")
     units = []
     if items:
         bounds = [mk["index"] for mk in item_markers] + [tests_index]
@@ -557,6 +634,7 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
                     [],
                     ded,
                     start,
+                    item.get("blanks", file_blanks),
                 )
             )
     elif type_start and type_end:
@@ -566,10 +644,37 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
             if pre_start and pre_end
             else []
         )
-        units.append(make_unit(file_meta, header["id"], None, prefill, typed, start))
+        units.append(
+            make_unit(file_meta, header["id"], None, prefill, typed, start, file_blanks)
+        )
     else:
         typed, start = region(lines, end + 1, tests_index)
-        units.append(make_unit(file_meta, header["id"], None, [], typed, start))
+        units.append(
+            make_unit(file_meta, header["id"], None, [], typed, start, file_blanks)
+        )
+
+    # every authored blank must occur (as whole tokens) and be balanced
+    def check_blanks(lst, ln: int, targets: list[str]) -> None:
+        for b in lst or []:
+            if not balanced(b):
+                err(ln, f"blank '{b}' needs balanced brackets and quotes")
+            elif not any(whole_occurrences(t, b) for t in targets):
+                err(ln, f"blank '{b}' does not occur in the typed code")
+
+    made = [u for u in units if u is not None]
+    if items:
+        for item in items:
+            t = [u["target"] for u in made if u["itemId"] == item["id"]]
+            check_blanks(item.get("blanks"), line("items"), t)
+        if not all("blanks" in it for it in items):
+            own = {it["id"] for it in items if "blanks" in it}
+            check_blanks(
+                file_blanks,
+                line("blanks"),
+                [u["target"] for u in made if u["itemId"] not in own],
+            )
+    else:
+        check_blanks(file_blanks, line("blanks"), [u["target"] for u in made])
     if res.errors:
         res.units = []
         res.typed_ranges = []
@@ -663,7 +768,11 @@ def comment_problems(rel: str, text: str, parsed: Parsed) -> list[Problem]:
             continue
         line = tok.start[0]
         for uid, first, last in parsed.typed_ranges:
-            if first <= line <= last and not ALLOWED_COMMENT.match(tok.string):
+            if (
+                first <= line <= last
+                and not ALLOWED_COMMENT.match(tok.string)
+                and tok.string != "# @blank"
+            ):
                 out.append(
                     Problem(
                         rel,
@@ -672,6 +781,59 @@ def comment_problems(rel: str, text: str, parsed: Parsed) -> list[Problem]:
                     )
                 )
     return out
+
+
+CROSSCHECK_MIN_CASES = 200
+
+
+def has_crosscheck(text: str, parsed: Parsed) -> bool:
+    """P2-7: a randomised cross-check in the tests section: a `brute...`
+    reference, a seeded `random.Random(<int>)` (or `random.seed(<int>)`) and a
+    loop over `range(N)` with N >= 200."""
+    tests_src = "\n".join(text.split("\n")[parsed.tests_line :])
+    try:
+        tree = ast.parse(tests_src)
+    except SyntaxError:
+        return False
+    brute = seeded = enough = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("brute"):
+            brute = True
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "random"
+            and node.func.attr in ("Random", "seed")
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[0].value, int)
+        ):
+            seeded = True
+        if (
+            isinstance(node, ast.For)
+            and isinstance(node.iter, ast.Call)
+            and isinstance(node.iter.func, ast.Name)
+            and node.iter.func.id == "range"
+            and node.iter.args
+        ):
+            last = node.iter.args[0] if len(node.iter.args) == 1 else node.iter.args[1]
+            if (
+                isinstance(last, ast.Constant)
+                and isinstance(last.value, int)
+                and last.value >= CROSSCHECK_MIN_CASES
+            ):
+                enough = True
+    return brute and seeded and enough
+
+
+def prefill_problems(rel: str, parsed: Parsed) -> list[Problem]:
+    """P2-7: every problem has a prefill (the signature, read-only)."""
+    return [
+        Problem(rel, 1, f"problem '{u['id']}' needs a prefill (the signature)")
+        for u in parsed.units
+        if u["kind"] == "problem" and not u["hasPrefill"]
+    ]
 
 
 def assert_problems(rel: str, text: str, parsed: Parsed) -> list[Problem]:
@@ -833,6 +995,11 @@ def main() -> int:
     ap.add_argument("files", nargs="*")
     ap.add_argument("--dump", action="store_true", help="print parsed units as JSON")
     ap.add_argument("--content-dir", default=str(DEFAULT_CONTENT))
+    ap.add_argument(
+        "--crosschecks",
+        action="store_true",
+        help="list the files with and without a randomised cross-check",
+    )
     args = ap.parse_args()
     if sys.version_info < (3, 11):  # noqa: UP036 (friendly message on old Pythons)
         print("Python 3.11+ required", file=sys.stderr)
@@ -873,6 +1040,7 @@ def main() -> int:
         problems += comment_problems(rel, text, parsed)
         problems += assert_problems(rel, text, parsed)
         problems += prompt_problems(rel, parsed)
+        problems += prefill_problems(rel, parsed)
         to_test.append((path, rel))
 
     all_units = [u for p, _, _ in parsed_all.values() for u in p.units]
@@ -883,6 +1051,23 @@ def main() -> int:
             problems += found
 
     unit_count = sum(len(parsed_all[rel][0].units) for rel in chosen)
+    # P2-7: which problem files carry a randomised cross-check
+    problem_files = [
+        rel
+        for rel in chosen
+        if any(u["kind"] == "problem" for u in parsed_all[rel][0].units)
+    ]
+    checked = [
+        rel
+        for rel in problem_files
+        if has_crosscheck(parsed_all[rel][1], parsed_all[rel][0])
+    ]
+    if args.crosschecks:
+        for rel in problem_files:
+            print(f"{'cross-check' if rel in checked else 'none       '}  {rel}")
+    crosscheck_line = (
+        f"cross-checks: {len(checked)} of {len(problem_files)} problem file(s)"
+    )
     if problems:
         by_file: dict[str, list[Problem]] = {}
         for p in problems:
@@ -895,8 +1080,10 @@ def main() -> int:
             f"\nvalidate: FAILED, {len(problems)} problem(s) in {len(by_file)} file(s) "
             f"({len(chosen)} file(s), {unit_count} unit(s) checked)"
         )
+        print(crosscheck_line)
         return 1
     print(f"validate: OK, {len(chosen)} file(s), {unit_count} practice unit(s)")
+    print(crosscheck_line)
     return 0
 
 

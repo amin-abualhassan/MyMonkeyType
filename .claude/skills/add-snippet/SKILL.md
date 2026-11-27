@@ -65,6 +65,18 @@ be correct, canonical and consistent with every other snippet.
     duplicates, negatives, ties, cycles, disconnected graphs, …). Standard
     library only. Our own examples.
 
+11. **Phase 2 (problems):** every problem has a prefill. **Wherever a
+    brute-force answer is easy to write, add a randomised cross-check**: a
+    `brute_…` reference in the tests section, `rng = random.Random(<int>)`,
+    and `for _ in range(N)` with N ≥ 200 comparing the solution with it
+    (`docs/CONTENT_FORMAT.md` "Randomised cross-checks"). Keep inputs small.
+    Still at least 3 hand-written edge-case asserts besides it.
+12. **Authored blanks (cloze):** mark the 1–3 key lines with a trailing
+    `  # @blank`, or list key substrings in a `blanks:` header (whole tokens,
+    balanced brackets and quotes). At least 30% of new problems need them;
+    put them on the lines worth recalling (the recurrence, the condition, the
+    heap push, the `key=` lambda).
+
 ## Validate (must pass)
 
 ```
@@ -73,7 +85,8 @@ node tools/run_python.mjs tools/validate_snippets.py content/<folder>/<file>.py
 
 `py -3 -m ruff format content/<folder>/<file>.py` fixes formatting. Then run
 the file's own tests the same way (the validator runs them). Fix everything
-the validator reports; never weaken a test to make it pass.
+the validator reports; never weaken a test to make it pass. Its last line
+counts the problem files with a cross-check (`--crosschecks` lists them).
 
 ## Typing check (after a batch; one runner at a time)
 

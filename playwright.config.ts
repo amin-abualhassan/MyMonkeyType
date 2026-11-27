@@ -14,6 +14,8 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   timeout: 30_000,
+  // fails the run if any file under the real data/ changed (P2-8 data safety)
+  globalSetup: "./e2e/data-guard.ts",
   use: {
     baseURL: `http://localhost:${E2E_PORT}`,
     // installed Chrome instead of Playwright's download (see DECISIONS.md)

@@ -83,3 +83,9 @@ class Solution:
 
 - `prompt` is a short task description **in our own words**: what goes in, what comes out, the key constraint. Never copy LeetCode or NeetCode text, examples or solution code.
 - Test examples are our own; LeetCode's sample inputs are not reused verbatim.
+
+## Phase 2 additions (P2-7)
+
+- **Cross-checks:** where a brute force is easy (all pairs, all subsets of a small list, simulate step by step), a problem's tests compare the solution with it on 200+ seeded random inputs (`docs/CONTENT_FORMAT.md`). The brute force lives in the tests section, never in the typed region.
+- **Authored blanks:** mark the lines worth recalling with `  # @blank`, or list key substrings in `blanks:`. Prefer the line that carries the idea (the recurrence, the window update, the comparison, the heap tuple) over boilerplate (`return res`).
+- **Every problem has a prefill** (the `class Solution:` signature).
