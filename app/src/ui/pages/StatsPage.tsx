@@ -27,6 +27,7 @@ import {
   NEUTRAL,
 } from "../stats/charts.tsx";
 import { useNow } from "../use-now.ts";
+import { WeakSymbolsPanel } from "../stats/WeakSymbolsPanel.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;
 const RANGES = {
@@ -333,6 +334,8 @@ export function StatsPage() {
           </ol>
         </section>
       </div>
+
+      <WeakSymbolsPanel attempts={all} now={view.now} />
 
       <section
         className="rounded-lg bg-sub-alt/40 p-4"

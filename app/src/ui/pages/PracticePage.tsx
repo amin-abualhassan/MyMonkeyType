@@ -47,6 +47,13 @@ import { activeSession } from "../practice/active-session.ts";
 import { useFilterEnv, useSelection } from "../practice/selection.ts";
 import { SessionSummaryView } from "../practice/SessionSummaryView.tsx";
 import { SetupDrawer } from "../practice/SetupDrawer.tsx";
+import {
+  STREAM_ID_PREFIX,
+  StreamHost,
+  isStreamId,
+  isStreamMode,
+} from "../practice/StreamHost.tsx";
+import { practiceModeOf } from "../../content/filters.ts";
 
 /** Practice (§5.2): the typing screen driven by a session built from the setup in the URL. */
 export function PracticePage() {
@@ -78,9 +85,12 @@ export function PracticePage() {
   }, [lookId]);
 
   const begin = (s: PracticeSetup, key: string) => {
-    const queue = key.startsWith("snippet:")
-      ? [key.slice(8)]
-      : selectSnippets(snippets, s, env).queue;
+    // P2-4: a sprint or symbol drill is one step holding the whole stream
+    const queue = isStreamMode(s.session)
+      ? [`${STREAM_ID_PREFIX}${practiceModeOf(s.session)}`]
+      : key.startsWith("snippet:")
+        ? [key.slice(8)]
+        : selectSnippets(snippets, s, env).queue;
     beginRun(queue, s, key, withSetup(new URLSearchParams(), s).toString());
   };
 
@@ -137,7 +147,8 @@ export function PracticePage() {
   }, [loaded, snippets.length, direct, startRequest, noRun]);
 
   // the snippet on screen left the library (deleted, or its file is broken)
-  const missing = run && !run.finished ? currentSnippet(run) : null;
+  const current = run && !run.finished ? currentSnippet(run) : null;
+  const missing = isStreamId(current) ? null : current;
   const missingGone =
     missing !== null && !snippets.some((s) => s.id === missing);
   useEffect(() => {
@@ -283,6 +294,16 @@ export function PracticePage() {
           change the setup
         </button>
       </p>
+    );
+  } else if (run && isStreamId(id)) {
+    body = (
+      <StreamHost
+        key={`${run.id}|${runMeta().restarts}`}
+        setup={setup}
+        settings={attemptSettings}
+        sessionId={run.id}
+        onAgain={() => start(setup)}
+      />
     );
   } else if (run && snippet) {
     body = (

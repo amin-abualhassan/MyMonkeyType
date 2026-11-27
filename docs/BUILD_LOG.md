@@ -171,7 +171,7 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 | Q1 engine generalisation | done | see below |
 | Q2 chunk practice | done | see below |
 | Q3 cloze | done | see below |
-| Q4 sprints + symbol drills | pending | |
+| Q4 sprints + symbol drills | done | see below |
 | Q5 spaced repetition | pending | |
 | Q6 Today + recipes | pending | |
 | Q7 integration | pending | |
@@ -206,6 +206,12 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Practice: `pmode=cloze` with strategies / density / show length in the drawer; blanks as placeholders sized to the answer; hints reveal the current blank's next token in place; Tab / Shift+Tab between blanks; per-blank first try, errors, hints recorded; results list each blank.
 - Tests: unit +7 (candidates per strategy, authored, token alignment over all content, determinism, density ±5% × 300 fast-check runs, no touching blanks); E2E `cloze.spec.ts` (6: placeholders, both mistake modes with Tab navigation, first try recorded, hint, show length off). `e2e:content` gains a cloze run per unit (medium, every strategy, seed 13, strict/free alternating) and fade-style runs for 25% of units × 3 styles.
 
+## Q4 (done)
+
+- Streams: `ui/practice/StreamView.tsx` (one editor area, items advance on completion, countdown or count, next-item strip, end screen with per-item misses and comparison with previous streams of the same source), `StreamHost.tsx` (sprint items from the setup or idioms+gotchas ≤6 lines; drill items), `practice/stream.ts` (summary, comparison). Sprint summaries in user.json `sprints` (DECISIONS #159).
+- Weak symbols: `practice/weak-symbols.ts` (smoothed rates, decay, trend, series), Stats "weak symbols" panel (top 20 with sparklines, keyboard heat). Symbol drills: `practice/symbol-drill.ts` (fragments, set cover, 45 templates, general-set fallback under 500 characters).
+- Tests: unit +9 (weak symbols, drills); E2E `stream.spec.ts` (4: counted sprint of 10 with records + summary + comparison, timed 15 s sprint, symbol drill from a history of misses + stats panel, next item ready in 11–14 ms).
+
 ## Open issues (Phase 2)
 
-- (none yet)
+- Data import/export (`data/transfer.ts` mergeUser) must carry the new optional user.json fields (sprints, srEvents, recipe presets): check in Q6.
