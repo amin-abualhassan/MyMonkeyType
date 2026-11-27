@@ -73,6 +73,14 @@ describe("layouts", () => {
     expect(l.text.slice(l.gaps[0]!.start, l.gaps[0]!.end)).toBe("b = 2");
   });
 
+  it("a chunk of blank lines only takes in the next line with code (else the one before)", () => {
+    const t = "def f():\n    return 1\n\n\ndef g():\n    return 2";
+    const gap = (l: ReturnType<typeof linesLayout>) =>
+      l.gaps.map((g) => l.text.slice(g.start, g.end));
+    expect(gap(linesLayout("", t, 2, 3))).toEqual(["def g():"]);
+    expect(gap(linesLayout("", "a = 1\n\n", 1, 2))).toEqual(["a = 1"]);
+  });
+
   it("chunk positions are recorded against the snippet's typed region", () => {
     const l = linesLayout("def f():", "    a = 1\n    b = 2\n    c = 3", 1, 1);
     expect(l.text.slice(l.gaps[0]!.start, l.gaps[0]!.end)).toBe("    b = 2");

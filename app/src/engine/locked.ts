@@ -120,8 +120,24 @@ export function linesLayout(
   last: number,
 ): LockedLayout {
   const lines = target.split("\n");
-  const a = Math.max(0, Math.min(first, lines.length - 1));
-  const b = Math.max(a, Math.min(last, lines.length - 1));
+  let a = Math.max(0, Math.min(first, lines.length - 1));
+  let b = Math.max(a, Math.min(last, lines.length - 1));
+  // only blank lines (between two functions, say) would leave nothing to
+  // type and an attempt that can't finish: take in the next line with code
+  // (else the one before)
+  const blank = (i: number) => lines[i]!.trim() === "";
+  let allBlank = true;
+  for (let i = a; i <= b; i++) if (!blank(i)) allBlank = false;
+  if (allBlank) {
+    let j = b + 1;
+    while (j < lines.length && blank(j)) j++;
+    if (j < lines.length) b = j;
+    else {
+      let i = a - 1;
+      while (i >= 0 && blank(i)) i--;
+      if (i >= 0) a = i;
+    }
+  }
   const starts = lineStarts(lines);
   return rangesLayout(prefill, target, [
     { start: starts[a]!, end: starts[b]! + lines[b]!.length },

@@ -154,6 +154,24 @@ export type AttemptResult = {
 
 type PendingChange = { inserted: string; undoRedo: boolean };
 
+/** mapRanges over several content events in order (edited gaps united). */
+function mapEvents(
+  ranges: readonly DocRange[],
+  events: readonly (readonly TextChange[])[],
+): { ranges: DocRange[]; edited: number[] } | null {
+  let out: DocRange[] = ranges.map((r) => ({ ...r }));
+  const edited = new Set<number>();
+  for (const ev of events) {
+    const m = mapRanges(out, ev);
+    if (!m) return null;
+    out = m.ranges;
+    for (const k of m.edited) edited.add(k);
+  }
+  return { ranges: out, edited: [...edited].sort((x, y) => x - y) };
+}
+
+/** closing characters the editor types over (typeOverClosing) */
+const CLOSERS = new Set([")", "]", "}", '"', "'"]);
 const MODIFIER_KEYS = new Set([
   "Shift",
   "Control",
@@ -202,7 +220,8 @@ export class TypingSession {
     layoutEval: LayoutEvaluation;
   };
   private pending: PendingChange | null = null;
-  private pendingChanges: TextChange[] = [];
+  /** the content events since the last evaluation, each with its own changes */
+  private pendingChanges: TextChange[][] = [];
   private reverting = false;
   private moving = false;
   private revealed: TargetRange[] = [];
@@ -717,13 +736,13 @@ export class TypingSession {
         if (this.reverting || this.result) return;
         const inserted = e.changes.map((c) => c.text).join("");
         const undoRedo = e.isUndoing || e.isRedoing;
-        for (const c of e.changes) {
-          this.pendingChanges.push({
+        this.pendingChanges.push(
+          e.changes.map((c) => ({
             offset: c.rangeOffset,
             length: c.rangeLength,
             text: c.text,
-          });
-        }
+          })),
+        );
         if (this.pending) {
           this.pending.inserted += inserted;
           this.pending.undoRedo ||= undoRedo;
@@ -753,17 +772,8 @@ export class TypingSession {
     sub(
       ed.onKeyDown((e) => {
         if (MODIFIER_KEYS.has(e.browserEvent.key) || this.result) return;
-        const k = this.currentGap();
-        const g = this.layout.gaps[k];
-        const p = this.prev.states[k]?.evaluation.progressIndex ?? 0;
-        const at = recordedPos(this.layout, (g?.start ?? 0) + p);
-        this.metrics.key(performance.now(), at.line, at.col);
-        this.markActive();
-        if (this.status === "ready") {
-          this.status = "typing";
-          this.startedAt = Date.now();
-        }
-        if (e.browserEvent.key === "Backspace") this.metrics.backspace();
+        this.recordKeyDown(e.browserEvent.key);
+        this.typeCloserIntoGap(e);
       }),
     );
 
@@ -810,6 +820,55 @@ export class TypingSession {
   }
 
   /** Locked text can't hold the caret: put it back in the gap it was in. */
+  /** Every key: hesitation and timing metrics, and the first key starts the attempt. */
+  private recordKeyDown(key: string): void {
+    const k = this.currentGap();
+    const g = this.layout.gaps[k];
+    const p = this.prev.states[k]?.evaluation.progressIndex ?? 0;
+    const at = recordedPos(this.layout, (g?.start ?? 0) + p);
+    this.metrics.key(performance.now(), at.line, at.col);
+    this.markActive();
+    if (this.status === "ready") {
+      this.status = "typing";
+      this.startedAt = Date.now();
+    }
+    if (key === "Backspace") this.metrics.backspace();
+  }
+
+  /**
+   * The editor types over any closing bracket or quote (typeOverClosing).
+   * At the end of a gap the next character is locked text: typing over it
+   * would skip it and lose the key, so the closer goes into the gap instead
+   * (content gate finding: a blank "(v, w)" before a locked ")").
+   */
+  private typeCloserIntoGap(e: monaco.IKeyboardEvent): boolean {
+    const key = e.browserEvent.key;
+    if (!this.lockedMode || !CLOSERS.has(key)) return false;
+    if (e.ctrlKey || e.altKey || e.metaKey) return false;
+    const sel = this.editor.getSelection();
+    if (!sel || !sel.isEmpty()) return false;
+    const at = this.cursorOffset();
+    const k = gapAt(this.prev.ranges, at);
+    if (k < 0 || this.prev.ranges[k]!.end !== at) return false;
+    if (this.model.getValue()[at] !== key) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    const pos = this.model.getPositionAt(at);
+    const after = new monaco.Selection(
+      pos.lineNumber,
+      pos.column + 1,
+      pos.lineNumber,
+      pos.column + 1,
+    );
+    this.editor.executeEdits(
+      "mmt-type",
+      [{ range: monaco.Range.fromPositions(pos, pos), text: key }],
+      [after],
+    );
+    this.editor.setSelection(after);
+    return true;
+  }
+
   private keepCaretInGap(): boolean {
     const sel = this.editor.getSelection();
     if (!sel || !sel.isEmpty()) return false;
@@ -900,7 +959,9 @@ export class TypingSession {
     let text = this.model.getValue();
 
     // locked text is read-only; in strict mode so are completed gaps
-    let mapped = mapRanges(this.prev.ranges, changes);
+    // event by event: a second event (an auto-inserted closing quote, say)
+    // has offsets in the document the first one left (content gate finding)
+    let mapped = mapEvents(this.prev.ranges, changes);
     if (
       !mapped ||
       (this.lockedMode &&

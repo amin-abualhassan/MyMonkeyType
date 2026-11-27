@@ -248,6 +248,8 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 
 - Content gate on the review-fix commit: core `e2e:content` 1,466/1,476 in 32.8 min; the 10 failures were 3 new problems with brackets inside strings, where the editor's auto-closer made a correct key count as wrong (DECISIONS #188, fixed in the session; E2E +2). Final gate below.
 
+- Final gate, first pass (`0e8e0a28c`): check 295/296 (a recipe test depended on today's new-card budget left by earlier specs: made independent); core content **1,476/1,476** (31.2 min); extended 1,170/1,175 (16.0 min): 2 cloze blanks before a locked closer, an f-string gap, 2 chunk windows of blank lines — fixed in the session and in `linesLayout` (DECISIONS #189; E2E +3, unit +1).
+
 ## Open issues (Phase 2)
 
 - none open.

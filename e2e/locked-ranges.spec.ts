@@ -12,8 +12,10 @@ import {
   middleLines,
   openHarness,
   randomTokenGaps,
+  sessionGapSpecs,
   startLayout,
   typeGaps,
+  waitForSession,
 } from "./gaps.ts";
 import { PLANNER_PRESETS, planGaps } from "./planner.ts";
 import { loadSnippets, perform, PRESETS } from "./typing.ts";
@@ -363,5 +365,42 @@ for (const mode of ["strict", "free"] as const) {
     expect(info.errors).toBe(0);
     expect(info.doc).toBe(target);
     expect(info.done).toBe(true);
+  });
+}
+
+// content gate findings: a gap's closer typed right before an identical
+// locked closer must go into the gap (the editor types over closers); an
+// f-string at the end of a gap arrives as two change events
+test("a blank ending right before a locked closer (cloze, strict)", async ({
+  page,
+}) => {
+  await page.goto(
+    "/?snippet=algo.graph.dijkstra&preset=leetcode&mode=strict&fade=0&seed=13&pmode=cloze",
+  );
+  await waitForSession(page);
+  const specs = await sessionGapSpecs(page, "app");
+  expect(specs.some((g) => g.target === "(v, w)" && g.after === ")")).toBe(
+    true,
+  );
+  const info = await typeGaps(page, specs, "leetcode", { src: "app" });
+  expect(info.done).toBe(true);
+  expect(info.errors).toBe(0);
+});
+
+for (const mode of ["strict", "free"] as const) {
+  test(`${mode}: an f-string gap before locked text`, async ({ page }) => {
+    await openHarness(page);
+    const target = 'x = "".join(f"{len(s)}#{s}" for s in strs)\ny = 1';
+    const start = target.indexOf('f"');
+    const specs = await startLayout(page, {
+      preset: "leetcode",
+      prefill: "",
+      target,
+      gaps: [{ start, end: target.indexOf(" for") }],
+      mode,
+    });
+    const info = await typeGaps(page, specs, "leetcode");
+    expect(info.done).toBe(true);
+    expect(info.errors).toBe(0);
   });
 }
