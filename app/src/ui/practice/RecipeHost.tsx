@@ -43,9 +43,12 @@ export function useStepContext(): (
   const history = useData((s) => s.attempts);
   const store = usePresetStore();
   const decks = useDecks();
+  const hidden = useData((s) => s.user.hidden);
+  const hiddenSet = new Set(hidden);
   return (pinned, seed) => {
     const now = Date.now();
-    const all = cards.all();
+    // hidden snippets stay out of recipes and the Today counts
+    const all = new Map([...cards.all()].filter(([id]) => !hiddenSet.has(id)));
     return {
       snippets,
       env,
@@ -81,6 +84,16 @@ export function RecipeHost({
   const context = useStepContext();
   const history = useData((s) => s.attempts);
   const step = run.data.steps[run.index];
+  // P2-6 skip if empty: a step with nothing to practise is passed over
+  // without stopping; with "skip if empty" off it waits, saying so
+  const empty =
+    run.phase === "next" && step
+      ? resolveStep(step, context(run.pinned, 1)).empty
+      : false;
+  const autoSkip = empty && step?.skipIfEmpty === true;
+  useEffect(() => {
+    if (autoSkip) recipeStepEnded({ skipped: true, attemptIds: [] }, run.index);
+  }, [autoSkip, run.index]);
 
   const start = () => {
     if (!step) return;
@@ -95,13 +108,14 @@ export function RecipeHost({
     const r = resolveStep(step, ctx);
     if (r.empty) {
       // nothing to practise in this step (no due cards, no new ones…)
-      recipeStepEnded({ skipped: true, attemptIds: [] });
+      if (step.skipIfEmpty) recipeStepEnded({ skipped: true, attemptIds: [] });
       return;
     }
     recipeStepStarted(r.query, null);
     requestStart(r.query);
   };
-  const skip = () => recipeStepEnded({ skipped: true, attemptIds: [] });
+  const skip = () =>
+    recipeStepEnded({ skipped: true, attemptIds: [] }, run.index);
 
   // Enter continues, Alt+N skips (only while the interstitial is up)
   const onKey = useEffectEvent((e: KeyboardEvent) => {
@@ -191,13 +205,20 @@ export function RecipeHost({
       <h1 className="text-3xl text-text" data-testid="recipe-step-label">
         {stepLabel(step)}
       </h1>
-      <p className="text-sm text-sub">about {minutes(est)}</p>
+      {empty ? (
+        <p className="text-sm text-error" data-testid="recipe-empty">
+          nothing to practise in this step right now: skip it, or end the recipe
+        </p>
+      ) : (
+        <p className="text-sm text-sub">about {minutes(est)}</p>
+      )}
       <div className="flex justify-center gap-2">
         <button
           type="button"
           className="rounded bg-main px-4 py-1.5 text-sm text-bg"
           data-testid="recipe-continue"
           onClick={start}
+          disabled={empty}
           autoFocus
         >
           start (enter)

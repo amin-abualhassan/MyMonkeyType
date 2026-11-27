@@ -11,8 +11,9 @@
 #   If the reversed value falls outside the signed 32-bit range, return 0 instead.
 #   Act as if nothing wider than 32 bits can be stored.
 # notes: Work on abs(x) and restore the sign at the end. Check
-#   res > (int_max - digit) // 10 before computing res * 10 + digit, so overflow is
-#   caught without ever holding the too-large value.
+#   res > (int_max - digit) // 10 before computing res * 10 + digit, so the reversed
+#   value never goes past the range. (abs(-2**31) is itself one past it; Python
+#   doesn't mind, a fixed-width language would treat that input on its own.)
 # ---
 import random
 

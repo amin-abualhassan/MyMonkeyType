@@ -444,6 +444,22 @@ export class TypingSession {
     );
   }
 
+  /** When the first key was pressed (epoch ms), or null before it. */
+  get typingSince(): number | null {
+    return this.startedAt;
+  }
+
+  /** P2-6 time cap: the attempt ends as it is (not completed), in any mode. */
+  timeUp(): void {
+    if (this.result || this.startedAt === null) return;
+    const remaining = Math.max(
+      0,
+      this.totalGapChars() - this.prev.layoutEval.progress,
+    );
+    if (this.prev.layoutEval.status === "complete") this.finish(true, 0);
+    else this.finish(false, remaining);
+  }
+
   focus(): void {
     this.editor.focus();
   }
@@ -655,10 +671,15 @@ export class TypingSession {
     sub(
       ed.onDidChangeCursorSelection(() => {
         if (this.pending || this.reverting || this.result) return;
-        if (this.lockedMode && !this.moving && this.keepCaretInGap()) return;
+        const was = this.prev.states.map((st) => st.complete);
+        if (this.lockedMode && !this.moving && this.keepCaretInGap()) {
+          this.afterCaretMove(was);
+          return;
+        }
         this.prev.selections = ed.getSelections() ?? [];
         this.reevaluate();
         this.render();
+        if (!this.moving) this.afterCaretMove(was);
       }),
     );
 
@@ -767,6 +788,25 @@ export class TypingSession {
     if (j < 0 || j >= n) return;
     this.activeGap = j;
     this.moveCaret(this.prev.ranges[j]!.end);
+  }
+
+  /**
+   * Moving the caret past auto-inserted closers (End, an arrow key, Tab
+   * away) can complete a gap with no edit: finish the attempt when that
+   * completes the layout, else jump on as typing would (review finding).
+   */
+  private afterCaretMove(was: readonly boolean[]): void {
+    if (this.result) return;
+    if (this.prev.layoutEval.status === "complete") {
+      this.finish(true, 0);
+      return;
+    }
+    if (!this.lockedMode) return;
+    const at = this.cursorOffset();
+    const k = this.prev.states.findIndex(
+      (st, i) => st.complete && !was[i] && this.prev.ranges[i]!.end === at,
+    );
+    if (k >= 0) this.jumpFrom(k, 1);
   }
 
   private reevaluate(): void {

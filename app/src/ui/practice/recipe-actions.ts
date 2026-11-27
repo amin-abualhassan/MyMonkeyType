@@ -98,9 +98,11 @@ export function recipeSetAside(): void {
   }));
 }
 
-export function recipeStepEnded(result: StepResult): void {
+/** @param atIndex when given, only that step ends (an effect run twice must not skip two) */
+export function recipeStepEnded(result: StepResult, atIndex?: number): void {
   const run = useRecipe.getState().run;
   if (!run || run.phase === "done") return;
+  if (atIndex !== undefined && run.index !== atIndex) return;
   save(endStep(run, result, Date.now()));
 }
 

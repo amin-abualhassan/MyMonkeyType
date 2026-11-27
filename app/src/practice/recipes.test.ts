@@ -13,6 +13,7 @@ import {
   recipeRunSchema,
   resolveStep,
   startRecipe,
+  stepLabel,
   type RecipeStep,
   type StepContext,
 } from "./recipes.ts";
@@ -138,6 +139,36 @@ describe("recipes (P2-6)", () => {
     expect(none.empty).toBe(true);
   });
 
+  it("snippets you hid never come back as new cards or due reviews", () => {
+    const byOrder = [...snippets].sort((x, y) => x.order - y.order);
+    const hidden = byOrder.slice(0, 3).map((x) => x.id);
+    const hiddenEnv: FilterEnv = {
+      now: NOW,
+      context: contextFor(snippets, new Map(), {
+        stars: [],
+        flags: [],
+        hidden,
+      }),
+    };
+    const fresh = resolveStep(daily.steps[2]!, ctx({ env: hiddenEnv })).queue;
+    expect(fresh.some((id) => hidden.includes(id))).toBe(false);
+    expect(fresh[0]).toBe(byOrder[3]!.id);
+    const due = resolveStep(
+      daily.steps[1]!,
+      ctx({
+        env: hiddenEnv,
+        today: {
+          due: [hidden[0]!, byOrder[5]!.id],
+          learning: [],
+          newLeft: 0,
+          reviewsLeft: 60,
+          nextDue: null,
+        },
+      }),
+    ).queue;
+    expect(due).toEqual([byOrder[5]!.id]);
+  });
+
   it("worst lines of the weakest reviewed card today; empty (skipped) when none was reviewed", () => {
     expect(resolveStep(daily.steps[4]!, ctx()).empty).toBe(true);
     expect(daily.steps[4]!.skipIfEmpty).toBe(true);
@@ -179,7 +210,13 @@ describe("recipes (P2-6)", () => {
     expect(p.get("mode")).toBe("strict");
     expect(p.get("preset")).toBe("leetcode");
     expect(p.get("fade")).toBe("3");
-    expect(p.get("size")).toBe("25m");
+    // one hard problem, the attempt capped at 25 minutes (not a 25-minute
+    // session, which ended after one attempt anyway: review finding)
+    expect(p.get("cap")).toBe("25m");
+    expect(decodeSetup(p).session.attemptCap).toBe(25 * 60);
+    expect(stepLabel(interview.steps[0]!)).toBe(
+      "whole snippets · 1 item · 25 min cap",
+    );
     expect(r.queue).toHaveLength(1);
     expect(snippets.find((s) => s.id === r.queue[0])!.difficulty).toBe("hard");
     const styled: RecipeStep = {
@@ -189,6 +226,60 @@ describe("recipes (P2-6)", () => {
     expect(q(resolveStep(styled, ctx()).query).get("fstyle")).toBe(
       "identifiers",
     );
+  });
+
+  it("a timed whole-snippet step runs its filters for its time (not one pinned snippet)", () => {
+    const timed: RecipeStep = {
+      mode: "normal",
+      source: "q:kind=idiom",
+      size: { kind: "seconds", n: 600 },
+      fade: { style: "lines", level: 0 },
+      options: "",
+      skipIfEmpty: true,
+    };
+    const r = resolveStep(timed, ctx());
+    const p = q(r.query);
+    expect(p.get("size")).toBe("10m");
+    expect(p.get("ids")).toBeNull();
+    expect(p.get("kind")).toBe("idiom");
+    expect(r.queue.length).toBeGreaterThan(1);
+    expect(r.empty).toBe(false);
+  });
+
+  it("Daily's due reviews and new cards go up to today's limit", () => {
+    expect(stepLabel(daily.steps[1]!)).toBe(
+      "due reviews · up to today's limit",
+    );
+    expect(stepLabel(daily.steps[2]!)).toBe("new cards · up to today's limit");
+    const due = snippets.slice(0, 90).map((s) => s.id);
+    const r = resolveStep(
+      daily.steps[1]!,
+      ctx({
+        today: {
+          due,
+          learning: [],
+          newLeft: 30,
+          reviewsLeft: 90,
+          nextDue: null,
+        },
+      }),
+    );
+    expect(r.queue).toHaveLength(90);
+    const n = resolveStep(
+      daily.steps[2]!,
+      ctx({
+        // you raised new cards per day to 30
+        sr: { ...DEFAULT_SR, newPerDay: 30 },
+        today: {
+          due: [],
+          learning: [],
+          newLeft: 30,
+          reviewsLeft: 90,
+          nextDue: null,
+        },
+      }),
+    );
+    expect(n.queue).toHaveLength(30);
   });
 
   it("a preset source uses the preset's filters", () => {

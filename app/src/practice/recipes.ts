@@ -46,8 +46,11 @@ export const RECIPE_MODE_LABELS: Record<RecipeMode, string> = {
   "new-cards": "new cards",
 };
 
+/** a count, a time, or (due reviews / new cards) "up to today's limit" (n unused) */
 export type StepSize =
-  { kind: "count"; n: number } | { kind: "seconds"; n: number };
+  | { kind: "count"; n: number }
+  | { kind: "seconds"; n: number }
+  | { kind: "limit"; n: number };
 
 export type RecipeStep = {
   mode: RecipeMode;
@@ -73,6 +76,7 @@ const stepSchema = z.object({
   size: z.union([
     z.object({ kind: z.literal("count"), n: z.number().int().min(1) }),
     z.object({ kind: z.literal("seconds"), n: z.number().int().min(1) }),
+    z.object({ kind: z.literal("limit"), n: z.number().int().min(0) }),
   ]),
   fade: z.object({
     style: z.enum(FADE_STYLES),
@@ -126,8 +130,8 @@ export const BUILTIN_RECIPES: readonly {
           size: { kind: "seconds", n: 60 },
           fade: { style: "lines", level: 0 },
         }),
-        step("due-reviews", { size: { kind: "count", n: 60 } }),
-        step("new-cards", { size: { kind: "count", n: 8 } }),
+        step("due-reviews", { size: { kind: "limit", n: 0 } }),
+        step("new-cards", { size: { kind: "limit", n: 0 } }),
         step("symbol-drill", {
           size: { kind: "seconds", n: 60 },
           fade: { style: "lines", level: 0 },
@@ -203,9 +207,10 @@ export const BUILTIN_RECIPES: readonly {
       steps: [
         step("normal", {
           source: "q:kind=problem&diff=hard&sort=random",
-          size: { kind: "seconds", n: 25 * 60 },
+          size: { kind: "count", n: 1 },
           fade: { style: "lines", level: 3 },
-          options: "mode=strict&preset=leetcode&promptpanel=1",
+          // the attempt ends as it is 25 minutes after its first key
+          options: "mode=strict&preset=leetcode&promptpanel=1&cap=25m",
           skipIfEmpty: false,
         }),
       ],
@@ -251,8 +256,10 @@ function baseSetup(source: string, ctx: StepContext): PracticeSetup {
 export function weakestReviewedToday(ctx: StepContext): string | null {
   const day = localDay(ctx.now);
   const reviewed = new Set<string>();
+  const hidden = hiddenIds(ctx);
   for (const c of ctx.cards.values())
     if (
+      !hidden.has(c.id) &&
       c.log.some((l) => l.rating !== null && localDay(Date.parse(l.at)) === day)
     )
       reviewed.add(c.id);
@@ -269,10 +276,18 @@ export function weakestReviewedToday(ctx: StepContext): string | null {
   return best?.id ?? null;
 }
 
+/** Snippets you hid (Phase 1's "hide") never come back through a recipe. */
+function hiddenIds(ctx: StepContext): Set<string> {
+  return new Set(
+    ctx.snippets.filter((s) => ctx.env.context(s).hidden).map((s) => s.id),
+  );
+}
+
 /** New cards to introduce (P2-5.4's new-card source), up to n. */
 export function newCards(ctx: StepContext, n: number): string[] {
+  const hidden = hiddenIds(ctx);
   const fresh = (s: IndexedSnippet) =>
-    (ctx.cards.get(s.id)?.state ?? "new") === "new";
+    !hidden.has(s.id) && (ctx.cards.get(s.id)?.state ?? "new") === "new";
   let pool: IndexedSnippet[];
   if (ctx.sr.newSource === "preset" && ctx.sr.newPresetId) {
     const setup = ctx.preset(ctx.sr.newPresetId);
@@ -313,8 +328,8 @@ export function newCards(ctx: StepContext, n: number): string[] {
 }
 
 const sizeQuery = (size: StepSize) =>
-  size.kind === "count"
-    ? String(size.n)
+  size.kind !== "seconds"
+    ? String(Math.max(1, size.n))
     : `${Math.max(1, Math.round(size.n / 60))}m`;
 
 export function resolveStep(st: RecipeStep, ctx: StepContext): ResolvedStep {
@@ -372,7 +387,10 @@ export function resolveStep(st: RecipeStep, ctx: StepContext): ResolvedStep {
     }
     case "due-reviews": {
       const n = st.size.kind === "count" ? st.size.n : ctx.today.due.length;
-      queue = ctx.pinned ? [ctx.pinned] : ctx.today.due.slice(0, n);
+      const hidden = hiddenIds(ctx);
+      queue = ctx.pinned
+        ? [ctx.pinned]
+        : ctx.today.due.filter((id) => !hidden.has(id)).slice(0, n);
       pin(queue);
       break;
     }
@@ -418,9 +436,9 @@ export function resolveStep(st: RecipeStep, ctx: StepContext): ResolvedStep {
         q.set("size", sizeQuery(st.size));
         setup = decodeSetup(q);
         queue = selectSnippets(ctx.snippets, setup, ctx.env).queue;
-        if (st.size.kind === "seconds") queue = queue.slice(0, 1);
-        pin(queue);
-        if (st.size.kind === "seconds") q.set("size", sizeQuery(st.size));
+        // a counted step pins what it picked; a timed one runs its filters
+        // for its time (review finding: it used to pin a single snippet)
+        if (st.size.kind !== "seconds") pin(queue);
       }
       break;
     }
@@ -473,11 +491,12 @@ export function estimateStepMs(
   perAttempt: number,
 ): number {
   if (st.size.kind === "seconds") return st.size.n * 1000;
+  const n = st.size.kind === "limit" ? Number.POSITIVE_INFINITY : st.size.n;
   switch (st.mode) {
     case "due-reviews":
-      return Math.min(st.size.n, ctx.today.due.length) * perAttempt;
+      return Math.min(n, ctx.today.due.length) * perAttempt;
     case "new-cards":
-      return Math.min(st.size.n, ctx.today.newLeft) * perAttempt;
+      return Math.min(n, ctx.today.newLeft) * perAttempt;
     case "chunk-worst":
       return st.size.n * 3 * perAttempt * 0.4;
     case "cloze":
@@ -607,12 +626,15 @@ export function endStep(
 
 export function stepLabel(st: RecipeStep): string {
   const size =
-    st.size.kind === "seconds"
-      ? st.size.n >= 120
-        ? `${Math.round(st.size.n / 60)} min`
-        : `${st.size.n} s`
-      : `${st.size.n} item${st.size.n === 1 ? "" : "s"}`;
-  return `${RECIPE_MODE_LABELS[st.mode]} · ${size}`;
+    st.size.kind === "limit"
+      ? "up to today's limit"
+      : st.size.kind === "seconds"
+        ? st.size.n >= 120
+          ? `${Math.round(st.size.n / 60)} min`
+          : `${st.size.n} s`
+        : `${st.size.n} item${st.size.n === 1 ? "" : "s"}`;
+  const cap = /^(\d+)m$/.exec(new URLSearchParams(st.options).get("cap") ?? "");
+  return `${RECIPE_MODE_LABELS[st.mode]} · ${size}${cap ? ` · ${cap[1]} min cap` : ""}`;
 }
 
 /** The whole recipe's numbers, from its attempts. */

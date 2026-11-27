@@ -293,3 +293,48 @@ test("gap specs come from the layout", () => {
     { target: "        x()", startIndent: 8, after: "" },
   ]);
 });
+
+// review finding: moving past an auto-inserted closer completes a gap with
+// no edit; the attempt must finish (or the caret jump on), not get stuck
+for (const mode of ["strict", "free"] as const) {
+  test(`${mode}: End past an auto-inserted closer finishes the gap`, async ({
+    page,
+  }) => {
+    await openHarness(page);
+    const target = "heapq.heappush(h, (d, v))\nx = 1";
+    // one gap: the arguments
+    await startLayout(page, {
+      preset: "leetcode",
+      prefill: "",
+      target,
+      gaps: [{ start: 15, end: 24 }],
+      mode,
+    });
+    await page.keyboard.type("h, (d, v");
+    let info = await layoutInfo(page);
+    expect(info.done).toBe(false);
+    await page.keyboard.press("End");
+    info = await layoutInfo(page);
+    expect(info.done).toBe(true);
+    expect(info.errors).toBe(0);
+
+    // two gaps: the caret goes on to the next one
+    await startLayout(page, {
+      preset: "leetcode",
+      prefill: "",
+      target,
+      gaps: [
+        { start: 15, end: 24 },
+        { start: 30, end: 31 },
+      ],
+      mode,
+    });
+    await page.keyboard.type("h, (d, v");
+    await page.keyboard.press("End");
+    info = await layoutInfo(page);
+    expect(info.complete).toEqual([true, false]);
+    await page.keyboard.type("1");
+    info = await layoutInfo(page);
+    expect(info.done).toBe(true);
+  });
+}

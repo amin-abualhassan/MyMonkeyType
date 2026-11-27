@@ -148,6 +148,8 @@ type Props = {
   recipeRunId?: string;
   /** a recipe's timed step: time already used before a resume */
   usedMs?: number;
+  /** a recipe step's stream id (kept across a reload) */
+  streamId?: string;
   onUsed?: (ms: number) => void;
   onDone?: (r: SprintRecord) => void;
   onAgain: () => void;
@@ -198,6 +200,7 @@ export function StreamHost(p: Props) {
       {...(p.recipeRunId ? { recipeRunId: p.recipeRunId } : {})}
       {...(p.onDone ? { onDone: p.onDone } : {})}
       {...(p.usedMs !== undefined ? { usedMs: p.usedMs } : {})}
+      {...(p.streamId ? { streamId: p.streamId } : {})}
       {...(p.onUsed ? { onUsed: p.onUsed } : {})}
       onAgain={p.onAgain}
     />

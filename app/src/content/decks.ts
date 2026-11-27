@@ -114,9 +114,11 @@ function parseRecipe(doc: Record<string, unknown>, file: string): DeckParse {
         ? { kind: "count" as const, n: Math.floor(sizeRaw) }
         : typeof sizeRaw === "string" && /^\d+s$/.test(sizeRaw)
           ? { kind: "seconds" as const, n: Number(sizeRaw.slice(0, -1)) }
-          : null;
+          : sizeRaw === "limit"
+            ? { kind: "limit" as const, n: 0 }
+            : null;
     if (!size) {
-      problems.push({ file, line: 1, message: `${where}: size is a count or seconds like "60s"` });
+      problems.push({ file, line: 1, message: `${where}: size is a count, seconds like "60s", or "limit"` });
       return;
     }
     const fadeRaw = st["fade"] ?? "auto";

@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+
+/** The preview lists the whole session up to this many snippets. */
+const PREVIEW_LIMIT = 400;
 import {
   SORT_LABELS,
   SORTS,
@@ -54,6 +57,10 @@ export function SetupDrawer({
   };
   const snippets = useContent((s) => s.snippets);
   const { matching, queue } = useSelection(setup);
+  const titles = useMemo(
+    () => new Map(snippets.map((x) => [x.id, x.title])),
+    [snippets],
+  );
   const practicePresets = usePresets("practice");
   // P2-7: the quick picks that are actions
   const history = useData((s) => s.attempts);
@@ -418,20 +425,20 @@ export function SetupDrawer({
         >
           <h3 className="mb-2 text-xs text-sub">session preview</h3>
           <ol className="space-y-1 text-xs">
-            {queue.slice(0, 40).map((id, i) => (
+            {queue.slice(0, PREVIEW_LIMIT).map((id, i) => (
               <li
                 key={`${id}-${i}`}
                 className="truncate text-text"
                 data-preview={id}
               >
                 <span className="text-sub">{i + 1}.</span>{" "}
-                {snippets.find((x) => x.id === id)?.title ?? id}
+                {titles.get(id) ?? id}
               </li>
             ))}
           </ol>
-          {queue.length > 40 && (
+          {queue.length > PREVIEW_LIMIT && (
             <p className="mt-2 text-xs text-sub">
-              … and {queue.length - 40} more
+              … and {queue.length - PREVIEW_LIMIT} more
             </p>
           )}
         </aside>

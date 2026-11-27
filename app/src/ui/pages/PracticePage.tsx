@@ -157,12 +157,16 @@ export function PracticePage() {
       if (saved.phase !== "running") return; // its interstitial
       const q = new URLSearchParams(saved.query ?? "");
       setSearch(q, { replace: true });
-      if (
-        lastSession &&
-        !lastSession.run.finished &&
-        lastSession.run.id === saved.stepRunId
-      ) {
-        resumeRun(lastSession); // a timed step keeps its time used
+      if (lastSession && lastSession.run.id === saved.stepRunId) {
+        if (!lastSession.run.finished) {
+          resumeRun(lastSession); // a timed step keeps its time used
+          return;
+        }
+        // a reload on the step's last results: the step is done, not redone
+        recipeStepEnded({
+          skipped: false,
+          attemptIds: [...lastSession.run.attemptIds],
+        });
         return;
       }
       // the step's session is gone: run the step again
@@ -391,6 +395,7 @@ export function PracticePage() {
           ? {
               recipeRunId: recipe.id,
               usedMs: recipe.streamUsedMs,
+              streamId: `${recipe.id}-${recipe.index}`,
               onUsed: recipeStreamUsed,
               onDone: (rec: { id: string; attemptIds: string[] }) =>
                 recipeStepEnded({

@@ -209,10 +209,11 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
             <input
               type="number"
               min={1}
-              className={`${field} w-16`}
+              className={`${field} w-16 disabled:opacity-30`}
               data-field="size"
               aria-label="size"
-              value={s.size.n}
+              disabled={s.size.kind === "limit"}
+              value={s.size.kind === "limit" ? "" : s.size.n}
               onChange={(e) =>
                 setStep(i, {
                   size: {
@@ -230,14 +231,15 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
               onChange={(e) =>
                 setStep(i, {
                   size: {
-                    kind: e.target.value as "count" | "seconds",
-                    n: s.size.n,
+                    kind: e.target.value as "count" | "seconds" | "limit",
+                    n: Math.max(1, s.size.n),
                   },
                 })
               }
             >
               <option value="count">items</option>
               <option value="seconds">seconds</option>
+              <option value="limit">up to today&apos;s limit</option>
             </select>
             <select
               className={field}

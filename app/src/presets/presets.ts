@@ -427,6 +427,7 @@ const practiceSchema: z.ZodType<PracticeData> = z.object({
         .nullable()
         .optional(),
       repeatUntilClean: z.number().int().min(1).nullable().optional(),
+      attemptCap: z.number().int().min(1).nullable().optional(),
       fadeStyle: z.enum(FADE_STYLES).optional(),
       cloze: z
         .object({

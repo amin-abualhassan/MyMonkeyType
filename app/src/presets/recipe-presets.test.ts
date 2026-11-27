@@ -222,6 +222,24 @@ describe("recipe files (content/decks, type: recipe)", () => {
   });
 });
 
+describe("recipe files: sizes", () => {
+  it("a step can go up to today's limit", () => {
+    const { recipe, problems } = parseDeck(
+      [
+        "type: recipe",
+        "name: Limits",
+        "steps:",
+        "  - mode: due-reviews",
+        "    size: limit",
+        "",
+      ].join("\n"),
+      "decks/limits.yaml",
+    );
+    expect(problems).toEqual([]);
+    expect(recipe!.data.steps[0]!.size).toEqual({ kind: "limit", n: 0 });
+  });
+});
+
 describe("recipe editor: reordering steps", () => {
   it("moves a step up or down, and ignores moves past the ends", () => {
     expect(moveStep(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);

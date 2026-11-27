@@ -104,7 +104,7 @@ test("Today → Daily recipe → summary", async ({ page, request }) => {
   await page.getByTestId("today-start").click();
   expect(await stepLabel(page)).toBe("sprint · 60 s");
   await expect(page.getByTestId("recipe-after")).toHaveText(
-    "then: due reviews · 60 items",
+    "then: due reviews · up to today's limit",
   );
   // the recipe is saved as it goes (resumable)
   await expect
@@ -113,7 +113,7 @@ test("Today → Daily recipe → summary", async ({ page, request }) => {
 
   // Alt+N skips the sprint; Enter starts the due reviews
   await page.keyboard.press("Alt+n");
-  expect(await stepLabel(page)).toBe("due reviews · 60 items");
+  expect(await stepLabel(page)).toBe("due reviews · up to today's limit");
   await page.keyboard.press("Enter");
   await waitForSession(page);
   await expect(page.getByTestId("recipe-progress")).toContainText(
@@ -131,7 +131,7 @@ test("Today → Daily recipe → summary", async ({ page, request }) => {
   }
 
   // the session ended: on to the next step, which is skipped with the button
-  expect(await stepLabel(page)).toBe("new cards · 8 items");
+  expect(await stepLabel(page)).toBe("new cards · up to today's limit");
   await page.getByTestId("recipe-skip").click();
   expect(await stepLabel(page)).toBe("symbol drill · 60 s");
   await page.getByTestId("recipe-skip").click();
@@ -374,6 +374,14 @@ test("a reload in the middle of a timed step resumes it with the time left", asy
   expect(left).toBeLessThanOrEqual(atRead);
   expect(left).toBeGreaterThanOrEqual(atRead - 4);
   expect(left).toBeGreaterThan(0);
+  // the items typed before the reload are still the stream's
+  expect(
+    Number(
+      ((await page.getByTestId("stream-done").textContent()) ?? "").split(
+        " ",
+      )[0],
+    ),
+  ).toBeGreaterThanOrEqual(1);
   expect(new URL(page.url()).searchParams.get("pmode")).toBe("sprint");
   expect(new URL(page.url()).searchParams.get("stream")).toBe("20s");
 
@@ -395,4 +403,126 @@ test("a reload in the middle of a timed step resumes it with the time left", asy
   expect(
     mine.filter((a) => a.recipeRunId === runId).length,
   ).toBeGreaterThanOrEqual(2);
+});
+
+/** A user.json with one recipe of these steps as the default. */
+async function withRecipe(
+  request: APIRequestContext,
+  steps: Record<string, unknown>[],
+): Promise<void> {
+  const blank = (await (await request.get("/api/user")).json()) as UserState;
+  await resetUser(request, {
+    presets: {
+      ...blank.presets,
+      recipe: [
+        { id: "my-test", name: "Test", builtIn: false, data: { steps } },
+      ],
+    },
+    defaults: { ...blank.defaults, recipe: "my-test" },
+  });
+}
+const STEP = {
+  source: "auto",
+  fade: { style: "lines", level: 0 },
+  options: "preset=leetcode&mode=strict",
+  skipIfEmpty: true,
+};
+
+test("skip if empty: on, the step is passed over; off, it waits and says so", async ({
+  page,
+  request,
+}) => {
+  await withRecipe(request, [
+    // no card is due in a fresh user: passed over
+    { ...STEP, mode: "due-reviews", size: { kind: "limit", n: 0 } },
+    // a source that matches nothing, with skip if empty off
+    {
+      ...STEP,
+      mode: "normal",
+      source: "q:ids=no.such.snippet",
+      size: { kind: "count", n: 1 },
+      skipIfEmpty: false,
+    },
+  ]);
+  await home(page);
+  await page.getByTestId("today-start").click();
+  await expect(page.getByTestId("recipe-interstitial")).toContainText(
+    "Test · step 2 of 2",
+  );
+  await expect(page.getByTestId("recipe-empty")).toBeVisible();
+  await expect(page.getByTestId("recipe-continue")).toBeDisabled();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("recipe-interstitial")).toContainText(
+    "step 2 of 2",
+  );
+  await page.keyboard.press("Alt+n");
+  await expect(page.getByTestId("recipe-summary")).toBeVisible();
+  const rows = page.getByTestId("recipe-steps").locator("tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("skipped");
+  await expect(rows.nth(1)).toContainText("skipped");
+});
+
+test("a reload on a step's last results ends the step instead of repeating it", async ({
+  page,
+  request,
+}) => {
+  await withRecipe(request, [
+    {
+      ...STEP,
+      mode: "normal",
+      source: "q:ids=algo.math.fast-power",
+      size: { kind: "count", n: 1 },
+    },
+    { ...STEP, mode: "symbol-drill", size: { kind: "seconds", n: 30 } },
+  ]);
+  await home(page);
+  await page.getByTestId("today-start").click();
+  await page.keyboard.press("Enter");
+  await waitForSession(page);
+  const specs = await sessionGapSpecs(page);
+  const info = await typeGaps(page, specs, "leetcode", { src: "app" });
+  expect(info.done).toBe(true);
+  await expect(page.getByTestId("attempt-result")).toBeVisible();
+  // the attempt is saved; reload before pressing "next"
+  await expect
+    .poll(
+      async () =>
+        (await attempts(page)).filter(
+          (a) =>
+            a.snippetId === "algo.math.fast-power" &&
+            a.recipeRunId !== undefined,
+        ).length,
+    )
+    .toBeGreaterThan(0);
+  await expect
+    .poll(
+      async () =>
+        (
+          (await user(page)).lastSession as {
+            run: { finished: boolean };
+          } | null
+        )?.run.finished ?? false,
+    )
+    .toBe(true);
+  await page.reload();
+  await expect(page.getByTestId("recipe-interstitial")).toContainText(
+    "Test · step 2 of 2",
+  );
+  await page.getByTestId("recipe-skip").click();
+  await expect(page.getByTestId("recipe-attempts")).toHaveText("1");
+});
+
+test("a paused sprint's clock stops", async ({ page }) => {
+  await page.goto("/?pmode=sprint&stream=30s&preset=leetcode&mode=strict");
+  await expect(page.getByTestId("stream")).toBeVisible();
+  await waitForSession(page);
+  await typeItem(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  const atPause = await secondsLeft(page);
+  await page.waitForTimeout(3_000);
+  expect(await secondsLeft(page)).toBe(atPause);
+  await page.getByTestId("pause-resume").click();
+  await expect.poll(() => secondsLeft(page)).toBeLessThan(atPause);
 });

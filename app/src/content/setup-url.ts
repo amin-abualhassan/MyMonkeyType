@@ -101,6 +101,7 @@ export const SETUP_KEYS: readonly string[] = [
   "stream",
   "drillmix",
   "drillk",
+  "cap",
 ];
 
 const num = (s: string) => (s === "" ? undefined : Number(s));
@@ -202,6 +203,11 @@ function encodePhase2(s: SessionSettings, q: URLSearchParams): void {
     if (!s.cloze.showLength) q.set("showlen", "0");
   }
   if (s.stream) q.set("stream", s.stream.kind === "seconds" ? String(s.stream.n) + "s" : String(s.stream.n));
+  if (s.attemptCap)
+    q.set(
+      "cap",
+      s.attemptCap % 60 === 0 ? `${s.attemptCap / 60}m` : `${s.attemptCap}s`,
+    );
   if (s.drill) {
     if (s.drill.realShare !== DEFAULT_DRILL.realShare) q.set("drillmix", String(Math.round(s.drill.realShare * 100)));
     if (s.drill.k !== DEFAULT_DRILL.k) q.set("drillk", String(s.drill.k));
@@ -317,6 +323,9 @@ function decodePhase2(q: URLSearchParams, session: SessionSettings): void {
   const secs = SECONDS_RE.exec(stream);
   if (secs) session.stream = { kind: "seconds", n: Number(secs[1]) };
   else if (DIGITS_RE.test(stream)) session.stream = { kind: "items", n: Number(stream) };
+  const cap = /^(\d+)(m|s)$/.exec(q.get("cap") ?? "");
+  if (cap && Number(cap[1]) > 0)
+    session.attemptCap = Number(cap[1]) * (cap[2] === "m" ? 60 : 1);
   const mix = Number.parseInt(q.get("drillmix") ?? "", 10);
   const k = Number.parseInt(q.get("drillk") ?? "", 10);
   if ((mix >= 0 && mix <= 100) || k >= 1) {

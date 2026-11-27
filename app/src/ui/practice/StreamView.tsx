@@ -27,6 +27,7 @@ import {
 } from "../../practice/stream.ts";
 import { playClick, playError } from "../../theme/sounds.ts";
 import { useUi } from "../app-state.ts";
+import { useContent } from "../../content/store.ts";
 import type { AttemptSettings } from "./AttemptView.tsx";
 import { TypingView } from "./TypingView.tsx";
 
@@ -53,6 +54,11 @@ type Props = {
   recipeRunId?: string;
   /** time already used by this timed step before a resume (recipes) */
   usedMs?: number;
+  /**
+   * a recipe step's stream keeps one id across a reload, so the items typed
+   * before it stay in the stream's results and summary
+   */
+  streamId?: string;
   /** reports the time used so far while typing (a recipe keeps it) */
   onUsed?: (ms: number) => void;
   /** the stream is over and its summary saved (recipes move on) */
@@ -65,6 +71,9 @@ class StreamRun {
   /** performance.now() of the first key */
   started: number | null = null;
   startedAt = 0;
+  /** pause menu: time spent paused doesn't count */
+  pausedMs = 0;
+  pausedAt: number | null = null;
   results: StreamItemResult[] = [];
   finished = false;
   /** the first key starts the clock */
@@ -83,15 +92,39 @@ class StreamRun {
     this.finished = true;
     return true;
   }
+  pause(now: number): void {
+    if (this.started !== null && this.pausedAt === null) this.pausedAt = now;
+  }
+  resume(now: number): void {
+    if (this.pausedAt === null) return;
+    this.pausedMs += now - this.pausedAt;
+    this.pausedAt = null;
+  }
   /** ms of the stream's time used (plus what a resumed stream had used) */
   used(before: number): number {
-    return (
-      before + (this.started === null ? 0 : performance.now() - this.started)
-    );
+    if (this.started === null) return before;
+    const now = this.pausedAt ?? performance.now();
+    return before + now - this.started - this.pausedMs;
   }
   timeUp(seconds: number, before = 0): boolean {
     return this.started !== null && this.used(before) >= seconds * 1000;
   }
+}
+
+/** Items of a stream already in history (a recipe step resumed after a reload). */
+function earlierItems(streamId: string): StreamItemResult[] {
+  const titles = new Map(
+    useContent.getState().snippets.map((s) => [s.id, s.title]),
+  );
+  return useData
+    .getState()
+    .attempts.filter((a) => a.sprintId === streamId)
+    .map((record) => ({
+      title: record.drill
+        ? "symbol drill"
+        : (titles.get(record.snippetId) ?? record.snippetId),
+      record,
+    }));
 }
 
 function startTyping(): void {
@@ -130,14 +163,25 @@ function StreamClock({
 }
 
 export function StreamView(p: Props) {
-  const [streamId] = useState(() => crypto.randomUUID());
+  const [streamId] = useState(() => p.streamId ?? crypto.randomUUID());
   const [index, setIndex] = useState(0);
-  const [results, setResults] = useState<StreamItemResult[]>([]);
-  const [summary, setSummary] = useState<SprintRecord | null>(null);
   // the stream's mutable state (changed from editor callbacks, never
   // rendered from): one object for the component's life, so a remount in
-  // development (StrictMode) keeps the same clock
-  const [run] = useState(() => new StreamRun());
+  // development (StrictMode) keeps the same clock. A resumed recipe stream
+  // starts with the items it had before the reload.
+  const [run] = useState(() => {
+    const r = new StreamRun();
+    if (p.streamId) r.results = earlierItems(p.streamId);
+    return r;
+  });
+  const [results, setResults] = useState<StreamItemResult[]>(() => run.results);
+  const [summary, setSummary] = useState<SprintRecord | null>(null);
+  // the pause menu stops the clock
+  const paused = useUi((s) => s.paused);
+  useEffect(() => {
+    if (paused) run.pause(performance.now());
+    else run.resume(performance.now());
+  }, [paused, run]);
   const sprints = useData((s) => s.user.sprints);
 
   const finish = () => {

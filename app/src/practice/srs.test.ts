@@ -266,6 +266,30 @@ describe("deriveCards (P2-5.1)", () => {
       UNITS,
     ).get("s")!;
     expect(after.state).toBe("review");
+    // ...but a chunk, a cloze or a copy-typed (fade 0) attempt doesn't
+    const notRecall = deriveCards(
+      [
+        ...h,
+        attempt("s", T0 + 2 * DAY, {
+          mode: "chunk",
+          chunk: { startLine: 0, endLine: 2 },
+          fadeLevel: 0,
+          accuracy: 0.5,
+        }),
+        attempt("s", T0 + 2 * DAY + 1000, {
+          mode: "cloze",
+          fadeLevel: 0,
+          cloze: { density: "low", strategies: ["api"], seed: 1, blanks: [] },
+        }),
+        attempt("s", T0 + 2 * DAY + 2000, { fadeLevel: 0 }),
+      ],
+      [ev("reset", T0 + DAY)],
+      DEFAULT_SR,
+      T0 + 3 * DAY,
+      UNITS,
+    ).get("s")!;
+    expect(notRecall.state).toBe("learning");
+    expect(notRecall.log).toEqual([]);
     // forget mastery: the ladder starts over too
     const forgot = deriveCards(
       [...h, attempt("s", T0 + 2 * DAY, { fadeLevel: 2 })],
@@ -275,6 +299,35 @@ describe("deriveCards (P2-5.1)", () => {
       UNITS,
     ).get("s")!;
     expect(forgot.state).toBe("learning");
+  });
+
+  it("a review keeps its rating whatever you practise later (causal context)", () => {
+    const review = attempt("s", T0 + 3 * DAY, {
+      fadeLevel: 2,
+      cpm: 400,
+      hesitations: [],
+    });
+    const h = [...ladder("s", T0), review];
+    const rated = (history: AttemptRecord[]) =>
+      deriveCards(history, [], DEFAULT_SR, T0 + 40 * DAY, UNITS)
+        .get("s")!
+        .log.find((l) => l.attemptId === review.id)!;
+    const before = rated(h);
+    // later: many fast attempts full of hesitations on another unit of the
+    // same kind (they move your percentiles and your median speed)
+    const later = Array.from({ length: 12 }, (_, i) =>
+      attempt("t", T0 + 10 * DAY + i * 3_600_000, {
+        cpm: 2000,
+        hesitations: Array.from({ length: 30 }, (_, k) => ({
+          line: 0,
+          col: k,
+          ms: 3000,
+        })),
+      }),
+    );
+    const after = rated([...h, ...later]);
+    expect(after.rating).toBe(before.rating);
+    expect(after.scheduledDays).toBe(before.scheduledDays);
   });
 
   it("today, the forecast and true retention", () => {
@@ -288,6 +341,36 @@ describe("deriveCards (P2-5.1)", () => {
     const td = today(cards, now, DEFAULT_SR);
     expect(td.due).toEqual(["s"]);
     expect(td.newLeft).toBe(DEFAULT_SR.newPerDay - 1);
+    // a sprint item, a drill, a chunk or a cloze of an unseen unit doesn't
+    // use up the new-card budget (review finding)
+    const units3 = [...UNITS, { id: "u", kind: "idiom" }];
+    const touched = deriveCards(
+      [
+        ...h,
+        attempt("u", now - 60_000, { mode: "sprint", sprintId: "sp" }),
+        attempt("u", now - 50_000, {
+          mode: "cloze",
+          cloze: { density: "low", strategies: ["api"], seed: 1, blanks: [] },
+        }),
+      ],
+      [],
+      DEFAULT_SR,
+      now,
+      units3,
+    );
+    expect(today(touched, now, DEFAULT_SR).newLeft).toBe(
+      DEFAULT_SR.newPerDay - 1,
+    );
+    const typed = deriveCards(
+      [...h, attempt("u", now - 40_000)],
+      [],
+      DEFAULT_SR,
+      now,
+      units3,
+    );
+    expect(today(typed, now, DEFAULT_SR).newLeft).toBe(
+      DEFAULT_SR.newPerDay - 2,
+    );
     const f = forecast(cards, now);
     expect(f[0]).toBe(1);
     const r = trueRetention(cards, now, null);

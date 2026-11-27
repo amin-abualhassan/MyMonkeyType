@@ -345,6 +345,8 @@ export type SessionSettings = {
   /** sprints and symbol drills: a time or an item count */
   stream?: StreamSize;
   drill?: DrillSettings;
+  /** P2-6 Interview mode: an attempt ends as it is after this many seconds from its first key */
+  attemptCap?: number | null;
 };
 
 export const CLOZE_STRATEGIES = ["api", "args", "conditions", "returns", "operators", "lines", "authored"] as const;

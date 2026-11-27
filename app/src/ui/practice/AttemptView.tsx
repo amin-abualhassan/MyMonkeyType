@@ -35,6 +35,7 @@ import { ResultsView } from "./ResultsView.tsx";
 import { LiveStats } from "./LiveStats.tsx";
 import { usePracticeOptions } from "./selection.ts";
 import { TypingView } from "./TypingView.tsx";
+import { AttemptCap } from "./AttemptCap.tsx";
 
 export type AttemptSettings = {
   session: SessionSettings;
@@ -136,9 +137,11 @@ export function AttemptView({
   const fadeStyle =
     s.fadeStyle ?? (auto && fadeOverride === null ? auto.style : "lines");
   // P2-1.3 blocks: the hidden block rotates with this style's attempts
-  const [blockIndex] = useState(
+  // (and with each retry, which doesn't remount this view)
+  const [blocksBefore] = useState(
     () => mine.filter((a) => a.fadeStyle === "blocks").length,
   );
+  const blockIndex = blocksBefore + retry;
   // P2-2: the chunk is fixed when the attempt starts (the URL's lines, else the worst lines)
   const [chunk] = useState(() =>
     mode === "chunk"
@@ -375,6 +378,7 @@ export function AttemptView({
           {showStats && <LiveStats variant="monkeytype" />}
         </div>
       )}
+      {s.attemptCap ? <AttemptCap seconds={s.attemptCap} /> : null}
       <TypingView
         config={config}
         attemptKey={`${attemptKey}|${retry}`}

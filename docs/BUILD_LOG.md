@@ -239,6 +239,11 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Correctness: `pnpm validate` OK; **cross-checks in 148 of 167 problem files** (seeded brute-force comparisons, 200+ cases); every problem has a prefill; authored blanks in 147 of 147 new problems (target 30%). Mutation spot-check (`tools/mutation_check.py`, seed 2026, 20 new problems × up to 3 mutants): **53/58 killed (91%)**, every file killed at least one; the 5 survivors are equivalent mutants (union-by-rank tie handling ×3, a spare array slot, `>=` vs `>` on equal heap values).
 - `e2e:content` split at the 40-minute budget (DECISIONS #183): core `e2e:content` (1,476 runs: 3 presets + strict wrong key + prefill off) and `e2e:content:extended` (1,175 runs: gaps, chunks, cloze, fade styles). Times: see the Q8 gate below.
 
+## Q9 (acceptance, in progress)
+
+- Gate on the Q7/Q8 commit: unit 929/929; E2E 286/287 (Phase 1's "filter: kind" listed only 40 of 52 idioms in the drawer preview: cap raised to 400, DECISIONS #185).
+- Independent review (subagent; engine, FSRS, recipes, 20 random new content files): cloze clean over 5,850 generated runs; the 20 content files correct; 10 findings fixed with regression tests (DECISIONS #186): unit +4 (reset re-entry, new-card budget, hidden snippets, causal ratings) and recipe/limit tests; E2E +7 (End past an auto-closer ×2, skip if empty, reload on last results, paused sprint clock, items kept across a resumed stream, Interview cap label).
+
 ## Open issues (Phase 2)
 
 - none open.

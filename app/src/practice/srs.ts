@@ -255,6 +255,51 @@ export function ratingContexts(
   });
 }
 
+/** Inserts x into an ascending array (binary search). */
+function insertSorted(xs: number[], x: number): void {
+  let lo = 0;
+  let hi = xs.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (xs[mid]! <= x) lo = mid + 1;
+    else hi = mid;
+  }
+  xs.splice(lo, 0, x);
+}
+
+/**
+ * The rating context of every attempt from the attempts finished before it
+ * only, so a review keeps its rating (and the card its dates) whatever you
+ * practise later (review finding on DECISIONS #168).
+ */
+export function causalRatingContexts(
+  history: readonly (AttemptRecord & { kind?: string })[],
+  kindOf: (snippetId: string) => string | undefined,
+): Map<string, RatingContext> {
+  const ordered = [...history].sort((a, b) =>
+    a.finishedAt.localeCompare(b.finishedAt),
+  );
+  const hes: number[] = [];
+  const cpmByKind = new Map<string, number[]>();
+  const out = new Map<string, RatingContext>();
+  for (const a of ordered) {
+    const kind = kindOf(a.snippetId) ?? "?";
+    const cpms = cpmByKind.get(kind) ?? [];
+    const enough = hes.length >= 4;
+    out.set(a.id, {
+      hesitationP25: enough ? quantile(hes, 0.25) : null,
+      hesitationP75: enough ? quantile(hes, 0.75) : null,
+      medianCpm: cpms.length >= 3 ? quantile(cpms, 0.5) : null,
+    });
+    if (a.completed && isWholeAttempt(a)) {
+      insertSorted(hes, hesitationRate(a));
+      insertSorted(cpms, a.cpm);
+      cpmByKind.set(kind, cpms);
+    }
+  }
+  return out;
+}
+
 // ---- the replay ----------------------------------------------------------------------
 
 export type CardState = "new" | "learning" | "review" | "suspended" | "buried";
@@ -275,6 +320,11 @@ export type CardBase = {
   fsrs: Card | null;
   masteredAt: string | null;
   firstPractisedAt: string | null;
+  /**
+   * the first whole-snippet attempt (a normal session): what uses up a new
+   * card from the daily budget; sprints, drills, chunks and cloze don't
+   */
+  introducedAt: string | null;
   lastPractisedAt: string | null;
   suspended: boolean;
   /** buried until this time (ms) */
@@ -331,10 +381,12 @@ export function replayCard(
   attempts: readonly Replayable[],
   events: readonly SrEvent[],
   settings: SrSettings,
-  ctx: RatingContext,
+  /** one context for every attempt, or each attempt's own (causal) */
+  ctx: RatingContext | ((a: Replayable) => RatingContext),
   mastery: MasteryOptions = DEFAULT_MASTERY,
   f = scheduler(settings),
 ): CardBase {
+  const ctxFor = typeof ctx === "function" ? ctx : () => ctx;
   const timeline: (
     | { t: number; kind: "attempt"; a: Replayable }
     | { t: number; kind: "event"; e: SrEvent }
@@ -357,13 +409,14 @@ export function replayCard(
   let suspended = false;
   let buriedUntil: number | null = null;
   let firstPractisedAt: string | null = null;
+  let introducedAt: string | null = null;
   let lastPractisedAt: string | null = null;
   let ladder: Replayable[] = [];
   let reviewDay: string | null = null;
   let log: ReviewLogEntry[] = [];
 
   const review = (a: Replayable, t: number) => {
-    const grade = rateAttempt(a, ctx, settings.thresholds);
+    const grade = rateAttempt(a, ctxFor(a), settings.thresholds);
     const r = f.next(card ?? createEmptyCard(new Date(t)), new Date(t), grade);
     card = r.card;
     reviewDay = localDay(t);
@@ -395,11 +448,19 @@ export function replayCard(
     }
     const a = item.a;
     firstPractisedAt ??= a.finishedAt;
+    if (modeOf(a) === "normal" && !a.chunk) introducedAt ??= a.finishedAt;
     lastPractisedAt = a.finishedAt;
     if (phase === "new") phase = "learning";
     if (countsForMastery(a)) ladder.push(a);
     if (phase === "learning") {
-      if (masteredLevel(ladder, mastery) >= 2) {
+      // only a recall attempt that counts for mastery puts the card in review
+      // (after a reset the ladder is still mastered: a chunk, a cloze or a
+      // copy-typed attempt must not bring it back; review finding)
+      if (
+        countsForMastery(a) &&
+        isRecallAttempt(a) &&
+        masteredLevel(ladder, mastery) >= 2
+      ) {
         // P2-5.1: the card enters FSRS, first review at the mastery moment
         phase = "review";
         masteredAt = a.finishedAt;
@@ -425,6 +486,7 @@ export function replayCard(
     fsrs: card,
     masteredAt,
     firstPractisedAt,
+    introducedAt,
     lastPractisedAt,
     suspended,
     buriedUntil,
@@ -488,7 +550,16 @@ export function replayAll(
   mastery: MasteryOptions = DEFAULT_MASTERY,
 ): Map<string, CardBase> {
   const kinds = new Map(units.map((u) => [u.id, u.kind]));
-  const ctxOf = ratingContexts(history, (id) => kinds.get(id));
+  const contexts = causalRatingContexts(
+    history as readonly AttemptRecord[],
+    (id) => kinds.get(id),
+  );
+  const none: RatingContext = {
+    hesitationP25: null,
+    hesitationP75: null,
+    medianCpm: null,
+  };
+  const ctxOf = (a: Replayable) => contexts.get(a.id) ?? none;
   const byId = new Map<string, Replayable[]>();
   for (const a of history) {
     const list = byId.get(a.snippetId);
@@ -501,10 +572,7 @@ export function replayAll(
     const list = (byId.get(u.id) ?? []).sort((a, b) =>
       a.finishedAt.localeCompare(b.finishedAt),
     );
-    out.set(
-      u.id,
-      replayCard(u.id, list, events, settings, ctxOf(u.id), mastery, f),
-    );
+    out.set(u.id, replayCard(u.id, list, events, settings, ctxOf, mastery, f));
   }
   return out;
 }
@@ -556,8 +624,7 @@ export function today(
   const day = localDay(now);
   const all = [...cards.values()];
   const startedToday = all.filter(
-    (c) =>
-      c.firstPractisedAt && localDay(Date.parse(c.firstPractisedAt)) === day,
+    (c) => c.introducedAt && localDay(Date.parse(c.introducedAt)) === day,
   ).length;
   const reviewedToday = all.reduce(
     (n, c) =>
