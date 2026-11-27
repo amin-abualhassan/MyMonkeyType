@@ -170,7 +170,7 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 | Q0 pre-flight | done | see below |
 | Q1 engine generalisation | done | see below |
 | Q2 chunk practice | done | see below |
-| Q3 cloze | pending | |
+| Q3 cloze | done | see below |
 | Q4 sprints + symbol drills | pending | |
 | Q5 spaced repetition | pending | |
 | Q6 Today + recipes | pending | |
@@ -199,6 +199,12 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Entry points: results "practise worst lines" / "select lines…" (drag on the heatmap), library preview drag + "practise selection", palette "Practise worst lines of …". Results show the chunk's lines and the clean streak.
 - Recording: `mode: "chunk"`, `chunk: {startLine, endLine}` (optional attempt fields, DECISIONS #145).
 - Tests: unit +9 (worst lines); E2E `chunk.spec.ts` (5: results → worst lines → 3 clean → done, streak reset, select lines, library selection, struggling filter).
+
+## Q3 (done)
+
+- `engine/cloze.ts`: strategies, authored blanks, density with seeded picking (DECISIONS #153–#154). Authored blanks: both parsers + validator + cross-check (done in Q0).
+- Practice: `pmode=cloze` with strategies / density / show length in the drawer; blanks as placeholders sized to the answer; hints reveal the current blank's next token in place; Tab / Shift+Tab between blanks; per-blank first try, errors, hints recorded; results list each blank.
+- Tests: unit +7 (candidates per strategy, authored, token alignment over all content, determinism, density ±5% × 300 fast-check runs, no touching blanks); E2E `cloze.spec.ts` (6: placeholders, both mistake modes with Tab navigation, first try recorded, hint, show length off). `e2e:content` gains a cloze run per unit (medium, every strategy, seed 13, strict/free alternating) and fade-style runs for 25% of units × 3 styles.
 
 ## Open issues (Phase 2)
 
