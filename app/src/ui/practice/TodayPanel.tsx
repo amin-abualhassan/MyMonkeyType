@@ -9,13 +9,6 @@ import { useMemo } from "react";
 import { updateUser, useData } from "../../data/store.ts";
 import { averageAttemptMs, estimateMs } from "../../practice/recipes.ts";
 import { today } from "../../practice/srs.ts";
-import { worstLines } from "../../practice/worst-lines.ts";
-import {
-  defaultPresetId,
-  findPreset,
-  type Preset,
-} from "../../presets/presets.ts";
-import type { RecipeData } from "../../practice/recipes.ts";
 import { useContent } from "../../content/store.ts";
 import { usePresetStore } from "../app-state.ts";
 import { useCards, useSrSettings } from "./cards.ts";
@@ -26,7 +19,8 @@ import {
   savedRecipe,
 } from "./recipe-actions.ts";
 import { useStepContext } from "./RecipeHost.tsx";
-import { chunkQuery, requestStart } from "./run-actions.ts";
+import { defaultRecipe, latestWorstLinesQuery } from "./quick-actions.ts";
+import { requestStart } from "./run-actions.ts";
 
 export const TODAY_COLLAPSED_KEY = "todayCollapsed";
 
@@ -63,11 +57,10 @@ export function TodayPanel() {
   const savedRaw = useData((s) => s.user.settings[LAST_RECIPE_KEY]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- savedRecipe reads savedRaw
   const saved = useMemo(() => savedRecipe(), [savedRaw]);
-  const daily = useMemo(() => {
-    const id = defaultPresetId(store, "recipe");
-    return (findPreset(store, "recipe", id, recipes ?? []) ??
-      findPreset(store, "recipe", "daily"))! as Preset<RecipeData>;
-  }, [store, recipes]);
+  const daily = useMemo(
+    () => defaultRecipe(store, recipes ?? []),
+    [store, recipes],
+  );
   // counts at the moment of the last data change (no clock ticking here:
   // the panel never re-renders while you type)
   const view = useMemo(() => {
@@ -93,17 +86,8 @@ export function TodayPanel() {
   const extra = (q: string) => requestStart(q);
   const worst = () => {
     // the snippet you struggled with most recently
-    const last = [...history].reverse().find((a) => a.accuracy < 1);
-    const s = snippets.find(
-      (x) => x.id === (last ?? history.at(-1))?.snippetId,
-    );
-    if (!s) return;
-    const w = worstLines(
-      s,
-      history.filter((a) => a.snippetId === s.id),
-      { now: view.now },
-    );
-    extra(chunkQuery(s.id, w.first, w.last));
+    const q = latestWorstLinesQuery(snippets, history, view.now);
+    if (q) extra(q);
   };
   const btn =
     "rounded px-2 py-0.5 text-xs text-sub hover:bg-sub-alt hover:text-text";

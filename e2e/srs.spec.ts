@@ -81,6 +81,12 @@ test("library: card columns and the card drawer's actions, each undone", async (
   page,
 }) => {
   await page.goto(`/library?${SCOPE}`);
+  // the card columns are off until you switch them on (remembered)
+  await expect(page.locator("[data-card-state]")).toHaveCount(0);
+  await page.getByTestId("toggle-card-columns").click();
+  await expect(page.getByTestId("toggle-card-columns")).toHaveText(
+    "card columns on",
+  );
   const state = (id: string) =>
     page.locator(`[data-row="${id}"] [data-card-state]`);
   await expect(state(DUE)).toHaveText("review");

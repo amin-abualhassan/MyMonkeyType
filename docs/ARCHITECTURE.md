@@ -15,7 +15,7 @@ How the trainer is put together. The spec is `docs/PLAN.md`; choices and their r
 | `app/src/engine/` | pure typing logic: `evaluate()`, fade masks, hints, ghost mask, metrics | no React, no Monaco (ESLint-enforced) |
 | `app/src/editor/` | Monaco integration: setup, Python rules, options, the typing session, the ghost layer | the only code that imports Monaco |
 | `app/src/content/` | snippet types, parser, indexer, client store | parser mirrored by `tools/validate_snippets.py` |
-| `app/src/practice/` | sessions, results, mastery | (M3, M4) |
+| `app/src/practice/` | sessions, results, mastery; Phase 2: worst lines, streams, weak symbols, cards (FSRS), recipes | pure |
 | `app/src/presets/` | editor / appearance / practice presets | (M4) |
 | `app/src/theme/` | palettes → CSS variables, palette → Monaco theme, local fonts | |
 | `app/src/ui/` | pages, layout, routes | routes in `ui/routes.ts` |
@@ -87,6 +87,18 @@ Option 2 (injected text on the cursor line + a view zone with the remaining line
 - `e2e/planner.ts`: the keystroke planner, independent of the engine. It models the editor (auto-indent, outdent, Enter between brackets, auto-close with `autoCloseBefore`, quotes and string prefixes, overtype) and emits the keys a person would press: Backspace to dedent, Tab to indent, ArrowDown+End onto a closer line the editor made.
 - `e2e/typing.ts`: opens a snippet, types a plan line by line with real key presses and checks progress and errors after each line (fails at the exact line, with a diff).
 - `tools/blocked-words.ts`: ad-blocker word matcher, used by `tests/path-guard.test.ts` (file paths, routes, API paths) and `e2e/smoke.spec.ts` (every request, including the Monaco worker's).
+
+## Phase 2 (`docs/PLAN_PHASE2.md`)
+
+- **Locked ranges** (`engine/locked.ts`): an attempt is a *layout*: the document text plus the gaps you type, each with its target. Whole snippets, chunks (worst lines), cloze blanks and drills are all layouts, so one engine evaluates them (§4.2 per gap, with the locked text around it). The session (`editor/session.ts`) maps gap ranges through every Monaco change, clamps the caret into gaps, jumps on when a gap completes and binds Tab / Shift+Tab; locked text is drawn by the overlay and kept in place with injected-text padding and view zones; the ghost shows only gap targets.
+- **Tokens and fade styles** (`engine/tokens.ts`, `engine/fade-styles.ts`): a small Python lexer plus structural spans (`content/_api.yaml` names library calls) classify every target character; the fade styles hide lines, identifiers, all but first letters, or whole blocks, and `hiddenShare` says how much was hidden.
+- **Cloze** (`engine/cloze.ts`): candidates per strategy, plus author-marked blanks (`blanks:` header and `# @blank`), picked to a density (±5%) with a seeded multi-trial search; balanced brackets only, no touching blanks.
+- **Worst lines** (`practice/worst-lines.ts`): per-line scores from errors, hesitations and hints over recent attempts; the worst 3–12-line window, widened to whole blocks. A chunk session repeats until N clean attempts in a row (`practice/session-runner.ts`).
+- **Streams** (`ui/practice/StreamView.tsx`, `StreamHost.tsx`): a sprint or symbol drill is one run step holding many short items; per-item state lives outside React, items switch in about 12 ms. `practice/weak-symbols.ts` (smoothed miss rates with decay) and `practice/symbol-drill.ts` (real fragments by set cover + templates) build the drills.
+- **Cards** (`practice/srs.ts`, `ts-fsrs`): cards are replayed from history and card events (`user.json` `srEvents`), never stored; a mastered snippet enters review, later recall attempts are rated by fixed rules (accuracy, hints, hesitations, speed against your own percentiles). `ui/practice/cards.ts` memoises the replay; filters, sorts, the library, stats and the Today panel read it.
+- **Recipes** (`practice/recipes.ts`, `ui/practice/RecipeHost.tsx`, `recipe-actions.ts`): a step resolves to an ordinary practice URL query, so every step runs as a normal session; the run (a small state machine) is kept in `user.json` `settings.lastRecipe` and resumes on load, a timed step with its remaining time. Recipes are the fourth preset kind (`AnyKind`) without changing Phase 1's three.
+- **Mode defaults** (`practice/mode-defaults.ts`): Settings → fill in the blanks / sprints / symbol drills fill in what a setup leaves out.
+- **Compatibility**: every new attempt and `user.json` field is optional (no version bump), `data/transfer.ts` merges the new fields, and `e2e/data-guard.ts` fails any E2E run that touches `data/`.
 
 ## Data and results
 

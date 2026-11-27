@@ -55,6 +55,11 @@ import {
 } from "../practice/StreamHost.tsx";
 import { practiceModeOf } from "../../content/filters.ts";
 import { RecipeHost } from "../practice/RecipeHost.tsx";
+import {
+  MODE_DEFAULTS_KEY,
+  readModeDefaults,
+  withModeDefaults,
+} from "../../practice/mode-defaults.ts";
 import { TodayPanel } from "../practice/TodayPanel.tsx";
 import { stepLabel } from "../../practice/recipes.ts";
 import {
@@ -85,6 +90,11 @@ export function PracticePage() {
   const run = useUi((s) => s.run);
   // P2-6: a recipe in progress (its steps run as ordinary sessions)
   const recipe = useRecipe((s) => s.run);
+  const modeDefaultsRaw = useData((s) => s.user.settings[MODE_DEFAULTS_KEY]);
+  const modeDefaults = useMemo(
+    () => readModeDefaults(modeDefaultsRaw),
+    [modeDefaultsRaw],
+  );
   const runAttempts = useUi((s) => s.runAttempts);
   const drawerOpen = useUi((s) => s.drawerOpen);
   const paused = useUi((s) => s.paused);
@@ -245,7 +255,8 @@ export function PracticePage() {
   };
 
   const liveSettings = useMemo<AttemptSettings>(() => {
-    const s = setup.session;
+    // P2-7: your mode defaults fill in what the setup leaves out
+    const s = withModeDefaults(setup.session, modeDefaults);
     const preset =
       (s.editorPreset !== "current"
         ? findPreset(store, "editor", s.editorPreset)
@@ -280,7 +291,7 @@ export function PracticePage() {
       seed: setup.seed,
       display: { layout: look.layout, liveStats: look.liveStats },
     };
-  }, [setup, store, activeEditor, params, look]);
+  }, [setup, store, activeEditor, params, look, modeDefaults]);
 
   // While the setup drawer is open, the attempt behind it keeps the settings
   // it had: every toggle would otherwise rebuild the editor under the drawer
@@ -369,7 +380,10 @@ export function PracticePage() {
     body = (
       <StreamHost
         key={`${run.id}|${runMeta().restarts}`}
-        setup={setup}
+        setup={{
+          ...setup,
+          session: withModeDefaults(setup.session, modeDefaults),
+        }}
         settings={attemptSettings}
         sessionId={run.id}
         onAgain={() => start(setup)}

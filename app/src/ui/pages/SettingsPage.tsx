@@ -18,6 +18,7 @@ import { ThemePicker } from "../settings/ThemePicker.tsx";
 import { EditorBehaviorEditor } from "../settings/EditorBehaviorEditor.tsx";
 import { PresetManager } from "../settings/PresetManager.tsx";
 import { RecipeEditor } from "../settings/RecipeEditor.tsx";
+import { ModeDefaultsEditor } from "../settings/ModeDefaultsEditor.tsx";
 import { ShortcutEditor } from "../settings/ShortcutEditor.tsx";
 
 type Block = {
@@ -197,6 +198,26 @@ export function SettingsPage() {
       keywords:
         "spaced repetition srs fsrs review retention interval due new cards per day rating again hard good easy bury suspend",
       node: <SrSettingsEditor />,
+    },
+    {
+      id: "cloze",
+      title: "fill in the blanks",
+      keywords:
+        "cloze fill in the blanks blank density strategies identifiers calls operators literals show length",
+      node: <ModeDefaultsEditor section="cloze" />,
+    },
+    {
+      id: "sprint",
+      title: "sprints",
+      keywords: "sprint sprints stream timed seconds items idioms length",
+      node: <ModeDefaultsEditor section="sprint" />,
+    },
+    {
+      id: "symbol-drill",
+      title: "symbol drills",
+      keywords:
+        "symbol drill drills weak symbols brackets punctuation fragments templates length",
+      node: <ModeDefaultsEditor section="drill" />,
     },
     {
       id: "data",

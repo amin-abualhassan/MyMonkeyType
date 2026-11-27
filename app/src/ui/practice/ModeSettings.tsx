@@ -5,9 +5,6 @@
 import {
   CLEAN_ACCURACY,
   CLOZE_STRATEGIES,
-  DEFAULT_CLOZE,
-  DEFAULT_DRILL,
-  DEFAULT_STREAM,
   STREAM_ITEMS,
   STREAM_SECONDS,
   practiceModeOf,
@@ -20,6 +17,7 @@ import {
   FADE_STYLE_LABELS,
   type FadeStyle,
 } from "../../engine/fade-styles.ts";
+import { useModeDefaults } from "./use-mode-defaults.ts";
 
 export const MODE_LABELS: Record<PracticeMode, string> = {
   normal: "whole snippets",
@@ -52,9 +50,11 @@ export function ModeSettings({
   testPrefix = "session",
 }: Props) {
   const mode = practiceModeOf(s);
-  const cloze = s.cloze ?? DEFAULT_CLOZE;
-  const stream = s.stream ?? DEFAULT_STREAM;
-  const drill = s.drill ?? DEFAULT_DRILL;
+  // what the session would use: its own values, else your defaults (Settings)
+  const d = useModeDefaults();
+  const cloze = s.cloze ?? d.cloze;
+  const stream = s.stream ?? (mode === "symbol-drill" ? d.drillSize : d.sprint);
+  const drill = s.drill ?? d.drill;
   const t = (id: string) => `${testPrefix}-${id}`;
   return (
     <>

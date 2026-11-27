@@ -22,11 +22,22 @@ From a terminal:
 - **Settings** (`/settings`): editor behaviour (auto-indent, auto-close, dedent rules, suggestions, mistake mode, hints…), 191 themes (all of Monkeytype's plus VS Code Dark+, Light+, Monokai, High Contrast) with live preview and favourites, the Monkeytype or VS Code look, fonts, carets, sounds, focus mode, presets for all three kinds (save, rename, overwrite, duplicate, delete, default, export, import), shortcuts, data export/import.
 - **Command palette** (`Ctrl+Shift+P`): jump anywhere, switch presets, themes, fonts, fade, mode, or open a snippet by name.
 
+### Phase 2: recall, not just typing
+
+- **Today** (top of `/`): what is due for review, what you are learning and how many new cards are left, with the estimated time and one **start today** button that runs the Daily recipe. When everything is done it says so and offers a sprint, a symbol drill or your worst lines.
+- **Spaced repetition**: every snippet becomes a card once you master it; FSRS schedules its reviews from your attempts (nothing extra to rate). Library columns show each card's state, due date and recall chance, with a card drawer (review log, reset, bury, suspend, forget mastery); Stats shows a 30-day forecast and your true retention. Settings → spaced repetition sets retention, limits and the review fade.
+- **Recipes**: multi-step sessions (Daily, Warm-up, Deep dive, Interview mode, or your own from Settings → recipes, or a `type: recipe` file in `content/decks/`). Between steps an interstitial says what comes next (`Enter` starts, `Alt+N` skips); a reload resumes where you were, timed steps included.
+- **Worst lines**: after an attempt, practise just the lines that cost you most (or select lines on the heatmap or in the library preview) until you type them clean 3 times in a row.
+- **Fill in the blanks**: the code is shown with gaps (API names, arguments, conditions, returns, operators, whole lines, or blanks the author marked); type only the gaps, `Tab`/`Shift+Tab` between them. Results list each blank and whether you got it on the first try.
+- **Sprints and symbol drills**: short items back to back against the clock; a symbol drill is built from the characters you miss most (Stats → weak symbols).
+- **Fade styles**: besides hiding whole lines, hide identifiers, keep only first letters, or hide whole blocks.
+- New quick picks (Daily, Symbol drill, Worst lines, Cloze review), palette commands for every mode and recipe, and Settings sections for fill in the blanks, sprints and symbol drills.
+
 Default shortcuts: `Esc` pause/close, `Alt+R` restart, `Alt+N` next, `Ctrl+;` hint, `Ctrl+Enter` submit (free mode), `Alt+P` setup, `Alt+S` star, `Alt+F` flag. All can be rebound in Settings.
 
 ## Your data
 
-Everything you do is saved in `data/`: `history.jsonl` (one line per attempt) and `user.json` (presets, settings, stars, flags, hidden). The first write of each day copies both to `data/backups/YYYY-MM-DD/` (the last 14 are kept). The folder is tracked in git on purpose, as a second backup. Settings → data exports everything as one JSON file and imports one back (merge, or replace with a backup first). If the app can't reach its local API, attempts wait in the browser and are saved when it comes back (the header shows "N unsynced").
+Everything you do is saved in `data/`: `history.jsonl` (one line per attempt) and `user.json` (presets, settings, stars, flags, hidden; since Phase 2 also card actions, sprint summaries and recipes). Phase 2 only adds optional fields: Phase 1 data reads unchanged, and spaced-repetition cards are worked out from your history rather than stored. The first write of each day copies both to `data/backups/YYYY-MM-DD/` (the last 14 are kept). The folder is tracked in git on purpose, as a second backup. Settings → data exports everything as one JSON file and imports one back (merge, or replace with a backup first). If the app can't reach its local API, attempts wait in the browser and are saved when it comes back (the header shows "N unsynced").
 
 ## Add content
 
@@ -36,7 +47,7 @@ With Claude Code, the `add-snippet`, `content-batch` and `validate-content` skil
 
 ## Develop
 
-See `CLAUDE.md` for the repo map, rules and commands (`pnpm check` runs types, lint, unit tests, the content validator and the E2E suite). Design notes: `docs/ARCHITECTURE.md`; decisions: `docs/DECISIONS.md`; the spec: `docs/PLAN.md`.
+See `CLAUDE.md` for the repo map, rules and commands (`pnpm check` runs types, lint, unit tests, the content validator and the E2E suite). Design notes: `docs/ARCHITECTURE.md`; decisions: `docs/DECISIONS.md`; the specs: `docs/PLAN.md` and `docs/PLAN_PHASE2.md`; build log: `docs/BUILD_LOG.md`.
 
 ## Credits and licence
 

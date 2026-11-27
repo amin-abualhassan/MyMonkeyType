@@ -4,7 +4,7 @@ import { matches, type PracticeFilters } from "../../content/filters.ts";
 import { decodeSetup, withSetup } from "../../content/setup-url.ts";
 import { useContent } from "../../content/store.ts";
 import type { IndexedSnippet } from "../../content/types.ts";
-import { toggleMark, useData } from "../../data/store.ts";
+import { toggleMark, updateUser, useData } from "../../data/store.ts";
 import { pythonTokenizerReady, tokenizePython } from "../../editor/theme.ts";
 import { monacoTheme, tokenStyle } from "../../theme/monaco-theme.ts";
 import { DEFAULT_PALETTE, getPalette } from "../../theme/palette.ts";
@@ -32,6 +32,10 @@ type Col =
   | "state"
   | "due"
   | "retr";
+
+/** user.json settings key: show the spaced-repetition columns */
+export const CARD_COLUMNS_KEY = "libraryCardColumns";
+const CARD_COLS: ReadonlySet<Col> = new Set<Col>(["state", "due", "retr"]);
 
 const COLUMNS: { col: Col; label: string; numeric?: boolean }[] = [
   { col: "title", label: "title" },
@@ -117,6 +121,19 @@ export function LibraryPage() {
   const filters = setup.filters;
   const col = (COLUMNS.find((c) => c.col === search.get("col"))?.col ??
     null) as Col | null;
+  // P2-5: the card columns are yours to switch on (Phase 1's table stays as
+  // it was); sorting by one of them shows them
+  const cardColumnsOn =
+    user.settings[CARD_COLUMNS_KEY] === true ||
+    (col !== null && CARD_COLS.has(col));
+  const columns = cardColumnsOn
+    ? COLUMNS
+    : COLUMNS.filter((c) => !CARD_COLS.has(c.col));
+  const toggleCardColumns = () =>
+    updateUser((u) => ({
+      ...u,
+      settings: { ...u.settings, [CARD_COLUMNS_KEY]: !cardColumnsOn },
+    }));
   const desc = search.get("dir") === "desc";
   const previewId = search.get("sel");
 
@@ -245,6 +262,15 @@ export function LibraryPage() {
         ) : (
           <span>tick snippets to practise a selection</span>
         )}
+        <button
+          type="button"
+          data-testid="toggle-card-columns"
+          aria-pressed={cardColumnsOn}
+          className={`hover:text-text ${cardColumnsOn ? "text-main" : ""}`}
+          onClick={toggleCardColumns}
+        >
+          card columns {cardColumnsOn ? "on" : "off"}
+        </button>
         {hiddenCount > 0 && filters.hidden === undefined && (
           <button
             type="button"
@@ -275,7 +301,7 @@ export function LibraryPage() {
                     }
                   />
                 </th>
-                {COLUMNS.map((c) => (
+                {columns.map((c) => (
                   <th
                     key={c.col}
                     className={`py-2 pr-3 font-normal ${c.numeric ? "text-right" : ""}`}
@@ -356,20 +382,24 @@ export function LibraryPage() {
                     <td className="py-1.5 pr-3 text-right text-xs whitespace-nowrap text-sub">
                       {st ? ago(st.lastPractisedAt, now) : "never"}
                     </td>
-                    <td
-                      className="py-1.5 pr-3 text-xs text-sub"
-                      data-card-state={card?.state ?? "new"}
-                    >
-                      {card?.state ?? "new"}
-                    </td>
-                    <td className="py-1.5 pr-3 text-right text-xs whitespace-nowrap text-sub">
-                      {dueLabel(card, now)}
-                    </td>
-                    <td className="py-1.5 pr-3 text-right font-code text-xs">
-                      {card?.retrievability == null
-                        ? "–"
-                        : `${Math.round(card.retrievability * 100)}%`}
-                    </td>
+                    {cardColumnsOn && (
+                      <>
+                        <td
+                          className="py-1.5 pr-3 text-xs text-sub"
+                          data-card-state={card?.state ?? "new"}
+                        >
+                          {card?.state ?? "new"}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right text-xs whitespace-nowrap text-sub">
+                          {dueLabel(card, now)}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right font-code text-xs">
+                          {card?.retrievability == null
+                            ? "–"
+                            : `${Math.round(card.retrievability * 100)}%`}
+                        </td>
+                      </>
+                    )}
                   </tr>
                 );
               })}

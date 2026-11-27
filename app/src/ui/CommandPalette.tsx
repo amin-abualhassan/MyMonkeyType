@@ -12,7 +12,7 @@ import {
   skipSnippet,
 } from "./practice/run-actions.ts";
 import { useData } from "../data/store.ts";
-import { usePresets, useUi } from "./app-state.ts";
+import { usePresets, usePresetStore, useUi } from "./app-state.ts";
 import { activeSession } from "./practice/active-session.ts";
 import type { AppearanceData } from "../presets/presets.ts";
 import { MONOSPACE_FONTS } from "../theme/fonts.ts";
@@ -27,6 +27,12 @@ import {
 import { fuzzyFilter } from "./fuzzy.ts";
 import { worstLines } from "../practice/worst-lines.ts";
 import { beginRecipe } from "./practice/recipe-actions.ts";
+import { MODE_LABELS } from "./practice/ModeSettings.tsx";
+import {
+  defaultRecipe,
+  latestWorstLinesQuery,
+} from "./practice/quick-actions.ts";
+import type { PracticeMode } from "../data/schema.ts";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
 
 type Command = {
@@ -55,6 +61,8 @@ function PaletteBody() {
   const appearance = usePresets("appearance");
   const practice = usePresets("practice");
   const recipes = usePresets("recipe");
+  const presetStore = usePresetStore();
+  const fileRecipes = useContent((s) => s.recipes);
   const lastSession = useData((s) => s.user.lastSession) as LastSession | null;
   const look = useCurrentAppearance();
   const favs = useFavoriteThemes();
@@ -128,6 +136,46 @@ function PaletteBody() {
           }
         },
       })),
+      // P2-7: the practice modes, on the current setup (a new session)
+      ...(Object.keys(MODE_LABELS) as PracticeMode[]).map((m) => ({
+        id: `pmode-${m}`,
+        group: "practice mode",
+        label: `Practice mode: ${MODE_LABELS[m]}`,
+        run: () => {
+          const q = withSetup(new URLSearchParams(), {
+            ...setup,
+            session: {
+              ...setup.session,
+              practiceMode: m === "normal" ? undefined : m,
+            },
+          }).toString();
+          requestStart(q);
+          void navigate(`${ROUTES.practice}?${q}`);
+        },
+      })),
+      {
+        id: "start-today",
+        group: "recipe",
+        label: "Start today (default recipe)",
+        run: () => {
+          beginRecipe(defaultRecipe(presetStore, fileRecipes ?? []), null);
+          void navigate(ROUTES.practice);
+        },
+      },
+      {
+        id: "worst-latest",
+        group: "practice",
+        label: "Practise worst lines of the last snippet",
+        run: () => {
+          const q = latestWorstLinesQuery(
+            snippets,
+            useData.getState().attempts,
+          );
+          if (!q) return;
+          requestStart(q);
+          void navigate(`${ROUTES.practice}?${q}`);
+        },
+      },
       // P2-6: start a recipe (its first interstitial on the practice page)
       ...recipes.map((p) => ({
         id: `recipe-${p.id}`,
@@ -289,6 +337,8 @@ function PaletteBody() {
     appearance,
     practice,
     recipes,
+    presetStore,
+    fileRecipes,
     lastSession,
     look,
     favs,

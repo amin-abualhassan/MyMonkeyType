@@ -205,6 +205,38 @@ export const QUICK_PICKS: readonly Preset<PracticeData>[] = [
   },
 ];
 
+/**
+ * Phase 2 quick picks that are setups (P2-7); "Daily" and "Worst lines" are
+ * actions (ui/practice/quick-actions.ts). Kept apart from Phase 1's list.
+ */
+export const PHASE2_QUICK_PICKS: readonly Preset<PracticeData>[] = [
+  {
+    id: "symbol-drill",
+    name: "Symbol drill",
+    builtIn: true,
+    data: {
+      setup: setup({ session: { practiceMode: "symbol-drill" } }),
+      description: "the symbols you miss most, in short lines",
+    },
+  },
+  {
+    id: "cloze-review",
+    name: "Cloze review",
+    builtIn: true,
+    data: {
+      setup: setup({
+        filters: { srState: { values: { review: "include" }, mode: "any" } },
+        sort: "due",
+        session: {
+          practiceMode: "cloze",
+          size: { kind: "count", n: 10 },
+        },
+      }),
+      description: "fill in the blanks of your review cards, due first",
+    },
+  },
+];
+
 export const BUILTIN_APPEARANCE: readonly Preset<AppearanceData>[] = [
   {
     id: "monkeytype",
@@ -230,7 +262,7 @@ export const BUILTINS: { [K in AnyKind]: readonly Preset<AllData[K]>[] } = {
     data: p.behavior,
   })),
   appearance: BUILTIN_APPEARANCE,
-  practice: QUICK_PICKS,
+  practice: [...QUICK_PICKS, ...PHASE2_QUICK_PICKS],
   recipe: BUILTIN_RECIPES,
 };
 
