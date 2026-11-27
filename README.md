@@ -41,7 +41,7 @@ Everything you do is saved in `data/`: `history.jsonl` (one line per attempt) an
 
 ## Add content
 
-There are 128 practice units (Python idioms, gotchas, boilerplate, data structures, algorithms, patterns and 20 of the long or hard NeetCode 150 problems). Snippets are plain `.py` files under `content/` (one folder per category), each with a YAML comment header, region markers and its own tests. See `docs/CONTENT_FORMAT.md` and `docs/STYLE_GUIDE.md`, then run `pnpm validate`. New and edited files show up in the running app without a restart; a broken file is listed under "content problems".
+There are 325 practice units: 167 problems covering all of NeetCode 150, Blind 75 and Grind 75 (`content/_lists/` holds the lists as names and slugs; Library and Stats show your coverage of each), 38 algorithms (incl. Tarjan and Kosaraju SCC, bridges, A*, 0-1 BFS, Manacher, Z, LCA, Hierholzer), 26 patterns (incl. bitmask, digit, interval, tree and state-machine DP), 18 data structures, 52 Python idioms, 18 gotchas and 6 boilerplate units. Snippets are plain `.py` files under `content/` (one folder per category), each with a YAML comment header, region markers and its own tests. See `docs/CONTENT_FORMAT.md` and `docs/STYLE_GUIDE.md`, then run `pnpm validate`. New and edited files show up in the running app without a restart; a broken file is listed under "content problems".
 
 With Claude Code, the `add-snippet`, `content-batch` and `validate-content` skills (`.claude/skills/`) do this end to end, including the typing test (`pnpm e2e:content`) that types every snippet with real key presses in all three editor presets.
 

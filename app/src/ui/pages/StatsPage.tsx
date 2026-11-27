@@ -29,6 +29,7 @@ import {
 import { useNow } from "../use-now.ts";
 import { WeakSymbolsPanel } from "../stats/WeakSymbolsPanel.tsx";
 import { SrPanel } from "../stats/SrPanel.tsx";
+import { ListCoveragePanel } from "../stats/ListCoveragePanel.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;
 const RANGES = {
@@ -337,6 +338,8 @@ export function StatsPage() {
       </div>
 
       <SrPanel now={view.now} />
+
+      <ListCoveragePanel />
 
       <WeakSymbolsPanel attempts={all} now={view.now} />
 

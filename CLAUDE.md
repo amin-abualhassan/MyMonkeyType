@@ -18,6 +18,8 @@ Personal, local-only trainer for typing and recalling Python code for coding int
 - `pnpm validate` Python snippet validator (needs Python 3.11+)
 - `pnpm e2e` Playwright (own server on :4546, scratch data in `e2e/.tmp/`)
 - `pnpm e2e:content` every snippet typed through the planner × 3 editor presets, plus one strict wrong-key run and one prefill-off run per snippet (slow)
+- `pnpm e2e:content:extended` Phase 2 runs per snippet: gap mode, chunk (6+ lines), cloze at medium density, and the new fade styles for 25% of units (slow; split from `e2e:content` at 40 minutes)
+- `node tools/run_python.mjs tools/mutation_check.py` mutation spot-check of 20 random problems added since `main`
 - `pnpm e2e:gif` records the smooth-typing GIF (`e2e/screenshots/smooth-typing.gif`, needs ffmpeg) for review
 - `pnpm e2e:screens` screenshots every page × both looks × three themes into `test-results/screens/` for review (fails on console errors)
 - `pnpm typecheck`, `pnpm lint` (ESLint + Prettier check), `pnpm format`
@@ -34,6 +36,6 @@ Personal, local-only trainer for typing and recalling Python code for coding int
 
 ## Definition of done (any change)
 
-1. `pnpm check` green (and `pnpm e2e:content` when the engine, editor or content changed).
+1. `pnpm check` green (and `pnpm e2e:content` + `pnpm e2e:content:extended` when the engine, editor or content changed).
 2. UI change: Playwright screenshots reviewed, and a check in the user's real Chrome (Claude in Chrome) with extensions on.
 3. `docs/BUILD_LOG.md` / `docs/DECISIONS.md` updated when relevant; conventional commit (`feat(engine): …`).

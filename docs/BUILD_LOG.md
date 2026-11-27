@@ -225,6 +225,20 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Tests: unit +26 (`recipes.test.ts` 10: step resolution, estimates, the run state machine; `recipe-presets.test.ts` 15: preset operations, user.json round trip, recipe files, reorder; merge of Phase 2 user data); E2E `recipes.spec.ts` (3, also passed 3× repeated: Today → Daily → summary with a seeded due card, editor + preset operations + palette, reload mid timed step resumes with the time left).
 - Fixed on the way: the sprint countdown stayed at its start value in development builds (the stream state was dropped by React's StrictMode remount; now held per component). `stream.spec.ts` now checks the countdown runs.
 
+## Q7 (done)
+
+- Every mode reachable: drawer (practice mode select), quick picks (Symbol drill, Cloze review presets; Daily and Worst lines actions), palette (practice modes, recipes, start today, worst lines), practice presets keep their mode (DECISIONS #182). Settings sections: spaced repetition, fill in the blanks, sprints, symbol drills (`settings.modeDefaults`).
+- Library card columns made opt-in after the Q5 gate showed Phase 1's library test pinning the table (#181).
+- `e2e:screens` adds Today, recipe interstitial, recipe editor, cloze, sprint, symbol drill, card drawer and weak symbols (both looks × 3 themes, 6 runs green, reviewed). `e2e/smoothness-modes.spec.ts`: sprint and cloze at 160 WPM, keystroke → frame p95 < 16 ms, next item / next blank < 100 ms. `e2e/modes-reachable.spec.ts` (5). README and ARCHITECTURE describe Phase 2.
+
+## Q8 (done)
+
+- Merged the 11 content batches (184 new files, all additions): **325 practice units** in 286 files. By folder: problems 167, python idioms 52, algorithms 38, patterns 26, data structures 18, gotchas 18, boilerplate 6. Top topics: array 70, graph 53, string 53, dp 44, recursion 41, hashing 37, sorting 34, tree 27.
+- Lists (`content/_lists/`, retrieved 2026-11-27): **NeetCode 150 150/150, Blind 75 75/75, Grind 75 75/75** (union 167 problems, none off-list). Every problem's `sources` matches the lists by slug (one fix: trapping-rain-water is on Grind 75); `tests/list-coverage.test.ts` keeps it so. Coverage: Library strip (list × practised / not yet) and Stats "list coverage" panel (practised and mastered per list).
+- Targets: advanced algorithms (Tarjan, Kosaraju, bridges + articulation points, A*, 0-1 BFS, Manacher, Z, sparse table, LCA by binary lifting, matrix power, Hierholzer, topological sort with cycle report, Fenwick range update) and DP families (bitmask TSP, digit, interval, tree, subsequences ×2, state-machine stock) all present; +20 idioms; +8 gotchas.
+- Correctness: `pnpm validate` OK; **cross-checks in 148 of 167 problem files** (seeded brute-force comparisons, 200+ cases); every problem has a prefill; authored blanks in 147 of 147 new problems (target 30%). Mutation spot-check (`tools/mutation_check.py`, seed 2026, 20 new problems × up to 3 mutants): **53/58 killed (91%)**, every file killed at least one; the 5 survivors are equivalent mutants (union-by-rank tie handling ×3, a spare array slot, `>=` vs `>` on equal heap values).
+- `e2e:content` split at the 40-minute budget (DECISIONS #183): core `e2e:content` (1,476 runs: 3 presets + strict wrong key + prefill off) and `e2e:content:extended` (1,175 runs: gaps, chunks, cloze, fade styles). Times: see the Q8 gate below.
+
 ## Open issues (Phase 2)
 
 - none open.

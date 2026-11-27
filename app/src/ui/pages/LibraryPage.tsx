@@ -16,6 +16,7 @@ import { chunkQuery, requestStart } from "../practice/run-actions.ts";
 import { useLineSelect } from "../components/LineSelect.ts";
 import { CardDrawer, dueLabel } from "../library/CardDrawer.tsx";
 import { useCards, useSrEvents } from "../practice/cards.ts";
+import { coverageQuery, useListCoverage } from "../stats/ListCoveragePanel.tsx";
 import type { DerivedCard } from "../../practice/srs.ts";
 import { useFilterEnv, useStatsById } from "../practice/selection.ts";
 
@@ -113,6 +114,7 @@ export function LibraryPage() {
   const env = useFilterEnv();
   const cards = useCards();
   const srEvents = useSrEvents();
+  const coverage = useListCoverage();
   const cardOf = (id: string) => cards.card(id);
   const [showFilters, setShowFilters] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -281,6 +283,43 @@ export function LibraryPage() {
             {hiddenCount} hidden: show them
           </button>
         )}
+      </div>
+
+      {/* P2-7: list coverage (source × practised / not practised) */}
+      <div
+        className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-sub"
+        data-testid="library-coverage"
+      >
+        <span>list coverage:</span>
+        {coverage.map((c) => (
+          <span key={c.name} data-list={c.name}>
+            {c.title} {c.practised}/{c.total} practised{" "}
+            <button
+              type="button"
+              className="hover:text-text"
+              data-action="todo"
+              onClick={() =>
+                setSearch(new URLSearchParams(coverageQuery(c.name, false)), {
+                  replace: true,
+                })
+              }
+            >
+              [not yet]
+            </button>{" "}
+            <button
+              type="button"
+              className="hover:text-text"
+              data-action="done"
+              onClick={() =>
+                setSearch(new URLSearchParams(coverageQuery(c.name, true)), {
+                  replace: true,
+                })
+              }
+            >
+              [done]
+            </button>
+          </span>
+        ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
