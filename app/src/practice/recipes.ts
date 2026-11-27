@@ -478,8 +478,12 @@ export function moveStep<T>(list: readonly T[], from: number, to: number): T[] {
 
 /** Average active time of a whole attempt (default 45 s). */
 export function averageAttemptMs(history: readonly AttemptRecord[]): number {
+  // whole snippets in an ordinary session (a sprint item is far shorter)
   const whole = history
-    .filter((a) => a.completed && isWholeAttempt(a))
+    .filter(
+      (a) =>
+        a.completed && isWholeAttempt(a) && (a.mode ?? "normal") === "normal",
+    )
     .slice(-200);
   if (whole.length === 0) return 45_000;
   return whole.reduce((n, a) => n + a.activeMs, 0) / whole.length;

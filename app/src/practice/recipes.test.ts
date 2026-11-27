@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { contextFor, type FilterEnv } from "../content/filters.ts";
 import { buildIndex } from "../content/indexer.ts";
 import { decodeSetup } from "../content/setup-url.ts";
+import type { AttemptRecord } from "../data/schema.ts";
 import {
+  averageAttemptMs,
   BUILTIN_RECIPES,
   beginStep,
   endStep,
@@ -325,6 +327,25 @@ describe("recipes (P2-6)", () => {
     expect(run.phase).toBe("done");
     expect(run.finishedAt).not.toBe(null);
     expect(recipeRunSchema.parse(JSON.parse(JSON.stringify(run)))).toEqual(run);
+  });
+
+  it("the time per attempt comes from whole snippets in ordinary sessions only", () => {
+    const rec = (mode: "normal" | "sprint", activeMs: number) =>
+      ({
+        completed: true,
+        mode,
+        activeMs,
+        fadeLevel: 0,
+      }) as unknown as AttemptRecord;
+    expect(averageAttemptMs([])).toBe(45_000);
+    expect(
+      averageAttemptMs([
+        rec("normal", 60_000),
+        rec("sprint", 1_000),
+        rec("sprint", 1_000),
+        rec("normal", 40_000),
+      ]),
+    ).toBe(50_000);
   });
 
   it("estimates the total time", () => {

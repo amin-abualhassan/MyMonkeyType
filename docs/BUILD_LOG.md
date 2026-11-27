@@ -244,6 +244,8 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Gate on the Q7/Q8 commit: unit 929/929; E2E 286/287 (Phase 1's "filter: kind" listed only 40 of 52 idioms in the drawer preview: cap raised to 400, DECISIONS #185).
 - Independent review (subagent; engine, FSRS, recipes, 20 random new content files): cloze clean over 5,850 generated runs; the 20 content files correct; 10 findings fixed with regression tests (DECISIONS #186): unit +4 (reset re-entry, new-card budget, hidden snippets, causal ratings) and recipe/limit tests; E2E +7 (End past an auto-closer ×2, skip if empty, reload on last results, paused sprint clock, items kept across a resumed stream, Interview cap label).
 
+- Real-Chrome check (Claude in Chrome, the user's Chrome with its extensions) against an **isolated data folder** on port 4560 (`MMT_DATA_DIR` in the session scratchpad; `/api/health` confirmed it): Today panel; Daily recipe (timed 60 s sprint ending on its own, due reviews passed over, new cards, symbol drill, worst lines passed over, summary); cloze with auto-jump, Shift+Tab and Tab; a 15 s sprint to its end screen; worst lines from an attempt's results (chunk of lines 3–5, until 3 clean); the card drawer; Stats, Settings, Library with no console errors. GIF: `e2e/screenshots/daily-recipe-real-chrome.gif`. Found and fixed: a stream step mounted from a stale URL (a symbol drill came up as a sprint), early-ended stream steps lost their items, estimates averaged in sprint items (DECISIONS #187; E2E +2, unit +1). `data/` byte-identical before and after, and identical to `data/backups/pre-phase2-20261127-114440/` (no migration was needed: every Phase 2 field is optional).
+
 ## Open issues (Phase 2)
 
 - none open.

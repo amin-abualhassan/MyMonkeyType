@@ -214,7 +214,16 @@ export function PracticePage() {
     else if (r.stepRunId === runId) {
       if (runDone) {
         const ids = useUi.getState().run?.attemptIds ?? [];
-        recipeStepEnded({ skipped: false, attemptIds: [...ids] });
+        // a stream step ended early (pause menu): its items are in history
+        // under the step's stream id
+        const streamed = useData
+          .getState()
+          .attempts.filter((a) => a.sprintId === `${r.id}-${r.index}`)
+          .map((a) => a.id);
+        recipeStepEnded({
+          skipped: false,
+          attemptIds: [...new Set([...ids, ...streamed])],
+        });
       }
     } else recipeSetAside(); // you started something else
   }, [runId, runDone, recipe?.phase, recipe?.stepRunId]);
@@ -381,12 +390,17 @@ export function PracticePage() {
       </p>
     );
   } else if (run && isStreamId(id)) {
+    // the stream fixes its items when it mounts: from the run's own setup,
+    // not the URL, which can lag a run started by requestStart (a recipe
+    // step, the palette, Today's extras)
+    const q = runMeta().query;
+    const streamSetup = q ? decodeSetup(new URLSearchParams(q)) : setup;
     body = (
       <StreamHost
         key={`${run.id}|${runMeta().restarts}`}
         setup={{
-          ...setup,
-          session: withModeDefaults(setup.session, modeDefaults),
+          ...streamSetup,
+          session: withModeDefaults(streamSetup.session, modeDefaults),
         }}
         settings={attemptSettings}
         sessionId={run.id}

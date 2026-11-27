@@ -526,3 +526,84 @@ test("a paused sprint's clock stops", async ({ page }) => {
   await page.getByTestId("pause-resume").click();
   await expect.poll(() => secondsLeft(page)).toBeLessThan(atPause);
 });
+
+test("each step runs with its own setup, not the one before it", async ({
+  page,
+  request,
+}) => {
+  const one = {
+    source: "q:ids=algo.math.fast-power",
+    size: { kind: "count", n: 1 },
+  };
+  await withRecipe(request, [
+    { ...STEP, ...one, mode: "normal", fade: { style: "lines", level: 0 } },
+    { ...STEP, ...one, mode: "normal", fade: { style: "lines", level: 2 } },
+    { ...STEP, mode: "symbol-drill", size: { kind: "seconds", n: 30 } },
+  ]);
+  await home(page);
+  await page.getByTestId("today-start").click();
+  for (const fade of [0, 2]) {
+    await expect(page.getByTestId("recipe-interstitial")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await waitForSession(page);
+    const specs = await sessionGapSpecs(page);
+    const info = await typeGaps(page, specs, "leetcode", { src: "app" });
+    expect(info.done).toBe(true);
+    await expect(page.getByTestId("attempt-result")).toBeVisible();
+    const last = (await attempts(page))
+      .filter((a) => a.snippetId === "algo.math.fast-power")
+      .at(-1)!;
+    expect(last.fadeLevel).toBe(fade);
+    await page.getByTestId("btn-next").click();
+  }
+  // the drill step: a symbol drill (it once mounted as a sprint over the
+  // previous step's snippets, from a URL that hadn't caught up yet)
+  await expect(page.getByTestId("recipe-step-label")).toHaveText(
+    "symbol drill · 30 s",
+  );
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("stream")).toHaveAttribute(
+    "data-mode",
+    "symbol-drill",
+  );
+  await expect(page.getByTestId("stream-clock")).toHaveText("30s");
+});
+
+test("a stream step after a session ended from the pause menu is its own mode", async ({
+  page,
+  request,
+}) => {
+  await withRecipe(request, [
+    {
+      ...STEP,
+      mode: "new-cards",
+      size: { kind: "count", n: 8 },
+    },
+    { ...STEP, mode: "symbol-drill", size: { kind: "seconds", n: 30 } },
+  ]);
+  await home(page);
+  await page.getByTestId("today-start").click();
+  await page.keyboard.press("Enter");
+  await waitForSession(page);
+  await page.keyboard.type("def ");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("pause-end").click();
+  await expect(page.getByTestId("recipe-step-label")).toHaveText(
+    "symbol drill · 30 s",
+  );
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("stream")).toHaveAttribute(
+    "data-mode",
+    "symbol-drill",
+  );
+  // type one item, then end the step early from the pause menu: the item
+  // still counts for the step
+  await typeItem(page);
+  await expect(page.getByTestId("stream-done")).toHaveText("1 done");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("pause-end").click();
+  await expect(page.getByTestId("recipe-summary")).toBeVisible();
+  await expect(
+    page.getByTestId("recipe-steps").locator("tr").nth(1),
+  ).toContainText("1 attempt ·");
+});
