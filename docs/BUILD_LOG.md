@@ -1,6 +1,6 @@
 # Build log
 
-Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIONS.md` and `docs/PLAN.md` first.**
+Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, `docs/DECISIONS.md`, `docs/PLAN.md` and `docs/PLAN_PHASE2.md` first.** Phase 2 is at the end.
 
 - Fork point: `63ea5370b7bb155633fd22f26975887afa4165c7` (monkeytypegame/monkeytype master, shallow clone)
 - Branch: `trainer`. Remotes: `origin` = github.com/amin-abualhassan/MyMonkeyType (private), `upstream-archive` = monkeytype.
@@ -154,3 +154,36 @@ Resumable state for the Phase 1 build. **Resuming? Read this file, `docs/DECISIO
 ## Open issues
 
 - (none)
+
+---
+
+# Phase 2 (docs/PLAN_PHASE2.md)
+
+- Branch `phase2` from `main` = e6129fd51. Long runs in a second checkout: `../MyMonkeyType-run` (git worktree, detached at the commit under test; `pnpm install --frozen-lockfile` there after lockfile changes). DECISIONS #126.
+- `data/` backed up to `data/backups/pre-phase2-20261127-114440/` before any Phase 2 code ran (history.jsonl sha256 d89b2bfd…, user.json fa82f6f3…); the user's practice since the Phase 1 merge was committed first (22519caf0).
+- Content writers run in isolated worktrees from Q0 on (DECISIONS #127); wave 1 = batches A–F (problems), wave 2 = G–K.
+
+## Status
+
+| Q | Status | Notes |
+|---|---|---|
+| Q0 pre-flight | done | see below |
+| Q1 engine generalisation | pending | |
+| Q2 chunk practice | pending | |
+| Q3 cloze | pending | |
+| Q4 sprints + symbol drills | pending | |
+| Q5 spaced repetition | pending | |
+| Q6 Today + recipes | pending | |
+| Q7 integration | pending | |
+| Q8 content | pending | writers started early (wave 1) |
+| Q9 acceptance | pending | |
+
+## Q0 (done)
+
+- Baseline on unchanged `main` code (e6129fd51 + the data snapshot): `pnpm check` green (typecheck, lint, 617 unit tests, validate 102 files / 128 units, 217 E2E in 5.4 min); `pnpm e2e:content` 539 passed in 11.9 min (closes Phase 1's gap: its content run predated the last fix). Nothing red.
+- Data isolation: already in place since Phase 1 (`MMT_DATA_DIR` → `e2e/.tmp/data`, also for the media projects and the second-server persistence test). Proven on every run by the new data guard (DECISIONS #134), which fails the run if `data/` changes and logs `data guard: data/ unchanged (N files, byte-for-byte)`.
+- `docs/PLAN_PHASE2.md` added verbatim. Problem lists, authored-blanks syntax (both parsers + validator, 5 malformed fixtures, a valid-blanks cross-check), the cross-check report and the "problems need a prefill" rule were done in Q0 so the content writers could start (DECISIONS #127–#133).
+
+## Open issues (Phase 2)
+
+- (none yet)
