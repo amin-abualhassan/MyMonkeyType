@@ -1,0 +1,649 @@
+/**
+ * Session recipes (docs/PLAN_PHASE2.md P2-6): multi-step sessions. Pure.
+ *
+ * A step names a mode, a source, a size, a fade and options; it resolves to
+ * an ordinary practice setup (the practice URL's query), so every step runs
+ * on the same machinery as any session. A recipe run is a small state
+ * machine kept in user.json so it can be resumed.
+ */
+import { z } from "zod";
+import {
+  DEFAULT_SESSION,
+  selectSnippets,
+  type FilterEnv,
+  type PracticeSetup,
+} from "../content/filters.ts";
+import { decodeSetup, withSetup } from "../content/setup-url.ts";
+import type { IndexedSnippet } from "../content/types.ts";
+import type { AttemptRecord } from "../data/schema.ts";
+import { FADE_STYLES, type FadeStyle } from "../engine/fade-styles.ts";
+import {
+  localDay,
+  type DerivedCard,
+  type SrSettings,
+  type Today,
+} from "./srs.ts";
+import { isWholeAttempt } from "./attempt-kinds.ts";
+
+export const RECIPE_MODES = [
+  "normal",
+  "sprint",
+  "cloze",
+  "symbol-drill",
+  "chunk-worst",
+  "due-reviews",
+  "new-cards",
+] as const;
+export type RecipeMode = (typeof RECIPE_MODES)[number];
+
+export const RECIPE_MODE_LABELS: Record<RecipeMode, string> = {
+  normal: "whole snippets",
+  sprint: "sprint",
+  cloze: "fill in the blanks",
+  "symbol-drill": "symbol drill",
+  "chunk-worst": "worst lines",
+  "due-reviews": "due reviews",
+  "new-cards": "new cards",
+};
+
+export type StepSize =
+  { kind: "count"; n: number } | { kind: "seconds"; n: number };
+
+export type RecipeStep = {
+  mode: RecipeMode;
+  /** "auto", "preset:<practice preset id>", or "q:<practice URL query>" (filters, sort) */
+  source: string;
+  size: StepSize;
+  fade: { style: FadeStyle; level: "auto" | 0 | 1 | 2 | 3 };
+  /** more practice URL keys: mistake mode, editor preset, cloze, clean, prompt panel… */
+  options: string;
+  skipIfEmpty: boolean;
+};
+
+export type RecipeData = {
+  description?: string;
+  steps: RecipeStep[];
+  /** every step works on one problem chosen when the recipe starts (Deep dive) */
+  pinOne?: boolean;
+};
+
+const stepSchema = z.object({
+  mode: z.enum(RECIPE_MODES),
+  source: z.string(),
+  size: z.union([
+    z.object({ kind: z.literal("count"), n: z.number().int().min(1) }),
+    z.object({ kind: z.literal("seconds"), n: z.number().int().min(1) }),
+  ]),
+  fade: z.object({
+    style: z.enum(FADE_STYLES),
+    level: z.union([
+      z.literal("auto"),
+      z.literal(0),
+      z.literal(1),
+      z.literal(2),
+      z.literal(3),
+    ]),
+  }),
+  options: z.string(),
+  skipIfEmpty: z.boolean(),
+});
+
+export const recipeSchema = z.object({
+  description: z.string().optional(),
+  steps: z.array(stepSchema).min(1),
+  pinOne: z.boolean().optional(),
+});
+
+const step = (
+  mode: RecipeMode,
+  over: Partial<RecipeStep> = {},
+): RecipeStep => ({
+  mode,
+  source: "auto",
+  size: { kind: "count", n: 10 },
+  fade: { style: "lines", level: "auto" },
+  options: "",
+  skipIfEmpty: true,
+  ...over,
+});
+
+/** The four built-in recipes (read-only; duplicate to change). */
+export const BUILTIN_RECIPES: readonly {
+  id: string;
+  name: string;
+  builtIn: true;
+  data: RecipeData;
+}[] = [
+  {
+    id: "daily",
+    name: "Daily",
+    builtIn: true,
+    data: {
+      description: "sprint, due reviews, new cards, symbol drill, worst lines",
+      steps: [
+        step("sprint", {
+          source: "q:kind=idiom&lines=-6",
+          size: { kind: "seconds", n: 60 },
+          fade: { style: "lines", level: 0 },
+        }),
+        step("due-reviews", { size: { kind: "count", n: 60 } }),
+        step("new-cards", { size: { kind: "count", n: 8 } }),
+        step("symbol-drill", {
+          size: { kind: "seconds", n: 60 },
+          fade: { style: "lines", level: 0 },
+        }),
+        step("chunk-worst", {
+          size: { kind: "count", n: 1 },
+          options: "clean=3",
+        }),
+      ],
+    },
+  },
+  {
+    id: "warm-up",
+    name: "Warm-up (10 min)",
+    builtIn: true,
+    data: {
+      description: "30 s sprint, 3 blanks at medium density, 1 due review",
+      steps: [
+        step("sprint", {
+          size: { kind: "seconds", n: 30 },
+          fade: { style: "lines", level: 0 },
+        }),
+        step("cloze", {
+          source: "q:sort=weighted-random",
+          size: { kind: "count", n: 3 },
+          options: "density=medium",
+        }),
+        step("due-reviews", { size: { kind: "count", n: 1 } }),
+      ],
+    },
+  },
+  {
+    id: "deep-dive",
+    name: "Deep dive",
+    builtIn: true,
+    data: {
+      description:
+        "one problem up the ladder: fade 0, 1, 2, 3, then its worst lines until clean",
+      pinOne: true,
+      steps: [
+        step("normal", {
+          source: "q:kind=problem&sort=weakest",
+          size: { kind: "count", n: 1 },
+          fade: { style: "lines", level: 0 },
+          skipIfEmpty: false,
+        }),
+        step("normal", {
+          size: { kind: "count", n: 1 },
+          fade: { style: "lines", level: 1 },
+        }),
+        step("normal", {
+          size: { kind: "count", n: 1 },
+          fade: { style: "lines", level: 2 },
+        }),
+        step("normal", {
+          size: { kind: "count", n: 1 },
+          fade: { style: "lines", level: 3 },
+        }),
+        step("chunk-worst", {
+          size: { kind: "count", n: 1 },
+          options: "clean=3",
+        }),
+      ],
+    },
+  },
+  {
+    id: "interview",
+    name: "Interview mode",
+    builtIn: true,
+    data: {
+      description:
+        "one hard problem at fade 3, prompt shown, strict, LeetCode editor, 25 minutes",
+      steps: [
+        step("normal", {
+          source: "q:kind=problem&diff=hard&sort=random",
+          size: { kind: "seconds", n: 25 * 60 },
+          fade: { style: "lines", level: 3 },
+          options: "mode=strict&preset=leetcode&promptpanel=1",
+          skipIfEmpty: false,
+        }),
+      ],
+    },
+  },
+];
+
+// ---- resolving a step ---------------------------------------------------------------
+
+export type StepContext = {
+  snippets: readonly IndexedSnippet[];
+  env: FilterEnv;
+  cards: ReadonlyMap<string, DerivedCard>;
+  today: Today;
+  sr: SrSettings;
+  history: readonly AttemptRecord[];
+  /** a practice preset's setup by id */
+  preset: (id: string) => PracticeSetup | undefined;
+  now: number;
+  /** Deep dive: the one snippet every step works on */
+  pinned: string | null;
+  seed: number;
+};
+
+export type ResolvedStep = {
+  /** the practice URL query the step runs */
+  query: string;
+  setup: PracticeSetup;
+  /** units it will practise (streams: a sample, for "is it empty") */
+  queue: string[];
+  empty: boolean;
+};
+
+function baseSetup(source: string, ctx: StepContext): PracticeSetup {
+  if (source.startsWith("preset:"))
+    return ctx.preset(source.slice(7)) ?? decodeSetup(new URLSearchParams());
+  if (source.startsWith("q:"))
+    return decodeSetup(new URLSearchParams(source.slice(2)));
+  return decodeSetup(new URLSearchParams());
+}
+
+/** P2-6 "worst lines of the weakest reviewed card today": lowest accuracy among today's reviews. */
+export function weakestReviewedToday(ctx: StepContext): string | null {
+  const day = localDay(ctx.now);
+  const reviewed = new Set<string>();
+  for (const c of ctx.cards.values())
+    if (
+      c.log.some((l) => l.rating !== null && localDay(Date.parse(l.at)) === day)
+    )
+      reviewed.add(c.id);
+  let best: { id: string; acc: number } | null = null;
+  for (const a of ctx.history) {
+    if (
+      !reviewed.has(a.snippetId) ||
+      localDay(Date.parse(a.finishedAt)) !== day
+    )
+      continue;
+    if (!best || a.accuracy < best.acc)
+      best = { id: a.snippetId, acc: a.accuracy };
+  }
+  return best?.id ?? null;
+}
+
+/** New cards to introduce (P2-5.4's new-card source), up to n. */
+export function newCards(ctx: StepContext, n: number): string[] {
+  const fresh = (s: IndexedSnippet) =>
+    (ctx.cards.get(s.id)?.state ?? "new") === "new";
+  let pool: IndexedSnippet[];
+  if (ctx.sr.newSource === "preset" && ctx.sr.newPresetId) {
+    const setup = ctx.preset(ctx.sr.newPresetId);
+    pool = setup
+      ? selectSnippets(
+          ctx.snippets,
+          { ...setup, session: { ...setup.session, size: { kind: "all" } } },
+          ctx.env,
+        ).matching
+      : [...ctx.snippets].sort((a, b) => a.order - b.order);
+  } else if (ctx.sr.newSource === "weakest-topics") {
+    // topics with the lowest accuracy so far first (topics never practised last)
+    const acc = new Map<string, { sum: number; n: number }>();
+    const topics = new Map(ctx.snippets.map((s) => [s.id, s.topics]));
+    for (const a of ctx.history) {
+      for (const t of topics.get(a.snippetId) ?? []) {
+        const v = acc.get(t) ?? { sum: 0, n: 0 };
+        acc.set(t, { sum: v.sum + a.accuracy, n: v.n + 1 });
+      }
+    }
+    const score = (s: IndexedSnippet) =>
+      Math.min(
+        ...s.topics.map((t) =>
+          acc.has(t) ? acc.get(t)!.sum / acc.get(t)!.n : 2,
+        ),
+        2,
+      );
+    pool = [...ctx.snippets].sort(
+      (a, b) => score(a) - score(b) || a.order - b.order,
+    );
+  } else {
+    pool = [...ctx.snippets].sort((a, b) => a.order - b.order);
+  }
+  return pool
+    .filter(fresh)
+    .slice(0, n)
+    .map((s) => s.id);
+}
+
+const sizeQuery = (size: StepSize) =>
+  size.kind === "count"
+    ? String(size.n)
+    : `${Math.max(1, Math.round(size.n / 60))}m`;
+
+export function resolveStep(st: RecipeStep, ctx: StepContext): ResolvedStep {
+  const base = baseSetup(st.source, ctx);
+  let setup: PracticeSetup = {
+    ...base,
+    seed:
+      base.sort === "random" || base.sort === "weighted-random"
+        ? ctx.seed
+        : base.seed,
+    session: { ...DEFAULT_SESSION, ...base.session },
+  };
+  const q = withSetup(new URLSearchParams(), setup);
+  for (const [k, v] of new URLSearchParams(st.options)) q.set(k, v);
+  if (st.fade.style !== "lines") q.set("fstyle", st.fade.style);
+  q.set("fade", String(st.fade.level));
+  const pin = (ids: string[]) => {
+    q.delete("ids");
+    if (ids.length) q.set("ids", ids.join(","));
+    q.set("size", "all");
+  };
+  let queue: string[] = [];
+  switch (st.mode) {
+    case "sprint":
+    case "symbol-drill": {
+      q.set("pmode", st.mode);
+      q.set(
+        "stream",
+        st.size.kind === "seconds" ? `${st.size.n}s` : String(st.size.n),
+      );
+      q.delete("size");
+      setup = decodeSetup(q);
+      queue =
+        st.mode === "symbol-drill"
+          ? ["drill"]
+          : selectSnippets(
+              ctx.snippets,
+              {
+                ...setup,
+                filters:
+                  Object.keys(setup.filters).length > 0
+                    ? setup.filters
+                    : {
+                        kinds: {
+                          values: { idiom: "include", gotcha: "include" },
+                          mode: "any",
+                        },
+                        typedLines: { max: 6 },
+                      },
+                session: { ...setup.session, size: { kind: "all" } },
+              },
+              ctx.env,
+            ).queue;
+      break;
+    }
+    case "due-reviews": {
+      const n = st.size.kind === "count" ? st.size.n : ctx.today.due.length;
+      queue = ctx.pinned ? [ctx.pinned] : ctx.today.due.slice(0, n);
+      pin(queue);
+      break;
+    }
+    case "new-cards": {
+      const n = Math.min(
+        st.size.kind === "count" ? st.size.n : ctx.sr.newPerDay,
+        ctx.today.newLeft,
+      );
+      queue = ctx.pinned ? [ctx.pinned] : newCards(ctx, n);
+      pin(queue);
+      break;
+    }
+    case "chunk-worst": {
+      q.set("pmode", "chunk");
+      if (!q.has("clean")) q.set("clean", "3");
+      const id =
+        ctx.pinned ?? (st.source === "auto" ? weakestReviewedToday(ctx) : null);
+      if (id) {
+        queue = [id];
+        pin(queue);
+      } else if (st.source === "auto") {
+        // nothing reviewed today: nothing to take the worst lines of
+        queue = [];
+        pin(queue);
+      } else {
+        setup = decodeSetup(q);
+        queue = selectSnippets(ctx.snippets, setup, ctx.env).queue.slice(
+          0,
+          st.size.kind === "count" ? st.size.n : 1,
+        );
+        pin(queue);
+      }
+      break;
+    }
+    case "normal":
+    case "cloze": {
+      if (st.mode === "cloze") q.set("pmode", "cloze");
+      if (ctx.pinned) {
+        queue = [ctx.pinned];
+        pin(queue);
+        if (st.size.kind === "seconds") q.set("size", sizeQuery(st.size));
+      } else {
+        q.set("size", sizeQuery(st.size));
+        setup = decodeSetup(q);
+        queue = selectSnippets(ctx.snippets, setup, ctx.env).queue;
+        if (st.size.kind === "seconds") queue = queue.slice(0, 1);
+        pin(queue);
+        if (st.size.kind === "seconds") q.set("size", sizeQuery(st.size));
+      }
+      break;
+    }
+  }
+  const query = q.toString();
+  return { query, setup: decodeSetup(q), queue, empty: queue.length === 0 };
+}
+
+/** Deep dive: the one unit chosen when the recipe starts (its first step's source). */
+export function pickOne(data: RecipeData, ctx: StepContext): string | null {
+  const first = data.steps[0];
+  if (!first) return null;
+  const r = resolveStep(first, { ...ctx, pinned: null });
+  return r.queue[0] ?? null;
+}
+
+/** A new step in the recipe editor. */
+export const NEW_STEP: RecipeStep = {
+  mode: "normal",
+  source: "auto",
+  size: { kind: "count", n: 5 },
+  fade: { style: "lines", level: "auto" },
+  options: "",
+  skipIfEmpty: true,
+};
+
+/** Moves item `from` to index `to` (pure). */
+export function moveStep<T>(list: readonly T[], from: number, to: number): T[] {
+  if (from === to || to < 0 || to >= list.length) return [...list];
+  const next = [...list];
+  const [it] = next.splice(from, 1);
+  next.splice(to, 0, it!);
+  return next;
+}
+
+// ---- estimates -----------------------------------------------------------------------
+
+/** Average active time of a whole attempt (default 45 s). */
+export function averageAttemptMs(history: readonly AttemptRecord[]): number {
+  const whole = history
+    .filter((a) => a.completed && isWholeAttempt(a))
+    .slice(-200);
+  if (whole.length === 0) return 45_000;
+  return whole.reduce((n, a) => n + a.activeMs, 0) / whole.length;
+}
+
+export function estimateStepMs(
+  st: RecipeStep,
+  ctx: StepContext,
+  perAttempt: number,
+): number {
+  if (st.size.kind === "seconds") return st.size.n * 1000;
+  switch (st.mode) {
+    case "due-reviews":
+      return Math.min(st.size.n, ctx.today.due.length) * perAttempt;
+    case "new-cards":
+      return Math.min(st.size.n, ctx.today.newLeft) * perAttempt;
+    case "chunk-worst":
+      return st.size.n * 3 * perAttempt * 0.4;
+    case "cloze":
+      return st.size.n * perAttempt * 0.5;
+    case "sprint":
+    case "symbol-drill":
+      return st.size.n * 8_000;
+    case "normal":
+      return st.size.n * perAttempt;
+  }
+}
+
+export function estimateMs(
+  data: RecipeData,
+  ctx: StepContext,
+  perAttempt: number,
+): number {
+  return data.steps.reduce((n, s) => n + estimateStepMs(s, ctx, perAttempt), 0);
+}
+
+// ---- the run -------------------------------------------------------------------------
+
+export type StepResult = {
+  skipped: boolean;
+  attemptIds: string[];
+  /** a sprint or drill step: its summary id */
+  sprintId?: string;
+};
+
+export type RecipeRun = {
+  v: 1;
+  id: string;
+  recipeId: string;
+  name: string;
+  data: RecipeData;
+  /** Deep dive's unit */
+  pinned: string | null;
+  index: number;
+  /** "next": the interstitial before step `index`; "running": it is on */
+  phase: "next" | "running" | "done";
+  /** the running step's query (fixed when it starts, so a resume repeats it) */
+  query: string | null;
+  /** the running step's practice run id (Phase 1's last session, for a resume) */
+  stepRunId: string | null;
+  /** a timed stream step: ms already used before a reload (resume keeps the rest) */
+  streamUsedMs: number;
+  results: StepResult[];
+  startedAt: string;
+  finishedAt: string | null;
+};
+
+export const recipeRunSchema = z.object({
+  v: z.literal(1),
+  id: z.string(),
+  recipeId: z.string(),
+  name: z.string(),
+  data: recipeSchema,
+  pinned: z.string().nullable(),
+  index: z.number().int().min(0),
+  phase: z.enum(["next", "running", "done"]),
+  query: z.string().nullable(),
+  stepRunId: z.string().nullable(),
+  streamUsedMs: z.number().min(0),
+  results: z.array(
+    z.object({
+      skipped: z.boolean(),
+      attemptIds: z.array(z.string()),
+      sprintId: z.string().optional(),
+    }),
+  ),
+  startedAt: z.string(),
+  finishedAt: z.string().nullable(),
+});
+
+export function startRecipe(
+  recipe: { id: string; name: string; data: RecipeData },
+  id: string,
+  now: number,
+  pinned: string | null,
+): RecipeRun {
+  return {
+    v: 1,
+    id,
+    recipeId: recipe.id,
+    name: recipe.name,
+    data: recipe.data,
+    pinned,
+    index: 0,
+    phase: "next",
+    query: null,
+    stepRunId: null,
+    streamUsedMs: 0,
+    results: [],
+    startedAt: new Date(now).toISOString(),
+    finishedAt: null,
+  };
+}
+
+export function beginStep(
+  run: RecipeRun,
+  query: string,
+  stepRunId: string | null,
+): RecipeRun {
+  return { ...run, phase: "running", query, stepRunId, streamUsedMs: 0 };
+}
+
+/** The step is over (or skipped): on to the next interstitial, or done. */
+export function endStep(
+  run: RecipeRun,
+  result: StepResult,
+  now: number,
+): RecipeRun {
+  const results = [...run.results, result];
+  const index = run.index + 1;
+  const done = index >= run.data.steps.length;
+  return {
+    ...run,
+    results,
+    index,
+    phase: done ? "done" : "next",
+    query: null,
+    stepRunId: null,
+    streamUsedMs: 0,
+    finishedAt: done ? new Date(now).toISOString() : null,
+  };
+}
+
+export function stepLabel(st: RecipeStep): string {
+  const size =
+    st.size.kind === "seconds"
+      ? st.size.n >= 120
+        ? `${Math.round(st.size.n / 60)} min`
+        : `${st.size.n} s`
+      : `${st.size.n} item${st.size.n === 1 ? "" : "s"}`;
+  return `${RECIPE_MODE_LABELS[st.mode]} · ${size}`;
+}
+
+/** The whole recipe's numbers, from its attempts. */
+export function recipeSummary(
+  run: RecipeRun,
+  history: readonly AttemptRecord[],
+) {
+  const byId = new Map(history.map((a) => [a.id, a]));
+  const steps = run.data.steps.map((st, i) => {
+    const r = run.results[i];
+    const atts = (r?.attemptIds ?? [])
+      .map((id) => byId.get(id))
+      .filter((a): a is AttemptRecord => !!a);
+    const ms = atts.reduce((n, a) => n + a.activeMs, 0);
+    const chars = atts.reduce((n, a) => n + a.effectiveChars, 0);
+    const content = atts.reduce((n, a) => n + a.contentKeystrokes, 0);
+    const correct = atts.reduce((n, a) => n + a.correctKeystrokes, 0);
+    return {
+      label: stepLabel(st),
+      skipped: r?.skipped ?? true,
+      attempts: atts.length,
+      activeMs: ms,
+      cpm: ms > 0 ? (chars / ms) * 60_000 : 0,
+      accuracy: content > 0 ? correct / content : null,
+    };
+  });
+  const all = steps.filter((s) => !s.skipped);
+  const ms = all.reduce((n, s) => n + s.activeMs, 0);
+  return {
+    steps,
+    attempts: all.reduce((n, s) => n + s.attempts, 0),
+    activeMs: ms,
+  };
+}

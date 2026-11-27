@@ -82,6 +82,8 @@ type Props = {
   onRecorded: (r: AttemptRecord) => void;
   onNext: () => void;
   nextLabel: string;
+  /** P2-6: the recipe run this attempt belongs to */
+  recipeRunId?: string;
 };
 
 /** One attempt: typing, then its results (§5.2). */
@@ -93,6 +95,7 @@ export function AttemptView({
   onRecorded,
   onNext,
   nextLabel,
+  recipeRunId,
 }: Props) {
   const snippets = useContent((s) => s.snippets);
   const api = useContent((s) => s.api);
@@ -225,6 +228,7 @@ export function AttemptView({
     stopTyping();
     const record = attemptRecord(r, {
       sessionId,
+      ...(recipeRunId ? { recipeRunId } : {}),
       ...(chunk
         ? {
             mode: "chunk" as const,

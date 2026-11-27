@@ -12,8 +12,8 @@ import {
   setDefault,
   type AppearanceData,
   type Preset,
-  type PresetData,
-  type PresetKind,
+  type AllData,
+  type AnyKind,
 } from "../../presets/presets.ts";
 import {
   saveStore,
@@ -22,6 +22,7 @@ import {
   usePresetStore,
 } from "../app-state.ts";
 import { switchAppearance } from "../appearance.ts";
+import { useContent } from "../../content/store.ts";
 
 const btn =
   "rounded px-2 py-0.5 text-xs text-sub hover:bg-sub-alt hover:text-text disabled:opacity-30";
@@ -29,17 +30,23 @@ const input =
   "rounded bg-sub-alt px-2 py-1 text-xs text-text outline-none focus:ring-1 focus:ring-main";
 
 /** All preset operations for one kind (§5.4). `current` is what "save as"/"overwrite" store. */
-export function PresetManager<K extends PresetKind>({
+export function PresetManager<K extends AnyKind>({
   kind,
   current,
 }: {
   kind: K;
-  current: PresetData[K] | null;
+  current: AllData[K] | null;
 }) {
   const store = usePresetStore();
   const decks = useDecks();
   const presets = usePresets(kind);
-  const extra = kind === "practice" ? (decks as never) : [];
+  const recipes = useContent((s) => s.recipes);
+  const extra =
+    kind === "practice"
+      ? (decks as never)
+      : kind === "recipe"
+        ? ((recipes ?? []) as never)
+        : [];
   const [message, setMessage] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(
     null,
@@ -96,7 +103,9 @@ export function PresetManager<K extends PresetKind>({
               {p.builtIn
                 ? p.id.startsWith("deck-")
                   ? "file deck"
-                  : "built-in"
+                  : p.id.startsWith("recipe-")
+                    ? "file recipe"
+                    : "built-in"
                 : "yours"}
             </span>
             {p.id === def && (

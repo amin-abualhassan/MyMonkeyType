@@ -26,6 +26,7 @@ import {
 } from "./appearance.ts";
 import { fuzzyFilter } from "./fuzzy.ts";
 import { worstLines } from "../practice/worst-lines.ts";
+import { beginRecipe } from "./practice/recipe-actions.ts";
 import { NAV_ITEMS, ROUTES } from "./routes.ts";
 
 type Command = {
@@ -53,6 +54,7 @@ function PaletteBody() {
   const editor = usePresets("editor");
   const appearance = usePresets("appearance");
   const practice = usePresets("practice");
+  const recipes = usePresets("recipe");
   const lastSession = useData((s) => s.user.lastSession) as LastSession | null;
   const look = useCurrentAppearance();
   const favs = useFavoriteThemes();
@@ -124,6 +126,16 @@ function PaletteBody() {
             requestStart(q.toString());
             void navigate(`${ROUTES.practice}?${q.toString()}`);
           }
+        },
+      })),
+      // P2-6: start a recipe (its first interstitial on the practice page)
+      ...recipes.map((p) => ({
+        id: `recipe-${p.id}`,
+        group: "recipe",
+        label: `Start recipe: ${p.name}`,
+        run: () => {
+          beginRecipe(p, null);
+          void navigate(ROUTES.practice);
         },
       })),
       ...editor.map((p) => ({
@@ -276,6 +288,7 @@ function PaletteBody() {
     editor,
     appearance,
     practice,
+    recipes,
     lastSession,
     look,
     favs,

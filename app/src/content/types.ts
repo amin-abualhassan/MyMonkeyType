@@ -1,6 +1,7 @@
 /** Snippet types shared by the content plugin (node) and the app (browser). */
 import type { ApiVocab } from "../engine/tokens.ts";
 import type { PracticeData, Preset } from "../presets/presets.ts";
+import type { RecipeData } from "../practice/recipes.ts";
 
 export const KINDS = [
   "idiom",
@@ -98,6 +99,8 @@ export type ContentIndex = {
   lists: ProblemList[];
   /** file-based practice presets from content/decks/*.yaml */
   decks: Preset<PracticeData>[];
+  /** file-based recipes from content/decks/*.yaml (`type: recipe`, P2-6) */
+  recipes?: Preset<RecipeData>[];
   problems: ContentProblem[];
   builtAt: number;
 };

@@ -51,6 +51,10 @@ type Props = {
   note: string | null;
   sessionId: string | null;
   recipeRunId?: string;
+  /** time already used by this timed step before a resume (recipes) */
+  usedMs?: number;
+  /** reports the time used so far while typing (a recipe keeps it) */
+  onUsed?: (ms: number) => void;
   /** the stream is over and its summary saved (recipes move on) */
   onDone?: (r: SprintRecord) => void;
   onAgain: () => void;
@@ -79,26 +83,15 @@ class StreamRun {
     this.finished = true;
     return true;
   }
-  timeUp(seconds: number): boolean {
+  /** ms of the stream's time used (plus what a resumed stream had used) */
+  used(before: number): number {
     return (
-      this.started !== null &&
-      performance.now() - this.started >= seconds * 1000
+      before + (this.started === null ? 0 : performance.now() - this.started)
     );
   }
-}
-
-/**
- * The stream's mutable state lives outside React (it changes from editor
- * callbacks and is never rendered from), one per stream id.
- */
-const RUNS = new Map<string, StreamRun>();
-function streamRun(id: string): StreamRun {
-  let r = RUNS.get(id);
-  if (!r) {
-    r = new StreamRun();
-    RUNS.set(id, r);
+  timeUp(seconds: number, before = 0): boolean {
+    return this.started !== null && this.used(before) >= seconds * 1000;
   }
-  return r;
 }
 
 function startTyping(): void {
@@ -111,27 +104,27 @@ function StreamClock({
   size,
   started,
   done,
+  usedMs,
 }: {
   size: StreamSize;
   started: StreamRun;
   done: number;
+  usedMs: number;
 }) {
   const el = useRef<HTMLSpanElement>(null);
+  const leftAt = (used: number) =>
+    `${Math.ceil(Math.max(0, size.n - used / 1000))}s`;
   useEffect(() => {
     if (size.kind !== "seconds") return;
     const timer = setInterval(() => {
-      const t0 = started.started;
-      const left =
-        t0 === null
-          ? size.n
-          : Math.max(0, size.n - (performance.now() - t0) / 1000);
-      if (el.current) el.current.textContent = `${Math.ceil(left)}s`;
+      if (el.current) el.current.textContent = leftAt(started.used(usedMs));
     }, 200);
     return () => clearInterval(timer);
-  }, [size, started]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- leftAt only reads size
+  }, [size, started, usedMs]);
   return (
     <span ref={el} data-testid="stream-clock" className="text-main">
-      {size.kind === "seconds" ? `${size.n}s` : `${done} / ${size.n}`}
+      {size.kind === "seconds" ? leftAt(usedMs) : `${done} / ${size.n}`}
     </span>
   );
 }
@@ -141,8 +134,10 @@ export function StreamView(p: Props) {
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<StreamItemResult[]>([]);
   const [summary, setSummary] = useState<SprintRecord | null>(null);
-  const run = streamRun(streamId);
-  useEffect(() => () => void RUNS.delete(streamId), [streamId]);
+  // the stream's mutable state (changed from editor callbacks, never
+  // rendered from): one object for the component's life, so a remount in
+  // development (StrictMode) keeps the same clock
+  const [run] = useState(() => new StreamRun());
   const sprints = useData((s) => s.user.sprints);
 
   const finish = () => {
@@ -164,12 +159,30 @@ export function StreamView(p: Props) {
   };
 
   // the clock starts with the first key; a timed stream ends when it runs out
+  // fixed at mount: the reports below change the recipe's value as you type
+  const [usedBefore] = useState(() => p.usedMs ?? 0);
   const tick = useEffectEvent(() => {
-    if (p.size.kind === "seconds" && run.timeUp(p.size.n)) finish();
+    if (p.size.kind === "seconds" && run.timeUp(p.size.n, usedBefore)) finish();
   });
   useEffect(() => {
     const t = setInterval(tick, 50);
     return () => clearInterval(t);
+  }, []);
+  // a recipe keeps the time used, so a reload resumes the remaining time
+  const report = useEffectEvent(() => {
+    if (p.size.kind !== "seconds" || run.started === null || run.finished)
+      return;
+    p.onUsed?.(Math.round(run.used(usedBefore)));
+  });
+  useEffect(() => {
+    const t = setInterval(report, 3000);
+    const away = () => report();
+    window.addEventListener("pagehide", away);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("pagehide", away);
+      report();
+    };
   }, []);
 
   const item = p.items[index % Math.max(1, p.items.length)];
@@ -329,7 +342,12 @@ export function StreamView(p: Props) {
   return (
     <div data-testid="stream" data-mode={p.mode}>
       <div className="mb-2 flex items-baseline gap-4 font-code text-sm text-sub">
-        <StreamClock size={p.size} started={run} done={results.length} />
+        <StreamClock
+          size={p.size}
+          started={run}
+          done={results.length}
+          usedMs={usedBefore}
+        />
         <span data-testid="stream-done">{results.length} done</span>
         <span className="ml-auto truncate" data-testid="stream-next">
           next: {next?.title ?? "—"}

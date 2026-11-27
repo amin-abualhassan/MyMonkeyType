@@ -1,0 +1,398 @@
+/**
+ * P2-5.4 / P2-6 end to end: the Today panel with a seeded history (a due
+ * card) → "start today" runs the Daily recipe → interstitials (Enter
+ * starts, Alt+N or "skip" skips) → the due review typed → the recipe
+ * summary; the recipe editor and recipe preset operations in Settings and
+ * the palette's "Start recipe"; a reload in the middle of a timed step
+ * resumes the recipe with the step's remaining time.
+ *
+ * Uses real content snippets (not the M4 fixtures, see chunk.spec.ts).
+ */
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
+import type { AttemptRecord, UserState } from "../app/src/data/schema.ts";
+import { sessionGapSpecs, typeGaps, waitForSession } from "./gaps.ts";
+import { PLANNER_PRESETS, planGaps } from "./planner.ts";
+import { fixtureHistory, H1, resetUser, snippet } from "./practice-helpers.ts";
+import { perform } from "./typing.ts";
+
+const DAY = 86_400_000;
+/** Real snippets that can serve as "the due card" (one with no recent attempts is used). */
+const DUE_CANDIDATES = [
+  "algo.tree.level-order",
+  "algo.math.sieve",
+  "algo.string.kmp",
+  "algo.sort.heapsort",
+];
+
+async function attempts(page: Page): Promise<AttemptRecord[]> {
+  const res = await page.request.get("/api/attempts");
+  return ((await res.json()) as { attempts: AttemptRecord[] }).attempts;
+}
+
+async function user(page: Page): Promise<UserState> {
+  return (await (await page.request.get("/api/user")).json()) as UserState;
+}
+
+/** The mastery ladder (fade 0, 0, 1, 1, 2, 2), ending `daysAgo` days ago. */
+async function ladder(
+  request: APIRequestContext,
+  id: string,
+  daysAgo: number,
+): Promise<void> {
+  const base = fixtureHistory(Date.now()).find((a) => a.snippetId === H1)!;
+  const s = snippet(id);
+  for (let i = 0; i < 6; i++) {
+    const t = Date.now() - daysAgo * DAY - (6 - i) * 3_600_000;
+    const a: AttemptRecord = {
+      ...base,
+      id: `e2e-recipe-${id}-${daysAgo}-${i}`,
+      snippetId: id,
+      contentHash: s.hash,
+      fadeLevel: [0, 0, 1, 1, 2, 2][i]!,
+      accuracy: 1,
+      finishedAt: new Date(t).toISOString(),
+      startedAt: new Date(t - 10_000).toISOString(),
+      errors: [],
+      hints: [],
+    };
+    const res = await request.post("/api/attempts", { data: a });
+    expect(res.ok()).toBe(true);
+  }
+}
+
+/** The practice page on "/", with the Today panel up. */
+async function home(page: Page): Promise<void> {
+  await page.goto("/");
+  await expect(page.getByTestId("preset-bar")).toBeVisible();
+  await expect(page.getByTestId("loading-history")).toHaveCount(0);
+  await expect(page.getByTestId("today-panel")).toBeVisible();
+}
+
+async function stepLabel(page: Page): Promise<string> {
+  await expect(page.getByTestId("recipe-interstitial")).toBeVisible();
+  return (await page.getByTestId("recipe-step-label").textContent()) ?? "";
+}
+
+test.beforeEach(async ({ request }) => {
+  await resetUser(request);
+});
+
+test("Today → Daily recipe → summary", async ({ page, request }) => {
+  // a card mastered 20 days ago is overdue now (any other spec's due cards
+  // are reviewed in the same step)
+  const recent = new Set(
+    (await attempts(page))
+      .filter((a) => Date.parse(a.finishedAt) > Date.now() - 2 * DAY)
+      .map((a) => a.snippetId),
+  );
+  const DUE = DUE_CANDIDATES.find((id) => !recent.has(id))!;
+  await ladder(request, DUE, 20);
+  await home(page);
+  const counts = page.getByTestId("today-counts");
+  const due = Number(await counts.locator("[data-count=due]").textContent());
+  expect(due).toBeGreaterThanOrEqual(1);
+  expect(
+    Number(await counts.locator("[data-count=new]").textContent()),
+  ).toBeGreaterThan(0);
+  await expect(page.getByTestId("today-panel")).toContainText("Daily: 5 steps");
+
+  await page.getByTestId("today-start").click();
+  expect(await stepLabel(page)).toBe("sprint · 60 s");
+  await expect(page.getByTestId("recipe-after")).toHaveText(
+    "then: due reviews · 60 items",
+  );
+  // the recipe is saved as it goes (resumable)
+  await expect
+    .poll(async () => (await user(page)).settings["lastRecipe"])
+    .toMatchObject({ recipeId: "daily", index: 0, phase: "next" });
+
+  // Alt+N skips the sprint; Enter starts the due reviews
+  await page.keyboard.press("Alt+n");
+  expect(await stepLabel(page)).toBe("due reviews · 60 items");
+  await page.keyboard.press("Enter");
+  await waitForSession(page);
+  await expect(page.getByTestId("recipe-progress")).toContainText(
+    "Daily · step 2/5 · due reviews",
+  );
+  await expect(page.getByTestId("today-panel")).toHaveCount(0);
+  await expect(page.getByTestId("run-progress")).toHaveText(`1 / ${due}`);
+  for (let i = 0; i < due; i++) {
+    await waitForSession(page);
+    const specs = await sessionGapSpecs(page);
+    const info = await typeGaps(page, specs, "leetcode", { src: "app" });
+    expect(info.done).toBe(true);
+    await expect(page.getByTestId("attempt-result")).toBeVisible();
+    await page.getByTestId("btn-next").click();
+  }
+
+  // the session ended: on to the next step, which is skipped with the button
+  expect(await stepLabel(page)).toBe("new cards · 8 items");
+  await page.getByTestId("recipe-skip").click();
+  expect(await stepLabel(page)).toBe("symbol drill · 60 s");
+  await page.getByTestId("recipe-skip").click();
+  expect(await stepLabel(page)).toBe("worst lines · 1 item");
+  await page.keyboard.press("Alt+n");
+
+  // the summary: the reviews, four steps skipped
+  await expect(page.getByTestId("recipe-summary")).toBeVisible();
+  await expect(page.getByTestId("recipe-attempts")).toHaveText(String(due));
+  const rows = page.getByTestId("recipe-steps").locator("tr");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText("skipped");
+  await expect(rows.nth(1)).toContainText(
+    `${due} attempt${due === 1 ? "" : "s"} ·`,
+  );
+  for (const i of [2, 3, 4]) await expect(rows.nth(i)).toContainText("skipped");
+
+  // the review is recorded with the recipe run's id
+  const run = (await user(page)).settings["lastRecipe"] as {
+    id: string;
+    phase: string;
+  };
+  expect(run.phase).toBe("done");
+  const review = (await attempts(page))
+    .filter((a) => a.snippetId === DUE)
+    .at(-1)!;
+  expect(review.recipeRunId).toBe(run.id);
+
+  // done: back to practice, the Today panel shows the card is no longer due
+  await page.getByTestId("recipe-close").click();
+  await expect(page.getByTestId("recipe-summary")).toHaveCount(0);
+  await expect(page.getByTestId("today-panel")).toBeVisible();
+  await expect(
+    page.getByTestId("today-counts").locator("[data-count=due]"),
+  ).toHaveText("0");
+  await expect
+    .poll(async () => (await user(page)).settings["lastRecipe"] ?? null)
+    .toBeNull();
+});
+
+test("recipe editor: steps, estimate, preset operations; palette starts a recipe", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  await page.getByTestId("settings-search").fill("recipes");
+  const editor = page.getByTestId("recipe-editor");
+  await expect(editor).toBeVisible();
+  await expect(page.getByTestId("recipe-base")).toHaveValue("daily");
+  const rows = editor.locator("[data-step-row]");
+  await expect(rows).toHaveCount(5);
+  const estimate = page.getByTestId("recipe-estimate");
+  const ms0 = Number(await estimate.getAttribute("data-ms"));
+  expect(ms0).toBeGreaterThan(0);
+
+  // add a step (whole snippets) and make it a cloze step: the estimate grows
+  await page.getByTestId("recipe-add-step").click();
+  await expect(rows).toHaveCount(6);
+  await rows.nth(5).locator("[data-field=mode]").selectOption("cloze");
+  await rows.nth(5).locator("[data-field=size]").fill("4");
+  await expect
+    .poll(async () => Number(await estimate.getAttribute("data-ms")))
+    .toBeGreaterThan(ms0);
+
+  // reorder with the keyboard (Alt+↑ on the row) and the buttons
+  await rows.nth(5).locator("[data-field=size]").press("Alt+ArrowUp");
+  await expect(rows.nth(4).locator("[data-field=mode]")).toHaveValue("cloze");
+  await rows.nth(4).locator("[data-action=down]").click();
+  await expect(rows.nth(5).locator("[data-field=mode]")).toHaveValue("cloze");
+  await rows.nth(5).locator("[data-action=up]").click();
+  await expect(rows.nth(4).locator("[data-field=mode]")).toHaveValue("cloze");
+  // reorder by dragging the first step onto the second
+  await rows.nth(0).dragTo(rows.nth(1));
+  await expect(rows.nth(0).locator("[data-field=mode]")).toHaveValue(
+    "due-reviews",
+  );
+  await expect(rows.nth(1).locator("[data-field=mode]")).toHaveValue("sprint");
+
+  // duplicate, then remove the copy
+  await rows.nth(0).locator("[data-action=duplicate-step]").click();
+  await expect(rows).toHaveCount(7);
+  await rows.nth(1).locator("[data-action=remove-step]").click();
+  await expect(rows).toHaveCount(6);
+
+  // a custom source for the cloze step
+  await rows.nth(4).locator("[data-field=source]").selectOption("custom");
+  await rows.nth(4).locator("[data-field=source-query]").fill("topic=graph");
+
+  // save as, set default, rename, duplicate, delete
+  const presets = page.getByTestId("presets-recipe");
+  await page.getByTestId("saveas-recipe-name").fill("Evening");
+  await page.getByTestId("saveas-recipe").click();
+  const row = presets.locator('[data-preset-row="my-evening"]');
+  await expect(row).toBeVisible();
+  await expect
+    .poll(async () => ((await user(page)).presets.recipe ?? []).length)
+    .toBe(1);
+  const saved = ((await user(page)).presets.recipe ?? [])[0] as {
+    id: string;
+    data: { steps: { mode: string; source: string; size: { n: number } }[] };
+  };
+  expect(saved.id).toBe("my-evening");
+  expect(saved.data.steps.map((s) => s.mode)).toEqual([
+    "due-reviews",
+    "sprint",
+    "new-cards",
+    "symbol-drill",
+    "cloze",
+    "chunk-worst",
+  ]);
+  expect(saved.data.steps[4]).toMatchObject({
+    source: "q:topic=graph",
+    size: { n: 4 },
+  });
+
+  await row.locator("[data-action=default]").click();
+  await expect
+    .poll(async () => (await user(page)).defaults.recipe)
+    .toBe("my-evening");
+  await row.locator("[data-action=duplicate]").click();
+  const copy = presets.locator('[data-preset-row="my-evening-copy"]');
+  await expect(copy).toBeVisible();
+  await copy.locator("[data-action=rename]").click();
+  await page.getByTestId("rename-input").fill("Night");
+  await page.getByTestId("rename-input").press("Enter");
+  await expect(copy.getByTestId("preset-name")).toHaveText("Night");
+  await copy.locator("[data-action=delete]").click();
+  await expect(copy).toHaveCount(0);
+  await expect
+    .poll(async () => ((await user(page)).presets.recipe ?? []).length)
+    .toBe(1);
+
+  // export → import gives a second copy
+  await row.locator("[data-action=export]").click();
+  const json = await page.getByTestId("export-recipe-text").inputValue();
+  await page.getByTestId("import-recipe-text").fill(json);
+  await page.getByTestId("import-recipe").click();
+  await expect(
+    presets.getByTestId("preset-name").filter({ hasText: "Evening (2)" }),
+  ).toBeVisible();
+
+  // the default recipe is what Today starts
+  await home(page);
+  await expect(page.getByTestId("today-panel")).toContainText(
+    "Evening: 6 steps",
+  );
+
+  // the palette starts any recipe
+  await page.keyboard.press("Control+Shift+P");
+  await page.getByTestId("palette-input").fill("start recipe warm");
+  await expect(page.locator("[data-command]").first()).toHaveAttribute(
+    "data-command",
+    "recipe-warm-up",
+  );
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("recipe-interstitial")).toContainText(
+    "Warm-up (10 min) · step 1 of 3",
+  );
+  await page.getByTestId("recipe-end").click();
+  await expect(page.getByTestId("recipe-interstitial")).toHaveCount(0);
+  await expect(page.getByTestId("today-panel")).toBeVisible();
+});
+
+/** Types the sprint item on screen. */
+async function typeItem(page: Page): Promise<void> {
+  const specs = await sessionGapSpecs(page);
+  for (const keys of planGaps(specs, PLANNER_PRESETS.leetcode))
+    await perform(page, keys);
+}
+
+const secondsLeft = async (page: Page) =>
+  Number(
+    ((await page.getByTestId("stream-clock").textContent()) ?? "").replace(
+      "s",
+      "",
+    ),
+  );
+
+test("a reload in the middle of a timed step resumes it with the time left", async ({
+  page,
+  request,
+}) => {
+  const recipe = {
+    id: "my-timed",
+    name: "Timed",
+    builtIn: false,
+    data: {
+      steps: [
+        {
+          mode: "sprint",
+          source: "auto",
+          size: { kind: "seconds", n: 20 },
+          fade: { style: "lines", level: 0 },
+          options: "preset=leetcode&mode=strict",
+          skipIfEmpty: true,
+        },
+      ],
+    },
+  };
+  const blank = (await (await request.get("/api/user")).json()) as UserState;
+  await resetUser(request, {
+    presets: { ...blank.presets, recipe: [recipe] },
+    defaults: { ...blank.defaults, recipe: "my-timed" },
+  });
+  await home(page);
+  await page.getByTestId("today-start").click();
+  expect(await stepLabel(page)).toBe("sprint · 20 s");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("stream")).toBeVisible();
+  await waitForSession(page);
+  await expect(page.getByTestId("stream-clock")).toHaveText("20s");
+  expect(new URL(page.url()).searchParams.get("pmode")).toBe("sprint");
+
+  // type for a while: the time used is kept in user.json
+  await typeItem(page);
+  await expect
+    .poll(() => secondsLeft(page), { timeout: 15_000 })
+    .toBeLessThanOrEqual(14);
+  await expect
+    .poll(
+      async () =>
+        ((await user(page)).settings["lastRecipe"] as { streamUsedMs: number })
+          .streamUsedMs,
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThanOrEqual(5_000);
+  const used = (
+    (await user(page)).settings["lastRecipe"] as { streamUsedMs: number }
+  ).streamUsedMs;
+
+  // reload on the step's own URL: the recipe and the step come back, with the time left
+  await page.reload();
+  await expect(page.getByTestId("stream")).toBeVisible();
+  await waitForSession(page);
+  await expect(page.getByTestId("recipe-progress")).toContainText(
+    "Timed · step 1/1 · sprint",
+  );
+  const left = await secondsLeft(page);
+  // what was used when we read it, plus the moments up to the reload
+  const atRead = Math.ceil(20 - used / 1000);
+  expect(left).toBeLessThanOrEqual(atRead);
+  expect(left).toBeGreaterThanOrEqual(atRead - 4);
+  expect(left).toBeGreaterThan(0);
+  expect(new URL(page.url()).searchParams.get("pmode")).toBe("sprint");
+  expect(new URL(page.url()).searchParams.get("stream")).toBe("20s");
+
+  // the clock runs on from there: the step ends when the rest is used up
+  const t0 = Date.now();
+  await typeItem(page);
+  await expect(page.getByTestId("recipe-summary")).toBeVisible({
+    timeout: 25_000,
+  });
+  expect(Date.now() - t0).toBeLessThan(left * 1000 + 5_000);
+  const sprints = ((await user(page)).sprints ?? []) as {
+    attemptIds: string[];
+  }[];
+  expect(sprints.length).toBe(1);
+  const mine = (await attempts(page)).filter((a) => a.mode === "sprint");
+  const runId = ((await user(page)).settings["lastRecipe"] as { id: string })
+    .id;
+  // items typed before and after the reload all belong to the recipe run
+  expect(
+    mine.filter((a) => a.recipeRunId === runId).length,
+  ).toBeGreaterThanOrEqual(2);
+});

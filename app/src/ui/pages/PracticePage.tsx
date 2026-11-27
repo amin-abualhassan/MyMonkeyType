@@ -54,6 +54,20 @@ import {
   isStreamMode,
 } from "../practice/StreamHost.tsx";
 import { practiceModeOf } from "../../content/filters.ts";
+import { RecipeHost } from "../practice/RecipeHost.tsx";
+import { TodayPanel } from "../practice/TodayPanel.tsx";
+import { stepLabel } from "../../practice/recipes.ts";
+import {
+  endRecipe,
+  recipeSetAside,
+  recipeStepEnded,
+  recipeStepRestart,
+  recipeStepRunId,
+  recipeStreamUsed,
+  resumeRecipe,
+  savedRecipe,
+  useRecipe,
+} from "../practice/recipe-actions.ts";
 
 /** Practice (§5.2): the typing screen driven by a session built from the setup in the URL. */
 export function PracticePage() {
@@ -69,6 +83,8 @@ export function PracticePage() {
   const env = useFilterEnv();
   const { matching } = useSelection(setup);
   const run = useUi((s) => s.run);
+  // P2-6: a recipe in progress (its steps run as ordinary sessions)
+  const recipe = useRecipe((s) => s.run);
   const runAttempts = useUi((s) => s.runAttempts);
   const drawerOpen = useUi((s) => s.drawerOpen);
   const paused = useUi((s) => s.paused);
@@ -116,6 +132,34 @@ export function PracticePage() {
         begin(setup, `snippet:${direct}`);
       return;
     }
+    // P2-6: a recipe left unfinished is resumed like a session, on "/" or
+    // on its running step's own URL (a reload in the middle of a step)
+    const saved = !run && !useRecipe.getState().run ? savedRecipe() : null;
+    const stepHere =
+      saved?.phase === "running" &&
+      saved.query !== null &&
+      withSetup(
+        new URLSearchParams(),
+        decodeSetup(new URLSearchParams(saved.query)),
+      ).toString() === withSetup(new URLSearchParams(), setup).toString();
+    if (saved && (bare || stepHere)) {
+      resumeRecipe(saved);
+      if (saved.phase !== "running") return; // its interstitial
+      const q = new URLSearchParams(saved.query ?? "");
+      setSearch(q, { replace: true });
+      if (
+        lastSession &&
+        !lastSession.run.finished &&
+        lastSession.run.id === saved.stepRunId
+      ) {
+        resumeRun(lastSession); // a timed step keeps its time used
+        return;
+      }
+      // the step's session is gone: run the step again
+      recipeStepRestart();
+      begin(decodeSetup(q), "setup");
+      return;
+    }
     if (bare) {
       // "/" (the nav link): carry on with the session you have; else the last
       // unfinished one; else the setup you practised last (§5.2.1)
@@ -145,6 +189,21 @@ export function PracticePage() {
     if (!loaded || snippets.length === 0) return;
     decide();
   }, [loaded, snippets.length, direct, startRequest, noRun]);
+
+  // P2-6: the running step's session id, and its end
+  const runId = run?.id ?? null;
+  const runDone = run?.finished ?? false;
+  useLayoutEffect(() => {
+    const r = useRecipe.getState().run;
+    if (!r || r.phase !== "running" || !runId) return;
+    if (r.stepRunId === null) recipeStepRunId(runId);
+    else if (r.stepRunId === runId) {
+      if (runDone) {
+        const ids = useUi.getState().run?.attemptIds ?? [];
+        recipeStepEnded({ skipped: false, attemptIds: [...ids] });
+      }
+    } else recipeSetAside(); // you started something else
+  }, [runId, runDone, recipe?.phase, recipe?.stepRunId]);
 
   // the snippet on screen left the library (deleted, or its file is broken)
   const current = run && !run.finished ? currentSnippet(run) : null;
@@ -261,6 +320,17 @@ export function PracticePage() {
     body = (
       <p className="text-sub">No snippets yet: add files under content/.</p>
     );
+  } else if (recipe && recipe.phase !== "running") {
+    body = (
+      <RecipeHost
+        run={recipe}
+        onClose={() => {
+          endRecipe();
+          setSearch(new URLSearchParams(), { replace: true });
+          useUi.setState({ run: null });
+        }}
+      />
+    );
   } else if (run?.finished) {
     body =
       run.queue.length > 1 || run.settings.size.kind === "minutes" ? (
@@ -303,6 +373,19 @@ export function PracticePage() {
         settings={attemptSettings}
         sessionId={run.id}
         onAgain={() => start(setup)}
+        {...(recipe?.phase === "running"
+          ? {
+              recipeRunId: recipe.id,
+              usedMs: recipe.streamUsedMs,
+              onUsed: recipeStreamUsed,
+              onDone: (rec: { id: string; attemptIds: string[] }) =>
+                recipeStepEnded({
+                  skipped: false,
+                  attemptIds: rec.attemptIds,
+                  sprintId: rec.id,
+                }),
+            }
+          : {})}
       />
     );
   } else if (run && snippet) {
@@ -315,6 +398,7 @@ export function PracticePage() {
         attemptKey={`${run.id}|${run.index}|${run.repeatsDone}`}
         onRecorded={recordAttempt}
         onNext={nextAttempt}
+        {...(recipe?.phase === "running" ? { recipeRunId: recipe.id } : {})}
         nextLabel={nextEndsRun() ? "finish" : "next"}
       />
     );
@@ -345,7 +429,18 @@ export function PracticePage() {
           onOpen={openDrawer}
           onRestart={restartSnippet}
           onSkip={skipSnippet}
+          {...(recipe
+            ? {
+                onEndRecipe: recipeSetAside,
+                recipeLabel: `${recipe.name} · step ${Math.min(recipe.index + 1, recipe.data.steps.length)}/${recipe.data.steps.length}${
+                  recipe.phase === "running" && recipe.data.steps[recipe.index]
+                    ? ` · ${stepLabel(recipe.data.steps[recipe.index]!)}`
+                    : ""
+                }`,
+              }
+            : {})}
         />
+        {!recipe && <TodayPanel />}
       </div>
       {body}
       {drawerOpen && (

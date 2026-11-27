@@ -11,6 +11,11 @@ import {
   type PracticeSetup,
 } from "../content/filters.ts";
 import { PRACTICE_MODES } from "../data/schema.ts";
+import {
+  BUILTIN_RECIPES,
+  recipeSchema,
+  type RecipeData,
+} from "../practice/recipes.ts";
 import { FADE_STYLES } from "../engine/fade-styles.ts";
 import {
   BUILTIN_EDITOR_PRESETS,
@@ -27,6 +32,9 @@ export const PRESET_KINDS: readonly PresetKind[] = [
   "appearance",
   "practice",
 ];
+/** P2-6: session recipes are the fourth kind (Phase 1's three keep their types). */
+export type AnyKind = PresetKind | "recipe";
+export const ALL_KINDS: readonly AnyKind[] = [...PRESET_KINDS, "recipe"];
 
 export type Preset<T> = { id: string; name: string; builtIn: boolean; data: T };
 
@@ -212,23 +220,25 @@ export type PresetData = {
   appearance: AppearanceData;
   practice: PracticeData;
 };
+export type AllData = PresetData & { recipe: RecipeData };
 
-export const BUILTINS: { [K in PresetKind]: readonly Preset<PresetData[K]>[] } =
-  {
-    editor: BUILTIN_EDITOR_PRESETS.map((p) => ({
-      id: p.id,
-      name: p.name,
-      builtIn: true,
-      data: p.behavior,
-    })),
-    appearance: BUILTIN_APPEARANCE,
-    practice: QUICK_PICKS,
-  };
+export const BUILTINS: { [K in AnyKind]: readonly Preset<AllData[K]>[] } = {
+  editor: BUILTIN_EDITOR_PRESETS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    builtIn: true,
+    data: p.behavior,
+  })),
+  appearance: BUILTIN_APPEARANCE,
+  practice: QUICK_PICKS,
+  recipe: BUILTIN_RECIPES,
+};
 
-export const DEFAULT_PRESET_IDS: Record<PresetKind, string> = {
+export const DEFAULT_PRESET_IDS: Record<AnyKind, string> = {
   editor: "leetcode",
   appearance: "monkeytype",
   practice: "todays-mix",
+  recipe: "daily",
 };
 
 // ---- schemas (import / user.json validation) -------------------------------
@@ -409,10 +419,11 @@ const practiceSchema: z.ZodType<PracticeData> = z.object({
   }),
 }) as z.ZodType<PracticeData>;
 
-export const DATA_SCHEMAS: { [K in PresetKind]: z.ZodType<PresetData[K]> } = {
+export const DATA_SCHEMAS: { [K in AnyKind]: z.ZodType<AllData[K]> } = {
   editor: editorSchema,
   appearance: appearanceSchema,
   practice: practiceSchema,
+  recipe: recipeSchema as z.ZodType<RecipeData>,
 };
 
 // ---- operations -------------------------------------------------------------------
@@ -420,38 +431,48 @@ export const DATA_SCHEMAS: { [K in PresetKind]: z.ZodType<PresetData[K]> } = {
 export class PresetError extends Error {}
 
 export type PresetStore = {
-  presets: { [K in PresetKind]: Preset<PresetData[K]>[] };
-  defaults: Record<PresetKind, string | null>;
+  presets: { [K in PresetKind]: Preset<AllData[K]>[] } & {
+    recipe?: Preset<RecipeData>[];
+  };
+  defaults: Record<PresetKind, string | null> & { recipe?: string | null };
 };
+
+/** A kind's saved presets (recipes may be absent in a store from before Phase 2). */
+function savedOf<K extends AnyKind>(
+  store: PresetStore,
+  kind: K,
+): Preset<AllData[K]>[] {
+  return (store.presets[kind] ?? []) as Preset<AllData[K]>[];
+}
 
 export const EMPTY_STORE: PresetStore = {
   presets: { editor: [], appearance: [], practice: [] },
   defaults: { editor: null, appearance: null, practice: null },
 };
 
-export function allPresets<K extends PresetKind>(
+export function allPresets<K extends AnyKind>(
   store: PresetStore,
   kind: K,
-  extra: readonly Preset<PresetData[K]>[] = [],
-): Preset<PresetData[K]>[] {
+  extra: readonly Preset<AllData[K]>[] = [],
+): Preset<AllData[K]>[] {
   return [
-    ...(BUILTINS[kind] as Preset<PresetData[K]>[]),
+    ...(BUILTINS[kind] as Preset<AllData[K]>[]),
     ...extra,
-    ...store.presets[kind],
+    ...savedOf(store, kind),
   ];
 }
 
-export function findPreset<K extends PresetKind>(
+export function findPreset<K extends AnyKind>(
   store: PresetStore,
   kind: K,
   id: string,
-  extra: readonly Preset<PresetData[K]>[] = [],
-): Preset<PresetData[K]> | undefined {
+  extra: readonly Preset<AllData[K]>[] = [],
+): Preset<AllData[K]> | undefined {
   return allPresets(store, kind, extra).find((p) => p.id === id);
 }
 
 /** The active default (user choice, else the built-in default). */
-export function defaultPresetId(store: PresetStore, kind: PresetKind): string {
+export function defaultPresetId(store: PresetStore, kind: AnyKind): string {
   return store.defaults[kind] ?? DEFAULT_PRESET_IDS[kind];
 }
 
@@ -466,18 +487,14 @@ function slugify(name: string): string {
   );
 }
 
-function uniqueId(store: PresetStore, kind: PresetKind, name: string): string {
+function uniqueId(store: PresetStore, kind: AnyKind, name: string): string {
   const taken = new Set(allPresets(store, kind).map((p) => p.id));
   const base = `my-${slugify(name)}`;
   if (!taken.has(base)) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base}-${i}`)) return `${base}-${i}`;
 }
 
-function uniqueName(
-  store: PresetStore,
-  kind: PresetKind,
-  name: string,
-): string {
+function uniqueName(store: PresetStore, kind: AnyKind, name: string): string {
   const taken = new Set(
     allPresets(store, kind).map((p) => p.name.toLowerCase()),
   );
@@ -493,69 +510,64 @@ function cleanName(name: string): string {
   return n;
 }
 
-function userPreset<K extends PresetKind>(
+function userPreset<K extends AnyKind>(
   store: PresetStore,
   kind: K,
   id: string,
-): Preset<PresetData[K]> {
+): Preset<AllData[K]> {
   if (BUILTINS[kind].some((p) => p.id === id))
     throw new PresetError("built-in presets are read-only");
-  const p = store.presets[kind].find((x) => x.id === id);
+  const p = savedOf(store, kind).find((x) => x.id === id);
   if (!p) throw new PresetError(`no ${kind} preset '${id}'`);
-  return p as Preset<PresetData[K]>;
+  return p as Preset<AllData[K]>;
 }
 
-function withPresets<K extends PresetKind>(
+function withPresets<K extends AnyKind>(
   store: PresetStore,
   kind: K,
-  list: Preset<PresetData[K]>[],
+  list: Preset<AllData[K]>[],
 ): PresetStore {
   return { ...store, presets: { ...store.presets, [kind]: list } };
 }
 
-export function saveAs<K extends PresetKind>(
+export function saveAs<K extends AnyKind>(
   store: PresetStore,
   kind: K,
   name: string,
-  data: PresetData[K],
+  data: AllData[K],
 ): { store: PresetStore; id: string } {
   const n = uniqueName(store, kind, cleanName(name));
   const id = uniqueId(store, kind, n);
-  const preset: Preset<PresetData[K]> = {
+  const preset: Preset<AllData[K]> = {
     id,
     name: n,
     builtIn: false,
     data: DATA_SCHEMAS[kind].parse(data),
   };
   return {
-    store: withPresets(store, kind, [
-      ...(store.presets[kind] as Preset<PresetData[K]>[]),
-      preset,
-    ]),
+    store: withPresets(store, kind, [...savedOf(store, kind), preset]),
     id,
   };
 }
 
-export function overwrite<K extends PresetKind>(
+export function overwrite<K extends AnyKind>(
   store: PresetStore,
   kind: K,
   id: string,
-  data: PresetData[K],
+  data: AllData[K],
 ): PresetStore {
   userPreset(store, kind, id);
   const parsed = DATA_SCHEMAS[kind].parse(data);
   return withPresets(
     store,
     kind,
-    (store.presets[kind] as Preset<PresetData[K]>[]).map((p) =>
-      p.id === id ? { ...p, data: parsed } : p,
-    ),
+    savedOf(store, kind).map((p) => (p.id === id ? { ...p, data: parsed } : p)),
   );
 }
 
 export function rename(
   store: PresetStore,
-  kind: PresetKind,
+  kind: AnyKind,
   id: string,
   name: string,
 ): PresetStore {
@@ -571,15 +583,15 @@ export function rename(
   return withPresets(
     store,
     kind,
-    store.presets[kind].map((p) => (p.id === id ? { ...p, name: n } : p)),
+    savedOf(store, kind).map((p) => (p.id === id ? { ...p, name: n } : p)),
   );
 }
 
 export function duplicate(
   store: PresetStore,
-  kind: PresetKind,
+  kind: AnyKind,
   id: string,
-  extra: readonly Preset<PresetData[PresetKind]>[] = [],
+  extra: readonly Preset<AllData[AnyKind]>[] = [],
 ): { store: PresetStore; id: string } {
   const source = findPreset(store, kind, id, extra);
   if (!source) throw new PresetError(`no ${kind} preset '${id}'`);
@@ -593,14 +605,14 @@ export function duplicate(
 
 export function remove(
   store: PresetStore,
-  kind: PresetKind,
+  kind: AnyKind,
   id: string,
 ): PresetStore {
   userPreset(store, kind, id);
   const next = withPresets(
     store,
     kind,
-    store.presets[kind].filter((p) => p.id !== id),
+    savedOf(store, kind).filter((p) => p.id !== id),
   );
   return next.defaults[kind] === id
     ? { ...next, defaults: { ...next.defaults, [kind]: null } }
@@ -609,9 +621,9 @@ export function remove(
 
 export function setDefault(
   store: PresetStore,
-  kind: PresetKind,
+  kind: AnyKind,
   id: string,
-  extra: readonly Preset<PresetData[PresetKind]>[] = [],
+  extra: readonly Preset<AllData[AnyKind]>[] = [],
 ): PresetStore {
   if (!findPreset(store, kind, id, extra))
     throw new PresetError(`no ${kind} preset '${id}'`);
@@ -621,15 +633,12 @@ export function setDefault(
 const exportSchema = z.object({
   mymonkeytype: z.literal("preset"),
   v: z.literal(1),
-  kind: z.enum(["editor", "appearance", "practice"]),
+  kind: z.enum(["editor", "appearance", "practice", "recipe"]),
   name: z.string(),
   data: z.unknown(),
 });
 
-export function exportPreset(
-  kind: PresetKind,
-  preset: Preset<unknown>,
-): string {
+export function exportPreset(kind: AnyKind, preset: Preset<unknown>): string {
   return JSON.stringify(
     {
       mymonkeytype: "preset",
@@ -646,7 +655,7 @@ export function exportPreset(
 /** Imports an exported preset as a new user preset (renamed if the name is taken). */
 export function importPreset(
   store: PresetStore,
-  kind: PresetKind,
+  kind: AnyKind,
   json: string,
 ): { store: PresetStore; id: string } {
   let raw: unknown;
@@ -676,9 +685,9 @@ export function importPreset(
  * longer knows. Practice presets must
  * parse as they are.
  */
-function readPresetData(kind: PresetKind, data: unknown) {
+function readPresetData(kind: AnyKind, data: unknown) {
   const parsed = DATA_SCHEMAS[kind].safeParse(data);
-  if (parsed.success || kind === "practice") return parsed;
+  if (parsed.success || kind === "practice" || kind === "recipe") return parsed;
   if (!data || typeof data !== "object") return parsed;
   const base: Record<string, unknown> =
     kind === "editor"
@@ -694,13 +703,15 @@ function readPresetData(kind: PresetKind, data: unknown) {
 
 /** Saved presets that can't be read even after repair: kept as they are on save. */
 export function unreadablePresets(user: {
-  presets: Record<PresetKind, unknown[]>;
-}): Record<PresetKind, unknown[]> {
-  const out = { editor: [], appearance: [], practice: [] } as Record<
-    PresetKind,
-    unknown[]
-  >;
-  for (const kind of PRESET_KINDS) {
+  presets: Partial<Record<AnyKind, unknown[]>>;
+}): Record<AnyKind, unknown[]> {
+  const out = {
+    editor: [],
+    appearance: [],
+    practice: [],
+    recipe: [],
+  } as Record<AnyKind, unknown[]>;
+  for (const kind of ALL_KINDS) {
     for (const raw of user.presets[kind] ?? []) {
       const p = raw as Partial<Preset<unknown>>;
       const ok =
@@ -714,15 +725,16 @@ export function unreadablePresets(user: {
 }
 
 export function presetStoreFromUser(user: {
-  presets: Record<PresetKind, unknown[]>;
-  defaults: Record<PresetKind, string | null>;
+  presets: Partial<Record<AnyKind, unknown[]>>;
+  defaults: Partial<Record<AnyKind, string | null>>;
 }): PresetStore {
   const presets = {
     editor: [],
     appearance: [],
     practice: [],
+    recipe: [],
   } as PresetStore["presets"];
-  for (const kind of PRESET_KINDS) {
+  for (const kind of ALL_KINDS) {
     for (const raw of user.presets[kind] ?? []) {
       const p = raw as Partial<Preset<unknown>>;
       const data = readPresetData(kind, p.data);

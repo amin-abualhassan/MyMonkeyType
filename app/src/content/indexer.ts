@@ -9,6 +9,7 @@ import { parse as parseYaml } from "yaml";
 import { DECKS_DIR, parseDeck } from "./decks.ts";
 import { parseSnippetFile } from "./parser.ts";
 import type { PracticeData, Preset } from "../presets/presets.ts";
+import type { RecipeData } from "../practice/recipes.ts";
 import type { ApiVocab } from "../engine/tokens.ts";
 import type {
   ContentIndex,
@@ -135,10 +136,11 @@ export function buildIndex(contentDir: string): ContentIndex {
     .filter((p) => !broken.has(p.snippet.file))
     .map((p, order) => ({ ...p.snippet, order, mtime: p.mtime, absPath: p.absPath }));
 
-  const decks = loadDecks(contentDir, problems);
+  const recipes: Preset<RecipeData>[] = [];
+  const decks = loadDecks(contentDir, problems, recipes);
   const api = loadApi(contentDir, problems);
   const lists = loadLists(contentDir, problems);
-  return { snippets, api, lists, decks, problems, builtAt: Date.now() };
+  return { snippets, api, lists, decks, recipes, problems, builtAt: Date.now() };
 }
 
 const strings = (v: unknown): string[] =>
@@ -195,7 +197,11 @@ export function loadLists(contentDir: string, problems: ContentProblem[] = []): 
 }
 
 /** content/decks/*.yaml -> practice presets; broken decks become problems. */
-export function loadDecks(contentDir: string, problems: ContentProblem[]): Preset<PracticeData>[] {
+export function loadDecks(
+  contentDir: string,
+  problems: ContentProblem[],
+  recipes: Preset<RecipeData>[] = [],
+): Preset<PracticeData>[] {
   const dir = path.join(contentDir, DECKS_DIR);
   let files: string[];
   try {
@@ -207,8 +213,13 @@ export function loadDecks(contentDir: string, problems: ContentProblem[]): Prese
   for (const f of files) {
     const rel = `${DECKS_DIR}/${f}`;
     try {
-      const { deck, problems: found } = parseDeck(readFileSync(path.join(dir, f), "utf8"), rel);
+      const { deck, recipe, problems: found } = parseDeck(readFileSync(path.join(dir, f), "utf8"), rel);
       problems.push(...found);
+      if (recipe) {
+        if (recipes.some((r) => r.id === recipe.id))
+          problems.push({ file: rel, line: 1, message: `recipe id '${recipe.id}' is used twice` });
+        else recipes.push(recipe);
+      }
       if (deck && decks.some((d) => d.id === deck.id)) {
         problems.push({ file: rel, line: 1, message: `deck id '${deck.id}' is used twice` });
       } else if (deck) decks.push(deck);

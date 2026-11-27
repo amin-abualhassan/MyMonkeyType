@@ -16,7 +16,12 @@ export function PresetBar({
   onOpen,
   onRestart,
   onSkip,
+  recipeLabel,
+  onEndRecipe,
 }: {
+  recipeLabel?: string;
+  /** leave the recipe for now (it can be resumed from the Today panel) */
+  onEndRecipe?: () => void;
   setup: PracticeSetup;
   matching: number;
   run: RunState | null;
@@ -57,6 +62,25 @@ export function PresetBar({
       <button type="button" className={chip} onClick={onOpen}>
         {editorName}
       </button>
+      {recipeLabel && (
+        <span
+          className="rounded bg-main/15 px-2 py-1 text-xs text-main"
+          data-testid="recipe-progress"
+        >
+          {recipeLabel}
+          {onEndRecipe && (
+            <button
+              type="button"
+              className="ml-2 text-sub hover:text-text"
+              data-testid="recipe-leave"
+              title="leave the recipe (resume it from Today)"
+              onClick={onEndRecipe}
+            >
+              ×
+            </button>
+          )}
+        </span>
+      )}
       {run && !run.finished && (
         <>
           <RunProgress run={run} />

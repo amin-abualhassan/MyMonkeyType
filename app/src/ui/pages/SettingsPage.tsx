@@ -17,6 +17,7 @@ import { SrSettingsEditor } from "../settings/SrSettingsEditor.tsx";
 import { ThemePicker } from "../settings/ThemePicker.tsx";
 import { EditorBehaviorEditor } from "../settings/EditorBehaviorEditor.tsx";
 import { PresetManager } from "../settings/PresetManager.tsx";
+import { RecipeEditor } from "../settings/RecipeEditor.tsx";
 import { ShortcutEditor } from "../settings/ShortcutEditor.tsx";
 
 type Block = {
@@ -161,6 +162,21 @@ export function SettingsPage() {
       keywords:
         "presets practice quick picks decks session filters default export import",
       node: <PresetManager kind="practice" current={{ setup }} />,
+    },
+    {
+      id: "recipes",
+      title: "recipes",
+      keywords:
+        "recipes daily warm-up deep dive interview steps multi-step session today estimate",
+      node: (
+        <RecipeEditor
+          lastQuery={
+            typeof lastSetup === "string"
+              ? lastSetup
+              : (lastSession?.query ?? "")
+          }
+        />
+      ),
     },
     {
       id: "shortcuts",

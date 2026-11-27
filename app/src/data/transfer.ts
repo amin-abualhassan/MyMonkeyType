@@ -84,10 +84,45 @@ function mergePresets(cur: unknown[], add: unknown[]): unknown[] {
   return [...cur, ...add.filter((p) => !ids.has((p as { id?: string }).id))];
 }
 
-/** Merge: your settings and defaults stay; marks are united; presets you lack are added. */
+/** Entries of an id-keyed list you lack are added, oldest first when they carry a time. */
+function mergeById(
+  cur: readonly unknown[] | undefined,
+  add: readonly unknown[] | undefined,
+  time: string,
+): unknown[] | undefined {
+  if (cur === undefined && add === undefined) return undefined;
+  const ids = new Set((cur ?? []).map((p) => (p as { id?: string }).id));
+  const all = [
+    ...(cur ?? []),
+    ...(add ?? []).filter((p) => !ids.has((p as { id?: string }).id)),
+  ];
+  const at = (p: unknown) => String((p as Record<string, unknown>)[time] ?? "");
+  return all
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => at(a.p).localeCompare(at(b.p)) || a.i - b.i)
+    .map((x) => x.p);
+}
+
+/**
+ * Merge: your settings and defaults stay; marks are united; presets you lack
+ * are added. Phase 2: recipes merge like the other presets; card events
+ * (srEvents) and sprint summaries you lack are added in time order.
+ */
 export function mergeUser(current: UserState, incoming: UserState): UserState {
+  const srEvents = mergeById(current.srEvents, incoming.srEvents, "at");
+  const sprints = mergeById(current.sprints, incoming.sprints, "finishedAt");
+  const recipe =
+    current.presets.recipe === undefined &&
+    incoming.presets.recipe === undefined
+      ? undefined
+      : mergePresets(
+          current.presets.recipe ?? [],
+          incoming.presets.recipe ?? [],
+        );
   return {
     ...current,
+    ...(srEvents ? { srEvents } : {}),
+    ...(sprints ? { sprints } : {}),
     stars: union(current.stars, incoming.stars),
     flags: union(current.flags, incoming.flags),
     hidden: union(current.hidden, incoming.hidden),
@@ -101,6 +136,7 @@ export function mergeUser(current: UserState, incoming: UserState): UserState {
         current.presets.practice,
         incoming.presets.practice,
       ),
+      ...(recipe ? { recipe } : {}),
     },
   };
 }

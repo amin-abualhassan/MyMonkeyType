@@ -103,7 +103,20 @@ test("a timed sprint ends when its time is up", async ({ page }) => {
   await waitForSession(page);
   await expect(page.getByTestId("stream-clock")).toHaveText("15s");
   const t0 = Date.now();
-  let typed = 0;
+  await typeItem(page);
+  let typed = 1;
+  // the countdown runs from the first key (regression: it stayed at 15s
+  // when React remounted the stream in development)
+  await expect
+    .poll(async () =>
+      Number(
+        ((await page.getByTestId("stream-clock").textContent()) ?? "").replace(
+          "s",
+          "",
+        ),
+      ),
+    )
+    .toBeLessThan(15);
   while (Date.now() - t0 < 30_000) {
     if (await page.getByTestId("stream-results").isVisible()) break;
     await typeItem(page);

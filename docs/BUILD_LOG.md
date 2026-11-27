@@ -218,6 +218,13 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - UI: `ui/practice/cards.ts` (memoised replay, card actions, forget-mastery for Phase 1 mastery); SR filters + sorts in the drawer/library/presets/URL; library columns + card drawer (`ui/library/CardDrawer.tsx`); Stats SR panel; Settings → spaced repetition; review fade under auto fade.
 - Tests: unit +12 (rating rules at every threshold boundary, recall attempts, learning → review at the mastery moment, a fixed history replays to fixed ratings/dates, first review of the day (on/off), bury/suspend/unsuspend/reset/forget, today/forecast/retention, 5,000 attempts < 200 ms); E2E `srs.spec.ts` (4: filters + sorts, library columns + every card action with undo + user.json events, library sorts, stats panel).
 
+## Q6 (done)
+
+- Today panel (`ui/practice/TodayPanel.tsx`): due / learning / new counts and the estimated time, "start today" (the default recipe), "all caught up" with the next due time and extras, collapsible (remembered), "resume" for a recipe set aside.
+- Recipes (`practice/recipes.ts`, `ui/practice/RecipeHost.tsx`, `recipe-actions.ts`): four built-ins + file recipes, steps resolved to practice queries, interstitials, summary, resume incl. a timed step's time left (DECISIONS #174–#179); recipe editor in Settings, palette "Start recipe: …"; import/merge keeps srEvents, sprints and recipe presets (#180).
+- Tests: unit +26 (`recipes.test.ts` 10: step resolution, estimates, the run state machine; `recipe-presets.test.ts` 15: preset operations, user.json round trip, recipe files, reorder; merge of Phase 2 user data); E2E `recipes.spec.ts` (3, also passed 3× repeated: Today → Daily → summary with a seeded due card, editor + preset operations + palette, reload mid timed step resumes with the time left).
+- Fixed on the way: the sprint countdown stayed at its start value in development builds (the stream state was dropped by React's StrictMode remount; now held per component). `stream.spec.ts` now checks the countdown runs.
+
 ## Open issues (Phase 2)
 
-- Data import/export (`data/transfer.ts` mergeUser) must carry the new optional user.json fields (sprints, srEvents, recipe presets): check in Q6.
+- none open.

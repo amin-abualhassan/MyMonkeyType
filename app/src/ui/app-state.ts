@@ -15,7 +15,8 @@ import {
   presetStoreFromUser,
   unreadablePresets,
   type PresetData,
-  type PresetKind,
+  type AnyKind,
+  type AllData,
   type PresetStore,
   type Preset,
 } from "../presets/presets.ts";
@@ -70,12 +71,13 @@ export function useDecks(): Preset<PresetData["practice"]>[] {
   return useContent((s) => s.decks);
 }
 
-export function usePresets<K extends PresetKind>(
-  kind: K,
-): Preset<PresetData[K]>[] {
+export function usePresets<K extends AnyKind>(kind: K): Preset<AllData[K]>[] {
   const store = usePresetStore();
   const decks = useDecks();
-  return allPresets(store, kind, kind === "practice" ? (decks as never) : []);
+  const recipes = useContent((s) => s.recipes);
+  const extra =
+    kind === "practice" ? decks : kind === "recipe" ? (recipes ?? []) : [];
+  return allPresets(store, kind, extra as never);
 }
 
 /** The editor preset in use: quick-switched, else the default. (Appearance: ui/appearance.ts.) */
@@ -104,6 +106,7 @@ export function saveStore(next: PresetStore): void {
         editor: [...next.presets.editor, ...keep.editor],
         appearance: [...next.presets.appearance, ...keep.appearance],
         practice: [...next.presets.practice, ...keep.practice],
+        recipe: [...(next.presets.recipe ?? []), ...keep.recipe],
       },
       defaults: next.defaults,
     };
