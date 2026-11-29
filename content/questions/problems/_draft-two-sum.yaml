@@ -1,0 +1,111 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to two-sum.yaml, validate it.
+id: problem.two-sum
+title: Two Sum
+topic: array
+difficulty: easy
+notes: One pass with a dict from value to index. Look up target - num before storing num, so an element
+  is never paired with itself.
+snippets:
+- lc.two-sum
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Find two different positions in a list of integers whose values add up to a target, and return
+    those two indices. Exactly one such pair exists, and one position can't be used twice.
+  answer:
+  - hashing
+  distractors:
+  - pattern: two-pointers
+    why: TODO
+  - pattern: counting
+    why: TODO
+  - pattern: prefix-sum
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def twoSum(self, nums: List[int], target: int) -> List[int]:
+            seen = {}
+            for i, num in enumerate(nums):
+                diff = target - num
+                if diff in seen:
+                    return [seen[diff], i]
+                seen[num] = i
+            return []
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def twoSum(self, nums: List[int], target: int) -> List[int]:
+            seen = {}
+            for i, num in enumerate(nums):
+                {{diff = target - num}}
+                if diff in seen:
+                    return [seen[diff], i]
+                {{seen[num] = i}}
+            return []
+  tests: |
+    def brute_pairs(nums, target):
+        n = len(nums)
+        return {
+            (i, j) for i in range(n) for j in range(i + 1, n) if nums[i] + nums[j] == target
+        }
+
+
+    def test_examples():
+        s = Solution()
+        assert s.twoSum([3, 8, 11, 5], 13) == [1, 3]
+        assert s.twoSum([-3, 7, 2, -1], -4) == [0, 3]
+        assert s.twoSum([0, 6, 0], 0) == [0, 2]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.twoSum([4, 4], 8) == [0, 1]
+        assert s.twoSum([5, 1, 9], 10) == [1, 2]
+        assert s.twoSum([-7, 12], 5) == [0, 1]
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def twoSum(self, nums: List[int], target: int) -> List[int]:
+            seen = {}
+            for i, num in enumerate(nums):
+                diff = target - num
+                if diff in seen:
+                    return [seen[diff], i]
+                seen[num] = i
+            return []
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_pairs(nums, target):
+        n = len(nums)
+        return {
+            (i, j) for i in range(n) for j in range(i + 1, n) if nums[i] + nums[j] == target
+        }
+
+
+    def test_examples():
+        s = Solution()
+        assert s.twoSum([3, 8, 11, 5], 13) == [1, 3]
+        assert s.twoSum([-3, 7, 2, -1], -4) == [0, 3]
+        assert s.twoSum([0, 6, 0], 0) == [0, 2]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.twoSum([4, 4], 8) == [0, 1]
+        assert s.twoSum([5, 1, 9], 10) == [1, 2]
+        assert s.twoSum([-7, 12], 5) == [0, 1]

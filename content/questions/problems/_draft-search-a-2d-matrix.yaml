@@ -1,0 +1,137 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to search-a-2d-matrix.yaml, validate it.
+id: problem.search-a-2d-matrix
+title: Search a 2D Matrix
+topic: matrix
+difficulty: medium
+notes: Treat the grid as one sorted list of length rows * cols; position mid lives at row mid // cols
+  and column mid % cols (divide by cols, not rows).
+snippets:
+- lc.search-a-2d-matrix
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A non-empty m x n grid of integers is sorted so that reading it row by row, left to right, never
+    goes down, and each row starts above where the previous one ended. Report whether a target value occurs
+    in it, in O(log(m * n)) time.
+  answer:
+  - binary-search
+  distractors:
+  - pattern: binary-search-on-answer
+    why: TODO
+  - pattern: two-pointers
+    why: TODO
+  - pattern: sliding-window
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def searchMatrix(self, matrix: List[List[int]], target: int) -> bool:
+            rows, cols = len(matrix), len(matrix[0])
+            lo, hi = 0, rows * cols - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                val = matrix[mid // cols][mid % cols]
+                if val == target:
+                    return True
+                if val < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return False
+  time: TODO O(log(m * n))
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def searchMatrix(self, matrix: List[List[int]], target: int) -> bool:
+            rows, cols = len(matrix), len(matrix[0])
+            lo, hi = 0, rows * cols - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                {{val = matrix[mid // cols][mid % cols]}}
+                if val == target:
+                    return True
+                if val < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return False
+  tests: |
+    def brute_search_matrix(matrix, target):
+        return any(target in row for row in matrix)
+
+
+    def test_found_and_missing():
+        s = Solution()
+        grid = [[2, 4, 7], [9, 12, 13], [18, 21, 25], [30, 31, 40]]
+        assert s.searchMatrix(grid, 13)
+        assert s.searchMatrix(grid, 2)
+        assert s.searchMatrix(grid, 40)
+        assert s.searchMatrix(grid, 18)
+        assert not s.searchMatrix(grid, 8)
+        assert not s.searchMatrix(grid, 41)
+        assert not s.searchMatrix(grid, 1)
+
+
+    def test_edges():
+        s = Solution()
+        assert s.searchMatrix([[5]], 5)
+        assert not s.searchMatrix([[5]], 6)
+        assert s.searchMatrix([[1, 3, 5, 7, 9]], 9)
+        assert s.searchMatrix([[1], [4], [6]], 4)
+        assert not s.searchMatrix([[1], [4], [6]], 5)
+        assert s.searchMatrix([[-3, -3], [0, 2]], -3)
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def searchMatrix(self, matrix: List[List[int]], target: int) -> bool:
+            rows, cols = len(matrix), len(matrix[0])
+            lo, hi = 0, rows * cols - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                val = matrix[mid // cols][mid % cols]
+                if val == target:
+                    return True
+                if val < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return False
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_search_matrix(matrix, target):
+        return any(target in row for row in matrix)
+
+
+    def test_found_and_missing():
+        s = Solution()
+        grid = [[2, 4, 7], [9, 12, 13], [18, 21, 25], [30, 31, 40]]
+        assert s.searchMatrix(grid, 13)
+        assert s.searchMatrix(grid, 2)
+        assert s.searchMatrix(grid, 40)
+        assert s.searchMatrix(grid, 18)
+        assert not s.searchMatrix(grid, 8)
+        assert not s.searchMatrix(grid, 41)
+        assert not s.searchMatrix(grid, 1)
+
+
+    def test_edges():
+        s = Solution()
+        assert s.searchMatrix([[5]], 5)
+        assert not s.searchMatrix([[5]], 6)
+        assert s.searchMatrix([[1, 3, 5, 7, 9]], 9)
+        assert s.searchMatrix([[1], [4], [6]], 4)
+        assert not s.searchMatrix([[1], [4], [6]], 5)
+        assert s.searchMatrix([[-3, -3], [0, 2]], -3)

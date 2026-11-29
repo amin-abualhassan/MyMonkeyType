@@ -1,0 +1,166 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to combination-sum.yaml, validate it.
+id: problem.combination-sum
+title: Combination Sum
+topic: backtracking
+difficulty: medium
+notes: Recurse with i, not i + 1, so the same candidate can be taken again; looping from start keeps every
+  pick in index order, so no reordering repeats. After sorting, break as soon as a candidate is bigger
+  than what remains.
+snippets:
+- lc.combination-sum
+preamble: |
+  import random
+  from itertools import combinations_with_replacement
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: candidates holds distinct positive integers. Find every way to reach the sum target by picking
+    candidates, where any candidate may be picked again and again. Picks that differ only in their order
+    are the same pick, so report each one once.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: dfs
+    why: TODO
+  - pattern: dp-1d
+    why: TODO
+  - pattern: greedy
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def combinationSum(self, candidates: List[int], target: int) -> List[List[int]]:
+            candidates.sort()
+            res = []
+            path = []
+
+            def backtrack(start: int, remain: int) -> None:
+                if remain == 0:
+                    res.append(path[:])
+                    return
+                for i in range(start, len(candidates)):
+                    if candidates[i] > remain:
+                        break
+                    path.append(candidates[i])
+                    backtrack(i, remain - candidates[i])
+                    path.pop()
+
+            backtrack(0, target)
+            return res
+  time: TODO O(n^(t/m)), t = target, m = min candidate
+  space: TODO O(t/m)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def combinationSum(self, candidates: List[int], target: int) -> List[List[int]]:
+            candidates.sort()
+            res = []
+            path = []
+
+            def backtrack(start: int, remain: int) -> None:
+                if remain == 0:
+                    res.append(path[:])
+                    return
+                for i in range(start, len(candidates)):
+                    if candidates[i] > remain:
+                        break
+                    path.append(candidates[i])
+                    {{backtrack(i, remain - candidates[i])}}
+                    path.pop()
+
+            backtrack(0, target)
+            return res
+  tests: |
+    def normalise(groups):
+        return sorted(tuple(sorted(g)) for g in groups)
+
+
+    def brute_combination_sum(candidates, target):
+        found = set()
+        for size in range(1, target // min(candidates) + 1):
+            for combo in combinations_with_replacement(sorted(candidates), size):
+                if sum(combo) == target:
+                    found.add(combo)
+        return sorted(found)
+
+
+    def test_combination_sum():
+        s = Solution()
+        assert normalise(s.combinationSum([3, 5, 2], 8)) == [
+            (2, 2, 2, 2),
+            (2, 3, 3),
+            (3, 5),
+        ]
+        assert normalise(s.combinationSum([4, 9], 13)) == [(4, 9)]
+        assert normalise(s.combinationSum([5], 15)) == [(5, 5, 5)]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.combinationSum([4, 6], 3) == []
+        assert s.combinationSum([7, 3], 5) == []
+        assert s.combinationSum([2], 2) == [[2]]
+        assert len(s.combinationSum([1, 2], 6)) == 4
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def combinationSum(self, candidates: List[int], target: int) -> List[List[int]]:
+            candidates.sort()
+            res = []
+            path = []
+
+            def backtrack(start: int, remain: int) -> None:
+                if remain == 0:
+                    res.append(path[:])
+                    return
+                for i in range(start, len(candidates)):
+                    if candidates[i] > remain:
+                        break
+                    path.append(candidates[i])
+                    backtrack(i, remain - candidates[i])
+                    path.pop()
+
+            backtrack(0, target)
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def normalise(groups):
+        return sorted(tuple(sorted(g)) for g in groups)
+
+
+    def brute_combination_sum(candidates, target):
+        found = set()
+        for size in range(1, target // min(candidates) + 1):
+            for combo in combinations_with_replacement(sorted(candidates), size):
+                if sum(combo) == target:
+                    found.add(combo)
+        return sorted(found)
+
+
+    def test_combination_sum():
+        s = Solution()
+        assert normalise(s.combinationSum([3, 5, 2], 8)) == [
+            (2, 2, 2, 2),
+            (2, 3, 3),
+            (3, 5),
+        ]
+        assert normalise(s.combinationSum([4, 9], 13)) == [(4, 9)]
+        assert normalise(s.combinationSum([5], 15)) == [(5, 5, 5)]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.combinationSum([4, 6], 3) == []
+        assert s.combinationSum([7, 3], 5) == []
+        assert s.combinationSum([2], 2) == [[2]]
+        assert len(s.combinationSum([1, 2], 6)) == 4

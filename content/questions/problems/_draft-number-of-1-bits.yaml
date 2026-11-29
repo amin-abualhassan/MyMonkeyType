@@ -1,0 +1,102 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to number-of-1-bits.yaml, validate it.
+id: problem.number-of-1-bits
+title: Number of 1 Bits
+topic: bit
+difficulty: easy
+notes: n & (n - 1) clears the lowest set bit, so the loop runs once per 1 bit (Kernighan's trick). bin(n).count("1")
+  is the quick check, not the answer here.
+snippets:
+- lc.number-of-1-bits
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Count how many bits are 1 in the binary form of a non-negative integer (also called its Hamming
+    weight), using bit operations.
+  answer:
+  - bit-manip
+  distractors:
+  - pattern: hashing
+    why: TODO
+  - pattern: counting
+    why: TODO
+  - pattern: greedy
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def hammingWeight(self, n: int) -> int:
+            res = 0
+            while n:
+                n &= n - 1
+                res += 1
+            return res
+  time: TODO O(k) for k set bits
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def hammingWeight(self, n: int) -> int:
+            res = 0
+            while n:
+                {{n &= n - 1}}
+                res += 1
+            return res
+  tests: |
+    def brute_weight(n):
+        return bin(n).count("1")
+
+
+    def test_hamming_weight():
+        s = Solution()
+        assert s.hammingWeight(0) == 0
+        assert s.hammingWeight(1) == 1
+        assert s.hammingWeight(12) == 2
+        assert s.hammingWeight(255) == 8
+
+
+    def test_32_bit_bounds():
+        s = Solution()
+        assert s.hammingWeight(2**31 - 1) == 31
+        assert s.hammingWeight(2**31) == 1
+        assert s.hammingWeight(2**32 - 1) == 32
+        assert s.hammingWeight(0b1010_0000_0000_0000_0000_0000_0000_0101) == 4
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def hammingWeight(self, n: int) -> int:
+            res = 0
+            while n:
+                n &= n - 1
+                res += 1
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_weight(n):
+        return bin(n).count("1")
+
+
+    def test_hamming_weight():
+        s = Solution()
+        assert s.hammingWeight(0) == 0
+        assert s.hammingWeight(1) == 1
+        assert s.hammingWeight(12) == 2
+        assert s.hammingWeight(255) == 8
+
+
+    def test_32_bit_bounds():
+        s = Solution()
+        assert s.hammingWeight(2**31 - 1) == 31
+        assert s.hammingWeight(2**31) == 1
+        assert s.hammingWeight(2**32 - 1) == 32
+        assert s.hammingWeight(0b1010_0000_0000_0000_0000_0000_0000_0101) == 4

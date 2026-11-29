@@ -1,0 +1,125 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to partition-equal-subset-sum.yaml, validate it.
+id: problem.partition-equal-subset-sum
+title: Partition Equal Subset Sum
+topic: dp
+difficulty: medium
+notes: An odd total is impossible; otherwise ask whether some subset reaches half the total (0/1 knapsack).
+  Sweep t downwards so each number is used at most once; sweeping upwards would let it be reused.
+snippets:
+- lc.partition-equal-subset-sum
+preamble: |
+  import random
+  from itertools import product
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Decide whether the positive numbers in nums can be split into two groups with the same total.
+    Every number goes into exactly one of the groups.
+  answer:
+  - knapsack
+  - dp-1d
+  distractors:
+  - pattern: dp-2d
+    why: TODO
+  - pattern: greedy
+    why: TODO
+  - pattern: backtracking
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def canPartition(self, nums: List[int]) -> bool:
+            total = sum(nums)
+            if total % 2:
+                return False
+            target = total // 2
+            dp = [True] + [False] * target
+            for num in nums:
+                for t in range(target, num - 1, -1):
+                    dp[t] = dp[t] or dp[t - num]
+            return dp[target]
+  time: TODO O(n * sum)
+  space: TODO O(sum)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def canPartition(self, nums: List[int]) -> bool:
+            total = sum(nums)
+            if total % 2:
+                return False
+            target = total // 2
+            dp = [True] + [False] * target
+            for num in nums:
+                {{for t in range(target, num - 1, -1):}}
+                    {{dp[t] = dp[t] or dp[t - num]}}
+            return dp[target]
+  tests: |
+    def brute_partition(nums):
+        total = sum(nums)
+        for pick in product((0, 1), repeat=len(nums)):
+            if 2 * sum(x for x, p in zip(nums, pick) if p) == total:
+                return True
+        return False
+
+
+    def test_examples():
+        s = Solution()
+        assert s.canPartition([3, 3, 2, 2, 2]) is True
+        assert s.canPartition([100, 1, 99]) is True
+        assert s.canPartition([2, 2, 3, 5]) is False
+        assert s.canPartition([1, 2, 4]) is False
+
+
+    def test_edges():
+        s = Solution()
+        assert s.canPartition([1]) is False
+        assert s.canPartition([4, 4]) is True
+        assert s.canPartition([6, 2]) is False
+        assert s.canPartition([1, 1, 1, 1]) is True
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def canPartition(self, nums: List[int]) -> bool:
+            total = sum(nums)
+            if total % 2:
+                return False
+            target = total // 2
+            dp = [True] + [False] * target
+            for num in nums:
+                for t in range(target, num - 1, -1):
+                    dp[t] = dp[t] or dp[t - num]
+            return dp[target]
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_partition(nums):
+        total = sum(nums)
+        for pick in product((0, 1), repeat=len(nums)):
+            if 2 * sum(x for x, p in zip(nums, pick) if p) == total:
+                return True
+        return False
+
+
+    def test_examples():
+        s = Solution()
+        assert s.canPartition([3, 3, 2, 2, 2]) is True
+        assert s.canPartition([100, 1, 99]) is True
+        assert s.canPartition([2, 2, 3, 5]) is False
+        assert s.canPartition([1, 2, 4]) is False
+
+
+    def test_edges():
+        s = Solution()
+        assert s.canPartition([1]) is False
+        assert s.canPartition([4, 4]) is True
+        assert s.canPartition([6, 2]) is False
+        assert s.canPartition([1, 1, 1, 1]) is True

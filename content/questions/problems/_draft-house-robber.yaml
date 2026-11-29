@@ -1,0 +1,112 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to house-robber.yaml, validate it.
+id: problem.house-robber
+title: House Robber
+topic: dp
+difficulty: medium
+notes: At each house either skip it (keep the best so far) or rob it on top of the best from two houses
+  back. prev and cur hold those two answers, so space is O(1).
+snippets:
+- lc.house-robber
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Houses along a street each hold some cash (never negative). Robbing two houses that stand next
+    to each other sets off the alarm. Return the most cash you can collect without doing that.
+  answer:
+  - dp-1d
+  distractors:
+  - pattern: greedy
+    why: TODO
+  - pattern: memoization
+    why: TODO
+  - pattern: dp-2d
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def rob(self, nums: List[int]) -> int:
+            prev, cur = 0, 0
+            for num in nums:
+                prev, cur = cur, max(cur, prev + num)
+            return cur
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def rob(self, nums: List[int]) -> int:
+            prev, cur = 0, 0
+            for num in nums:
+                {{prev, cur = cur, max(cur, prev + num)}}
+            return cur
+  tests: |
+    def brute_rob(nums):
+        n = len(nums)
+        best = 0
+        for mask in range(1 << n):
+            if mask & (mask >> 1):
+                continue
+            best = max(best, sum(nums[i] for i in range(n) if mask >> i & 1))
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.rob([2, 9, 3]) == 9
+        assert s.rob([6, 1, 1, 6]) == 12
+        assert s.rob([4, 10, 3, 1, 5]) == 15
+        assert s.rob([3, 0, 0, 3, 0]) == 6
+
+
+    def test_edges():
+        s = Solution()
+        assert s.rob([]) == 0
+        assert s.rob([7]) == 7
+        assert s.rob([0, 0, 0]) == 0
+        assert s.rob([5, 5]) == 5
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def rob(self, nums: List[int]) -> int:
+            prev, cur = 0, 0
+            for num in nums:
+                prev, cur = cur, max(cur, prev + num)
+            return cur
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_rob(nums):
+        n = len(nums)
+        best = 0
+        for mask in range(1 << n):
+            if mask & (mask >> 1):
+                continue
+            best = max(best, sum(nums[i] for i in range(n) if mask >> i & 1))
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.rob([2, 9, 3]) == 9
+        assert s.rob([6, 1, 1, 6]) == 12
+        assert s.rob([4, 10, 3, 1, 5]) == 15
+        assert s.rob([3, 0, 0, 3, 0]) == 6
+
+
+    def test_edges():
+        s = Solution()
+        assert s.rob([]) == 0
+        assert s.rob([7]) == 7
+        assert s.rob([0, 0, 0]) == 0
+        assert s.rob([5, 5]) == 5

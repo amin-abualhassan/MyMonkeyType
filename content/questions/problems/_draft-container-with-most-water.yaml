@@ -1,0 +1,121 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to container-with-most-water.yaml, validate it.
+id: problem.container-with-most-water
+title: Container With Most Water
+topic: array
+difficulty: medium
+notes: Start with the widest pair and always move the shorter wall inward. Keeping the shorter wall can
+  only lose width at the same height, so it can't be part of a better pair.
+snippets:
+- lc.container-with-most-water
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Vertical walls stand at positions 0..n-1 with the listed heights. Pick two walls that, with
+    the ground between them, hold the most water, and return that amount: their distance times the shorter
+    of the two heights.'
+  answer:
+  - two-pointers
+  - greedy
+  distractors:
+  - pattern: sliding-window
+    why: TODO
+  - pattern: binary-search
+    why: TODO
+  - pattern: hashing
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def maxArea(self, height: List[int]) -> int:
+            l, r = 0, len(height) - 1
+            res = 0
+            while l < r:
+                res = max(res, (r - l) * min(height[l], height[r]))
+                if height[l] < height[r]:
+                    l += 1
+                else:
+                    r -= 1
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def maxArea(self, height: List[int]) -> int:
+            l, r = 0, len(height) - 1
+            res = 0
+            while l < r:
+                {{res = max(res, (r - l) * min(height[l], height[r]))}}
+                {{if height[l] < height[r]:}}
+                    l += 1
+                else:
+                    r -= 1
+            return res
+  tests: |
+    def brute_max_area(height):
+        n = len(height)
+        return max(
+            (j - i) * min(height[i], height[j]) for i in range(n) for j in range(i + 1, n)
+        )
+
+
+    def test_examples():
+        s = Solution()
+        assert s.maxArea([2, 7, 3, 8, 1, 6]) == 24
+        assert s.maxArea([5, 4, 3, 2, 1]) == 6
+        assert s.maxArea([1, 9, 9, 1]) == 9
+
+
+    def test_edges():
+        s = Solution()
+        assert s.maxArea([3, 9]) == 3
+        assert s.maxArea([4, 4]) == 4
+        assert s.maxArea([0, 0, 0]) == 0
+        assert s.maxArea([6, 0, 0, 0, 6]) == 24
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def maxArea(self, height: List[int]) -> int:
+            l, r = 0, len(height) - 1
+            res = 0
+            while l < r:
+                res = max(res, (r - l) * min(height[l], height[r]))
+                if height[l] < height[r]:
+                    l += 1
+                else:
+                    r -= 1
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_max_area(height):
+        n = len(height)
+        return max(
+            (j - i) * min(height[i], height[j]) for i in range(n) for j in range(i + 1, n)
+        )
+
+
+    def test_examples():
+        s = Solution()
+        assert s.maxArea([2, 7, 3, 8, 1, 6]) == 24
+        assert s.maxArea([5, 4, 3, 2, 1]) == 6
+        assert s.maxArea([1, 9, 9, 1]) == 9
+
+
+    def test_edges():
+        s = Solution()
+        assert s.maxArea([3, 9]) == 3
+        assert s.maxArea([4, 4]) == 4
+        assert s.maxArea([0, 0, 0]) == 0
+        assert s.maxArea([6, 0, 0, 0, 6]) == 24

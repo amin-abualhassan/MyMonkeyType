@@ -1,0 +1,217 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to validate-binary-search-tree.yaml, validate it.
+id: problem.validate-binary-search-tree
+title: Validate Binary Search Tree
+topic: bst
+difficulty: medium
+notes: 'Comparing a node with its children is not enough. Pass down the open interval (lo, hi) the subtree
+  must fit in: going left tightens hi, going right tightens lo.'
+snippets:
+- lc.validate-binary-search-tree
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+questions:
+- id: pattern
+  type: pattern
+  prompt: Check whether a binary tree is a valid binary search tree. Every value in a node's left subtree
+    must be strictly smaller than the node, every value in its right subtree strictly larger; equal values
+    make it invalid.
+  answer:
+  - dfs
+  - recursion
+  distractors:
+  - pattern: bfs
+    why: TODO
+  - pattern: backtracking
+    why: TODO
+  - pattern: union-find
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def isValidBST(self, root: Optional[TreeNode]) -> bool:
+            def dfs(node: Optional[TreeNode], lo: float, hi: float) -> bool:
+                if not node:
+                    return True
+                if not (lo < node.val < hi):
+                    return False
+                return dfs(node.left, lo, node.val) and dfs(node.right, node.val, hi)
+
+            return dfs(root, -float("inf"), float("inf"))
+  time: O(n)
+  space: O(h)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def isValidBST(self, root: Optional[TreeNode]) -> bool:
+            def dfs(node: Optional[TreeNode], lo: float, hi: float) -> bool:
+                if not node:
+                    return True
+                {{if not (lo < node.val < hi):}}
+                    return False
+                return dfs(node.left, lo, node.val) and dfs(node.right, node.val, hi)
+
+            return dfs(root, -float("inf"), float("inf"))
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def insert(root, val):
+        if not root:
+            return TreeNode(val)
+        if val < root.val:
+            root.left = insert(root.left, val)
+        else:
+            root.right = insert(root.right, val)
+        return root
+
+
+    def nodes_of(root):
+        out = []
+        stack = [root] if root else []
+        while stack:
+            node = stack.pop()
+            out.append(node)
+            stack.extend(c for c in (node.left, node.right) if c)
+        return out
+
+
+    def brute_valid(root):
+        vals = []
+
+        def walk(node):
+            if node:
+                walk(node.left)
+                vals.append(node.val)
+                walk(node.right)
+
+        walk(root)
+        return all(a < b for a, b in zip(vals, vals[1:]))
+
+
+    def test_valid():
+        s = Solution()
+        assert s.isValidBST(build([8, 4, 12, 2, 6, 10, 14])) is True
+        assert s.isValidBST(build([8, 4, 12, 2, 9, 10, 14])) is False
+        assert s.isValidBST(build([10, 5, 15, None, None, 6, 20])) is False
+
+
+    def test_duplicates_are_invalid():
+        s = Solution()
+        assert s.isValidBST(TreeNode(2, TreeNode(2))) is False
+        assert s.isValidBST(TreeNode(2, None, TreeNode(2))) is False
+        assert s.isValidBST(TreeNode(2, TreeNode(1), TreeNode(3))) is True
+
+
+    def test_empty_single_and_extremes():
+        s = Solution()
+        assert s.isValidBST(None) is True
+        assert s.isValidBST(TreeNode(-(2**31))) is True
+        assert s.isValidBST(TreeNode(-(2**31), None, TreeNode(2**31 - 1))) is True
+        assert s.isValidBST(TreeNode(2**31 - 1, TreeNode(2**31 - 1))) is False
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def isValidBST(self, root: Optional[TreeNode]) -> bool:
+            def dfs(node: Optional[TreeNode], lo: float, hi: float) -> bool:
+                if not node:
+                    return True
+                if not (lo < node.val < hi):
+                    return False
+                return dfs(node.left, lo, node.val) and dfs(node.right, node.val, hi)
+
+            return dfs(root, -float("inf"), float("inf"))
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def insert(root, val):
+        if not root:
+            return TreeNode(val)
+        if val < root.val:
+            root.left = insert(root.left, val)
+        else:
+            root.right = insert(root.right, val)
+        return root
+
+
+    def nodes_of(root):
+        out = []
+        stack = [root] if root else []
+        while stack:
+            node = stack.pop()
+            out.append(node)
+            stack.extend(c for c in (node.left, node.right) if c)
+        return out
+
+
+    def brute_valid(root):
+        vals = []
+
+        def walk(node):
+            if node:
+                walk(node.left)
+                vals.append(node.val)
+                walk(node.right)
+
+        walk(root)
+        return all(a < b for a, b in zip(vals, vals[1:]))
+
+
+    def test_valid():
+        s = Solution()
+        assert s.isValidBST(build([8, 4, 12, 2, 6, 10, 14])) is True
+        assert s.isValidBST(build([8, 4, 12, 2, 9, 10, 14])) is False
+        assert s.isValidBST(build([10, 5, 15, None, None, 6, 20])) is False
+
+
+    def test_duplicates_are_invalid():
+        s = Solution()
+        assert s.isValidBST(TreeNode(2, TreeNode(2))) is False
+        assert s.isValidBST(TreeNode(2, None, TreeNode(2))) is False
+        assert s.isValidBST(TreeNode(2, TreeNode(1), TreeNode(3))) is True
+
+
+    def test_empty_single_and_extremes():
+        s = Solution()
+        assert s.isValidBST(None) is True
+        assert s.isValidBST(TreeNode(-(2**31))) is True
+        assert s.isValidBST(TreeNode(-(2**31), None, TreeNode(2**31 - 1))) is True
+        assert s.isValidBST(TreeNode(2**31 - 1, TreeNode(2**31 - 1))) is False

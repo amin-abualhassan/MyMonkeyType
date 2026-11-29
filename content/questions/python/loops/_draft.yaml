@@ -1,0 +1,246 @@
+# Draft (S6): every drill of this set as a question. Split it into concept
+# files (docs/QUESTION_FORMAT.md), keep each question's id, then delete this.
+set: drill.loops
+title: Loops and ranges
+topics:
+- iteration
+- control-flow
+preamble: |
+  import itertools
+  from itertools import pairwise
+questions:
+- id: countdown
+  type: write
+  prompt: Loop printing 4, 3, 2, 1, 0 with `range`.
+  answer: |
+    for i in range(4, -1, -1):
+        print(i)
+  expect_stdout: |
+    4
+    3
+    2
+    1
+    0
+  difficulty: easy
+  tags:
+  - seed
+  notes: The stop is exclusive, so counting down to 0 needs a stop and a step of -1 each.
+- id: every-other-step
+  type: write
+  prompt: Every other number of `range(10)` as a list, using the `range` step.
+  answer: |
+    list(range(0, 10, 2))
+  expect: '[0, 2, 4, 6, 8]'
+  difficulty: easy
+  tags:
+  - seed
+  notes: range(start, stop, step) builds only the numbers you need.
+- id: every-other-slice
+  type: write
+  prompt: Every other number of `range(10)` as a list, by slicing the list.
+  answer: |
+    list(range(10))[::2]
+  expect: '[0, 2, 4, 6, 8]'
+  difficulty: easy
+  tags:
+  - seed
+  notes: A slice step of 2 keeps indexes 0, 2, 4, ...; the list is built first, then copied.
+- id: backwards-with-index
+  type: write
+  prompt: Print each index and value of `nums` from the last element back to the first, with a `range`
+    that has a negative step.
+  setup: |
+    nums = [7, 8, 9]
+  answer: |
+    for i in range(len(nums) - 1, -1, -1):
+        print(i, nums[i])
+  expect_stdout: |
+    2 9
+    1 8
+    0 7
+  difficulty: medium
+  notes: Start at len(nums) - 1 and stop at -1 (exclusive) to include index 0; reversed(range(len(nums)))
+    walks the same indexes.
+- id: inclusive-pairs
+  type: write
+  prompt: Collect every pair `(i, j)` with `1 <= i < j <= n` into `pairs` with two nested loops.
+  setup: |
+    n = 4
+  answer: |
+    pairs = []
+    for i in range(1, n + 1):
+        for j in range(i + 1, n + 1):
+            pairs.append((i, j))
+  check: pairs == [(1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 4)]
+  difficulty: medium
+  notes: An inclusive end n is range(..., n + 1); starting j at i + 1 lists each pair once, n(n - 1)/2
+    of them.
+- id: enumerate-pairs
+  type: write
+  prompt: Loop over `letters` getting the index `i` and the value `x` together, and print them.
+  setup: |
+    letters = ["x", "y"]
+  answer: |
+    for i, x in enumerate(letters):
+        print(i, x)
+  expect_stdout: |
+    0 x
+    1 y
+  difficulty: easy
+  tags:
+  - seed
+  notes: enumerate yields (index, value) tuples, (0, 'x') then (1, 'y'); unpack them in the for.
+- id: enumerate-start
+  type: write
+  prompt: |-
+    Rewrite this loop with `enumerate`, counting from 1.
+    ```python
+    for i in range(len(lines)):
+        print(f"{i + 1}: {lines[i]}")
+    ```
+  setup: |
+    lines = ["alpha", "beta", "gamma"]
+  answer: |
+    for i, line in enumerate(lines, start=1):
+        print(f"{i}: {line}")
+  expect_stdout: |
+    1: alpha
+    2: beta
+    3: gamma
+  requires:
+  - TODO
+  difficulty: easy
+  notes: enumerate(xs, start=1) shifts only the count; the items are the same.
+- id: zip-pairs
+  type: write
+  prompt: Pair `s` with `nums` as a list of tuples.
+  setup: |
+    s = "abc"
+    nums = [1, 2, 3]
+  answer: |
+    list(zip(s, nums))
+  expect: '[(''a'', 1), (''b'', 2), (''c'', 3)]'
+  difficulty: easy
+  tags:
+  - seed
+  notes: zip is lazy; wrap it in list() to see the pairs.
+- id: zip-truncation
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    names = ["ann", "bob", "cy"]
+    ages = [31, 25]
+    dict(zip(names, ages))
+  answer: '{"ann": 31, "bob": 25}'
+  difficulty: medium
+  notes: zip drops the extras of the longer input silently; zip(..., strict=True) raises ValueError instead
+    (3.10+).
+- id: adjacent-pairs-zip
+  type: write
+  prompt: Adjacent pairs of `a` as a list of tuples, with `zip` and a slice.
+  setup: |
+    a = [1, 2, 3, 4]
+  answer: |
+    list(zip(a, a[1:]))
+  expect: '[(1, 2), (2, 3), (3, 4)]'
+  difficulty: medium
+  tags:
+  - seed
+  notes: a[1:] is one shorter, and zip stops at the shorter input, so the last element is never paired
+    with nothing.
+- id: pairwise-diffs
+  type: write
+  prompt: Build `diffs`, each value of `a` minus the one before it, with one comprehension over `pairwise`
+    (Python 3.10+).
+  setup: |
+    a = [1, 4, 2, 6]
+  answer: |
+    diffs = [y - x for x, y in pairwise(a)]
+  check: diffs == [3, -2, 4] and a == [1, 4, 2, 6]
+  difficulty: easy
+  tags:
+  - python-3.10
+  notes: itertools.pairwise(a) yields the same pairs as zip(a, a[1:]) without copying the list.
+- id: break-continue
+  type: write
+  prompt: Add up the positive values of `nums` that come before the first 0 into `total`, using `continue`
+    to skip negatives and `break` at the 0.
+  setup: |
+    nums = [4, -2, 5, -1, 3, 0, 7, 8]
+  answer: |
+    total = 0
+    for x in nums:
+        if x < 0:
+            continue
+        if x == 0:
+            break
+        total += x
+  check: total == 12 and nums == [4, -2, 5, -1, 3, 0, 7, 8]
+  difficulty: medium
+  notes: continue jumps to the next item, break leaves the loop; the values after the 0 are never read.
+- id: for-else
+  type: write
+  prompt: Collect in `primes` each `n` of `nums` with no divisor `d` in `2..n-1`, using `break` and an
+    `else` on the inner `for`.
+  setup: |
+    nums = [2, 4, 9, 11, 15, 17]
+  answer: |
+    primes = []
+    for n in nums:
+        for d in range(2, n):
+            if n % d == 0:
+                break
+        else:
+            primes.append(n)
+  check: primes == [2, 11, 17] and nums == [2, 4, 9, 11, 15, 17]
+  difficulty: hard
+  notes: A loop's else runs only when the loop finished without break; it pairs with the for, not the
+    if.
+- id: two-pointers-inward
+  type: write
+  prompt: Start pointers `l` and `r` at both ends of `t` and move them inward while the characters match.
+  setup: |
+    t = "racecar"
+  answer: |
+    l, r = 0, len(t) - 1
+    while l < r and t[l] == t[r]:
+        l += 1
+        r -= 1
+  check: l == r == 3
+  difficulty: medium
+  tags:
+  - seed
+  notes: Guard with l < r first; without it the pointers cross and run off the ends of a palindrome.
+- id: while-guard
+  type: write
+  prompt: Write `skip_digits(s, i)` returning the index of the first non-digit of `s` at or after `i`
+    (or `len(s)`), with a `while` loop guarded by the length.
+  answer: |
+    def skip_digits(s: str, i: int) -> int:
+        while i < len(s) and s[i].isdigit():
+            i += 1
+        return i
+  check: skip_digits('12+345', 0) == 2 and skip_digits('12+345', 2) == 2 and skip_digits('12+345', 3)
+    == 6 and skip_digits('', 0) == 0 and skip_digits('a1', 0) == 0
+  difficulty: medium
+  notes: Test the bound first; and short-circuits, so s[i] is never read once i == len(s).
+- id: dict-delete-while-iterating
+  type: fix
+  prompt: |-
+    This should drop the keys whose count is 0, but it raises `RuntimeError`.
+    Fix it.
+  symptom: 'TODO: what goes wrong (not where)'
+  setup: |
+    counts = {"a": 2, "b": 0, "c": 1, "d": 0}
+  buggy: |
+    for k in counts:
+        if counts[k] == 0:
+            del counts[k]
+  answer: |
+    for k in list(counts):
+        if counts[k] == 0:
+            del counts[k]
+  check: 'counts == {''a'': 2, ''c'': 1}'
+  difficulty: hard
+  notes: A dict can't change size while you iterate over it; loop over a snapshot with list(counts), or
+    build a new dict.

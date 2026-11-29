@@ -1,0 +1,139 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to minimum-interval-to-include-each-query.yaml, validate it.
+id: problem.minimum-interval-to-include-each-query
+title: Minimum Interval to Include Each Query
+topic: interval
+difficulty: hard
+notes: Answer the queries offline in increasing order. Push every interval that has started onto a min-heap
+  keyed by (size, right end); pop tops that already ended before the query. The top is then the answer.
+  A dict maps each query back.
+snippets:
+- lc.minimum-interval-to-include-each-query
+preamble: |
+  import heapq
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Closed integer intervals [l, r] have size r - l + 1. For each query point, report the size of
+    the smallest interval that contains it, or -1 when none does. Answers go in the same order as the
+    queries.
+  answer:
+  - sweep-line
+  - interval
+  distractors:
+  - pattern: merge-intervals
+    why: TODO
+  - pattern: prefix-sum
+    why: TODO
+  - pattern: greedy
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def minInterval(self, intervals: List[List[int]], queries: List[int]) -> List[int]:
+            intervals.sort()
+            heap = []
+            res = {}
+            i = 0
+            for q in sorted(queries):
+                while i < len(intervals) and intervals[i][0] <= q:
+                    start, end = intervals[i]
+                    heapq.heappush(heap, (end - start + 1, end))
+                    i += 1
+                while heap and heap[0][1] < q:
+                    heapq.heappop(heap)
+                res[q] = heap[0][0] if heap else -1
+            return [res[q] for q in queries]
+  time: TODO O(n log n + q log q)
+  space: TODO O(n + q)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def minInterval(self, intervals: List[List[int]], queries: List[int]) -> List[int]:
+            intervals.sort()
+            heap = []
+            res = {}
+            i = 0
+            for q in sorted(queries):
+                while i < len(intervals) and intervals[i][0] <= q:
+                    start, end = intervals[i]
+                    {{heapq.heappush(heap, (end - start + 1, end))}}
+                    i += 1
+                {{while heap and heap[0][1] < q:}}
+                    heapq.heappop(heap)
+                res[q] = heap[0][0] if heap else -1
+            return [res[q] for q in queries]
+  tests: |
+    def brute_min_interval(intervals, queries):
+        res = []
+        for q in queries:
+            sizes = [b - a + 1 for a, b in intervals if a <= q <= b]
+            res.append(min(sizes) if sizes else -1)
+        return res
+
+
+    def test_examples():
+        s = Solution()
+        intervals = [[1, 8], [3, 5], [4, 4], [10, 12]]
+        assert s.minInterval(intervals, [4, 5, 9, 1, 12]) == [1, 3, -1, 8, 3]
+        assert s.minInterval([[2, 7], [6, 9]], [6, 8, 2]) == [4, 4, 6]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.minInterval([], [3, 4]) == [-1, -1]
+        assert s.minInterval([[5, 5]], [4, 5, 6]) == [-1, 1, -1]
+        assert s.minInterval([[1, 3], [1, 3]], [3, 3, 1]) == [3, 3, 3]
+        assert s.minInterval([[1, 6], [2, 3]], [3, 4, 2]) == [2, 6, 2]
+        assert s.minInterval([[1, 2]], []) == []
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def minInterval(self, intervals: List[List[int]], queries: List[int]) -> List[int]:
+            intervals.sort()
+            heap = []
+            res = {}
+            i = 0
+            for q in sorted(queries):
+                while i < len(intervals) and intervals[i][0] <= q:
+                    start, end = intervals[i]
+                    heapq.heappush(heap, (end - start + 1, end))
+                    i += 1
+                while heap and heap[0][1] < q:
+                    heapq.heappop(heap)
+                res[q] = heap[0][0] if heap else -1
+            return [res[q] for q in queries]
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_min_interval(intervals, queries):
+        res = []
+        for q in queries:
+            sizes = [b - a + 1 for a, b in intervals if a <= q <= b]
+            res.append(min(sizes) if sizes else -1)
+        return res
+
+
+    def test_examples():
+        s = Solution()
+        intervals = [[1, 8], [3, 5], [4, 4], [10, 12]]
+        assert s.minInterval(intervals, [4, 5, 9, 1, 12]) == [1, 3, -1, 8, 3]
+        assert s.minInterval([[2, 7], [6, 9]], [6, 8, 2]) == [4, 4, 6]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.minInterval([], [3, 4]) == [-1, -1]
+        assert s.minInterval([[5, 5]], [4, 5, 6]) == [-1, 1, -1]
+        assert s.minInterval([[1, 3], [1, 3]], [3, 3, 1]) == [3, 3, 3]
+        assert s.minInterval([[1, 6], [2, 3]], [3, 4, 2]) == [2, 6, 2]
+        assert s.minInterval([[1, 2]], []) == []

@@ -275,9 +275,13 @@ export const MALFORMED: Record<string, [string, string]> = {
     VALID.replace("        why: Not two ends.\n", ""),
     "at least one distractor with a why",
   ],
-  pattern_too_few: [
-    VALID.replace("      - pattern: binary-search\n", ""),
-    "add 1 distractor(s)",
+  // with fewer than 3 distractors the vocabulary's confusable list tops the options up; more than 3 is an error
+  pattern_too_many: [
+    VALID.replace(
+      "      - pattern: binary-search\n",
+      "      - pattern: binary-search\n      - pattern: dp-1d\n",
+    ),
+    "at most 3 distractors",
   ],
   pattern_dup: [
     VALID.replace(

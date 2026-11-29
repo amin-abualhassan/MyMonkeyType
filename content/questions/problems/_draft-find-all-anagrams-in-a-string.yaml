@@ -1,0 +1,136 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to find-all-anagrams-in-a-string.yaml, validate it.
+id: problem.find-all-anagrams-in-a-string
+title: Find All Anagrams in a String
+topic: string
+difficulty: medium
+notes: 'Fixed-size sliding window with Counters: add s[r], drop s[r - len(p)] once the window is full
+  (deleting zero counts), and record the window''s start whenever its Counter equals p''s.'
+snippets:
+- lc.find-all-anagrams-in-a-string
+preamble: |
+  import random
+  from collections import Counter
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Two lowercase strings, a text s and a pattern p: list, in increasing order, every index of
+    s where a block of len(p) characters starts that is a rearrangement of p.'
+  answer:
+  - sliding-window
+  - counting
+  distractors:
+  - pattern: two-pointers
+    why: TODO
+  - pattern: prefix-sum
+    why: TODO
+  - pattern: monotonic-deque
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def findAnagrams(self, s: str, p: str) -> List[int]:
+            k = len(p)
+            need = Counter(p)
+            window = Counter()
+            res = []
+            for r, ch in enumerate(s):
+                window[ch] += 1
+                if r >= k:
+                    left = s[r - k]
+                    window[left] -= 1
+                    if window[left] == 0:
+                        del window[left]
+                if window == need:
+                    res.append(r - k + 1)
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def findAnagrams(self, s: str, p: str) -> List[int]:
+            k = len(p)
+            need = Counter(p)
+            window = Counter()
+            res = []
+            for r, ch in enumerate(s):
+                window[ch] += 1
+                if r >= k:
+                    left = s[r - k]
+                    window[left] -= 1
+                    if window[left] == 0:
+                        del window[left]
+                if window == need:
+                    {{res.append(r - k + 1)}}
+            return res
+  tests: |
+    def brute_find_anagrams(s, p):
+        k = len(p)
+        target = sorted(p)
+        return [i for i in range(len(s) - k + 1) if sorted(s[i : i + k]) == target]
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.findAnagrams("xyzzyx", "xyz") == [0, 3]
+        assert sol.findAnagrams("abab", "ab") == [0, 1, 2]
+        assert sol.findAnagrams("bcaxacb", "abc") == [0, 4]
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.findAnagrams("aaaa", "aa") == [0, 1, 2]
+        assert sol.findAnagrams("ab", "abc") == []
+        assert sol.findAnagrams("", "a") == []
+        assert sol.findAnagrams("q", "q") == [0]
+        assert sol.findAnagrams("aab", "abb") == []
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def findAnagrams(self, s: str, p: str) -> List[int]:
+            k = len(p)
+            need = Counter(p)
+            window = Counter()
+            res = []
+            for r, ch in enumerate(s):
+                window[ch] += 1
+                if r >= k:
+                    left = s[r - k]
+                    window[left] -= 1
+                    if window[left] == 0:
+                        del window[left]
+                if window == need:
+                    res.append(r - k + 1)
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_find_anagrams(s, p):
+        k = len(p)
+        target = sorted(p)
+        return [i for i in range(len(s) - k + 1) if sorted(s[i : i + k]) == target]
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.findAnagrams("xyzzyx", "xyz") == [0, 3]
+        assert sol.findAnagrams("abab", "ab") == [0, 1, 2]
+        assert sol.findAnagrams("bcaxacb", "abc") == [0, 4]
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.findAnagrams("aaaa", "aa") == [0, 1, 2]
+        assert sol.findAnagrams("ab", "abc") == []
+        assert sol.findAnagrams("", "a") == []
+        assert sol.findAnagrams("q", "q") == [0]
+        assert sol.findAnagrams("aab", "abb") == []

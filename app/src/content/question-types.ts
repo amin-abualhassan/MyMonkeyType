@@ -52,6 +52,7 @@ export const COMPLEXITY_FAMILIES: Record<string, readonly string[]> = {
   ],
   graph: ["O(1)", "O(V)", "O(E)", "O(V + E)", "O((V + E) log V)", "O(E log E)", "O(V²)", "O(V·E)", "O(V³)"],
   len: ["O(1)", "O(L)", "O(n·L)", "O(n·L²)", "O(n·L log L)", "O(n²·L)", "O(n)", "O(n log n)", "O(n²)"],
+  tree: ["O(1)", "O(log n)", "O(h)", "O(n)", "O(h + k)", "O(n·h)", "O(n log n)", "O(w)", "O(n²)"],
   misc: ["O(1)", "O(log n)", "O(√n)", "O(n)", "O(n log log n)", "O(n√n)", "O(n log n)", "O(log² n)", "O(n²)"],
 };
 export const COMPLEXITIES: readonly string[] = [...new Set(Object.values(COMPLEXITY_FAMILIES).flat())];

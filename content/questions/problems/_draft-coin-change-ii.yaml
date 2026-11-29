@@ -1,0 +1,114 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to coin-change-ii.yaml, validate it.
+id: problem.coin-change-ii
+title: Coin Change II
+topic: dp
+difficulty: medium
+notes: 'Put the coin loop outside: each coin is added to the table once, so every collection is counted
+  in one fixed coin order. Looping amounts outside counts orderings instead (1 + 2 and 2 + 1 twice).'
+snippets:
+- lc.coin-change-ii
+preamble: |
+  import random
+  from itertools import product
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: With an unlimited supply of every coin value in coins, count the different collections of coins
+    that add up to amount. Collections that only differ in order are the same; amount 0 has exactly one,
+    the empty collection.
+  answer:
+  - knapsack
+  - dp-1d
+  distractors:
+  - pattern: dp-2d
+    why: TODO
+  - pattern: greedy
+    why: TODO
+  - pattern: backtracking
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def change(self, amount: int, coins: List[int]) -> int:
+            dp = [1] + [0] * amount
+            for coin in coins:
+                for a in range(coin, amount + 1):
+                    dp[a] += dp[a - coin]
+            return dp[amount]
+  time: TODO O(amount * len(coins))
+  space: TODO O(amount)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def change(self, amount: int, coins: List[int]) -> int:
+            dp = [1] + [0] * amount
+            {{for coin in coins:}}
+                for a in range(coin, amount + 1):
+                    {{dp[a] += dp[a - coin]}}
+            return dp[amount]
+  tests: |
+    def brute_change(amount, coins):
+        ways = 0
+        for counts in product(*[range(amount // c + 1) for c in coins]):
+            if sum(k * c for k, c in zip(counts, coins)) == amount:
+                ways += 1
+        return ways
+
+
+    def test_examples():
+        s = Solution()
+        assert s.change(4, [1, 2]) == 3
+        assert s.change(6, [1, 2, 3]) == 7
+        assert s.change(12, [5, 3]) == 1
+        assert s.change(8, [8]) == 1
+
+
+    def test_edges():
+        s = Solution()
+        assert s.change(0, [3]) == 1
+        assert s.change(7, [2, 4]) == 0
+        assert s.change(1, [2, 5]) == 0
+        assert s.change(5, [1]) == 1
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def change(self, amount: int, coins: List[int]) -> int:
+            dp = [1] + [0] * amount
+            for coin in coins:
+                for a in range(coin, amount + 1):
+                    dp[a] += dp[a - coin]
+            return dp[amount]
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_change(amount, coins):
+        ways = 0
+        for counts in product(*[range(amount // c + 1) for c in coins]):
+            if sum(k * c for k, c in zip(counts, coins)) == amount:
+                ways += 1
+        return ways
+
+
+    def test_examples():
+        s = Solution()
+        assert s.change(4, [1, 2]) == 3
+        assert s.change(6, [1, 2, 3]) == 7
+        assert s.change(12, [5, 3]) == 1
+        assert s.change(8, [8]) == 1
+
+
+    def test_edges():
+        s = Solution()
+        assert s.change(0, [3]) == 1
+        assert s.change(7, [2, 4]) == 0
+        assert s.change(1, [2, 5]) == 0
+        assert s.change(5, [1]) == 1

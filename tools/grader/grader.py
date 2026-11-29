@@ -118,6 +118,17 @@ COMPLEXITY_FAMILIES: dict[str, list[str]] = {
         "O(n log n)",
         "O(n²)",
     ],
+    "tree": [
+        "O(1)",
+        "O(log n)",
+        "O(h)",
+        "O(n)",
+        "O(h + k)",
+        "O(n·h)",
+        "O(n log n)",
+        "O(w)",
+        "O(n²)",
+    ],
     "misc": [
         "O(1)",
         "O(log n)",

@@ -1,0 +1,111 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to min-cost-climbing-stairs.yaml, validate it.
+id: problem.min-cost-climbing-stairs
+title: Min Cost Climbing Stairs
+topic: dp
+difficulty: easy
+notes: dp[i] is the cheapest way to arrive at step i, with dp[0] = dp[1] = 0; the top is step n (one past
+  the end), reached from n - 1 or n - 2 after paying there.
+snippets:
+- lc.min-cost-climbing-stairs
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Standing on step i of a staircase costs cost[i], and from there you climb one or two steps.
+    You may begin on step 0 or step 1. Return the smallest total you pay to get past the last step.
+  answer:
+  - dp-1d
+  distractors:
+  - pattern: greedy
+    why: TODO
+  - pattern: memoization
+    why: TODO
+  - pattern: dp-2d
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def minCostClimbingStairs(self, cost: List[int]) -> int:
+            n = len(cost)
+            dp = [0] * (n + 1)
+            for i in range(2, n + 1):
+                dp[i] = min(dp[i - 1] + cost[i - 1], dp[i - 2] + cost[i - 2])
+            return dp[n]
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def minCostClimbingStairs(self, cost: List[int]) -> int:
+            n = len(cost)
+            dp = [0] * (n + 1)
+            for i in range(2, n + 1):
+                {{dp[i] = min(dp[i - 1] + cost[i - 1], dp[i - 2] + cost[i - 2])}}
+            return dp[n]
+  tests: |
+    def brute_min_cost(cost):
+        def walk(i):
+            if i >= len(cost):
+                return 0
+            return cost[i] + min(walk(i + 1), walk(i + 2))
+
+        return min(walk(0), walk(1))
+
+
+    def test_examples():
+        s = Solution()
+        assert s.minCostClimbingStairs([5, 3]) == 3
+        assert s.minCostClimbingStairs([4, 1, 4, 1, 4]) == 2
+        assert s.minCostClimbingStairs([7, 2, 2, 7]) == 4
+        assert s.minCostClimbingStairs([10, 1, 10, 10, 1, 10]) == 12
+
+
+    def test_edges():
+        s = Solution()
+        assert s.minCostClimbingStairs([0, 0, 0, 0]) == 0
+        assert s.minCostClimbingStairs([9, 9]) == 9
+        assert s.minCostClimbingStairs([1, 9, 9, 1]) == 10
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def minCostClimbingStairs(self, cost: List[int]) -> int:
+            n = len(cost)
+            dp = [0] * (n + 1)
+            for i in range(2, n + 1):
+                dp[i] = min(dp[i - 1] + cost[i - 1], dp[i - 2] + cost[i - 2])
+            return dp[n]
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_min_cost(cost):
+        def walk(i):
+            if i >= len(cost):
+                return 0
+            return cost[i] + min(walk(i + 1), walk(i + 2))
+
+        return min(walk(0), walk(1))
+
+
+    def test_examples():
+        s = Solution()
+        assert s.minCostClimbingStairs([5, 3]) == 3
+        assert s.minCostClimbingStairs([4, 1, 4, 1, 4]) == 2
+        assert s.minCostClimbingStairs([7, 2, 2, 7]) == 4
+        assert s.minCostClimbingStairs([10, 1, 10, 10, 1, 10]) == 12
+
+
+    def test_edges():
+        s = Solution()
+        assert s.minCostClimbingStairs([0, 0, 0, 0]) == 0
+        assert s.minCostClimbingStairs([9, 9]) == 9
+        assert s.minCostClimbingStairs([1, 9, 9, 1]) == 10

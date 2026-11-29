@@ -1,0 +1,101 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to missing-number.yaml, validate it.
+id: problem.missing-number
+title: Missing Number
+topic: array
+difficulty: easy
+notes: XOR every index and every value together; each present number cancels with its index. Start res
+  at n, because the indices only go up to n - 1. The sum formula n * (n + 1) // 2 - sum(nums) works as
+  well.
+snippets:
+- lc.missing-number
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A list holds n distinct numbers drawn from 0..n, so exactly one value of that range is absent.
+    Find it in O(n) time with O(1) extra space.
+  answer:
+  - bit-manip
+  distractors:
+  - pattern: hashing
+    why: TODO
+  - pattern: counting
+    why: TODO
+  - pattern: greedy
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def missingNumber(self, nums: List[int]) -> int:
+            res = len(nums)
+            for i, num in enumerate(nums):
+                res ^= i ^ num
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def missingNumber(self, nums: List[int]) -> int:
+            {{res = len(nums)}}
+            for i, num in enumerate(nums):
+                {{res ^= i ^ num}}
+            return res
+  tests: |
+    def brute_missing(nums):
+        present = set(nums)
+        return next(x for x in range(len(nums) + 1) if x not in present)
+
+
+    def test_missing_number():
+        s = Solution()
+        assert s.missingNumber([3, 0, 1]) == 2
+        assert s.missingNumber([4, 2, 1, 0]) == 3
+        assert s.missingNumber([5, 1, 4, 0, 2]) == 3
+
+
+    def test_ends_of_range():
+        s = Solution()
+        assert s.missingNumber([0]) == 1
+        assert s.missingNumber([1]) == 0
+        assert s.missingNumber([0, 1, 2, 3]) == 4
+        assert s.missingNumber([3, 2, 1]) == 0
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def missingNumber(self, nums: List[int]) -> int:
+            res = len(nums)
+            for i, num in enumerate(nums):
+                res ^= i ^ num
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_missing(nums):
+        present = set(nums)
+        return next(x for x in range(len(nums) + 1) if x not in present)
+
+
+    def test_missing_number():
+        s = Solution()
+        assert s.missingNumber([3, 0, 1]) == 2
+        assert s.missingNumber([4, 2, 1, 0]) == 3
+        assert s.missingNumber([5, 1, 4, 0, 2]) == 3
+
+
+    def test_ends_of_range():
+        s = Solution()
+        assert s.missingNumber([0]) == 1
+        assert s.missingNumber([1]) == 0
+        assert s.missingNumber([0, 1, 2, 3]) == 4
+        assert s.missingNumber([3, 2, 1]) == 0

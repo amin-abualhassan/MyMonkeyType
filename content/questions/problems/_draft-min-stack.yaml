@@ -1,0 +1,224 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to min-stack.yaml, validate it.
+id: problem.min-stack
+title: Min Stack
+topic: stack
+difficulty: medium
+notes: Keep a second stack in lockstep that stores the minimum at each depth; popping both together brings
+  the previous minimum back for free.
+snippets:
+- lc.min-stack
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Build a stack class with push(val), pop(), top() and getMin(), where getMin() reports the smallest
+    value currently on the stack. Every call must run in constant time; pop, top and getMin are only called
+    on a non-empty stack.
+  answer:
+  - design
+  distractors:
+  - pattern: hashing
+    why: TODO
+  - pattern: simulation
+    why: TODO
+  - pattern: two-heaps
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class MinStack:
+        def __init__(self):
+            self.stack = []
+            self.mins = []
+
+        def push(self, val: int) -> None:
+            self.stack.append(val)
+            self.mins.append(min(val, self.mins[-1]) if self.mins else val)
+
+        def pop(self) -> None:
+            self.stack.pop()
+            self.mins.pop()
+
+        def top(self) -> int:
+            return self.stack[-1]
+
+        def getMin(self) -> int:
+            return self.mins[-1]
+  time: TODO O(1) per operation
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class MinStack:
+        def __init__(self):
+            self.stack = []
+            self.mins = []
+
+        def push(self, val: int) -> None:
+            self.stack.append(val)
+            {{self.mins.append(min(val, self.mins[-1]) if self.mins else val)}}
+
+        def pop(self) -> None:
+            self.stack.pop()
+            self.mins.pop()
+
+        def top(self) -> int:
+            return self.stack[-1]
+
+        def getMin(self) -> int:
+            return self.mins[-1]
+  tests: |
+    def brute_min_stack(ops):
+        items, out = [], []
+        for op, val in ops:
+            if op == "push":
+                items.append(val)
+            elif op == "pop":
+                items.pop()
+            elif op == "top":
+                out.append(items[-1])
+            else:
+                out.append(min(items))
+        return out
+
+
+    def run(ops):
+        st = MinStack()
+        out = []
+        for op, val in ops:
+            if op == "push":
+                st.push(val)
+            elif op == "pop":
+                st.pop()
+            elif op == "top":
+                out.append(st.top())
+            else:
+                out.append(st.getMin())
+        return out
+
+
+    def test_min_follows_pushes_and_pops():
+        st = MinStack()
+        st.push(4)
+        st.push(-2)
+        st.push(9)
+        assert st.getMin() == -2
+        assert st.top() == 9
+        st.pop()
+        st.pop()
+        assert st.getMin() == 4
+        assert st.top() == 4
+
+
+    def test_duplicate_minimum():
+        st = MinStack()
+        for v in [3, 1, 1, 5]:
+            st.push(v)
+        st.pop()
+        st.pop()
+        assert st.getMin() == 1
+        st.pop()
+        assert st.getMin() == 3
+
+
+    def test_decreasing_then_drain():
+        st = MinStack()
+        for v in [5, 4, 3, 2, 1]:
+            st.push(v)
+        seen = []
+        for _ in range(5):
+            seen.append(st.getMin())
+            st.pop()
+        assert seen == [1, 2, 3, 4, 5]
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class MinStack:
+        def __init__(self):
+            self.stack = []
+            self.mins = []
+
+        def push(self, val: int) -> None:
+            self.stack.append(val)
+            self.mins.append(min(val, self.mins[-1]) if self.mins else val)
+
+        def pop(self) -> None:
+            self.stack.pop()
+            self.mins.pop()
+
+        def top(self) -> int:
+            return self.stack[-1]
+
+        def getMin(self) -> int:
+            return self.mins[-1]
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_min_stack(ops):
+        items, out = [], []
+        for op, val in ops:
+            if op == "push":
+                items.append(val)
+            elif op == "pop":
+                items.pop()
+            elif op == "top":
+                out.append(items[-1])
+            else:
+                out.append(min(items))
+        return out
+
+
+    def run(ops):
+        st = MinStack()
+        out = []
+        for op, val in ops:
+            if op == "push":
+                st.push(val)
+            elif op == "pop":
+                st.pop()
+            elif op == "top":
+                out.append(st.top())
+            else:
+                out.append(st.getMin())
+        return out
+
+
+    def test_min_follows_pushes_and_pops():
+        st = MinStack()
+        st.push(4)
+        st.push(-2)
+        st.push(9)
+        assert st.getMin() == -2
+        assert st.top() == 9
+        st.pop()
+        st.pop()
+        assert st.getMin() == 4
+        assert st.top() == 4
+
+
+    def test_duplicate_minimum():
+        st = MinStack()
+        for v in [3, 1, 1, 5]:
+            st.push(v)
+        st.pop()
+        st.pop()
+        assert st.getMin() == 1
+        st.pop()
+        assert st.getMin() == 3
+
+
+    def test_decreasing_then_drain():
+        st = MinStack()
+        for v in [5, 4, 3, 2, 1]:
+            st.push(v)
+        seen = []
+        for _ in range(5):
+            seen.append(st.getMin())
+            st.pop()
+        assert seen == [1, 2, 3, 4, 5]

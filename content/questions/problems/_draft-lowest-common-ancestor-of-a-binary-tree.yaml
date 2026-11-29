@@ -1,0 +1,226 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to lowest-common-ancestor-of-a-binary-tree.yaml, validate it.
+id: problem.lowest-common-ancestor-of-a-binary-tree
+title: Lowest Common Ancestor of a Binary Tree
+topic: binary-tree
+difficulty: medium
+notes: Return the node itself when it is p or q. If both subtrees report a hit, this node is where p and
+  q split; otherwise pass up whichever side found something.
+snippets:
+- lc.lowest-common-ancestor-of-a-binary-tree
+preamble: |
+  import random
+
+
+  class TreeNode:
+      def __init__(self, x):
+          self.val = x
+          self.left = None
+          self.right = None
+questions:
+- id: pattern
+  type: pattern
+  prompt: p and q are two nodes of an unordered binary tree. Find the deepest node that has both of them
+    in its subtree, where a node counts as part of its own subtree.
+  answer:
+  - dfs
+  - recursion
+  distractors:
+  - pattern: bfs
+    why: TODO
+  - pattern: backtracking
+    why: TODO
+  - pattern: union-find
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def lowestCommonAncestor(
+            self, root: "TreeNode", p: "TreeNode", q: "TreeNode"
+        ) -> "TreeNode":
+            if not root or root is p or root is q:
+                return root
+            left = self.lowestCommonAncestor(root.left, p, q)
+            right = self.lowestCommonAncestor(root.right, p, q)
+            if left and right:
+                return root
+            return left or right
+  time: O(n)
+  space: O(h)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def lowestCommonAncestor(
+            self, root: "TreeNode", p: "TreeNode", q: "TreeNode"
+        ) -> "TreeNode":
+            if not root or root is p or root is q:
+                return root
+            left = self.lowestCommonAncestor(root.left, p, q)
+            right = self.lowestCommonAncestor(root.right, p, q)
+            {{if left and right:}}
+                return root
+            {{return left or right}}
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def nodes_of(root):
+        out = []
+        stack = [root] if root else []
+        while stack:
+            node = stack.pop()
+            out.append(node)
+            stack.extend(c for c in (node.left, node.right) if c)
+        return out
+
+
+    def find(root, val):
+        return next(node for node in nodes_of(root) if node.val == val)
+
+
+    def brute_lca(root, p, q):
+        parent = {root: None}
+        for node in nodes_of(root):
+            for child in (node.left, node.right):
+                if child:
+                    parent[child] = node
+        ancestors = set()
+        while p:
+            ancestors.add(p)
+            p = parent[p]
+        while q not in ancestors:
+            q = parent[q]
+        return q
+
+
+    def test_lca():
+        root = build([1, 2, 3, 4, 5, 6, 7, None, None, 8, 9])
+        s = Solution()
+
+        def lca(a, b):
+            return s.lowestCommonAncestor(root, find(root, a), find(root, b)).val
+
+        assert lca(8, 9) == 5
+        assert lca(4, 9) == 2
+        assert lca(8, 7) == 1
+        assert lca(6, 7) == 3
+
+
+    def test_ancestor_of_itself():
+        root = build([1, 2, 3, 4, 5, 6, 7, None, None, 8, 9])
+        s = Solution()
+        assert s.lowestCommonAncestor(root, find(root, 2), find(root, 8)).val == 2
+        assert s.lowestCommonAncestor(root, find(root, 9), find(root, 1)).val == 1
+        leaf = find(root, 6)
+        assert s.lowestCommonAncestor(root, leaf, leaf) is leaf
+
+
+    def test_nodes_not_values():
+        root = build([0, 0, 0, 0, None, None, 0])
+        a = root.left.left
+        b = root.right.right
+        assert Solution().lowestCommonAncestor(root, a, b) is root
+        assert Solution().lowestCommonAncestor(root, a, root.left) is root.left
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def lowestCommonAncestor(
+            self, root: "TreeNode", p: "TreeNode", q: "TreeNode"
+        ) -> "TreeNode":
+            if not root or root is p or root is q:
+                return root
+            left = self.lowestCommonAncestor(root.left, p, q)
+            right = self.lowestCommonAncestor(root.right, p, q)
+            if left and right:
+                return root
+            return left or right
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def nodes_of(root):
+        out = []
+        stack = [root] if root else []
+        while stack:
+            node = stack.pop()
+            out.append(node)
+            stack.extend(c for c in (node.left, node.right) if c)
+        return out
+
+
+    def find(root, val):
+        return next(node for node in nodes_of(root) if node.val == val)
+
+
+    def brute_lca(root, p, q):
+        parent = {root: None}
+        for node in nodes_of(root):
+            for child in (node.left, node.right):
+                if child:
+                    parent[child] = node
+        ancestors = set()
+        while p:
+            ancestors.add(p)
+            p = parent[p]
+        while q not in ancestors:
+            q = parent[q]
+        return q
+
+
+    def test_lca():
+        root = build([1, 2, 3, 4, 5, 6, 7, None, None, 8, 9])
+        s = Solution()
+
+        def lca(a, b):
+            return s.lowestCommonAncestor(root, find(root, a), find(root, b)).val
+
+        assert lca(8, 9) == 5
+        assert lca(4, 9) == 2
+        assert lca(8, 7) == 1
+        assert lca(6, 7) == 3
+
+
+    def test_ancestor_of_itself():
+        root = build([1, 2, 3, 4, 5, 6, 7, None, None, 8, 9])
+        s = Solution()
+        assert s.lowestCommonAncestor(root, find(root, 2), find(root, 8)).val == 2
+        assert s.lowestCommonAncestor(root, find(root, 9), find(root, 1)).val == 1
+        leaf = find(root, 6)
+        assert s.lowestCommonAncestor(root, leaf, leaf) is leaf
+
+
+    def test_nodes_not_values():
+        root = build([0, 0, 0, 0, None, None, 0])
+        a = root.left.left
+        b = root.right.right
+        assert Solution().lowestCommonAncestor(root, a, b) is root
+        assert Solution().lowestCommonAncestor(root, a, root.left) is root.left

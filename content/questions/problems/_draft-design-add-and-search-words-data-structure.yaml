@@ -1,0 +1,193 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to design-add-and-search-words-data-structure.yaml, validate it.
+id: problem.design-add-and-search-words-data-structure
+title: Design Add And Search Words Data Structure
+topic: trie
+difficulty: medium
+notes: 'Keep the words in a trie. Search with a DFS over (index, node): a letter follows one child, a
+  dot tries every child, and the pattern''s end only matches on a node that ends a word.'
+snippets:
+- lc.design-add-and-search-words-data-structure
+preamble: |
+  import random
+
+
+  class TrieNode:
+      def __init__(self):
+          self.children = {}
+          self.is_end = False
+questions:
+- id: pattern
+  type: pattern
+  prompt: Design a store of lowercase words. addWord(word) saves a word; search(pattern) says whether
+    some saved word has exactly the pattern's length and matches it letter by letter, where a dot in the
+    pattern stands for any one letter.
+  answer:
+  - dfs
+  - design
+  distractors:
+  - pattern: bfs
+    why: TODO
+  - pattern: backtracking
+    why: TODO
+  - pattern: union-find
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class WordDictionary:
+        def __init__(self):
+            self.root = TrieNode()
+
+        def addWord(self, word: str) -> None:
+            node = self.root
+            for ch in word:
+                if ch not in node.children:
+                    node.children[ch] = TrieNode()
+                node = node.children[ch]
+            node.is_end = True
+
+        def search(self, word: str) -> bool:
+            def dfs(i: int, node: TrieNode) -> bool:
+                if i == len(word):
+                    return node.is_end
+                ch = word[i]
+                if ch == ".":
+                    return any(dfs(i + 1, child) for child in node.children.values())
+                if ch not in node.children:
+                    return False
+                return dfs(i + 1, node.children[ch])
+
+            return dfs(0, self.root)
+  time: TODO O(L) add, O(26^L) search worst case
+  space: TODO O(total letters)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class WordDictionary:
+        def __init__(self):
+            self.root = TrieNode()
+
+        def addWord(self, word: str) -> None:
+            node = self.root
+            for ch in word:
+                if ch not in node.children:
+                    node.children[ch] = TrieNode()
+                node = node.children[ch]
+            node.is_end = True
+
+        def search(self, word: str) -> bool:
+            def dfs(i: int, node: TrieNode) -> bool:
+                if i == len(word):
+                    {{return node.is_end}}
+                ch = word[i]
+                if ch == ".":
+                    return any(dfs(i + 1, child) for child in {{node.children.values()}})
+                if ch not in node.children:
+                    return False
+                return dfs(i + 1, node.children[ch])
+
+            return dfs(0, self.root)
+  tests: |
+    def test_wildcards():
+        d = WordDictionary()
+        for w in ["lamp", "limp", "lump", "map"]:
+            d.addWord(w)
+        assert d.search("l.mp") is True
+        assert d.search(".ap") is True
+        assert d.search("..mp") is True
+        assert d.search("l..") is False
+        assert d.search("l...s") is False
+
+
+    def test_exact_and_prefix():
+        d = WordDictionary()
+        d.addWord("bead")
+        assert d.search("bead") is True
+        assert d.search("bea") is False
+        assert d.search("beads") is False
+        assert d.search("b.a.") is True
+
+
+    def test_empty_and_all_dots():
+        d = WordDictionary()
+        assert d.search("a") is False
+        assert d.search(".") is False
+        d.addWord("q")
+        assert d.search(".") is True
+        assert d.search("..") is False
+
+
+    def brute_search(words, pattern):
+        return any(
+            len(w) == len(pattern) and all(p in (".", c) for p, c in zip(pattern, w))
+            for w in words
+        )
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class WordDictionary:
+        def __init__(self):
+            self.root = TrieNode()
+
+        def addWord(self, word: str) -> None:
+            node = self.root
+            for ch in word:
+                if ch not in node.children:
+                    node.children[ch] = TrieNode()
+                node = node.children[ch]
+            node.is_end = True
+
+        def search(self, word: str) -> bool:
+            def dfs(i: int, node: TrieNode) -> bool:
+                if i == len(word):
+                    return node.is_end
+                ch = word[i]
+                if ch == ".":
+                    return any(dfs(i + 1, child) for child in node.children.values())
+                if ch not in node.children:
+                    return False
+                return dfs(i + 1, node.children[ch])
+
+            return dfs(0, self.root)
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def test_wildcards():
+        d = WordDictionary()
+        for w in ["lamp", "limp", "lump", "map"]:
+            d.addWord(w)
+        assert d.search("l.mp") is True
+        assert d.search(".ap") is True
+        assert d.search("..mp") is True
+        assert d.search("l..") is False
+        assert d.search("l...s") is False
+
+
+    def test_exact_and_prefix():
+        d = WordDictionary()
+        d.addWord("bead")
+        assert d.search("bead") is True
+        assert d.search("bea") is False
+        assert d.search("beads") is False
+        assert d.search("b.a.") is True
+
+
+    def test_empty_and_all_dots():
+        d = WordDictionary()
+        assert d.search("a") is False
+        assert d.search(".") is False
+        d.addWord("q")
+        assert d.search(".") is True
+        assert d.search("..") is False
+
+
+    def brute_search(words, pattern):
+        return any(
+            len(w) == len(pattern) and all(p in (".", c) for p, c in zip(pattern, w))
+            for w in words
+        )

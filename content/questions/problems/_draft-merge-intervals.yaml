@@ -1,0 +1,132 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to merge-intervals.yaml, validate it.
+id: problem.merge-intervals
+title: Merge Intervals
+topic: interval
+difficulty: medium
+notes: Sort by start; each interval either overlaps the last merged one (start <= its end) and extends
+  it with max, since it may sit fully inside, or starts a new one.
+snippets:
+- lc.merge-intervals
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: You get closed intervals [start, end] in no particular order. Combine every group that overlaps
+    or touches into one interval and return the resulting disjoint intervals sorted by start.
+  answer:
+  - merge-intervals
+  - interval
+  distractors:
+  - pattern: sweep-line
+    why: TODO
+  - pattern: greedy
+    why: TODO
+  - pattern: two-pointers
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def merge(self, intervals: List[List[int]]) -> List[List[int]]:
+            res = []
+            for start, end in sorted(intervals):
+                if res and start <= res[-1][1]:
+                    res[-1][1] = max(res[-1][1], end)
+                else:
+                    res.append([start, end])
+            return res
+  time: O(n log n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def merge(self, intervals: List[List[int]]) -> List[List[int]]:
+            res = []
+            for start, end in sorted(intervals):
+                {{if res and start <= res[-1][1]:}}
+                    {{res[-1][1] = max(res[-1][1], end)}}
+                else:
+                    res.append([start, end])
+            return res
+  tests: |
+    def brute_merge(intervals):
+        # doubled coordinates: touching intervals share a point, a gap leaves one out
+        covered = set()
+        for a, b in intervals:
+            covered.update(range(2 * a, 2 * b + 1))
+        runs = []
+        for x in sorted(covered):
+            if runs and x == runs[-1][1] + 1:
+                runs[-1][1] = x
+            else:
+                runs.append([x, x])
+        return [[a // 2, b // 2] for a, b in runs]
+
+
+    def test_examples():
+        s = Solution()
+        assert s.merge([[9, 12], [2, 5], [4, 7], [14, 15]]) == [[2, 7], [9, 12], [14, 15]]
+        assert s.merge([[3, 6], [6, 8]]) == [[3, 8]]
+        assert s.merge([[1, 20], [3, 4], [10, 12]]) == [[1, 20]]
+        assert s.merge([[5, 6], [1, 2], [3, 4]]) == [[1, 2], [3, 4], [5, 6]]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.merge([[4, 9]]) == [[4, 9]]
+        assert s.merge([[2, 2], [2, 2]]) == [[2, 2]]
+        assert s.merge([[0, 0], [1, 1]]) == [[0, 0], [1, 1]]
+        assert s.merge([[1, 5], [2, 3], [4, 8]]) == [[1, 8]]
+        assert s.merge([]) == []
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def merge(self, intervals: List[List[int]]) -> List[List[int]]:
+            res = []
+            for start, end in sorted(intervals):
+                if res and start <= res[-1][1]:
+                    res[-1][1] = max(res[-1][1], end)
+                else:
+                    res.append([start, end])
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_merge(intervals):
+        # doubled coordinates: touching intervals share a point, a gap leaves one out
+        covered = set()
+        for a, b in intervals:
+            covered.update(range(2 * a, 2 * b + 1))
+        runs = []
+        for x in sorted(covered):
+            if runs and x == runs[-1][1] + 1:
+                runs[-1][1] = x
+            else:
+                runs.append([x, x])
+        return [[a // 2, b // 2] for a, b in runs]
+
+
+    def test_examples():
+        s = Solution()
+        assert s.merge([[9, 12], [2, 5], [4, 7], [14, 15]]) == [[2, 7], [9, 12], [14, 15]]
+        assert s.merge([[3, 6], [6, 8]]) == [[3, 8]]
+        assert s.merge([[1, 20], [3, 4], [10, 12]]) == [[1, 20]]
+        assert s.merge([[5, 6], [1, 2], [3, 4]]) == [[1, 2], [3, 4], [5, 6]]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.merge([[4, 9]]) == [[4, 9]]
+        assert s.merge([[2, 2], [2, 2]]) == [[2, 2]]
+        assert s.merge([[0, 0], [1, 1]]) == [[0, 0], [1, 1]]
+        assert s.merge([[1, 5], [2, 3], [4, 8]]) == [[1, 8]]
+        assert s.merge([]) == []

@@ -1,0 +1,176 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to basic-calculator.yaml, validate it.
+id: problem.basic-calculator
+title: Basic Calculator
+topic: string
+difficulty: hard
+notes: 'Keep a running total, the current number and the sign before it. On ( push (total, sign) and start
+  fresh; on ) finish the inner total, then fold it into the outer one: total = prev + prev_sign * total.'
+snippets:
+- lc.basic-calculator
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Evaluate a valid arithmetic expression string made of non-negative integers, binary + and -,
+    parentheses and spaces, without eval. A minus may also negate a number or a bracketed group, as in
+    -(2 + 3); a plus is never used that way.
+  answer:
+  - TODO
+  distractors: []
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def calculate(self, s: str) -> int:
+            res = 0
+            num = 0
+            sign = 1
+            stack = []
+            for ch in s:
+                if ch.isdigit():
+                    num = num * 10 + int(ch)
+                elif ch in "+-":
+                    res += sign * num
+                    num = 0
+                    sign = 1 if ch == "+" else -1
+                elif ch == "(":
+                    stack.append((res, sign))
+                    res, sign = 0, 1
+                elif ch == ")":
+                    res += sign * num
+                    num = 0
+                    prev, prev_sign = stack.pop()
+                    res = prev + prev_sign * res
+            return res + sign * num
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def calculate(self, s: str) -> int:
+            res = 0
+            num = 0
+            sign = 1
+            stack = []
+            for ch in s:
+                if ch.isdigit():
+                    num = num * 10 + int(ch)
+                elif ch in "+-":
+                    res += sign * num
+                    num = 0
+                    sign = 1 if ch == "+" else -1
+                elif ch == "(":
+                    {{stack.append((res, sign))}}
+                    res, sign = 0, 1
+                elif ch == ")":
+                    res += sign * num
+                    num = 0
+                    prev, prev_sign = stack.pop()
+                    {{res = prev + prev_sign * res}}
+            return res + sign * num
+  tests: |
+    def brute_calculate(s):
+        return eval(s)  # reference only: the generator emits nothing but + - ( ) digits
+
+
+    def random_expr(rng, depth):
+        parts = []
+        for k in range(rng.randint(1, 3)):
+            if depth > 0 and rng.random() < 0.35:
+                term = ["("] + random_expr(rng, depth - 1) + [")"]
+            else:
+                term = [str(rng.randint(0, 40))]
+            if k > 0:
+                parts.append(rng.choice("+-"))
+            elif rng.random() < 0.25:
+                parts.append("-")
+            parts.extend(term)
+        return parts
+
+
+    def test_examples():
+        s = Solution()
+        assert s.calculate("7") == 7
+        assert s.calculate(" 12 - 3 + 1 ") == 10
+        assert s.calculate("10 - (2 + (3 - 8))") == 13
+        assert s.calculate("(5-(6+4))-(1)") == -6
+
+
+    def test_unary_minus_and_spacing():
+        s = Solution()
+        assert s.calculate("-(4 - 6) + 1") == 3
+        assert s.calculate("-7+2") == -5
+        assert s.calculate("3 - (  -2)") == 5
+        assert s.calculate("2-(-(3+1))") == 6
+        assert s.calculate("  305 ") == 305
+        assert s.calculate("1-(2-(3-(4)))") == -2
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def calculate(self, s: str) -> int:
+            res = 0
+            num = 0
+            sign = 1
+            stack = []
+            for ch in s:
+                if ch.isdigit():
+                    num = num * 10 + int(ch)
+                elif ch in "+-":
+                    res += sign * num
+                    num = 0
+                    sign = 1 if ch == "+" else -1
+                elif ch == "(":
+                    stack.append((res, sign))
+                    res, sign = 0, 1
+                elif ch == ")":
+                    res += sign * num
+                    num = 0
+                    prev, prev_sign = stack.pop()
+                    res = prev + prev_sign * res
+            return res + sign * num
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_calculate(s):
+        return eval(s)  # reference only: the generator emits nothing but + - ( ) digits
+
+
+    def random_expr(rng, depth):
+        parts = []
+        for k in range(rng.randint(1, 3)):
+            if depth > 0 and rng.random() < 0.35:
+                term = ["("] + random_expr(rng, depth - 1) + [")"]
+            else:
+                term = [str(rng.randint(0, 40))]
+            if k > 0:
+                parts.append(rng.choice("+-"))
+            elif rng.random() < 0.25:
+                parts.append("-")
+            parts.extend(term)
+        return parts
+
+
+    def test_examples():
+        s = Solution()
+        assert s.calculate("7") == 7
+        assert s.calculate(" 12 - 3 + 1 ") == 10
+        assert s.calculate("10 - (2 + (3 - 8))") == 13
+        assert s.calculate("(5-(6+4))-(1)") == -6
+
+
+    def test_unary_minus_and_spacing():
+        s = Solution()
+        assert s.calculate("-(4 - 6) + 1") == 3
+        assert s.calculate("-7+2") == -5
+        assert s.calculate("3 - (  -2)") == 5
+        assert s.calculate("2-(-(3+1))") == 6
+        assert s.calculate("  305 ") == 305
+        assert s.calculate("1-(2-(3-(4)))") == -2

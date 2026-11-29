@@ -1,0 +1,227 @@
+# Draft (S6): every drill of this set as a question. Split it into concept
+# files (docs/QUESTION_FORMAT.md), keep each question's id, then delete this.
+set: drill.gotchas
+title: Gotchas
+topics:
+- mutability
+- copying
+- iteration
+- scope
+preamble: |
+  import copy
+questions:
+- id: shared-rows
+  type: write
+  prompt: Build a 3 x 4 grid of zeros whose rows are separate lists, so setting `grid[0][0] = 1` changes
+    one row only.
+  answer: |
+    grid = [[0] * 4 for _ in range(3)]
+  check: len(grid) == 3 and len({id(row) for row in grid}) == 3 and all(row == [0] * 4 for row in grid)
+  difficulty: easy
+  notes: '`[[0] * 4] * 3` repeats one row object three times: every row is the same list.'
+- id: deep-copy
+  type: write
+  prompt: Make `b` an independent copy of the nested list `a`, so changing `b[0][0]` leaves `a` alone.
+  setup: |
+    a = [[1, 2], [3, 4]]
+  answer: |
+    b = copy.deepcopy(a)
+  check: b == a and b is not a and all(x is not y for x, y in zip(b, a))
+  difficulty: medium
+  notes: '`a[:]` and `list(a)` copy only the outer list; the rows stay shared.'
+- id: floor-negative
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    -7 // 2
+  answer: '-4'
+  difficulty: medium
+  notes: '`//` floors toward negative infinity; `int(-7 / 2)` truncates to -3.'
+- id: sort-returns-none
+  type: predict
+  prompt: What is `result` after this runs?
+  code: |
+    nums = [3, 1, 2]
+    result = nums.sort()
+    result
+  answer: None
+  difficulty: easy
+  notes: '`sort()` sorts in place and returns None; `sorted(nums)` returns a new list.'
+- id: mutable-default
+  type: fix
+  prompt: |-
+    Each call should start from an empty list, but the second call
+    returns `[1, 2]`. Fix it.
+  symptom: 'TODO: what goes wrong (not where)'
+  buggy: |
+    def append_to(x, acc=[]):
+        acc.append(x)
+        return acc
+  answer: |
+    def append_to(x, acc=None):
+        if acc is None:
+            acc = []
+        acc.append(x)
+        return acc
+  check: append_to(1) == [1] and append_to(2) == [2] and append_to(3, [0]) == [0, 3]
+  difficulty: medium
+  notes: A default is built once, when `def` runs; use None and make the list inside.
+- id: remove-while-iterating
+  type: fix
+  prompt: This should drop the even numbers, but it skips some. Fix it with one line.
+  symptom: 'TODO: what goes wrong (not where)'
+  setup: |
+    nums = [2, 4, 1, 6, 3]
+  buggy: |
+    for x in nums:
+        if x % 2 == 0:
+            nums.remove(x)
+  answer: |
+    nums = [x for x in nums if x % 2 != 0]
+  check: nums == [1, 3]
+  difficulty: medium
+  notes: Removing shifts the later items left, so the loop jumps over the next one. Build a new list instead.
+- id: loop-to-comprehension
+  type: write
+  prompt: |-
+    Rewrite this loop as one list comprehension that builds `res`.
+    ```python
+    res = []
+    for x in nums:
+        if x > 0:
+            res.append(x * x)
+    ```
+  setup: |
+    nums = [3, -1, 0, 1, 2]
+  answer: |
+    res = [x * x for x in nums if x > 0]
+  check: res == [9, 1, 4]
+  requires:
+  - TODO
+  difficulty: easy
+  notes: The `if` filter goes last; the expression comes first.
+- id: comprehension-to-map
+  type: write
+  prompt: |-
+    Rewrite with `map` instead of the comprehension.
+    ```python
+    lengths = [len(w) for w in words]
+    ```
+  setup: |
+    words = ["a", "bb", "ccc"]
+  answer: |
+    lengths = list(map(len, words))
+  check: lengths == [1, 2, 3]
+  requires:
+  - TODO
+  difficulty: easy
+  notes: '`map` returns an iterator in Python 3: wrap it in `list(...)`.'
+- id: is-vs-eq
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    a = [1, 2]
+    b = a[:]
+    (a == b, a is b, [] is [])
+  answer: (True, False, False)
+  difficulty: medium
+  notes: == compares values and is compares identity; every slice or list display builds a new object.
+    Keep is for None.
+- id: is-on-ints
+  type: fix
+  prompt: |-
+    This should say whether two lists have the same total, but it fails on big
+    totals. Fix it.
+  symptom: 'TODO: what goes wrong (not where)'
+  buggy: |
+    def same_total(xs: list[int], ys: list[int]) -> bool:
+        return sum(xs) is sum(ys)
+  answer: |
+    def same_total(xs: list[int], ys: list[int]) -> bool:
+        return sum(xs) == sum(ys)
+  check: same_total([500, 500], [1000]) and same_total([], [0]) and not same_total([1], [2]) and same_total([10**6],
+    [999999, 1])
+  difficulty: medium
+  notes: Equal ints are not promised to be one object (CPython caches only -5 to 256), so is can be False
+    for equal values. Use == for values.
+- id: immutable-strings
+  type: fix
+  prompt: |-
+    Strings can't be changed in place, so this raises. Fix it by building a new
+    string from a slice, so `s` reads "bat".
+  symptom: 'TODO: what goes wrong (not where)'
+  setup: |
+    s = "cat"
+  buggy: |
+    s[0] = "b"
+  answer: |
+    s = "b" + s[1:]
+  check: s == 'bat'
+  difficulty: easy
+  notes: Every string operation returns a new string. For many edits, change a list of characters and
+    join it once.
+- id: exhausted-zip
+  type: predict
+  prompt: What does the last line evaluate to?
+  code: |
+    pairs = zip([1, 2], ["a", "b"])
+    first = list(pairs)
+    (first, list(pairs))
+  answer: ([(1, "a"), (2, "b")], [])
+  difficulty: medium
+  notes: zip, map, filter and generators are one-pass iterators, and the first list() used it up. Keep
+    a list when you need the values twice.
+- id: exhausted-map
+  type: fix
+  prompt: |-
+    `max` fails with "empty sequence" although `sum` worked. Fix it so both calls
+    see every value.
+  symptom: 'TODO: what goes wrong (not where)'
+  setup: |
+    nums = [1, 3, 2]
+  buggy: |
+    squares = map(lambda x: x * x, nums)
+    total = sum(squares)
+    biggest = max(squares)
+  answer: |
+    squares = [x * x for x in nums]
+    total = sum(squares)
+    biggest = max(squares)
+  check: squares == [1, 9, 4] and total == 14 and biggest == 9
+  difficulty: medium
+  notes: sum() consumed the map, so max() got nothing. A list can be read any number of times.
+- id: late-binding-lambdas
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    fs = [lambda: i for i in range(3)]
+    [f() for f in fs]
+  answer: '[2, 2, 2]'
+  difficulty: hard
+  notes: A lambda looks i up when it is called, not when it is made, and by then the loop ended at 2.
+    Bind it early with a default argument (i=i).
+- id: tuple-plus-equals
+  type: predict
+  prompt: What is `t` after this runs?
+  code: |
+    t = ([1], 2)
+    try:
+        t[0] += [3]
+    except TypeError:
+        pass
+    t
+  answer: ([1, 3], 2)
+  difficulty: hard
+  notes: += extends the list in place first, then tries to store it back into the tuple, which raises;
+    the list has already changed.
+- id: list-times-dicts
+  type: predict
+  prompt: What is `counts` after this runs?
+  code: |
+    counts = [{}] * 2
+    counts[0]["a"] = 1
+    counts
+  answer: '[{"a": 1}, {"a": 1}]'
+  difficulty: medium
+  notes: list * n copies references, so both slots hold the same dict. Build separate ones with a comprehension,
+    one new dict per slot.

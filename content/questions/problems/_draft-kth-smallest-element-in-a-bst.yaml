@@ -1,0 +1,183 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to kth-smallest-element-in-a-bst.yaml, validate it.
+id: problem.kth-smallest-element-in-a-bst
+title: Kth Smallest Element in a BST
+topic: bst
+difficulty: medium
+notes: An inorder walk of a BST visits values in sorted order. Run it iteratively with a stack and stop
+  at the k-th pop instead of collecting every value.
+snippets:
+- lc.kth-smallest-element-in-a-bst
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+questions:
+- id: pattern
+  type: pattern
+  prompt: Return the k-th smallest value stored in a binary search tree, counting from k = 1. k is always
+    between 1 and the number of nodes.
+  answer:
+  - iterative-traversal
+  - dfs
+  distractors:
+  - pattern: recursion
+    why: TODO
+  - pattern: level-order
+    why: TODO
+  - pattern: bfs
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:
+            stack = []
+            cur = root
+            while cur or stack:
+                while cur:
+                    stack.append(cur)
+                    cur = cur.left
+                cur = stack.pop()
+                k -= 1
+                if k == 0:
+                    return cur.val
+                cur = cur.right
+  time: O(h + k)
+  space: O(h)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:
+            stack = []
+            cur = root
+            while cur or stack:
+                {{while cur:}}
+                    stack.append(cur)
+                    cur = cur.left
+                cur = stack.pop()
+                k -= 1
+                if k == 0:
+                    return cur.val
+                {{cur = cur.right}}
+  tests: |
+    def insert(root, val):
+        if not root:
+            return TreeNode(val)
+        if val < root.val:
+            root.left = insert(root.left, val)
+        else:
+            root.right = insert(root.right, val)
+        return root
+
+
+    def bst(values):
+        root = None
+        for v in values:
+            root = insert(root, v)
+        return root
+
+
+    def brute_kth(root, k):
+        vals = []
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            if node:
+                vals.append(node.val)
+                stack.extend([node.left, node.right])
+        return sorted(vals)[k - 1]
+
+
+    def test_kth():
+        s = Solution()
+        root = bst([50, 30, 70, 20, 40, 60, 80])
+        assert s.kthSmallest(root, 1) == 20
+        assert s.kthSmallest(root, 4) == 50
+        assert s.kthSmallest(root, 5) == 60
+        assert s.kthSmallest(root, 7) == 80
+
+
+    def test_single_and_skewed():
+        s = Solution()
+        assert s.kthSmallest(TreeNode(-3), 1) == -3
+        left = bst([5, 4, 3, 2, 1])
+        assert s.kthSmallest(left, 2) == 2
+        assert s.kthSmallest(left, 5) == 5
+        right = bst([-4, -2, 0, 2])
+        assert s.kthSmallest(right, 3) == 0
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:
+            stack = []
+            cur = root
+            while cur or stack:
+                while cur:
+                    stack.append(cur)
+                    cur = cur.left
+                cur = stack.pop()
+                k -= 1
+                if k == 0:
+                    return cur.val
+                cur = cur.right
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def insert(root, val):
+        if not root:
+            return TreeNode(val)
+        if val < root.val:
+            root.left = insert(root.left, val)
+        else:
+            root.right = insert(root.right, val)
+        return root
+
+
+    def bst(values):
+        root = None
+        for v in values:
+            root = insert(root, v)
+        return root
+
+
+    def brute_kth(root, k):
+        vals = []
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            if node:
+                vals.append(node.val)
+                stack.extend([node.left, node.right])
+        return sorted(vals)[k - 1]
+
+
+    def test_kth():
+        s = Solution()
+        root = bst([50, 30, 70, 20, 40, 60, 80])
+        assert s.kthSmallest(root, 1) == 20
+        assert s.kthSmallest(root, 4) == 50
+        assert s.kthSmallest(root, 5) == 60
+        assert s.kthSmallest(root, 7) == 80
+
+
+    def test_single_and_skewed():
+        s = Solution()
+        assert s.kthSmallest(TreeNode(-3), 1) == -3
+        left = bst([5, 4, 3, 2, 1])
+        assert s.kthSmallest(left, 2) == 2
+        assert s.kthSmallest(left, 5) == 5
+        right = bst([-4, -2, 0, 2])
+        assert s.kthSmallest(right, 3) == 0

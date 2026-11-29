@@ -1,0 +1,169 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to task-scheduler.yaml, validate it.
+id: problem.task-scheduler
+title: Task Scheduler
+topic: heap
+difficulty: medium
+notes: 'Greedy: always run the available task with the most copies left. A max-heap holds ready counts,
+  a queue holds (count, time it is ready again) for cooling tasks. Closed form: max(len(tasks), (top -
+  1) * (n + 1) + ties at top).'
+snippets:
+- lc.task-scheduler
+preamble: |
+  import heapq
+  import random
+  from collections import Counter, deque
+  from functools import cache
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A CPU spends each time unit running one task or idling. Tasks are capital letters, and between
+    two runs of the same letter at least n other time units must pass. Tasks may run in any order; what
+    is the fewest time units that finishes them all?
+  answer:
+  - greedy
+  - simulation
+  - counting
+  distractors:
+  - pattern: dp-1d
+    why: TODO
+  - pattern: backtracking
+    why: TODO
+  - pattern: two-pointers
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def leastInterval(self, tasks: List[str], n: int) -> int:
+            count = Counter(tasks)
+            heap = [-c for c in count.values()]
+            heapq.heapify(heap)
+            q = deque()
+            time = 0
+            while heap or q:
+                time += 1
+                if heap:
+                    c = heapq.heappop(heap) + 1
+                    if c:
+                        q.append((c, time + n))
+                if q and q[0][1] == time:
+                    heapq.heappush(heap, q.popleft()[0])
+            return time
+  time: TODO O(T log 26), T = the answer
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def leastInterval(self, tasks: List[str], n: int) -> int:
+            count = Counter(tasks)
+            heap = [-c for c in count.values()]
+            heapq.heapify(heap)
+            q = deque()
+            time = 0
+            while heap or q:
+                time += 1
+                if heap:
+                    c = heapq.heappop(heap) + 1
+                    if c:
+                        {{q.append((c, time + n))}}
+                if q and {{q[0][1] == time}}:
+                    heapq.heappush(heap, q.popleft()[0])
+            return time
+  tests: |
+    def test_schedules():
+        s = Solution()
+        assert s.leastInterval(["X", "X", "X", "Y", "Y", "Y"], 2) == 8
+        assert s.leastInterval(["X", "X", "X", "Y", "Z", "W"], 1) == 6
+        assert s.leastInterval(["P", "P", "P", "P", "Q"], 3) == 13
+        assert s.leastInterval(list("AAABBBCCDE"), 2) == 10
+
+
+    def test_edges():
+        s = Solution()
+        assert s.leastInterval(["K"], 5) == 1
+        assert s.leastInterval(["K", "K"], 0) == 2
+        assert s.leastInterval(["K", "K"], 4) == 6
+        assert s.leastInterval(list("ABCDEF"), 3) == 6
+
+
+    def brute_least_interval(tasks, n):
+        letters = sorted(set(tasks))
+        start = tuple((tasks.count(ch), 0) for ch in letters)
+
+        @cache
+        def best(state):
+            if all(left == 0 for left, _ in state):
+                return 0
+            cooled = tuple((left, max(wait - 1, 0)) for left, wait in state)
+            res = 1 + best(cooled) if cooled != state else float("inf")
+            for i, (left, wait) in enumerate(state):
+                if left and not wait:
+                    nxt = list(cooled)
+                    nxt[i] = (left - 1, n)
+                    res = min(res, 1 + best(tuple(nxt)))
+            return res
+
+        return best(start)
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def leastInterval(self, tasks: List[str], n: int) -> int:
+            count = Counter(tasks)
+            heap = [-c for c in count.values()]
+            heapq.heapify(heap)
+            q = deque()
+            time = 0
+            while heap or q:
+                time += 1
+                if heap:
+                    c = heapq.heappop(heap) + 1
+                    if c:
+                        q.append((c, time + n))
+                if q and q[0][1] == time:
+                    heapq.heappush(heap, q.popleft()[0])
+            return time
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def test_schedules():
+        s = Solution()
+        assert s.leastInterval(["X", "X", "X", "Y", "Y", "Y"], 2) == 8
+        assert s.leastInterval(["X", "X", "X", "Y", "Z", "W"], 1) == 6
+        assert s.leastInterval(["P", "P", "P", "P", "Q"], 3) == 13
+        assert s.leastInterval(list("AAABBBCCDE"), 2) == 10
+
+
+    def test_edges():
+        s = Solution()
+        assert s.leastInterval(["K"], 5) == 1
+        assert s.leastInterval(["K", "K"], 0) == 2
+        assert s.leastInterval(["K", "K"], 4) == 6
+        assert s.leastInterval(list("ABCDEF"), 3) == 6
+
+
+    def brute_least_interval(tasks, n):
+        letters = sorted(set(tasks))
+        start = tuple((tasks.count(ch), 0) for ch in letters)
+
+        @cache
+        def best(state):
+            if all(left == 0 for left, _ in state):
+                return 0
+            cooled = tuple((left, max(wait - 1, 0)) for left, wait in state)
+            res = 1 + best(cooled) if cooled != state else float("inf")
+            for i, (left, wait) in enumerate(state):
+                if left and not wait:
+                    nxt = list(cooled)
+                    nxt[i] = (left - 1, n)
+                    res = min(res, 1 + best(tuple(nxt)))
+            return res
+
+        return best(start)

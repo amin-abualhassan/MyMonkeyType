@@ -1,0 +1,223 @@
+# Draft (S6): every drill of this set as a question. Split it into concept
+# files (docs/QUESTION_FORMAT.md), keep each question's id, then delete this.
+set: drill.lists-core
+title: 'Lists: core'
+topics:
+- array
+- slicing
+- mutability
+- copying
+preamble: |
+  import copy
+  from collections import deque
+questions:
+- id: last-element
+  type: write
+  prompt: Get the last element of `nums`.
+  setup: |
+    nums = [3, 1, 4, 1, 5]
+  answer: |
+    nums[-1]
+  expect: '5'
+  check: nums == [3, 1, 4, 1, 5]
+  difficulty: easy
+  tags:
+  - seed
+  notes: A negative index counts from the end; reading it is O(1) and removes nothing.
+- id: sorted-desc-copy
+  type: write
+  prompt: Get a copy of `nums` sorted in descending order, without changing `nums`.
+  setup: |
+    nums = [3, 1, 4, 1, 5]
+  answer: |
+    sorted(nums, reverse=True)
+  expect: '[5, 4, 3, 1, 1]'
+  check: nums == [3, 1, 4, 1, 5]
+  difficulty: easy
+  tags:
+  - seed
+  notes: '`sorted` returns a new list and leaves `nums` alone; `nums.sort()` would change it. O(n log
+    n).'
+- id: append-then-pop
+  type: write
+  prompt: Add `9` to the end of `nums`, then remove and return it.
+  setup: |
+    nums = [3, 1, 4, 1, 5]
+  answer: |
+    nums.append(9)
+    nums.pop()
+  expect: '9'
+  check: nums == [3, 1, 4, 1, 5]
+  difficulty: easy
+  tags:
+  - seed
+  notes: append and pop() both work at the back of the list in O(1); pop() returns the item it removes.
+- id: reversed-copy
+  type: write
+  prompt: Get a reversed copy of `nums`.
+  setup: |
+    nums = [3, 1, 4, 1, 5]
+  answer: |
+    nums[::-1]
+  expect: '[5, 1, 4, 1, 3]'
+  check: nums == [3, 1, 4, 1, 5]
+  difficulty: easy
+  tags:
+  - seed
+  notes: '`nums[::-1]` and `list(reversed(nums))` both copy; `nums.reverse()` reverses in place and returns
+    None.'
+- id: insert-front
+  type: write
+  prompt: Insert `0` at the front of `nums` with a list method.
+  setup: |
+    nums = [3, 1, 4, 1, 5]
+  answer: |
+    nums.insert(0, 0)
+  check: nums == [0, 3, 1, 4, 1, 5]
+  difficulty: easy
+  tags:
+  - seed
+  notes: '`insert(i, x)` shifts every later item, so it is O(n); for many front inserts use a deque and
+    `appendleft`.'
+- id: five-zeros
+  type: write
+  prompt: Make a list of five zeros.
+  answer: |
+    [0] * 5
+  expect: '[0, 0, 0, 0, 0]'
+  difficulty: easy
+  tags:
+  - seed
+  notes: '`[0] * n` is fine for immutable items; rows of a grid need a comprehension instead.'
+- id: swap-first-last
+  type: write
+  prompt: Swap the first and last elements of `nums` in one line.
+  setup: |
+    nums = [3, 1, 4, 1, 5]
+  answer: |
+    nums[0], nums[-1] = nums[-1], nums[0]
+  check: nums == [5, 1, 4, 1, 3]
+  difficulty: medium
+  tags:
+  - seed
+  notes: The right side is built as a tuple first and then unpacked into the targets, so no temporary
+    variable is needed.
+- id: pop-front-deque
+  type: write
+  prompt: |-
+    Rewrite this with a `deque` named `q`, so taking the front is O(1).
+    ```python
+    q = [4, 8, 15]
+    q.append(16)
+    front = q.pop(0)
+    ```
+  answer: |
+    q = deque([4, 8, 15])
+    q.append(16)
+    front = q.popleft()
+  check: front == 4 and list(q) == [8, 15, 16]
+  requires:
+  - TODO
+  difficulty: medium
+  notes: '`list.pop(0)` shifts every remaining item left (O(n)); `deque.popleft()` is O(1).'
+- id: remove-del-pop
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    a = [5, 3, 5, 1, 3]
+    a.remove(3)
+    del a[0]
+    x = a.pop(1)
+    a, x
+  answer: ([5, 3], 1)
+  difficulty: hard
+  notes: '`remove(x)` deletes the first item equal to x, `del a[i]` deletes by index, and `pop(i)` deletes
+    by index and returns the item.'
+- id: index-and-count
+  type: write
+  prompt: As a tuple, get the index of the first `4` in `nums` and how many times `1` occurs in it.
+  setup: |
+    nums = [2, 4, 1, 4, 1, 1]
+  answer: |
+    nums.index(4), nums.count(1)
+  expect: (1, 3)
+  difficulty: easy
+  notes: '`index` returns the first match and raises ValueError when there is none; `count` scans the
+    whole list. Both are O(n).'
+- id: extend-in-place
+  type: write
+  prompt: Add the items of `more` to the end of `nums` in place, so `alias` sees them too.
+  setup: |
+    nums = [1, 2]
+    alias = nums
+    more = [3, 4]
+  answer: |
+    nums.extend(more)
+  check: alias == [1, 2, 3, 4] and nums is alias and more == [3, 4]
+  difficulty: medium
+  notes: '`nums = nums + more` builds a new list and rebinds the name, so `alias` keeps the old one; `extend`
+    and `+=` change the list itself.'
+- id: slice-assign
+  type: write
+  prompt: Replace `nums[1]`, `nums[2]` and `nums[3]` with the two items `[0, 0]` using one slice assignment.
+  setup: |
+    nums = [9, 8, 7, 6, 5]
+  answer: |
+    nums[1:4] = [0, 0]
+  check: nums == [9, 0, 0, 5]
+  difficulty: medium
+  notes: A slice assignment may change the length, since the slice and the new list can differ in size.
+- id: deepcopy-fix
+  type: fix
+  prompt: |-
+    Changing `b` should leave the nested list `a` alone, but `a[0][0]` becomes 99
+    too. Fix the copy.
+  symptom: 'TODO: what goes wrong (not where)'
+  setup: |
+    a = [[1, 2], [3, 4]]
+  buggy: |
+    b = list(a)
+    b[0][0] = 99
+  answer: |
+    b = copy.deepcopy(a)
+    b[0][0] = 99
+  check: a == [[1, 2], [3, 4]] and b == [[99, 2], [3, 4]]
+  difficulty: medium
+  notes: '`list(a)` and `a[:]` copy only the outer list, so the inner lists stay shared; `copy.deepcopy`
+    copies every level.'
+- id: sort-reverse-none
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    a = [3, 1, 2]
+    b = a.sort()
+    c = a.reverse()
+    a, b, c
+  answer: ([3, 2, 1], None, None)
+  difficulty: hard
+  notes: '`sort()` and `reverse()` change the list in place and return None; `sorted()` and `reversed()`
+    give new objects.'
+- id: longest-max-key
+  type: write
+  prompt: |-
+    Write `longest(words)` with a one-line body using `max`: the longest word
+    (the first one on a tie), or `""` when `words` is empty.
+  answer: |
+    def longest(words):
+        return max(words, key=len, default="")
+  check: longest(['kiwi', 'banana', 'fig', 'cherry']) == 'banana' and longest(['ab', 'cd']) == 'ab' and
+    longest([]) == ''
+  difficulty: medium
+  notes: '`max` keeps the first of equal keys, and `default` is returned for an empty input instead of
+    raising ValueError.'
+- id: star-unpack
+  type: write
+  prompt: With one starred assignment, put the first item of `nums` in `first` and the others, as a list,
+    in `rest`.
+  setup: |
+    nums = [8, 6, 7, 5]
+  answer: |
+    first, *rest = nums
+  check: first == 8 and rest == [6, 7, 5] and nums == [8, 6, 7, 5]
+  difficulty: easy
+  notes: The starred name always gets a list, an empty one when nothing is left over.

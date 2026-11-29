@@ -1,0 +1,189 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to word-search-ii.yaml, validate it.
+id: problem.word-search-ii
+title: Word Search II
+topic: trie
+difficulty: hard
+notes: Put all words in a trie and walk it while you DFS the grid, so one search finds every word. Pop
+  the end marker once a word is found (no duplicates) and cut emptied branches from their parent so dead
+  paths are never walked again.
+snippets:
+- lc.word-search-ii
+preamble: |
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A grid of letters and a list of distinct words. Return every word that can be spelled by a path
+    stepping up, down, left or right between cells, using each cell at most once per word. Any order.
+  answer:
+  - backtracking
+  - dfs
+  distractors:
+  - pattern: dp-1d
+    why: TODO
+  - pattern: greedy
+    why: TODO
+  - pattern: bitmask-dp
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def findWords(self, board: List[List[str]], words: List[str]) -> List[str]:
+            root = {}
+            for word in words:
+                node = root
+                for ch in word:
+                    node = node.setdefault(ch, {})
+                node["$"] = word
+            rows, cols = len(board), len(board[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            res = []
+
+            def dfs(r: int, c: int, parent: dict) -> None:
+                ch = board[r][c]
+                node = parent[ch]
+                word = node.pop("$", None)
+                if word:
+                    res.append(word)
+                board[r][c] = "#"
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] in node:
+                        dfs(nr, nc, node)
+                board[r][c] = ch
+                if not node:
+                    parent.pop(ch)
+
+            for r in range(rows):
+                for c in range(cols):
+                    if board[r][c] in root:
+                        dfs(r, c, root)
+            return res
+  time: TODO O(rows * cols * 3^L)
+  space: TODO O(total letters in words)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def findWords(self, board: List[List[str]], words: List[str]) -> List[str]:
+            root = {}
+            for word in words:
+                node = root
+                for ch in word:
+                    node = node.setdefault(ch, {})
+                node["$"] = word
+            rows, cols = len(board), len(board[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            res = []
+
+            def dfs(r: int, c: int, parent: dict) -> None:
+                ch = board[r][c]
+                node = parent[ch]
+                word = node.pop("$", None)
+                if word:
+                    res.append(word)
+                board[r][c] = "#"
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] in node:
+                        dfs(nr, nc, node)
+                board[r][c] = ch
+                if not node:
+                    parent.pop(ch)
+
+            for r in range(rows):
+                for c in range(cols):
+                    if board[r][c] in root:
+                        dfs(r, c, root)
+            return res
+  tests: |
+    def grid(*lines):
+        return [list(line) for line in lines]
+
+
+    def test_finds_words():
+        board = grid("cats", "aone", "rtdx")
+        words = ["cat", "cart", "tone", "note", "dog", "cats", "toad"]
+        res = Solution().findWords(board, words)
+        assert sorted(res) == ["cart", "cat", "cats", "tone"]
+        assert board == grid("cats", "aone", "rtdx")
+
+
+    def test_no_cell_reuse_and_no_duplicates():
+        assert Solution().findWords(grid("ab"), ["aba", "ab", "ba"]) == ["ab", "ba"]
+        res = Solution().findWords(grid("aa", "aa"), ["aaaa", "aaaaa"])
+        assert res == ["aaaa"]
+        assert Solution().findWords(grid("xy"), ["yz", "q"]) == []
+
+
+    def test_single_cell_and_prefix_words():
+        assert Solution().findWords(grid("k"), ["k", "kk"]) == ["k"]
+        res = Solution().findWords(grid("pea", "xxr"), ["p", "pe", "pea", "pear"])
+        assert sorted(res) == ["p", "pe", "pea", "pear"]
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def findWords(self, board: List[List[str]], words: List[str]) -> List[str]:
+            root = {}
+            for word in words:
+                node = root
+                for ch in word:
+                    node = node.setdefault(ch, {})
+                node["$"] = word
+            rows, cols = len(board), len(board[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            res = []
+
+            def dfs(r: int, c: int, parent: dict) -> None:
+                ch = board[r][c]
+                node = parent[ch]
+                word = node.pop("$", None)
+                if word:
+                    res.append(word)
+                board[r][c] = "#"
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] in node:
+                        dfs(nr, nc, node)
+                board[r][c] = ch
+                if not node:
+                    parent.pop(ch)
+
+            for r in range(rows):
+                for c in range(cols):
+                    if board[r][c] in root:
+                        dfs(r, c, root)
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def grid(*lines):
+        return [list(line) for line in lines]
+
+
+    def test_finds_words():
+        board = grid("cats", "aone", "rtdx")
+        words = ["cat", "cart", "tone", "note", "dog", "cats", "toad"]
+        res = Solution().findWords(board, words)
+        assert sorted(res) == ["cart", "cat", "cats", "tone"]
+        assert board == grid("cats", "aone", "rtdx")
+
+
+    def test_no_cell_reuse_and_no_duplicates():
+        assert Solution().findWords(grid("ab"), ["aba", "ab", "ba"]) == ["ab", "ba"]
+        res = Solution().findWords(grid("aa", "aa"), ["aaaa", "aaaaa"])
+        assert res == ["aaaa"]
+        assert Solution().findWords(grid("xy"), ["yz", "q"]) == []
+
+
+    def test_single_cell_and_prefix_words():
+        assert Solution().findWords(grid("k"), ["k", "kk"]) == ["k"]
+        res = Solution().findWords(grid("pea", "xxr"), ["p", "pe", "pea", "pear"])
+        assert sorted(res) == ["p", "pe", "pea", "pear"]

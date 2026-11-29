@@ -1,0 +1,130 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to binary-search.yaml, validate it.
+id: problem.binary-search
+title: Binary Search
+topic: array
+difficulty: easy
+notes: With an inclusive window [lo, hi] the loop runs while lo <= hi and both moves skip mid (lo = mid
+  + 1, hi = mid - 1); otherwise a one-element window is never checked or the loop never ends.
+snippets:
+- lc.binary-search
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A list of distinct integers is sorted ascending. Return the index of a target value, or -1 when
+    it is absent, using O(log n) comparisons.
+  answer:
+  - binary-search
+  distractors:
+  - pattern: binary-search-on-answer
+    why: TODO
+  - pattern: two-pointers
+    why: TODO
+  - pattern: sliding-window
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def search(self, nums: List[int], target: int) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                if nums[mid] == target:
+                    return mid
+                if nums[mid] < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return -1
+  time: O(log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def search(self, nums: List[int], target: int) -> int:
+            lo, hi = 0, len(nums) - 1
+            {{while lo <= hi:}}
+                mid = (lo + hi) // 2
+                if nums[mid] == target:
+                    return mid
+                if nums[mid] < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return -1
+  tests: |
+    def brute_search(nums, target):
+        for i, x in enumerate(nums):
+            if x == target:
+                return i
+        return -1
+
+
+    def test_found():
+        s = Solution()
+        nums = [-7, -2, 0, 4, 8, 15, 23]
+        assert s.search(nums, 8) == 4
+        assert s.search(nums, -7) == 0
+        assert s.search(nums, 23) == 6
+        assert s.search([2, 5], 5) == 1
+
+
+    def test_missing_and_edges():
+        s = Solution()
+        assert s.search([-7, -2, 0, 4, 8], 3) == -1
+        assert s.search([-7, -2, 0, 4, 8], -10) == -1
+        assert s.search([-7, -2, 0, 4, 8], 99) == -1
+        assert s.search([6], 6) == 0
+        assert s.search([6], 5) == -1
+        assert s.search([], 1) == -1
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def search(self, nums: List[int], target: int) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                if nums[mid] == target:
+                    return mid
+                if nums[mid] < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return -1
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_search(nums, target):
+        for i, x in enumerate(nums):
+            if x == target:
+                return i
+        return -1
+
+
+    def test_found():
+        s = Solution()
+        nums = [-7, -2, 0, 4, 8, 15, 23]
+        assert s.search(nums, 8) == 4
+        assert s.search(nums, -7) == 0
+        assert s.search(nums, 23) == 6
+        assert s.search([2, 5], 5) == 1
+
+
+    def test_missing_and_edges():
+        s = Solution()
+        assert s.search([-7, -2, 0, 4, 8], 3) == -1
+        assert s.search([-7, -2, 0, 4, 8], -10) == -1
+        assert s.search([-7, -2, 0, 4, 8], 99) == -1
+        assert s.search([6], 6) == 0
+        assert s.search([6], 5) == -1
+        assert s.search([], 1) == -1

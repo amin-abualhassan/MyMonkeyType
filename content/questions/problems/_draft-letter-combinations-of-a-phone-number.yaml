@@ -1,0 +1,182 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to letter-combinations-of-a-phone-number.yaml, validate it.
+id: problem.letter-combinations-of-a-phone-number
+title: Letter Combinations of a Phone Number
+topic: backtracking
+difficulty: medium
+notes: 'One recursion level per digit and one branch per letter on its key. Handle empty input first:
+  it must give [], not [""].'
+snippets:
+- lc.letter-combinations-of-a-phone-number
+preamble: |
+  import random
+  from itertools import product
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Each phone key 2 to 9 carries letters (2 abc, 3 def, 4 ghi, 5 jkl, 6 mno, 7 pqrs, 8 tuv, 9 wxyz).
+    For a string of such digits, list every letter string you can get by taking one letter from each key
+    in order. An empty digit string gives an empty list.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: dfs
+    why: TODO
+  - pattern: dp-1d
+    why: TODO
+  - pattern: greedy
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def letterCombinations(self, digits: str) -> List[str]:
+            if not digits:
+                return []
+            keys = {
+                "2": "abc",
+                "3": "def",
+                "4": "ghi",
+                "5": "jkl",
+                "6": "mno",
+                "7": "pqrs",
+                "8": "tuv",
+                "9": "wxyz",
+            }
+            res = []
+            path = []
+
+            def backtrack(i: int) -> None:
+                if i == len(digits):
+                    res.append("".join(path))
+                    return
+                for ch in keys[digits[i]]:
+                    path.append(ch)
+                    backtrack(i + 1)
+                    path.pop()
+
+            backtrack(0)
+            return res
+  time: TODO O(n * 4^n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def letterCombinations(self, digits: str) -> List[str]:
+            if not digits:
+                return []
+            keys = {
+                "2": "abc",
+                "3": "def",
+                "4": "ghi",
+                "5": "jkl",
+                "6": "mno",
+                "7": "pqrs",
+                "8": "tuv",
+                "9": "wxyz",
+            }
+            res = []
+            path = []
+
+            def backtrack(i: int) -> None:
+                if i == len(digits):
+                    res.append("".join(path))
+                    return
+                for ch in {{keys[digits[i]]}}:
+                    path.append(ch)
+                    backtrack(i + 1)
+                    path.pop()
+
+            backtrack(0)
+            return res
+  tests: |
+    KEYS = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl"}
+    KEYS.update({"6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"})
+
+
+    def brute_letter_combinations(digits):
+        if not digits:
+            return []
+        return ["".join(p) for p in product(*(KEYS[d] for d in digits))]
+
+
+    def test_letter_combinations():
+        s = Solution()
+        res = s.letterCombinations("94")
+        assert sorted(res) == "wg wh wi xg xh xi yg yh yi zg zh zi".split()
+        res = s.letterCombinations("28")
+        assert sorted(res) == "at au av bt bu bv ct cu cv".split()
+
+
+    def test_edges():
+        s = Solution()
+        assert s.letterCombinations("") == []
+        assert sorted(s.letterCombinations("6")) == ["m", "n", "o"]
+        res = s.letterCombinations("77")
+        assert len(res) == len(set(res)) == 16
+        assert "sp" in res and "pp" in res
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def letterCombinations(self, digits: str) -> List[str]:
+            if not digits:
+                return []
+            keys = {
+                "2": "abc",
+                "3": "def",
+                "4": "ghi",
+                "5": "jkl",
+                "6": "mno",
+                "7": "pqrs",
+                "8": "tuv",
+                "9": "wxyz",
+            }
+            res = []
+            path = []
+
+            def backtrack(i: int) -> None:
+                if i == len(digits):
+                    res.append("".join(path))
+                    return
+                for ch in keys[digits[i]]:
+                    path.append(ch)
+                    backtrack(i + 1)
+                    path.pop()
+
+            backtrack(0)
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    KEYS = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl"}
+    KEYS.update({"6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"})
+
+
+    def brute_letter_combinations(digits):
+        if not digits:
+            return []
+        return ["".join(p) for p in product(*(KEYS[d] for d in digits))]
+
+
+    def test_letter_combinations():
+        s = Solution()
+        res = s.letterCombinations("94")
+        assert sorted(res) == "wg wh wi xg xh xi yg yh yi zg zh zi".split()
+        res = s.letterCombinations("28")
+        assert sorted(res) == "at au av bt bu bv ct cu cv".split()
+
+
+    def test_edges():
+        s = Solution()
+        assert s.letterCombinations("") == []
+        assert sorted(s.letterCombinations("6")) == ["m", "n", "o"]
+        res = s.letterCombinations("77")
+        assert len(res) == len(set(res)) == 16
+        assert "sp" in res and "pp" in res

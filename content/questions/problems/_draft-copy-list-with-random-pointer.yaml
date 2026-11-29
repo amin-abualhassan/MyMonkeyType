@@ -1,0 +1,200 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to copy-list-with-random-pointer.yaml, validate it.
+id: problem.copy-list-with-random-pointer
+title: Copy List With Random Pointer
+topic: linked-list
+difficulty: medium
+notes: First pass makes a copy of every node in a dict keyed by the original; second pass wires next and
+  random through that dict. Seeding it with None -> None saves the null checks.
+snippets:
+- lc.copy-list-with-random-pointer
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class Node:
+      def __init__(self, x: int, next=None, random=None):
+          self.val = int(x)
+          self.next = next
+          self.random = random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Every node of a singly linked list also has a random pointer that can aim at any node of the
+    same list or at nothing. Build a deep copy made only of brand-new nodes, whose next and random pointers
+    mirror the original's shape, and return the copy's head.
+  answer:
+  - hashing
+  distractors:
+  - pattern: two-pointers
+    why: TODO
+  - pattern: counting
+    why: TODO
+  - pattern: prefix-sum
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def copyRandomList(self, head: Optional[Node]) -> Optional[Node]:
+            old_to_new = {None: None}
+            cur = head
+            while cur:
+                old_to_new[cur] = Node(cur.val)
+                cur = cur.next
+            cur = head
+            while cur:
+                copy = old_to_new[cur]
+                copy.next = old_to_new[cur.next]
+                copy.random = old_to_new[cur.random]
+                cur = cur.next
+            return old_to_new[head]
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def copyRandomList(self, head: Optional[Node]) -> Optional[Node]:
+            {{old_to_new = {None: None}}}
+            cur = head
+            while cur:
+                old_to_new[cur] = Node(cur.val)
+                cur = cur.next
+            cur = head
+            while cur:
+                copy = old_to_new[cur]
+                copy.next = old_to_new[cur.next]
+                {{copy.random = old_to_new[cur.random]}}
+                cur = cur.next
+            return old_to_new[head]
+  tests: |
+    def build(pairs):
+        nodes = [Node(val) for val, _ in pairs]
+        for i, (_, j) in enumerate(pairs):
+            if i + 1 < len(nodes):
+                nodes[i].next = nodes[i + 1]
+            nodes[i].random = None if j is None else nodes[j]
+        return nodes[0] if nodes else None
+
+
+    def nodes_of(head):
+        out = []
+        while head:
+            out.append(head)
+            head = head.next
+        return out
+
+
+    def encode(head):
+        nodes = nodes_of(head)
+        index = {id(node): i for i, node in enumerate(nodes)}
+        return [
+            [node.val, None if node.random is None else index[id(node.random)]]
+            for node in nodes
+        ]
+
+
+    def copy_of(pairs):
+        head = build(pairs)
+        res = Solution().copyRandomList(head)
+        originals = {id(node) for node in nodes_of(head)}
+        assert all(id(node) not in originals for node in nodes_of(res))
+        assert encode(head) == pairs
+        return encode(res)
+
+
+    def test_copies():
+        pairs = [[7, None], [13, 0], [11, 4], [10, 2], [1, 0]]
+        assert copy_of(pairs) == pairs
+        pairs = [[3, 2], [-1, 2], [5, 2]]
+        assert copy_of(pairs) == pairs
+        pairs = [[4, 1], [4, 0]]
+        assert copy_of(pairs) == pairs
+
+
+    def test_edges():
+        assert Solution().copyRandomList(None) is None
+        assert copy_of([[0, None]]) == [[0, None]]
+        assert copy_of([[8, 0]]) == [[8, 0]]
+
+
+    def brute_copy(pairs):
+        return [[val, j] for val, j in pairs]
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def copyRandomList(self, head: Optional[Node]) -> Optional[Node]:
+            old_to_new = {None: None}
+            cur = head
+            while cur:
+                old_to_new[cur] = Node(cur.val)
+                cur = cur.next
+            cur = head
+            while cur:
+                copy = old_to_new[cur]
+                copy.next = old_to_new[cur.next]
+                copy.random = old_to_new[cur.random]
+                cur = cur.next
+            return old_to_new[head]
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def build(pairs):
+        nodes = [Node(val) for val, _ in pairs]
+        for i, (_, j) in enumerate(pairs):
+            if i + 1 < len(nodes):
+                nodes[i].next = nodes[i + 1]
+            nodes[i].random = None if j is None else nodes[j]
+        return nodes[0] if nodes else None
+
+
+    def nodes_of(head):
+        out = []
+        while head:
+            out.append(head)
+            head = head.next
+        return out
+
+
+    def encode(head):
+        nodes = nodes_of(head)
+        index = {id(node): i for i, node in enumerate(nodes)}
+        return [
+            [node.val, None if node.random is None else index[id(node.random)]]
+            for node in nodes
+        ]
+
+
+    def copy_of(pairs):
+        head = build(pairs)
+        res = Solution().copyRandomList(head)
+        originals = {id(node) for node in nodes_of(head)}
+        assert all(id(node) not in originals for node in nodes_of(res))
+        assert encode(head) == pairs
+        return encode(res)
+
+
+    def test_copies():
+        pairs = [[7, None], [13, 0], [11, 4], [10, 2], [1, 0]]
+        assert copy_of(pairs) == pairs
+        pairs = [[3, 2], [-1, 2], [5, 2]]
+        assert copy_of(pairs) == pairs
+        pairs = [[4, 1], [4, 0]]
+        assert copy_of(pairs) == pairs
+
+
+    def test_edges():
+        assert Solution().copyRandomList(None) is None
+        assert copy_of([[0, None]]) == [[0, None]]
+        assert copy_of([[8, 0]]) == [[8, 0]]
+
+
+    def brute_copy(pairs):
+        return [[val, j] for val, j in pairs]

@@ -1,0 +1,195 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to n-queens.yaml, validate it.
+id: problem.n-queens
+title: N-Queens
+topic: backtracking
+difficulty: hard
+notes: One queen per row, so recurse on the row. A column is blocked by `c`, one diagonal by `r + c` and
+  the other by `r - c`; undo all three sets and the board cell after each recursive call.
+snippets:
+- lc.n-queens
+preamble: |
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Put n queens on an n x n chessboard so that no two of them share a row, a column or a diagonal.
+    Return every possible placement, each one written as n strings in which 'Q' is a queen and '.' is
+    an empty square.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: dfs
+    why: TODO
+  - pattern: dp-1d
+    why: TODO
+  - pattern: greedy
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def solveNQueens(self, n: int) -> List[List[str]]:
+            col = set()
+            pos_diag = set()
+            neg_diag = set()
+            board = [["."] * n for _ in range(n)]
+            res = []
+
+            def backtrack(r: int) -> None:
+                if r == n:
+                    res.append(["".join(row) for row in board])
+                    return
+                for c in range(n):
+                    if c in col or r + c in pos_diag or r - c in neg_diag:
+                        continue
+                    col.add(c)
+                    pos_diag.add(r + c)
+                    neg_diag.add(r - c)
+                    board[r][c] = "Q"
+                    backtrack(r + 1)
+                    col.remove(c)
+                    pos_diag.remove(r + c)
+                    neg_diag.remove(r - c)
+                    board[r][c] = "."
+
+            backtrack(0)
+            return res
+  time: O(n!)
+  space: O(n²)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def solveNQueens(self, n: int) -> List[List[str]]:
+            col = set()
+            pos_diag = set()
+            neg_diag = set()
+            board = [["."] * n for _ in range(n)]
+            res = []
+
+            def backtrack(r: int) -> None:
+                if r == n:
+                    res.append(["".join(row) for row in board])
+                    return
+                for c in range(n):
+                    if c in col or r + c in pos_diag or r - c in neg_diag:
+                        continue
+                    col.add(c)
+                    pos_diag.add(r + c)
+                    neg_diag.add(r - c)
+                    board[r][c] = "Q"
+                    backtrack(r + 1)
+                    col.remove(c)
+                    pos_diag.remove(r + c)
+                    neg_diag.remove(r - c)
+                    board[r][c] = "."
+
+            backtrack(0)
+            return res
+  tests: |
+    def is_valid(board, n):
+        if len(board) != n or any(len(row) != n for row in board):
+            return False
+        if any(row.count("Q") != 1 or set(row) - {"Q", "."} for row in board):
+            return False
+        queens = [(r, row.index("Q")) for r, row in enumerate(board)]
+        cols = {c for _, c in queens}
+        diags = {r + c for r, c in queens}
+        anti = {r - c for r, c in queens}
+        return len(cols) == len(diags) == len(anti) == n
+
+
+    def test_tiny_boards():
+        s = Solution()
+        assert s.solveNQueens(1) == [["Q"]]
+        assert s.solveNQueens(2) == []
+        assert s.solveNQueens(3) == []
+
+
+    def test_counts_and_validity():
+        s = Solution()
+        expected = {4: 2, 5: 10, 6: 4, 7: 40, 8: 92}
+        for n, count in expected.items():
+            boards = s.solveNQueens(n)
+            assert len(boards) == count
+            assert len({tuple(b) for b in boards}) == count
+            assert all(is_valid(b, n) for b in boards)
+
+
+    def test_mirror_closed():
+        s = Solution()
+        boards = {tuple(b) for b in s.solveNQueens(6)}
+        mirrored = {tuple(row[::-1] for row in b) for b in boards}
+        assert boards == mirrored
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def solveNQueens(self, n: int) -> List[List[str]]:
+            col = set()
+            pos_diag = set()
+            neg_diag = set()
+            board = [["."] * n for _ in range(n)]
+            res = []
+
+            def backtrack(r: int) -> None:
+                if r == n:
+                    res.append(["".join(row) for row in board])
+                    return
+                for c in range(n):
+                    if c in col or r + c in pos_diag or r - c in neg_diag:
+                        continue
+                    col.add(c)
+                    pos_diag.add(r + c)
+                    neg_diag.add(r - c)
+                    board[r][c] = "Q"
+                    backtrack(r + 1)
+                    col.remove(c)
+                    pos_diag.remove(r + c)
+                    neg_diag.remove(r - c)
+                    board[r][c] = "."
+
+            backtrack(0)
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def is_valid(board, n):
+        if len(board) != n or any(len(row) != n for row in board):
+            return False
+        if any(row.count("Q") != 1 or set(row) - {"Q", "."} for row in board):
+            return False
+        queens = [(r, row.index("Q")) for r, row in enumerate(board)]
+        cols = {c for _, c in queens}
+        diags = {r + c for r, c in queens}
+        anti = {r - c for r, c in queens}
+        return len(cols) == len(diags) == len(anti) == n
+
+
+    def test_tiny_boards():
+        s = Solution()
+        assert s.solveNQueens(1) == [["Q"]]
+        assert s.solveNQueens(2) == []
+        assert s.solveNQueens(3) == []
+
+
+    def test_counts_and_validity():
+        s = Solution()
+        expected = {4: 2, 5: 10, 6: 4, 7: 40, 8: 92}
+        for n, count in expected.items():
+            boards = s.solveNQueens(n)
+            assert len(boards) == count
+            assert len({tuple(b) for b in boards}) == count
+            assert all(is_valid(b, n) for b in boards)
+
+
+    def test_mirror_closed():
+        s = Solution()
+        boards = {tuple(b) for b in s.solveNQueens(6)}
+        mirrored = {tuple(row[::-1] for row in b) for b in boards}
+        assert boards == mirrored

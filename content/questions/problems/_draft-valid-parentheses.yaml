@@ -1,0 +1,153 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to valid-parentheses.yaml, validate it.
+id: problem.valid-parentheses
+title: Valid Parentheses
+topic: string
+difficulty: easy
+notes: 'Push openers; on a closer the stack must be non-empty and its top must be the matching opener.
+  The trap is the end: leftover openers mean invalid, so return `not stack`.'
+snippets:
+- lc.valid-parentheses
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'A string holds only the six characters ( ) [ ] { }. Decide whether it is well formed: every
+    closer matches the kind of the most recent unclosed opener, and nothing is left open at the end.'
+  answer:
+  - TODO
+  distractors: []
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def isValid(self, s: str) -> bool:
+            pairs = {")": "(", "]": "[", "}": "{"}
+            stack = []
+            for ch in s:
+                if ch in pairs:
+                    if not stack or stack[-1] != pairs[ch]:
+                        return False
+                    stack.pop()
+                else:
+                    stack.append(ch)
+            return not stack
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def isValid(self, s: str) -> bool:
+            pairs = {")": "(", "]": "[", "}": "{"}
+            stack = []
+            for ch in s:
+                if ch in pairs:
+                    {{if not stack or stack[-1] != pairs[ch]:}}
+                        return False
+                    stack.pop()
+                else:
+                    stack.append(ch)
+            {{return not stack}}
+  tests: |
+    def brute_is_valid(s):
+        prev = None
+        while prev != s:
+            prev = s
+            s = s.replace("()", "").replace("[]", "").replace("{}", "")
+        return s == ""
+
+
+    def random_brackets(rng):
+        out, closers = [], []
+        for _ in range(rng.randint(0, 8)):
+            if closers and rng.random() < 0.5:
+                out.append(closers.pop())
+            else:
+                opener, closer = rng.choice(["()", "[]", "{}"])
+                out.append(opener)
+                closers.append(closer)
+        out.extend(reversed(closers))
+        if out and rng.random() < 0.5:
+            out[rng.randrange(len(out))] = rng.choice("()[]{}")
+        return "".join(out)
+
+
+    def test_valid():
+        s = Solution()
+        assert s.isValid("[]")
+        assert s.isValid("{[()()]}")
+        assert s.isValid("[](){}")
+        assert s.isValid("")
+
+
+    def test_invalid():
+        s = Solution()
+        assert not s.isValid("[}")
+        assert not s.isValid("{(})")
+        assert not s.isValid("((")
+        assert not s.isValid("]")
+        assert not s.isValid("())")
+        assert not s.isValid("{")
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def isValid(self, s: str) -> bool:
+            pairs = {")": "(", "]": "[", "}": "{"}
+            stack = []
+            for ch in s:
+                if ch in pairs:
+                    if not stack or stack[-1] != pairs[ch]:
+                        return False
+                    stack.pop()
+                else:
+                    stack.append(ch)
+            return not stack
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_is_valid(s):
+        prev = None
+        while prev != s:
+            prev = s
+            s = s.replace("()", "").replace("[]", "").replace("{}", "")
+        return s == ""
+
+
+    def random_brackets(rng):
+        out, closers = [], []
+        for _ in range(rng.randint(0, 8)):
+            if closers and rng.random() < 0.5:
+                out.append(closers.pop())
+            else:
+                opener, closer = rng.choice(["()", "[]", "{}"])
+                out.append(opener)
+                closers.append(closer)
+        out.extend(reversed(closers))
+        if out and rng.random() < 0.5:
+            out[rng.randrange(len(out))] = rng.choice("()[]{}")
+        return "".join(out)
+
+
+    def test_valid():
+        s = Solution()
+        assert s.isValid("[]")
+        assert s.isValid("{[()()]}")
+        assert s.isValid("[](){}")
+        assert s.isValid("")
+
+
+    def test_invalid():
+        s = Solution()
+        assert not s.isValid("[}")
+        assert not s.isValid("{(})")
+        assert not s.isValid("((")
+        assert not s.isValid("]")
+        assert not s.isValid("())")
+        assert not s.isValid("{")

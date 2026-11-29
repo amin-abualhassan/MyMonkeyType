@@ -1,0 +1,139 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to middle-of-the-linked-list.yaml, validate it.
+id: problem.middle-of-the-linked-list
+title: Middle of the Linked List
+topic: linked-list
+difficulty: easy
+notes: Move slow one step and fast two; when fast can no longer jump, slow is at the middle. Looping while
+  fast and fast.next lands on the second middle for even sizes.
+snippets:
+- lc.middle-of-the-linked-list
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class ListNode:
+      def __init__(self, val=0, next=None):
+          self.val = val
+          self.next = next
+questions:
+- id: pattern
+  type: pattern
+  prompt: Return the node in the centre of a non-empty singly linked list. With an even number of nodes
+    there are two centre nodes; return the later one.
+  answer:
+  - fast-slow-pointers
+  distractors:
+  - pattern: two-pointers
+    why: TODO
+  - pattern: hashing
+    why: TODO
+  - pattern: recursion
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def middleNode(self, head: Optional[ListNode]) -> Optional[ListNode]:
+            slow = fast = head
+            while fast and fast.next:
+                slow = slow.next
+                fast = fast.next.next
+            return slow
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def middleNode(self, head: Optional[ListNode]) -> Optional[ListNode]:
+            slow = fast = head
+            while {{fast and fast.next}}:
+                slow = slow.next
+                fast = fast.next.next
+            return slow
+  tests: |
+    def build(values):
+        nodes = [ListNode(v) for v in values]
+        for a, b in zip(nodes, nodes[1:]):
+            a.next = b
+        return nodes
+
+
+    def middle_index(values):
+        nodes = build(values)
+        res = Solution().middleNode(nodes[0])
+        return next(i for i, node in enumerate(nodes) if node is res)
+
+
+    def test_odd_and_even():
+        assert middle_index([4, 9, 2, 6, 1]) == 2
+        assert middle_index([4, 9, 2, 6]) == 2
+        assert middle_index([3, 3, 3, 3, 3, 3]) == 3
+
+
+    def test_edges():
+        assert middle_index([8]) == 0
+        assert middle_index([8, 5]) == 1
+        assert middle_index([1, 2, 3]) == 1
+
+
+    def test_returns_node_not_value():
+        nodes = build([5, 7, 5])
+        assert Solution().middleNode(nodes[0]) is nodes[1]
+        assert Solution().middleNode(nodes[1]) is nodes[2]
+
+
+    def brute_middle(values):
+        return len(values) // 2
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def middleNode(self, head: Optional[ListNode]) -> Optional[ListNode]:
+            slow = fast = head
+            while fast and fast.next:
+                slow = slow.next
+                fast = fast.next.next
+            return slow
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def build(values):
+        nodes = [ListNode(v) for v in values]
+        for a, b in zip(nodes, nodes[1:]):
+            a.next = b
+        return nodes
+
+
+    def middle_index(values):
+        nodes = build(values)
+        res = Solution().middleNode(nodes[0])
+        return next(i for i, node in enumerate(nodes) if node is res)
+
+
+    def test_odd_and_even():
+        assert middle_index([4, 9, 2, 6, 1]) == 2
+        assert middle_index([4, 9, 2, 6]) == 2
+        assert middle_index([3, 3, 3, 3, 3, 3]) == 3
+
+
+    def test_edges():
+        assert middle_index([8]) == 0
+        assert middle_index([8, 5]) == 1
+        assert middle_index([1, 2, 3]) == 1
+
+
+    def test_returns_node_not_value():
+        nodes = build([5, 7, 5])
+        assert Solution().middleNode(nodes[0]) is nodes[1]
+        assert Solution().middleNode(nodes[1]) is nodes[2]
+
+
+    def brute_middle(values):
+        return len(values) // 2

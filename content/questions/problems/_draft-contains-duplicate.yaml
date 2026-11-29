@@ -1,0 +1,106 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to contains-duplicate.yaml, validate it.
+id: problem.contains-duplicate
+title: Contains Duplicate
+topic: array
+difficulty: easy
+notes: Keep a set of the numbers seen so far and stop at the first one that is already in it. Sorting
+  and comparing neighbours also works, in O(n log n).
+snippets:
+- lc.contains-duplicate
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Report whether any value shows up more than once in a list of integers: True as soon as one
+    number repeats, False when all of them are distinct.'
+  answer:
+  - hashing
+  distractors:
+  - pattern: two-pointers
+    why: TODO
+  - pattern: counting
+    why: TODO
+  - pattern: prefix-sum
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def containsDuplicate(self, nums: List[int]) -> bool:
+            seen = set()
+            for num in nums:
+                if num in seen:
+                    return True
+                seen.add(num)
+            return False
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def containsDuplicate(self, nums: List[int]) -> bool:
+            seen = set()
+            for num in nums:
+                {{if num in seen:}}
+                    return True
+                seen.add(num)
+            return False
+  tests: |
+    def brute_contains_duplicate(nums):
+        n = len(nums)
+        return any(nums[i] == nums[j] for i in range(n) for j in range(i + 1, n))
+
+
+    def test_examples():
+        s = Solution()
+        assert s.containsDuplicate([4, 7, 1, 7]) is True
+        assert s.containsDuplicate([9, 3, 5, 8]) is False
+        assert s.containsDuplicate([-2, 0, 2, -2]) is True
+        assert s.containsDuplicate([-1, 1]) is False
+
+
+    def test_edges():
+        s = Solution()
+        assert s.containsDuplicate([]) is False
+        assert s.containsDuplicate([6]) is False
+        assert s.containsDuplicate([0, 0]) is True
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def containsDuplicate(self, nums: List[int]) -> bool:
+            seen = set()
+            for num in nums:
+                if num in seen:
+                    return True
+                seen.add(num)
+            return False
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_contains_duplicate(nums):
+        n = len(nums)
+        return any(nums[i] == nums[j] for i in range(n) for j in range(i + 1, n))
+
+
+    def test_examples():
+        s = Solution()
+        assert s.containsDuplicate([4, 7, 1, 7]) is True
+        assert s.containsDuplicate([9, 3, 5, 8]) is False
+        assert s.containsDuplicate([-2, 0, 2, -2]) is True
+        assert s.containsDuplicate([-1, 1]) is False
+
+
+    def test_edges():
+        s = Solution()
+        assert s.containsDuplicate([]) is False
+        assert s.containsDuplicate([6]) is False
+        assert s.containsDuplicate([0, 0]) is True

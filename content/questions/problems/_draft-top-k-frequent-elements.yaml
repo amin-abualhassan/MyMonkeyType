@@ -1,0 +1,121 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to top-k-frequent-elements.yaml, validate it.
+id: problem.top-k-frequent-elements
+title: Top K Frequent Elements
+topic: array
+difficulty: medium
+notes: Bucket sort by frequency. Bucket c holds the values seen exactly c times (c is at most n); walk
+  the buckets from the top until k values are collected. A heap of size k gives O(n log k) instead.
+snippets:
+- lc.top-k-frequent-elements
+preamble: |
+  import random
+  from collections import Counter
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Return the k values that occur most often in a list of integers; their order doesn't matter.
+    The answer is unique, so there is never a tie for the last place. Try to beat O(n log n).
+  answer:
+  - top-k
+  - counting
+  distractors:
+  - pattern: two-heaps
+    why: TODO
+  - pattern: quickselect
+    why: TODO
+  - pattern: monotonic-deque
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+            count = Counter(nums)
+            freq = [[] for _ in range(len(nums) + 1)]
+            for num, c in count.items():
+                freq[c].append(num)
+            res = []
+            for c in range(len(freq) - 1, 0, -1):
+                for num in freq[c]:
+                    res.append(num)
+                    if len(res) == k:
+                        return res
+            return res
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+            count = Counter(nums)
+            freq = [[] for _ in range(len(nums) + 1)]
+            for num, c in count.items():
+                {{freq[c].append(num)}}
+            res = []
+            for c in {{range(len(freq) - 1, 0, -1)}}:
+                for num in freq[c]:
+                    res.append(num)
+                    if len(res) == k:
+                        return res
+            return res
+  tests: |
+    def brute_top_counts(nums, k):
+        return sorted(Counter(nums).values(), reverse=True)[:k]
+
+
+    def test_examples():
+        s = Solution()
+        assert sorted(s.topKFrequent([5, 5, 5, 2, 2, 9], 2)) == [2, 5]
+        assert s.topKFrequent([-1, -1, 3, 3, 3, 0], 1) == [3]
+        assert sorted(s.topKFrequent([4, 1, 4, 1, 4, 7, 1, 4], 2)) == [1, 4]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.topKFrequent([7], 1) == [7]
+        assert sorted(s.topKFrequent([8, 6, 9], 3)) == [6, 8, 9]
+        assert s.topKFrequent([2, 2, 2, 2], 1) == [2]
+        assert s.topKFrequent([1, 3, 3, 3, 3, 3, 3, 3], 1) == [3]
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+            count = Counter(nums)
+            freq = [[] for _ in range(len(nums) + 1)]
+            for num, c in count.items():
+                freq[c].append(num)
+            res = []
+            for c in range(len(freq) - 1, 0, -1):
+                for num in freq[c]:
+                    res.append(num)
+                    if len(res) == k:
+                        return res
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_top_counts(nums, k):
+        return sorted(Counter(nums).values(), reverse=True)[:k]
+
+
+    def test_examples():
+        s = Solution()
+        assert sorted(s.topKFrequent([5, 5, 5, 2, 2, 9], 2)) == [2, 5]
+        assert s.topKFrequent([-1, -1, 3, 3, 3, 0], 1) == [3]
+        assert sorted(s.topKFrequent([4, 1, 4, 1, 4, 7, 1, 4], 2)) == [1, 4]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.topKFrequent([7], 1) == [7]
+        assert sorted(s.topKFrequent([8, 6, 9], 3)) == [6, 8, 9]
+        assert s.topKFrequent([2, 2, 2, 2], 1) == [2]
+        assert s.topKFrequent([1, 3, 3, 3, 3, 3, 3, 3], 1) == [3]

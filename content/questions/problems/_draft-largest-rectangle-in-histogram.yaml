@@ -1,0 +1,133 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to largest-rectangle-in-histogram.yaml, validate it.
+id: problem.largest-rectangle-in-histogram
+title: Largest Rectangle in Histogram
+topic: array
+difficulty: hard
+notes: Keep bar indices in a stack of increasing heights. When a lower bar arrives, each popped bar is
+  the shortest of a rectangle that spans from the new stack top + 1 to i - 1. A trailing 0 flushes the
+  stack at the end.
+snippets:
+- lc.largest-rectangle-in-histogram
+preamble: |
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A histogram is a row of width-1 bars with the given heights. Find the area of the biggest axis-aligned
+    rectangle that fits entirely inside the bars.
+  answer:
+  - monotonic-stack
+  distractors:
+  - pattern: monotonic-deque
+    why: TODO
+  - pattern: two-pointers
+    why: TODO
+  - pattern: sliding-window
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def largestRectangleArea(self, heights: List[int]) -> int:
+            stack = []
+            res = 0
+            for i, h in enumerate(heights + [0]):
+                while stack and heights[stack[-1]] >= h:
+                    height = heights[stack.pop()]
+                    width = i - stack[-1] - 1 if stack else i
+                    res = max(res, height * width)
+                stack.append(i)
+            return res
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def largestRectangleArea(self, heights: List[int]) -> int:
+            stack = []
+            res = 0
+            for i, h in enumerate(heights + [0]):
+                while stack and heights[stack[-1]] >= h:
+                    height = heights[stack.pop()]
+                    width = i - stack[-1] - 1 if stack else i
+                    res = max(res, height * width)
+                stack.append(i)
+            return res
+  tests: |
+    import random
+
+
+    def brute(heights):
+        best = 0
+        for i in range(len(heights)):
+            low = heights[i]
+            for j in range(i, len(heights)):
+                low = min(low, heights[j])
+                best = max(best, low * (j - i + 1))
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.largestRectangleArea([3, 1, 3, 2, 2]) == 6
+        assert s.largestRectangleArea([1, 2, 3, 4, 5]) == 9
+        assert s.largestRectangleArea([5, 4, 3, 2, 1]) == 9
+        assert s.largestRectangleArea([2, 0, 2]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.largestRectangleArea([]) == 0
+        assert s.largestRectangleArea([7]) == 7
+        assert s.largestRectangleArea([4, 4, 4]) == 12
+        assert s.largestRectangleArea([0, 0]) == 0
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def largestRectangleArea(self, heights: List[int]) -> int:
+            stack = []
+            res = 0
+            for i, h in enumerate(heights + [0]):
+                while stack and heights[stack[-1]] >= h:
+                    height = heights[stack.pop()]
+                    width = i - stack[-1] - 1 if stack else i
+                    res = max(res, height * width)
+                stack.append(i)
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    import random
+
+
+    def brute(heights):
+        best = 0
+        for i in range(len(heights)):
+            low = heights[i]
+            for j in range(i, len(heights)):
+                low = min(low, heights[j])
+                best = max(best, low * (j - i + 1))
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.largestRectangleArea([3, 1, 3, 2, 2]) == 6
+        assert s.largestRectangleArea([1, 2, 3, 4, 5]) == 9
+        assert s.largestRectangleArea([5, 4, 3, 2, 1]) == 9
+        assert s.largestRectangleArea([2, 0, 2]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.largestRectangleArea([]) == 0
+        assert s.largestRectangleArea([7]) == 7
+        assert s.largestRectangleArea([4, 4, 4]) == 12
+        assert s.largestRectangleArea([0, 0]) == 0

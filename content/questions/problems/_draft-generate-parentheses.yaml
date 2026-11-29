@@ -1,0 +1,165 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to generate-parentheses.yaml, validate it.
+id: problem.generate-parentheses
+title: Generate Parentheses
+topic: backtracking
+difficulty: medium
+notes: 'Build left to right: an opener may be added while fewer than n are used, a closer only while fewer
+  closers than openers are placed. Every finished string is then valid, so nothing needs filtering.'
+snippets:
+- lc.generate-parentheses
+preamble: |
+  import random
+  from itertools import product
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: For a count n, list every string made of n opening and n closing round brackets in which the
+    brackets are correctly balanced.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: dfs
+    why: TODO
+  - pattern: dp-1d
+    why: TODO
+  - pattern: greedy
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def generateParenthesis(self, n: int) -> List[str]:
+            res = []
+            path = []
+
+            def backtrack(opened: int, closed: int) -> None:
+                if len(path) == 2 * n:
+                    res.append("".join(path))
+                    return
+                if opened < n:
+                    path.append("(")
+                    backtrack(opened + 1, closed)
+                    path.pop()
+                if closed < opened:
+                    path.append(")")
+                    backtrack(opened, closed + 1)
+                    path.pop()
+
+            backtrack(0, 0)
+            return res
+  time: TODO O(4^n / sqrt(n))
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def generateParenthesis(self, n: int) -> List[str]:
+            res = []
+            path = []
+
+            def backtrack(opened: int, closed: int) -> None:
+                if len(path) == 2 * n:
+                    res.append("".join(path))
+                    return
+                {{if opened < n:}}
+                    path.append("(")
+                    backtrack(opened + 1, closed)
+                    path.pop()
+                {{if closed < opened:}}
+                    path.append(")")
+                    backtrack(opened, closed + 1)
+                    path.pop()
+
+            backtrack(0, 0)
+            return res
+  tests: |
+    def balanced(s):
+        depth = 0
+        for ch in s:
+            depth += 1 if ch == "(" else -1
+            if depth < 0:
+                return False
+        return depth == 0
+
+
+    def brute_generate(n):
+        candidates = ("".join(chars) for chars in product("()", repeat=2 * n))
+        return sorted(c for c in candidates if balanced(c))
+
+
+    def test_small():
+        s = Solution()
+        assert s.generateParenthesis(1) == ["()"]
+        assert sorted(s.generateParenthesis(2)) == ["(())", "()()"]
+
+
+    def test_counts_are_catalan():
+        s = Solution()
+        assert len(s.generateParenthesis(4)) == 14
+        assert "(()(()))" in s.generateParenthesis(4)
+        assert "())(()()" not in s.generateParenthesis(4)
+        res = s.generateParenthesis(6)
+        assert len(res) == 132
+        assert len(set(res)) == 132
+        assert all(balanced(p) and len(p) == 12 for p in res)
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def generateParenthesis(self, n: int) -> List[str]:
+            res = []
+            path = []
+
+            def backtrack(opened: int, closed: int) -> None:
+                if len(path) == 2 * n:
+                    res.append("".join(path))
+                    return
+                if opened < n:
+                    path.append("(")
+                    backtrack(opened + 1, closed)
+                    path.pop()
+                if closed < opened:
+                    path.append(")")
+                    backtrack(opened, closed + 1)
+                    path.pop()
+
+            backtrack(0, 0)
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def balanced(s):
+        depth = 0
+        for ch in s:
+            depth += 1 if ch == "(" else -1
+            if depth < 0:
+                return False
+        return depth == 0
+
+
+    def brute_generate(n):
+        candidates = ("".join(chars) for chars in product("()", repeat=2 * n))
+        return sorted(c for c in candidates if balanced(c))
+
+
+    def test_small():
+        s = Solution()
+        assert s.generateParenthesis(1) == ["()"]
+        assert sorted(s.generateParenthesis(2)) == ["(())", "()()"]
+
+
+    def test_counts_are_catalan():
+        s = Solution()
+        assert len(s.generateParenthesis(4)) == 14
+        assert "(()(()))" in s.generateParenthesis(4)
+        assert "())(()()" not in s.generateParenthesis(4)
+        res = s.generateParenthesis(6)
+        assert len(res) == 132
+        assert len(set(res)) == 132
+        assert all(balanced(p) and len(p) == 12 for p in res)

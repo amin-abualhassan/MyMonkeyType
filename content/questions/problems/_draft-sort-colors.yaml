@@ -1,0 +1,131 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to sort-colors.yaml, validate it.
+id: problem.sort-colors
+title: Sort Colors
+topic: array
+difficulty: medium
+notes: 'Dutch national flag: l is where the next 0 goes, r where the next 2 goes, i scans between them.
+  After swapping a 2 to the back, don''t advance i: the value that came in hasn''t been looked at yet.'
+snippets:
+- lc.sort-colors
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A list contains only 0s, 1s and 2s (three colours). Rearrange it in place so that all 0s come
+    first, then the 1s, then the 2s, in a single pass, without a library sort and without counting the
+    colours first.
+  answer:
+  - two-pointers
+  - in-place
+  distractors:
+  - pattern: sliding-window
+    why: TODO
+  - pattern: binary-search
+    why: TODO
+  - pattern: hashing
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def sortColors(self, nums: List[int]) -> None:
+            l, i, r = 0, 0, len(nums) - 1
+            while i <= r:
+                if nums[i] == 0:
+                    nums[l], nums[i] = nums[i], nums[l]
+                    l += 1
+                    i += 1
+                elif nums[i] == 2:
+                    nums[i], nums[r] = nums[r], nums[i]
+                    r -= 1
+                else:
+                    i += 1
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def sortColors(self, nums: List[int]) -> None:
+            l, i, r = 0, 0, len(nums) - 1
+            {{while i <= r:}}
+                if nums[i] == 0:
+                    nums[l], nums[i] = nums[i], nums[l]
+                    l += 1
+                    i += 1
+                elif nums[i] == 2:
+                    {{nums[i], nums[r] = nums[r], nums[i]}}
+                    r -= 1
+                else:
+                    i += 1
+  tests: |
+    def run(nums):
+        nums = list(nums)
+        assert Solution().sortColors(nums) is None
+        return nums
+
+
+    def brute_sort_colors(nums):
+        return sorted(nums)
+
+
+    def test_examples():
+        assert run([2, 0, 1]) == [0, 1, 2]
+        assert run([2, 2, 0, 0]) == [0, 0, 2, 2]
+        assert run([2, 1, 0, 2, 0, 1, 2]) == [0, 0, 1, 1, 2, 2, 2]
+
+
+    def test_edges():
+        assert run([]) == []
+        assert run([1]) == [1]
+        assert run([0, 0, 0]) == [0, 0, 0]
+        assert run([2, 0]) == [0, 2]
+        assert run([1, 2, 0]) == [0, 1, 2]
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def sortColors(self, nums: List[int]) -> None:
+            l, i, r = 0, 0, len(nums) - 1
+            while i <= r:
+                if nums[i] == 0:
+                    nums[l], nums[i] = nums[i], nums[l]
+                    l += 1
+                    i += 1
+                elif nums[i] == 2:
+                    nums[i], nums[r] = nums[r], nums[i]
+                    r -= 1
+                else:
+                    i += 1
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def run(nums):
+        nums = list(nums)
+        assert Solution().sortColors(nums) is None
+        return nums
+
+
+    def brute_sort_colors(nums):
+        return sorted(nums)
+
+
+    def test_examples():
+        assert run([2, 0, 1]) == [0, 1, 2]
+        assert run([2, 2, 0, 0]) == [0, 0, 2, 2]
+        assert run([2, 1, 0, 2, 0, 1, 2]) == [0, 0, 1, 1, 2, 2, 2]
+
+
+    def test_edges():
+        assert run([]) == []
+        assert run([1]) == [1]
+        assert run([0, 0, 0]) == [0, 0, 0]
+        assert run([2, 0]) == [0, 2]
+        assert run([1, 2, 0]) == [0, 1, 2]

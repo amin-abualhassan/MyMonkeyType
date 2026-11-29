@@ -1,0 +1,194 @@
+# Draft (S6): every drill of this set as a question. Split it into concept
+# files (docs/QUESTION_FORMAT.md), keep each question's id, then delete this.
+set: drill.strings-basics
+title: 'Strings: basics'
+topics:
+- string
+- strings-builtin
+- slicing
+preamble: |
+  import string
+questions:
+- id: reverse
+  type: write
+  prompt: Reverse `s`.
+  setup: |
+    s = "Hello, World"
+  answer: |
+    s[::-1]
+  expect: '''dlroW ,olleH'''
+  difficulty: easy
+  tags:
+  - seed
+  notes: A slice with step -1 walks backwards and builds a new string; O(n).
+- id: lower-alnum
+  type: write
+  prompt: Lowercase `s` and keep only letters/digits, as one string.
+  setup: |
+    s = "Hello, World"
+  answer: |
+    "".join(c for c in s.lower() if c.isalnum())
+  expect: '''helloworld'''
+  check: rerun(s="Ab 12, c!") == "ab12c"
+  difficulty: medium
+  tags:
+  - seed
+  notes: Filter with isalnum inside one join; the usual first step of a palindrome check that ignores
+    punctuation.
+- id: reverse-words
+  type: write
+  prompt: Reverse the word order of "the sky is blue".
+  answer: |
+    " ".join("the sky is blue".split()[::-1])
+  expect: '''blue is sky the'''
+  difficulty: medium
+  tags:
+  - seed
+  notes: split() with no argument also drops extra spaces; [::-1] reverses the list of words, not the
+    characters.
+- id: index-to-letter
+  type: write
+  prompt: Turn index `3` back into its lowercase letter, with `chr`.
+  answer: |
+    chr(3 + ord("a"))
+  expect: '''d'''
+  difficulty: easy
+  tags:
+  - seed
+  notes: chr and ord are inverses; add the index to ord("a") and convert back.
+- id: sorted-letters
+  type: write
+  prompt: Sort the letters of "dcba", as a string.
+  answer: |
+    "".join(sorted("dcba"))
+  expect: '''abcd'''
+  difficulty: easy
+  tags:
+  - seed
+  notes: sorted() on a string gives a list of characters; join turns it back into a string. O(n log n).
+- id: join-numbers
+  type: write
+  prompt: Join `nums` into one string with commas.
+  setup: |
+    nums = [1, 2, 3]
+  answer: |
+    ",".join(map(str, nums))
+  expect: '''1,2,3'''
+  difficulty: easy
+  tags:
+  - seed
+  notes: join only accepts strings, so convert the ints with map(str, ...) first.
+- id: first-last-chars
+  type: write
+  prompt: The first 3 chars and the last 2 chars of "leetcode", as a tuple.
+  answer: |
+    "leetcode"[:3], "leetcode"[-2:]
+  expect: ('lee', 'de')
+  difficulty: easy
+  tags:
+  - seed
+  notes: Slices clamp to the bounds, so "ab"[:3] is just "ab", with no error.
+- id: slice-step
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    w = "abcdefg"
+    w[-1], w[5:1:-2], w[::-3]
+  answer: ("g", "fd", "gda")
+  difficulty: hard
+  notes: With a negative step the start is the larger index and the stop is still excluded; an omitted
+    start means the last character.
+- id: case-methods
+  type: write
+  prompt: Give `w` in lower case, upper case and title case, as a tuple.
+  setup: |
+    w = "mIxEd cAsE"
+  answer: |
+    w.lower(), w.upper(), w.title()
+  expect: ('mixed case', 'MIXED CASE', 'Mixed Case')
+  difficulty: easy
+  notes: Strings are immutable, so each method returns a new string and `w` stays as it was.
+- id: strip-sides
+  type: write
+  prompt: Strip whitespace from `raw` on both ends, then only on the left, then only on the right, as
+    a tuple.
+  setup: |
+    raw = "  hi there  "
+  answer: |
+    raw.strip(), raw.lstrip(), raw.rstrip()
+  expect: ('hi there', 'hi there  ', '  hi there')
+  difficulty: easy
+  notes: With no argument they remove any whitespace (spaces, tabs, newlines); inner spaces stay.
+- id: split-vs-space
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    line = " a  b "
+    line.split(), line.split(" ")
+  answer: (["a", "b"], ["", "a", "", "b", ""])
+  difficulty: hard
+  notes: split() splits on runs of whitespace and drops empty pieces; split(" ") gives an empty string
+    for every extra space and at each end.
+- id: find-vs-index
+  type: fix
+  prompt: '`first_at` should return -1 when `ch` is not in `s`, but it raises. Fix it.'
+  symptom: 'TODO: what goes wrong (not where)'
+  buggy: |
+    def first_at(s, ch):
+        return s.index(ch)
+  answer: |
+    def first_at(s, ch):
+        return s.find(ch)
+  check: first_at('banana', 'n') == 2 and first_at('banana', 'z') == -1
+  difficulty: medium
+  notes: find returns -1 when the substring is missing, index raises ValueError; rfind and rindex search
+    from the right.
+- id: count-replace
+  type: write
+  prompt: Whether "nan" is in `w`, how many times "an" occurs, and `w` with each one of those replaced
+    by "AN", as a tuple.
+  setup: |
+    w = "banana"
+  answer: |
+    "nan" in w, w.count("an"), w.replace("an", "AN")
+  expect: (True, 2, 'bANANa')
+  difficulty: medium
+  notes: count counts non-overlapping matches; replace returns a new string (a third argument limits how
+    many).
+- id: prefix-suffix
+  type: write
+  prompt: The names in `files` that end with ".py" but don't start with "test_", with a list comprehension.
+  setup: |
+    files = ["test_a.py", "a.py", "b.txt"]
+  answer: |
+    [f for f in files if f.endswith(".py") and not f.startswith("test_")]
+  expect: '[''a.py'']'
+  difficulty: medium
+  notes: Both also take a tuple of options, e.g. f.endswith((".py", ".pyi")).
+- id: char-classes
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    "ab3".isalnum(), "ab3".isalpha(), "-5".isdigit(), " \t".isspace(), "".isspace()
+  answer: (True, False, False, True, False)
+  difficulty: medium
+  notes: Every is* method is False on the empty string, and "-5".isdigit() is False because of the sign.
+- id: missing-letters
+  type: write
+  prompt: |-
+    Rewrite this loop as one `join` over `string.ascii_lowercase`.
+    ```python
+    missing = ""
+    for c in "abcdefghijklmnopqrstuvwxyz":
+        if c not in t:
+            missing += c
+    ```
+  setup: |
+    t = "the quick brown fox jumps over the dog"
+  answer: |
+    missing = "".join(c for c in string.ascii_lowercase if c not in t)
+  check: missing == 'alyz'
+  requires:
+  - TODO
+  difficulty: medium
+  notes: string.ascii_lowercase is the alphabet a to z, already in order.

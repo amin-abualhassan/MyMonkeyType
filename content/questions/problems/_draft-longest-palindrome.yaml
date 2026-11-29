@@ -1,0 +1,120 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to longest-palindrome.yaml, validate it.
+id: problem.longest-palindrome
+title: Longest Palindrome
+topic: string
+difficulty: easy
+notes: Every letter contributes its count rounded down to an even number. If any letter was left over,
+  one odd letter can sit in the middle for one more.
+snippets:
+- lc.longest-palindrome
+preamble: |
+  import random
+  from collections import Counter
+  from itertools import product
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Using any of the letters of a string, each at most as often as it occurs there, how long is
+    the longest palindrome you could arrange? Case matters: ''A'' and ''a'' are different letters. Return
+    only the length.'
+  answer:
+  - counting
+  - greedy
+  distractors:
+  - pattern: hashing
+    why: TODO
+  - pattern: top-k
+    why: TODO
+  - pattern: prefix-sum
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def longestPalindrome(self, s: str) -> int:
+            count = Counter(s)
+            res = 0
+            for c in count.values():
+                res += c // 2 * 2
+            if res < len(s):
+                res += 1
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def longestPalindrome(self, s: str) -> int:
+            count = Counter(s)
+            res = 0
+            for c in count.values():
+                {{res += c // 2 * 2}}
+            {{if res < len(s):}}
+                res += 1
+            return res
+  tests: |
+    def brute_longest_palindrome(s):
+        counts = list(Counter(s).values())
+        best = 0
+        for used in product(*(range(c + 1) for c in counts)):
+            if sum(u % 2 for u in used) <= 1:
+                best = max(best, sum(used))
+        return best
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.longestPalindrome("aabbbcd") == 5
+        assert sol.longestPalindrome("Aa") == 1
+        assert sol.longestPalindrome("xxyyzz") == 6
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.longestPalindrome("") == 0
+        assert sol.longestPalindrome("q") == 1
+        assert sol.longestPalindrome("zzzz") == 4
+        assert sol.longestPalindrome("aaabbb") == 5
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def longestPalindrome(self, s: str) -> int:
+            count = Counter(s)
+            res = 0
+            for c in count.values():
+                res += c // 2 * 2
+            if res < len(s):
+                res += 1
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_longest_palindrome(s):
+        counts = list(Counter(s).values())
+        best = 0
+        for used in product(*(range(c + 1) for c in counts)):
+            if sum(u % 2 for u in used) <= 1:
+                best = max(best, sum(used))
+        return best
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.longestPalindrome("aabbbcd") == 5
+        assert sol.longestPalindrome("Aa") == 1
+        assert sol.longestPalindrome("xxyyzz") == 6
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.longestPalindrome("") == 0
+        assert sol.longestPalindrome("q") == 1
+        assert sol.longestPalindrome("zzzz") == 4
+        assert sol.longestPalindrome("aaabbb") == 5

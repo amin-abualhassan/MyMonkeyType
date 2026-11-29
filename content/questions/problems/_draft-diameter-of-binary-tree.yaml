@@ -1,0 +1,215 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to diameter-of-binary-tree.yaml, validate it.
+id: problem.diameter-of-binary-tree
+title: Diameter of Binary Tree
+topic: binary-tree
+difficulty: easy
+notes: The longest path that bends at a node has length left height + right height; keep a running max
+  of that while dfs returns 1 + max(left, right) to the parent.
+snippets:
+- lc.diameter-of-binary-tree
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+questions:
+- id: pattern
+  type: pattern
+  prompt: Find the length, counted in edges, of the longest path between any two nodes of a binary tree.
+    The path does not have to pass through the root.
+  answer:
+  - dfs
+  - tree-dp
+  distractors:
+  - pattern: bfs
+    why: TODO
+  - pattern: backtracking
+    why: TODO
+  - pattern: union-find
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def diameterOfBinaryTree(self, root: Optional[TreeNode]) -> int:
+            res = 0
+
+            def dfs(node: Optional[TreeNode]) -> int:
+                nonlocal res
+                if not node:
+                    return 0
+                left = dfs(node.left)
+                right = dfs(node.right)
+                res = max(res, left + right)
+                return 1 + max(left, right)
+
+            dfs(root)
+            return res
+  time: O(n)
+  space: O(h)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def diameterOfBinaryTree(self, root: Optional[TreeNode]) -> int:
+            res = 0
+
+            def dfs(node: Optional[TreeNode]) -> int:
+                nonlocal res
+                if not node:
+                    return 0
+                left = dfs(node.left)
+                right = dfs(node.right)
+                {{res = max(res, left + right)}}
+                {{return 1 + max(left, right)}}
+
+            dfs(root)
+            return res
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def brute_diameter(root):
+        adj = {}
+        stack = [root] if root else []
+        while stack:
+            node = stack.pop()
+            adj.setdefault(node, [])
+            for child in (node.left, node.right):
+                if child:
+                    adj[node].append(child)
+                    adj.setdefault(child, []).append(node)
+                    stack.append(child)
+        best = 0
+        for start in adj:
+            dist = {start: 0}
+            q = [start]
+            for u in q:
+                for v in adj[u]:
+                    if v not in dist:
+                        dist[v] = dist[u] + 1
+                        q.append(v)
+            best = max(best, max(dist.values()))
+        return best
+
+
+    def test_diameter():
+        s = Solution()
+        assert s.diameterOfBinaryTree(build([10, -3, 7, 0, 5])) == 3
+        assert s.diameterOfBinaryTree(build([5, None, 8])) == 1
+
+
+    def test_longest_path_skips_root():
+        left = TreeNode(
+            2,
+            TreeNode(3, TreeNode(4, TreeNode(5))),
+            TreeNode(6, None, TreeNode(7, None, TreeNode(8))),
+        )
+        root = TreeNode(1, left, TreeNode(9))
+        assert Solution().diameterOfBinaryTree(root) == 6
+
+
+    def test_empty_single_and_chain():
+        s = Solution()
+        assert s.diameterOfBinaryTree(None) == 0
+        assert s.diameterOfBinaryTree(TreeNode(-4)) == 0
+        assert s.diameterOfBinaryTree(build([1, None, 2, None, 3, None, 4])) == 3
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def diameterOfBinaryTree(self, root: Optional[TreeNode]) -> int:
+            res = 0
+
+            def dfs(node: Optional[TreeNode]) -> int:
+                nonlocal res
+                if not node:
+                    return 0
+                left = dfs(node.left)
+                right = dfs(node.right)
+                res = max(res, left + right)
+                return 1 + max(left, right)
+
+            dfs(root)
+            return res
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def brute_diameter(root):
+        adj = {}
+        stack = [root] if root else []
+        while stack:
+            node = stack.pop()
+            adj.setdefault(node, [])
+            for child in (node.left, node.right):
+                if child:
+                    adj[node].append(child)
+                    adj.setdefault(child, []).append(node)
+                    stack.append(child)
+        best = 0
+        for start in adj:
+            dist = {start: 0}
+            q = [start]
+            for u in q:
+                for v in adj[u]:
+                    if v not in dist:
+                        dist[v] = dist[u] + 1
+                        q.append(v)
+            best = max(best, max(dist.values()))
+        return best
+
+
+    def test_diameter():
+        s = Solution()
+        assert s.diameterOfBinaryTree(build([10, -3, 7, 0, 5])) == 3
+        assert s.diameterOfBinaryTree(build([5, None, 8])) == 1
+
+
+    def test_longest_path_skips_root():
+        left = TreeNode(
+            2,
+            TreeNode(3, TreeNode(4, TreeNode(5))),
+            TreeNode(6, None, TreeNode(7, None, TreeNode(8))),
+        )
+        root = TreeNode(1, left, TreeNode(9))
+        assert Solution().diameterOfBinaryTree(root) == 6
+
+
+    def test_empty_single_and_chain():
+        s = Solution()
+        assert s.diameterOfBinaryTree(None) == 0
+        assert s.diameterOfBinaryTree(TreeNode(-4)) == 0
+        assert s.diameterOfBinaryTree(build([1, None, 2, None, 3, None, 4])) == 3

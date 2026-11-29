@@ -1,0 +1,121 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to find-minimum-in-rotated-sorted-array.yaml, validate it.
+id: problem.find-minimum-in-rotated-sorted-array
+title: Find Minimum In Rotated Sorted Array
+topic: array
+difficulty: medium
+notes: 'Compare mid with the right end: nums[mid] > nums[hi] means the drop is to the right of mid, so
+  lo = mid + 1; otherwise mid itself may be the minimum, so hi = mid. Comparing with the left end fails
+  on an unrotated list.'
+snippets:
+- lc.find-minimum-in-rotated-sorted-array
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'A non-empty ascending list of distinct integers was rotated: some suffix (possibly empty) was
+    moved to the front. Find its smallest value in O(log n).'
+  answer:
+  - binary-search
+  distractors:
+  - pattern: binary-search-on-answer
+    why: TODO
+  - pattern: two-pointers
+    why: TODO
+  - pattern: sliding-window
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def findMin(self, nums: List[int]) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if nums[mid] > nums[hi]:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            return nums[lo]
+  time: O(log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def findMin(self, nums: List[int]) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                {{if nums[mid] > nums[hi]:}}
+                    lo = mid + 1
+                else:
+                    {{hi = mid}}
+            return nums[lo]
+  tests: |
+    def brute_find_min(nums):
+        best = nums[0]
+        for x in nums:
+            if x < best:
+                best = x
+        return best
+
+
+    def test_rotated():
+        s = Solution()
+        assert s.findMin([8, 10, 14, -2, 3, 5]) == -2
+        assert s.findMin([6, 1, 2, 3, 4, 5]) == 1
+        assert s.findMin([2, 3, 4, 5, 6, 1]) == 1
+        assert s.findMin([9, 4]) == 4
+
+
+    def test_not_rotated_and_small():
+        s = Solution()
+        assert s.findMin([1, 2, 3, 4, 5]) == 1
+        assert s.findMin([4, 9]) == 4
+        assert s.findMin([7]) == 7
+        assert s.findMin([-5, -1, 0]) == -5
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def findMin(self, nums: List[int]) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if nums[mid] > nums[hi]:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            return nums[lo]
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_find_min(nums):
+        best = nums[0]
+        for x in nums:
+            if x < best:
+                best = x
+        return best
+
+
+    def test_rotated():
+        s = Solution()
+        assert s.findMin([8, 10, 14, -2, 3, 5]) == -2
+        assert s.findMin([6, 1, 2, 3, 4, 5]) == 1
+        assert s.findMin([2, 3, 4, 5, 6, 1]) == 1
+        assert s.findMin([9, 4]) == 4
+
+
+    def test_not_rotated_and_small():
+        s = Solution()
+        assert s.findMin([1, 2, 3, 4, 5]) == 1
+        assert s.findMin([4, 9]) == 4
+        assert s.findMin([7]) == 7
+        assert s.findMin([-5, -1, 0]) == -5

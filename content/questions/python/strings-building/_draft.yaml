@@ -1,0 +1,211 @@
+# Draft (S6): every drill of this set as a question. Split it into concept
+# files (docs/QUESTION_FORMAT.md), keep each question's id, then delete this.
+set: drill.strings-building
+title: 'Strings: building and parsing'
+topics:
+- string
+- strings-builtin
+- parsing
+preamble: |
+  import re
+questions:
+- id: letter-indices
+  type: write
+  prompt: Turn each letter of "abc" into its 0–25 index, as a list.
+  answer: |
+    [ord(c) - ord("a") for c in "abc"]
+  expect: '[0, 1, 2]'
+  difficulty: easy
+  tags:
+  - seed
+  notes: ord(c) - ord("a") maps a..z to 0..25, the index behind every 26-slot count list.
+- id: count-26
+  type: write
+  prompt: Build `count`, a 26-slot count list for "aab".
+  answer: |
+    count = [0] * 26
+    for c in "aab":
+        count[ord(c) - ord("a")] += 1
+  check: count[0] == 2 and count[1] == 1 and sum(count) == 3 and len(count) == 26
+  difficulty: medium
+  tags:
+  - seed
+  notes: A fixed list of 26 counters is O(1) space, compares with == and becomes a dict key with tuple(count).
+- id: parts-then-join
+  type: write
+  prompt: |-
+    Rewrite so the loop appends to a list `parts` and `res` comes from one `join` at the end.
+    ```python
+    res = ""
+    for w in words:
+        res += w.upper() + " "
+    res = res.rstrip()
+    ```
+  setup: |
+    words = ["go", "py", "rs"]
+  answer: |
+    parts = []
+    for w in words:
+        parts.append(w.upper())
+    res = " ".join(parts)
+  check: res == 'GO PY RS'
+  requires:
+  - TODO
+  difficulty: medium
+  notes: Each += may copy the whole string (O(n^2) overall); appending to a list and joining once is O(n).
+- id: digit-sum
+  type: write
+  prompt: The sum of the digits of `n`, going through `str`, in one expression.
+  setup: |
+    n = 9875
+  answer: |
+    sum(int(d) for d in str(n))
+  expect: '29'
+  difficulty: easy
+  notes: str(n) gives the digits as characters and int(d) turns each back; the math way uses n % 10 and
+    n // 10.
+- id: digits-to-int
+  type: write
+  prompt: Turn the digit string `s` into the int `n` one digit at a time, using only `ord` (no `int`).
+  setup: |
+    s = "4096"
+  answer: |
+    n = 0
+    for c in s:
+        n = n * 10 + ord(c) - ord("0")
+  check: n == 4096 and type(n) is int
+  difficulty: medium
+  notes: Shift what you have one place left (n * 10), then add the new digit; the core of atoi-style parsing.
+- id: parse-pairs
+  type: write
+  prompt: Parse `cfg` into `d`, a dict from each key to its value as an int, with one dict comprehension.
+  setup: |
+    cfg = "a=1,b=2,c=30"
+  answer: |
+    d = {k: int(v) for k, v in (p.split("=") for p in cfg.split(","))}
+  check: 'd == {''a'': 1, ''b'': 2, ''c'': 30}'
+  difficulty: hard
+  notes: split(",") gives the pairs, split("=") gives key and value; the inner generator lets the comprehension
+    unpack both.
+- id: split-many-delims
+  type: write
+  prompt: Split `text` into words where any run of commas, semicolons and spaces separates them, with
+    `re.split`.
+  setup: |
+    text = "a, b;;c d"
+  answer: |
+    re.split(r"[,; ]+", text)
+  expect: '[''a'', ''b'', ''c'', ''d'']'
+  difficulty: medium
+  notes: A character class matches any one delimiter and + merges a run of them, so no empty strings appear.
+- id: maketrans
+  type: write
+  prompt: Complement `dna` by mapping "ACGT" to "TGCA", with `str.maketrans` and `translate`.
+  setup: |
+    dna = "GATTACA"
+  answer: |
+    dna.translate(str.maketrans("ACGT", "TGCA"))
+  expect: '''CTAATGT'''
+  difficulty: medium
+  notes: maketrans pairs the two strings position by position; an optional third string lists characters
+    to delete.
+- id: fstring-repr-width
+  type: write
+  prompt: 'Build `line` with one f-string: the repr of `name` left-aligned in 7 columns, then `score`
+    with 2 decimals right-aligned in 6 columns.'
+  setup: |
+    name, score = "ann", 7.5
+  answer: |
+    line = f"{name!r:<7}{score:>6.2f}"
+  check: line == repr('ann') + '    7.50'
+  difficulty: hard
+  notes: The conversion comes before the format spec ({name!r:<7}); strings align left by default, numbers
+    right.
+- id: fstring-zero-pad
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    n = 7
+    f"{n:03}|{n:>3}|{n:<3}|"
+  answer: '"007|  7|7  |"'
+  difficulty: medium
+  notes: A leading 0 in the width pads with zeros; < and > pick the side, and numbers go right by default.
+- id: binary-zfill
+  type: write
+  prompt: The 8-character binary string of `n` without its "0b" prefix, with `bin` and `zfill`.
+  setup: |
+    n = 5
+  answer: |
+    bin(n)[2:].zfill(8)
+  expect: '''00000101'''
+  difficulty: medium
+  notes: bin() adds a 0b prefix, so slice it off first; zfill pads with zeros on the left (after any sign).
+- id: repeat-row
+  type: write
+  prompt: 'Build `row`, row `i` of a star pyramid of height `n`: `n - i` spaces then `2 * i - 1` stars,
+    with string multiplication.'
+  setup: |
+    n, i = 5, 3
+  answer: |
+    row = " " * (n - i) + "*" * (2 * i - 1)
+  check: row == '  *****'
+  difficulty: easy
+  notes: str * int repeats the string (0 or less gives ""); * binds tighter than +, but the counts still
+    need parentheses.
+- id: last-index-map
+  type: write
+  prompt: Build `last`, mapping each character of `s` to the index of its last occurrence, with a dict
+    comprehension.
+  setup: |
+    s = "abcab"
+  answer: |
+    last = {c: i for i, c in enumerate(s)}
+  check: 'last == {''a'': 3, ''b'': 4, ''c'': 2}'
+  difficulty: medium
+  notes: Later duplicates overwrite earlier keys, so the comprehension keeps the last index; to keep the
+    first, only set a key once.
+- id: sorted-signature
+  type: write
+  prompt: Build `sigs`, the set of the sorted-letters signatures (as strings) of the words in `words`,
+    with a set comprehension.
+  setup: |
+    words = ["eat", "tea", "tan", "ate", "nat"]
+  answer: |
+    sigs = {"".join(sorted(w)) for w in words}
+  check: sigs == {'aet', 'ant'}
+  difficulty: easy
+  notes: Anagrams share one sorted string, so it works as a grouping key; O(k log k) per word of length
+    k.
+- id: compare-count-lists
+  type: write
+  prompt: Using `counts`, list the words in `words` whose 26-slot count list equals that of `target`,
+    in one comprehension.
+  setup: |
+    def counts(w):
+        res = [0] * 26
+        for c in w:
+            res[ord(c) - ord("a")] += 1
+        return res
+
+
+    target = "listen"
+    words = ["enlist", "google", "inlets", "banana"]
+  answer: |
+    [w for w in words if counts(w) == counts(target)]
+  expect: '[''enlist'', ''inlets'']'
+  difficulty: medium
+  notes: Lists compare slot by slot with ==, so two 26-slot lists match exactly when every letter count
+    does.
+- id: immutable-fix
+  type: fix
+  prompt: This should change the first letter of `s` to "J", but it raises. Fix it in one line.
+  symptom: 'TODO: what goes wrong (not where)'
+  setup: |
+    s = "Hello, World"
+  buggy: |
+    s[0] = "J"
+  answer: |
+    s = "J" + s[1:]
+  check: s == 'Jello, World'
+  difficulty: easy
+  notes: Strings can't be changed in place; build a new one from a slice (or edit list(s) and join it).

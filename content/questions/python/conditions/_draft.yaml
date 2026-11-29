@@ -1,0 +1,232 @@
+# Draft (S6): every drill of this set as a question. Split it into concept
+# files (docs/QUESTION_FORMAT.md), keep each question's id, then delete this.
+set: drill.conditions
+title: Conditions, truthiness and None
+topics:
+- truthiness
+- control-flow
+preamble: |
+  import io
+
+
+  class Node:
+      def __eq__(self, other):
+          return True
+
+      def __bool__(self):
+          return False
+questions:
+- id: running-min
+  type: write
+  prompt: Compute the minimum of `nums` into `m` with a loop that starts from infinity (no `min(nums)`).
+  setup: |
+    nums = [5, 3, 8]
+  answer: |
+    m = float("inf")
+    for x in nums:
+        m = min(m, x)
+  check: m == 3
+  difficulty: easy
+  tags:
+  - seed
+  notes: Infinity loses every comparison, so the first item always replaces it; for a running maximum
+    start from `-float("inf")`.
+- id: parity
+  type: write
+  prompt: |-
+    Write `parity(n)` that returns `'even'` or `'odd'` in one line;
+    `parity(7)` is `'odd'`.
+  answer: |
+    def parity(n):
+        return "even" if n % 2 == 0 else "odd"
+  check: parity(7) == 'odd' and parity(10) == 'even' and parity(0) == 'even' and parity(-3) == 'odd'
+  difficulty: easy
+  tags:
+  - seed
+  notes: '`a if cond else b` is an expression, so it fits in a return or an assignment; `n % 2` is 0 or
+    1 even for a negative n.'
+- id: peek
+  type: write
+  prompt: |-
+    Write `peek(stack)` that returns the top of `stack`, or `-1` if it's empty,
+    in one line, without changing `stack`.
+  answer: |
+    def peek(stack):
+        return stack[-1] if stack else -1
+  check: peek([]) == -1 and peek([8]) == 8 and peek(s := [1, 3, 5]) == 5 and s == [1, 3, 5]
+  difficulty: easy
+  tags:
+  - seed
+  notes: Test the list's truthiness before indexing; `stack[-1]` on an empty list raises IndexError.
+- id: pop-while
+  type: write
+  prompt: |-
+    Write `trim(stack)`: pop while the top is greater than 2, safely (the stack
+    may run empty), then return it. `trim([1, 3, 5])` gives `[1]`.
+  answer: |
+    def trim(stack):
+        while stack and stack[-1] > 2:
+            stack.pop()
+        return stack
+  check: trim([1, 3, 5]) == [1] and trim([4, 6]) == [] and trim([2, 7]) == [2] and trim([]) == []
+  difficulty: medium
+  tags:
+  - seed
+  notes: 'Guard first: `and` stops at an empty `stack` before `stack[-1]` can raise. The monotonic-stack
+    pop loop has exactly this shape.'
+- id: is-none
+  type: write
+  prompt: Check whether `node` is `None`, the right way; its class makes `==` always true and `bool(node)`
+    false.
+  setup: |
+    node = Node()
+  answer: |
+    node is None
+  expect: 'False'
+  difficulty: easy
+  tags:
+  - seed
+  notes: '`is` compares identity and can''t be overridden; `== None` calls `__eq__` and `not node` calls
+    `__bool__`, both up to the class (and `not` also fires for 0 or an empty list).'
+- id: falsy-values
+  type: write
+  prompt: Which values in `vals` are falsy? Keep them, in order, as a list.
+  setup: |
+    vals = [0, "0", [], [0], None, " "]
+  answer: |
+    [v for v in vals if not v]
+  expect: '[0, [], None]'
+  difficulty: easy
+  tags:
+  - seed
+  notes: Falsy are None, False, zero of any number type and empty containers and strings; `'0'`, `' '`
+    and `[0]` are not empty, so they are truthy.
+- id: chained-bounds
+  type: write
+  prompt: Keep the cells `(r, c)` of `cells` that lie inside a `rows` x `cols` grid, using chained comparisons.
+  setup: |
+    rows, cols = 3, 4
+    cells = [(0, 0), (2, 3), (3, 1), (-1, 2), (1, 4)]
+  answer: |
+    [(r, c) for r, c in cells if 0 <= r < rows and 0 <= c < cols]
+  expect: '[(0, 0), (2, 3)]'
+  difficulty: medium
+  notes: '`0 <= r < rows` means `0 <= r and r < rows` with `r` evaluated once; the house bounds check
+    for grid neighbours.'
+- id: or-default
+  type: write
+  prompt: Replace each empty or missing name in `names` with `'anonymous'`, using `or`.
+  setup: |
+    names = ["ann", "", None, "bo"]
+  answer: |
+    [name or "anonymous" for name in names]
+  expect: '[''ann'', ''anonymous'', ''anonymous'', ''bo'']'
+  difficulty: easy
+  notes: '`a or b` gives `a` if it is truthy, else `b` (a value, not a bool); right here because every
+    falsy name should be replaced.'
+- id: or-zero-trap
+  type: fix
+  prompt: |-
+    `pick` should fall back to `default` only when `x` is `None`, but
+    `pick(0, 5)` returns 5. Fix it.
+  symptom: 'TODO: what goes wrong (not where)'
+  buggy: |
+    def pick(x, default):
+        return x or default
+  answer: |
+    def pick(x, default):
+        return default if x is None else x
+  check: pick(0, 5) == 0 and pick(None, 5) == 5 and pick('', 'z') == '' and pick([], [1]) == [] and pick(3,
+    5) == 3
+  difficulty: hard
+  notes: '`x or default` replaces every falsy value, so 0, '''' and [] are lost; test `is None` when only
+    a missing value should fall back.'
+- id: walrus-while
+  type: write
+  prompt: Read `f` with `f.readline()` and `:=` in the `while` condition, collecting each line without
+    its newline in `lines`.
+  setup: |
+    f = io.StringIO("ab\n cd \n")
+  answer: |
+    lines = []
+    while line := f.readline():
+        lines.append(line.rstrip("\n"))
+  check: lines == ['ab', ' cd ']
+  difficulty: medium
+  notes: '`readline` returns '''' at the end, which is falsy and ends the loop; `:=` assigns and tests
+    in one place (Python 3.8+).'
+- id: in-operator
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    d = {"a": 1, "b": 2}
+    (1 in d, "ell" in "hello", 10 in range(10), 9 in range(0, 10, 3))
+  answer: (False, True, False, True)
+  difficulty: medium
+  notes: '`in` checks a dict''s keys (use `d.values()` for values), a string''s substrings, and a range
+    by O(1) arithmetic with the stop excluded.'
+- id: compare-sequences
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    ([1, 2, 3] < [1, 3], [1, 2] < [1, 2, 0], (2, "b") < (2, "a"), (1, 2) == [1, 2])
+  answer: (True, True, False, False)
+  difficulty: hard
+  notes: Sequences compare item by item and the first difference decides; a prefix is smaller. A tuple
+    never equals a list, and `<` between them raises TypeError.
+- id: sort-versions
+  type: write
+  prompt: |-
+    Sort `versions` by their numeric parts, comparing them as tuples of ints, so
+    `'1.9'` < `'1.9.3'` < `'1.10.0'`.
+  setup: |
+    versions = ["1.10.0", "1.9.3", "2.0", "1.9"]
+  answer: |
+    sorted(versions, key=lambda v: tuple(map(int, v.split("."))))
+  expect: '[''1.9'', ''1.9.3'', ''1.10.0'', ''2.0'']'
+  difficulty: medium
+  notes: As strings `'1.10.0'` sorts before `'1.9'` because `'1' < '9'`; as tuples `(1, 9) < (1, 9, 3)
+    < (1, 10, 0)`, since a prefix comes first.
+- id: guard-order
+  type: fix
+  prompt: |-
+    `scan` should return the index of the first `target`, or `len(nums)` if it
+    isn't there, but it raises IndexError when `target` is missing. Fix it.
+  symptom: 'TODO: what goes wrong (not where)'
+  buggy: |
+    def scan(nums, target):
+        i = 0
+        while nums[i] != target and i < len(nums):
+            i += 1
+        return i
+  answer: |
+    def scan(nums, target):
+        i = 0
+        while i < len(nums) and nums[i] != target:
+            i += 1
+        return i
+  check: scan([4, 8, 15], 16) == 3 and scan([4, 8, 15], 8) == 1 and scan([4], 4) == 0 and scan([], 1)
+    == 0
+  difficulty: hard
+  notes: '`and` runs left to right and stops at the first false, so the bounds check goes first and protects
+    the index.'
+- id: truthy-empty
+  type: write
+  prompt: |-
+    Rewrite `status` with a single return line: a conditional expression that
+    tests `stack` for truthiness (no `len`).
+    ```python
+    def status(stack):
+        if len(stack) == 0:
+            return "empty"
+        return "busy"
+    ```
+  answer: |
+    def status(stack):
+        return "busy" if stack else "empty"
+  check: status([]) == 'empty' and status([0]) == 'busy' and status([1, 2]) == 'busy'
+  requires:
+  - TODO
+  difficulty: easy
+  notes: An empty container is falsy and any non-empty one truthy, even `[0]`; `if not stack` is the idiomatic
+    empty check.

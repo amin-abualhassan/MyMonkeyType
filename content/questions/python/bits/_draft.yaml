@@ -1,0 +1,199 @@
+# Draft (S6): every drill of this set as a question. Split it into concept
+# files (docs/QUESTION_FORMAT.md), keep each question's id, then delete this.
+set: drill.bits
+title: Bit manipulation
+topics:
+- bit
+- bitmask
+preamble: |
+  from functools import reduce
+  from operator import xor
+questions:
+- id: operators
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    (6 & 3, 6 | 3, 6 ^ 3, ~6, 6 << 2, 6 >> 1)
+  answer: (2, 7, 5, -7, 24, 3)
+  difficulty: medium
+  notes: '`~x` is `-x - 1` (two''s complement); `<< k` multiplies by 2**k and `>> k` floor-divides by
+    it.'
+- id: test-bits
+  type: write
+  prompt: List the positions below `n` whose bit is set in `x`, testing each with the mask `1 << i`.
+  setup: |
+    x, n = 0b10110, 5
+  answer: |
+    [i for i in range(n) if x & (1 << i)]
+  expect: '[1, 2, 4]'
+  difficulty: easy
+  notes: '`x & (1 << i)` is nonzero exactly when bit i is set; `(x >> i) & 1` gives that bit as 0 or 1.'
+- id: set-clear-toggle
+  type: write
+  prompt: Set bit `i`, clear bit `j`, then toggle bit `k` of `x`, with one augmented assignment each.
+  setup: |
+    x, i, j, k = 0b10010, 2, 4, 1
+  answer: |
+    x |= 1 << i
+    x &= ~(1 << j)
+    x ^= 1 << k
+  check: x == 0b100
+  difficulty: medium
+  notes: Set with `|`, clear with `& ~mask`, toggle with `^`; the mask is always `1 << i`.
+- id: drop-lowest-bit
+  type: write
+  prompt: Turn off the lowest set bit of every number in `nums`, with a comprehension.
+  setup: |
+    nums = [12, 7, 8]
+  answer: |
+    [x & (x - 1) for x in nums]
+  expect: '[8, 6, 0]'
+  difficulty: medium
+  notes: '`x - 1` flips the lowest set bit and the zeros below it, so `x & (x - 1)` clears just that bit;
+    looping it until 0 counts the set bits (Kernighan).'
+- id: lowest-bit
+  type: write
+  prompt: The lowest set bit of `x` on its own, as a number, in one expression.
+  setup: |
+    x = 0b101100
+  answer: |
+    x & -x
+  expect: '4'
+  difficulty: medium
+  notes: '`-x` is `~x + 1`, which shares only the lowest set bit with `x`; Fenwick trees step with `i
+    & -i`.'
+- id: bit-count
+  type: write
+  prompt: |-
+    Rewrite with the `int` method that counts set bits directly (Python 3.10+).
+    ```python
+    counts = [bin(x).count("1") for x in nums]
+    ```
+  setup: |
+    nums = [0, 5, 7, 8]
+  answer: |
+    counts = [x.bit_count() for x in nums]
+  check: counts == [0, 2, 3, 1]
+  requires:
+  - TODO
+  difficulty: easy
+  notes: '`int.bit_count()` is the popcount without building a string; for a negative number it counts
+    the bits of `abs(x)`.'
+- id: power-of-two
+  type: write
+  prompt: Keep the powers of two in `nums`, testing each with the `n & (n - 1)` trick.
+  setup: |
+    nums = [1, 6, 16, 0, 64, -8, 12]
+  answer: |
+    [n for n in nums if n > 0 and n & (n - 1) == 0]
+  expect: '[1, 16, 64]'
+  difficulty: hard
+  notes: A power of two has exactly one set bit, so dropping it leaves 0; but 0 passes that test too,
+    hence the `n > 0` guard. In Python `&` binds tighter than `==`, unlike C.
+- id: xor-single
+  type: write
+  prompt: Every number in `nums` appears twice except one; find it as `res` with XOR, in O(1) extra space.
+  setup: |
+    nums = [4, 1, 2, 1, 2]
+  answer: |
+    res = 0
+    for x in nums:
+        res ^= x
+  check: res == 4
+  difficulty: medium
+  notes: '`a ^ a == 0`, `a ^ 0 == a` and XOR is order-free, so the pairs cancel and the single one is
+    left; O(n) time.'
+- id: xor-swap
+  type: write
+  prompt: Swap `a` and `b` with three XOR assignments (no temp variable, no tuple).
+  setup: |
+    a, b = 6, 9
+  answer: |
+    a ^= b
+    b ^= a
+    a ^= b
+  check: a == 9 and b == 6
+  difficulty: medium
+  notes: A classic trick; real code writes `a, b = b, a`. On a list it zeroes `arr[i]` when `i == j`.
+- id: subsets-by-mask
+  type: write
+  prompt: List every subset of `nums` as `res`, counting `mask` from 0 up to `2**n - 1` and taking the
+    items whose bit is set (bit 0 is the first item).
+  setup: |
+    nums = ["a", "b", "c"]
+    n = len(nums)
+  answer: |
+    res = []
+    for mask in range(1 << n):
+        res.append([nums[i] for i in range(n) if mask & (1 << i)])
+  check: res == [[], ['a'], ['b'], ['a', 'b'], ['c'], ['a', 'c'], ['b', 'c'], ['a', 'b', 'c']]
+  difficulty: hard
+  notes: 2**n masks, each read in O(n), so O(n * 2**n); mask k picks the items at its set bits.
+- id: submasks
+  type: predict
+  prompt: What does `res` hold after this loop?
+  code: |
+    mask, res = 0b1010, []
+    sub = mask
+    while sub:
+        res.append(sub)
+        sub = (sub - 1) & mask
+    res
+  answer: '[10, 8, 2]'
+  difficulty: hard
+  notes: '`(sub - 1) & mask` jumps to the next smaller submask, so this visits every non-empty submask
+    in decreasing order (add 0 for the empty one); O(3**n) over all masks.'
+- id: count-bits-dp
+  type: write
+  prompt: Build `dp` where `dp[i]` is the number of set bits in `i`, for `i` from 0 to `n`, reusing `dp[i
+    >> 1]`.
+  setup: |
+    n = 8
+  answer: |
+    dp = [0] * (n + 1)
+    for i in range(1, n + 1):
+        dp[i] = dp[i >> 1] + (i & 1)
+  check: dp == [0, 1, 1, 2, 1, 2, 2, 3, 1]
+  difficulty: medium
+  notes: '`i >> 1` drops the last bit, whose value is `i & 1`; O(n). The other form is `dp[i & (i - 1)]
+    + 1`.'
+- id: shifts
+  type: write
+  prompt: Multiply `x` by 8 and floor-divide it by 4, as a tuple, using shifts only.
+  setup: |
+    x = 13
+  answer: |
+    (x << 3, x >> 2)
+  expect: (104, 3)
+  difficulty: easy
+  notes: '`x << k` is `x * 2**k` and `x >> k` is `x // 2**k`, which floors, so -13 >> 2 is -4.'
+- id: full-mask
+  type: fix
+  prompt: |-
+    `full` should have the lowest `n` bits set (all `n` items chosen), but for
+    `n = 5` it is 16. Fix it.
+  symptom: 'TODO: what goes wrong (not where)'
+  setup: |
+    n = 5
+  buggy: |
+    full = 1 << n - 1
+  answer: |
+    full = (1 << n) - 1
+  check: full == 31
+  difficulty: hard
+  notes: '`-` binds tighter than `<<`, so `1 << n - 1` is `1 << (n - 1)`; write `(1 << n) - 1`. A bitmask
+    DP is done when its mask equals this.'
+- id: letter-mask
+  type: write
+  prompt: Build `mask`, a 26-bit set of the letters in `s` (bit 0 for `'a'`), so a repeated letter counts
+    once.
+  setup: |
+    s = "feed"
+  answer: |
+    mask = 0
+    for c in s:
+        mask |= 1 << (ord(c) - ord("a"))
+  check: mask == 0b111000
+  difficulty: medium
+  notes: OR is idempotent, so repeats don't matter (`+=` would add them twice). Two words share a letter
+    exactly when `m1 & m2` is nonzero.

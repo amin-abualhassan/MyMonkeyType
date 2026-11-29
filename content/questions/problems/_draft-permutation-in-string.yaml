@@ -1,0 +1,132 @@
+# Draft (S8): finish it (docs/QUESTION_FORMAT.md, .claude/skills/add-question),
+# rename it to permutation-in-string.yaml, validate it.
+id: problem.permutation-in-string
+title: Permutation In String
+topic: string
+difficulty: medium
+notes: 'Slide a window of len(s1) over s2 with a Counter: add the entering character, remove the leaving
+  one (deleting zero counts), and compare with s1''s Counter.'
+snippets:
+- lc.permutation-in-string
+preamble: |
+  import random
+  from collections import Counter
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Two lowercase strings: does some rearrangement of the first one appear as a contiguous block
+    somewhere inside the second one?'
+  answer:
+  - sliding-window
+  - counting
+  distractors:
+  - pattern: two-pointers
+    why: TODO
+  - pattern: prefix-sum
+    why: TODO
+  - pattern: monotonic-deque
+    why: TODO
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution?
+  code: |
+    class Solution:
+        def checkInclusion(self, s1: str, s2: str) -> bool:
+            k = len(s1)
+            need = Counter(s1)
+            window = Counter()
+            for r, ch in enumerate(s2):
+                window[ch] += 1
+                if r >= k:
+                    left = s2[r - k]
+                    window[left] -= 1
+                    if window[left] == 0:
+                        del window[left]
+                if window == need:
+                    return True
+            return False
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def checkInclusion(self, s1: str, s2: str) -> bool:
+            k = len(s1)
+            need = Counter(s1)
+            window = Counter()
+            for r, ch in enumerate(s2):
+                window[ch] += 1
+                if r >= k:
+                    {{left = s2[r - k]}}
+                    window[left] -= 1
+                    if window[left] == 0:
+                        del window[left]
+                {{if window == need:}}
+                    return True
+            return False
+  tests: |
+    def brute_check_inclusion(s1, s2):
+        k = len(s1)
+        target = sorted(s1)
+        return any(sorted(s2[i : i + k]) == target for i in range(len(s2) - k + 1))
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.checkInclusion("ba", "xxabyy") is True
+        assert sol.checkInclusion("abc", "xxacb") is True
+        assert sol.checkInclusion("aab", "abba") is False
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.checkInclusion("abc", "ab") is False
+        assert sol.checkInclusion("a", "a") is True
+        assert sol.checkInclusion("a", "") is False
+        assert sol.checkInclusion("ab", "a_b") is False
+        assert sol.checkInclusion("zz", "zaz") is False
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def checkInclusion(self, s1: str, s2: str) -> bool:
+            k = len(s1)
+            need = Counter(s1)
+            window = Counter()
+            for r, ch in enumerate(s2):
+                window[ch] += 1
+                if r >= k:
+                    left = s2[r - k]
+                    window[left] -= 1
+                    if window[left] == 0:
+                        del window[left]
+                if window == need:
+                    return True
+            return False
+  distractors:
+  - code: TODO
+    why: TODO
+  tests: |
+    def brute_check_inclusion(s1, s2):
+        k = len(s1)
+        target = sorted(s1)
+        return any(sorted(s2[i : i + k]) == target for i in range(len(s2) - k + 1))
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.checkInclusion("ba", "xxabyy") is True
+        assert sol.checkInclusion("abc", "xxacb") is True
+        assert sol.checkInclusion("aab", "abba") is False
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.checkInclusion("abc", "ab") is False
+        assert sol.checkInclusion("a", "a") is True
+        assert sol.checkInclusion("a", "") is False
+        assert sol.checkInclusion("ab", "a_b") is False
+        assert sol.checkInclusion("zz", "zaz") is False

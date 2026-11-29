@@ -1,0 +1,346 @@
+# Draft (S6): every drill of this set as a question. Split it into concept
+# files (docs/QUESTION_FORMAT.md), keep each question's id, then delete this.
+set: drill.recursion
+title: Recursion and backtracking skeletons
+topics:
+- recursion
+- backtracking
+- dp
+- combinatorics
+preamble: |
+  from functools import cache
+questions:
+- id: factorial-base-case
+  type: write
+  prompt: Write `fact(n)` returning n! for any n >= 0, recursively.
+  answer: |
+    def fact(n):
+        if n == 0:
+            return 1
+        return n * fact(n - 1)
+  check: fact(0) == 1 and fact(1) == 1 and fact(5) == 120 and fact(10) == 3628800
+  difficulty: easy
+  tags:
+  - base-case
+  notes: The base case is the smallest input you can answer directly (0! is 1); without one the calls
+    never stop.
+- id: power-halving
+  type: write
+  prompt: Write `power(x, n)` returning x to the power n (n >= 0) recursively, halving n at each call
+    so it takes O(log n) calls.
+  answer: |
+    def power(x, n):
+        if n == 0:
+            return 1
+        half = power(x, n // 2)
+        if n % 2 == 0:
+            return half * half
+        return half * half * x
+  check: power(2, 0) == 1 and power(5, 1) == 5 and power(2, 10) == 1024 and power(3, 5) == 243 and power(2,
+    61) == 2 ** 61
+  difficulty: medium
+  tags:
+  - base-case
+  notes: Compute the half once and square it. Calling `power(x, n // 2)` twice makes it O(n) again.
+- id: reverse-base-case
+  type: fix
+  prompt: '`reverse("")` never returns (RecursionError). Fix the base case.'
+  symptom: 'TODO: what goes wrong (not where)'
+  buggy: |
+    def reverse(s):
+        if len(s) == 1:
+            return s
+        return reverse(s[1:]) + s[0]
+  answer: |
+    def reverse(s):
+        if not s:
+            return s
+        return reverse(s[1:]) + s[0]
+  check: reverse('') == '' and reverse('a') == 'a' and reverse('ab') == 'ba' and reverse('abc') == 'cba'
+  difficulty: medium
+  tags:
+  - base-case
+  notes: '`s[1:]` shrinks toward the empty string, so that is where the recursion must stop; a length-1
+    base case is skipped for an empty input.'
+- id: nested-sum
+  type: write
+  prompt: Write `nested_sum(x)` adding up every int in `x`, where `x` is an int or a list whose items
+    are ints or such lists, recursively.
+  answer: |
+    def nested_sum(x):
+        if isinstance(x, int):
+            return x
+        return sum(nested_sum(y) for y in x)
+  check: nested_sum([1, [2, [3, 4]], [], 5]) == 15 and nested_sum(7) == 7 and nested_sum([]) == 0 and
+    nested_sum([[[-2]], 1]) == -1
+  difficulty: easy
+  tags:
+  - base-case
+  notes: The base case is the shape that needs no recursion (a plain int); every list recurses into its
+    items.
+- id: call-order
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    out = []
+
+    def walk(n):
+        if n == 0:
+            return
+        out.append(n)
+        walk(n - 1)
+        out.append(-n)
+
+    walk(2)
+    out
+  answer: '[2, 1, -1, -2]'
+  difficulty: medium
+  tags:
+  - call-stack
+  notes: Code before the call runs on the way down, code after it on the way back up in reverse order.
+    That is where `path.pop()` undoes a choice.
+- id: path-alias
+  type: predict
+  prompt: What does this evaluate to?
+  code: |
+    res, path = [], []
+    for x in [1, 2]:
+        path.append(x)
+        res.append(path)
+    res
+  answer: '[[1, 2], [1, 2]]'
+  difficulty: medium
+  tags:
+  - path-copy
+  - gotcha
+  notes: '`res.append(path)` stores the same list object twice, so later changes show in every entry.
+    Store a copy with `path[:]`.'
+- id: subsets-loop
+  type: write
+  prompt: Collect every subset of `nums` into `res` with a backtracking `dfs(start)` that records the
+    current `path` on every call and extends it with each later number (append, recurse, pop), then start
+    it.
+  setup: |
+    nums = [1, 2, 3]
+    res, path = [], []
+  answer: |
+    def dfs(start):
+        res.append(path[:])
+        for i in range(start, len(nums)):
+            path.append(nums[i])
+            dfs(i + 1)
+            path.pop()
+
+
+    dfs(0)
+  check: res == [[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]] and path == []
+  difficulty: medium
+  tags:
+  - subsets
+  - path-copy
+  notes: Every call is a subset, so record before the loop; `i + 1` keeps indices increasing so no subset
+    repeats. O(n * 2^n).
+- id: subsets-take-skip
+  type: write
+  prompt: Collect every subset of `nums` into `res` with a recursive `dfs(i)` that first takes `nums[i]`
+    (append, recurse, pop) and then skips it, recording `path` when `i` reaches the end, then start it.
+  setup: |
+    nums = [1, 2, 3]
+    res, path = [], []
+  answer: |
+    def dfs(i):
+        if i == len(nums):
+            res.append(path[:])
+            return
+        path.append(nums[i])
+        dfs(i + 1)
+        path.pop()
+        dfs(i + 1)
+
+
+    dfs(0)
+  check: res == [[1, 2, 3], [1, 2], [1, 3], [1], [2, 3], [2], [3], []] and path == []
+  difficulty: medium
+  tags:
+  - subsets
+  - path-copy
+  notes: Two branches per number (take it, skip it) give 2^n leaves, and only the leaves are recorded.
+- id: permutations-used
+  type: write
+  prompt: Collect every ordering of `nums` into `res` with a recursive `dfs()` that tries each index not
+    yet in `path`, marking it in `used` while it is there, then start it.
+  setup: |
+    nums = [1, 2, 3]
+    res, path = [], []
+    used = [False] * len(nums)
+  answer: |
+    def dfs():
+        if len(path) == len(nums):
+            res.append(path[:])
+            return
+        for i in range(len(nums)):
+            if used[i]:
+                continue
+            used[i] = True
+            path.append(nums[i])
+            dfs()
+            path.pop()
+            used[i] = False
+
+
+    dfs()
+  check: res == [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]] and path == [] and
+    used == [False, False, False]
+  difficulty: hard
+  tags:
+  - permutations
+  - path-copy
+  notes: Undo in reverse order (pop, then clear `used[i]`) so the next branch starts from the same state.
+    O(n * n!).
+- id: path-copy
+  type: fix
+  prompt: |-
+    This should fill `res` with `[0, 0]`, `[0, 1]`, `[1, 0]` and `[1, 1]`, but
+    it ends up with four empty lists. Fix it.
+  symptom: 'TODO: what goes wrong (not where)'
+  setup: |
+    n = 2
+    res, path = [], []
+  buggy: |
+    def dfs():
+        if len(path) == n:
+            res.append(path)
+            return
+        for b in (0, 1):
+            path.append(b)
+            dfs()
+            path.pop()
+
+    dfs()
+  answer: |
+    def dfs():
+        if len(path) == n:
+            res.append(path[:])
+            return
+        for b in (0, 1):
+            path.append(b)
+            dfs()
+            path.pop()
+
+
+    dfs()
+  check: res == [[0, 0], [0, 1], [1, 0], [1, 1]] and path == []
+  difficulty: hard
+  tags:
+  - path-copy
+  - gotcha
+  notes: There is only one `path` list. Without a copy every entry of `res` is that list, which is empty
+    once the search is done.
+- id: fib-memo-dict
+  type: write
+  prompt: Write `fib(n)` (fib(0) is 0, fib(1) is 1) recursively, caching every result in the dict `memo`
+    so that `fib(80)` returns at once.
+  setup: |
+    memo = {}
+  answer: |
+    def fib(n):
+        if n < 2:
+            return n
+        if n in memo:
+            return memo[n]
+        memo[n] = fib(n - 1) + fib(n - 2)
+        return memo[n]
+  check: fib(0) == 0 and fib(1) == 1 and fib(10) == 55 and fib(80) == 23416728348467685 and memo[10] ==
+    55
+  difficulty: medium
+  tags:
+  - memo
+  notes: Look in the memo before recursing and store before returning, so each n is computed once. O(n)
+    instead of O(2^n).
+- id: memo-to-cache
+  type: write
+  prompt: |-
+    Rewrite `climb` with `@cache` instead of the hand-made `memo` dict.
+    ```python
+    memo = {}
+
+    def climb(n):
+        if n <= 1:
+            return 1
+        if n not in memo:
+            memo[n] = climb(n - 1) + climb(n - 2)
+        return memo[n]
+    ```
+  answer: |
+    @cache
+    def climb(n):
+        if n <= 1:
+            return 1
+        return climb(n - 1) + climb(n - 2)
+  check: climb(0) == 1 and climb(1) == 1 and climb(2) == 2 and climb(5) == 8 and climb(70) == 308061521170129
+  requires:
+  - TODO
+  difficulty: medium
+  tags:
+  - memo
+  notes: '`@cache` keys on the arguments, so it fits a pure function of hashable arguments and replaces
+    the memo bookkeeping.'
+- id: accumulate-to-return
+  type: write
+  prompt: |-
+    Rewrite `binary` so it returns its list directly, built from
+    `binary(n - 1)`, with no inner helper.
+    ```python
+    def binary(n):
+        res = []
+
+        def dfs(s):
+            if len(s) == n:
+                res.append(s)
+                return
+            dfs(s + "0")
+            dfs(s + "1")
+
+        dfs("")
+        return res
+    ```
+  answer: |
+    def binary(n):
+        if n == 0:
+            return [""]
+        return [s + b for s in binary(n - 1) for b in "01"]
+  check: binary(0) == [''] and binary(1) == ['0', '1'] and binary(2) == ['00', '01', '10', '11'] and binary(3)[3]
+    == '011' and len(binary(4)) == 16
+  requires:
+  - TODO
+  difficulty: hard
+  tags:
+  - returning
+  notes: The base case is a list holding one empty string, not an empty list, or nothing gets built. Each
+    level extends every shorter answer.
+- id: generate-parens
+  type: write
+  prompt: Write `parens(n)` returning every balanced string of n `(` and n `)`, with an inner recursive
+    `dfs(s, opened, closed)` that appends finished strings to `res`, trying `(` before `)`.
+  answer: |
+    def parens(n):
+        res = []
+
+        def dfs(s, opened, closed):
+            if len(s) == 2 * n:
+                res.append(s)
+                return
+            if opened < n:
+                dfs(s + "(", opened + 1, closed)
+            if closed < opened:
+                dfs(s + ")", opened, closed + 1)
+
+        dfs("", 0, 0)
+        return res
+  check: parens(1) == ['()'] and parens(2) == ['(())', '()()'] and parens(3) == ['((()))', '(()())', '(())()',
+    '()(())', '()()()'] and len(parens(4)) == 14
+  difficulty: hard
+  tags:
+  - returning
+  notes: A string grows by copy, so there is nothing to pop. Open while fewer than n are open, close while
+    closed < opened.
