@@ -179,6 +179,10 @@ const altRepeat = drillFile("drill.a", [
 const altPrefix = drillFile("drill.a", [
   plain({ code: ["# @item reverse", "s[::-1]", "# @alt", "s[::"] }),
 ]);
+// with either quote style on, 's + 'a'' completes before 's + "a" + s'
+const altPrefixQuotes = drillFile("drill.a", [
+  plain({ code: ["# @item reverse", 's + "a" + s', "# @alt", "s + 'a'"] }),
+]);
 const tooManyAlts = drillFile("drill.a", [
   plain({
     code: [
@@ -314,6 +318,12 @@ export const MALFORMED_DRILLS: Bad[] = [
   bad(
     "@alt that is a prefix of the answer",
     altPrefix,
+    "# @alt",
+    "prefixes of each other",
+  ),
+  bad(
+    "@alt that is a prefix of the answer in the other quote style",
+    altPrefixQuotes,
     "# @alt",
     "prefixes of each other",
   ),

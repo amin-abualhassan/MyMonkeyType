@@ -23,7 +23,7 @@
 #     difficulty: easy
 #     prompt: Store the number of rows and columns of `grid` in `rows` and `cols`, in
 #       one line.
-#     check: "rows == 3 and cols == 4"
+#     check: "rows == 3 and cols == 4 and rerun(grid=[[1, 2]]).cols == 2"
 #     tags: [seed]
 #     notes: "`len(grid[0])` assumes at least one row; return early with `if not grid`
 #       when the grid can be empty."

@@ -782,7 +782,10 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
         res.typed_ranges.append((uid, start + 1, start + len(typed_lines)))
         blanks = [b for b in (blank_list or []) if whole_occurrences(target, b)]
         # accepted alternatives: never empty, never a repeat, never a prefix
-        # of another answer (mirror of parser.ts)
+        # of another answer, with either quote style (mirror of parser.ts)
+        def same_quotes(t: str) -> str:
+            return t.replace("'", '"')
+
         alternatives: list[str] = []
         for j, alt in enumerate(alts):
             if not alt["lines"]:
@@ -792,11 +795,12 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
             res.typed_ranges.append(
                 (uid, alt["start"] + 1, alt["start"] + len(alt["lines"]))
             )
+            q = same_quotes(text)
             clash = next(
                 (
                     o
                     for o in [target, *alternatives]
-                    if o.startswith(text) or text.startswith(o)
+                    if same_quotes(o).startswith(q) or q.startswith(same_quotes(o))
                 ),
                 None,
             )
@@ -804,7 +808,7 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
                 err(
                     alt["marker"] + 1,
                     f"alternative {j + 1} of '{uid}' repeats another answer"
-                    if clash == text
+                    if same_quotes(clash) == q
                     else f"alternative {j + 1} of '{uid}' and another answer are "
                     "prefixes of each other",
                 )

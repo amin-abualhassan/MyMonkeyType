@@ -11,9 +11,9 @@
 # variant_of: lc.missing-number
 # drill_type: resolve
 # recall: true
-# prompt: Re-solve Missing Number from a blank editor, in this style - with n =
-#   len(nums), return the sum of 0..n from the formula n * (n + 1) // 2 minus
-#   sum(nums).
+# prompt: Re-solve Missing Number from a blank editor, in this style - with the
+#   arithmetic series formula: the numbers 0 to n have a known total, and the
+#   missing one is how far the list falls short of it.
 # notes: The full range sums to n * (n + 1) // 2, so the shortfall is the missing
 #   value. Python ints never overflow; in fixed-width languages XOR is the safer pick.
 # ---

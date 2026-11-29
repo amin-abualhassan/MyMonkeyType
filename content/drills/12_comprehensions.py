@@ -112,6 +112,7 @@
 #     prompt: Check whether every value in `d` is zero, with `all` and a generator
 #       expression.
 #     expect: "True"
+#     check: 'rerun(d={"a": 0, "b": 1}) is False and rerun(d={}) is True'
 #     tags: [seed]
 #     notes: It stops at the first False; `all` of an empty iterable is True.
 #   - id: any-negative
@@ -121,6 +122,7 @@
 #     prompt: Check whether any number in `nums` is negative, with `any` and a
 #       generator expression.
 #     expect: "True"
+#     check: rerun(nums=[0, 1]) is False and rerun(nums=[]) is False
 #     tags: [seed]
 #     notes: It stops at the first True; `any` of an empty iterable is False.
 #   - id: dot-product

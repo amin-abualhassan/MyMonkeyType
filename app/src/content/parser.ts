@@ -575,7 +575,9 @@ export function parseSnippetFile(
     const blanks = (blankList?.list ?? []).filter((b) => wholeOccurrences(target, b).length > 0);
     // accepted alternatives: never empty, never a repeat, never a prefix of
     // another answer (that one would complete first and the other could
-    // never be typed)
+    // never be typed); compared with either quote style, since "accept either
+    // quote style" may complete 'a' before 'a' + x (review finding)
+    const sameQuotes = (t: string) => t.replace(/'/g, '"');
     const alternatives: string[] = [];
     alts.forEach((alt, j) => {
       if (alt.lines.length === 0) {
@@ -583,13 +585,15 @@ export function parseSnippetFile(
         return;
       }
       const text = (dedent([prefillLines, alt.lines])[1] as string[]).join("\n");
-      const clash = [target, ...alternatives].find(
-        (o) => o.startsWith(text) || text.startsWith(o),
-      );
+      const q = sameQuotes(text);
+      const clash = [target, ...alternatives].find((o) => {
+        const oq = sameQuotes(o);
+        return oq.startsWith(q) || q.startsWith(oq);
+      });
       if (clash !== undefined) {
         err(
           alt.marker + 1,
-          clash === text
+          sameQuotes(clash) === q
             ? `alternative ${j + 1} of '${id}' repeats another answer`
             : `alternative ${j + 1} of '${id}' and another answer are prefixes of each other`,
         );

@@ -14,6 +14,7 @@
 #     difficulty: easy
 #     prompt: Check if `t` is a palindrome in one expression.
 #     expect: "True"
+#     check: rerun(t="ab") is False and rerun(t="abba") is True
 #     tags: [seed]
 #     notes: Comparing with the reversed copy is O(n) time and O(n) extra space.
 #   - id: palindrome-clean

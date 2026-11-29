@@ -10,10 +10,15 @@ there were any.
 
 Checks:
 - expect: the answer ends in an expression whose value equals
-  ast.literal_eval(expect), with the same type, and for a string the exact
-  repr;
+  ast.literal_eval(expect), with the same type at every level (dict items
+  in order), and for a string the exact repr;
 - expect_stdout: what the answer prints, exactly;
-- check: a boolean expression that holds after the answer;
+- check: a boolean expression that holds after the answer. In it,
+  `rerun(name=value, ...)` runs the same code again (after the preamble,
+  with those names instead of the setup) and gives the value of its last
+  expression, or its variables as attributes when it ends in a statement:
+  `rerun(s="A1, b2!") == "a1b2"` tries the answer on more than the setup's
+  one input;
 - predict: the answer is a literal; the code in the prompt's fenced block,
   run the same way, evaluates to it;
 - fix: the buggy code in the prompt fails the item's checks (or raises), the
@@ -60,7 +65,34 @@ def run(code: str, ns: dict, name: str) -> tuple[object, str]:
 
 
 def same_value(a: object, b: object) -> bool:
-    return type(a) is type(b) and a == b
+    """Equal, with the same type at every level (review finding): [1, 2] is
+    not [1.0, 2.0] or [True, 2], and a dict's items come in the same order
+    (the order it prints in)."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, (list, tuple)):
+        return len(a) == len(b) and all(same_value(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict):
+        return len(a) == len(b) and all(
+            same_value(ka, kb) and same_value(va, vb)
+            for (ka, va), (kb, vb) in zip(a.items(), b.items())
+        )
+    if isinstance(a, (set, frozenset)):
+        return len(a) == len(b) and all(any(same_value(x, y) for y in b) for x in a)
+    return a == b
+
+
+@contextlib.contextmanager
+def isolated():
+    """Process-wide state one item's code may change (the recursion limit,
+    sys.stdin) is put back before the next item runs (review finding)."""
+    limit = sys.getrecursionlimit()
+    stdin = sys.stdin
+    try:
+        yield
+    finally:
+        sys.setrecursionlimit(limit)
+        sys.stdin = stdin
 
 
 def fresh(preamble: str, setup: str) -> dict:
@@ -76,7 +108,27 @@ def fresh(preamble: str, setup: str) -> dict:
     return ns
 
 
-def judge(item: dict, value: object, out: str, ns: dict) -> list[str]:
+def rerunner(preamble: str, code: str, name: str):
+    """`rerun(**names)` for a check: the same code on other inputs (review
+    finding: one input let `isalpha` pass for `isalnum`)."""
+
+    def rerun(**names: object) -> object:
+        with isolated():
+            ns = fresh(preamble, "")
+            ns.update(names)
+            value, _ = run(code, ns, f"{name} (rerun)")
+        if value is not NOVALUE:
+            return value
+        return types.SimpleNamespace(
+            **{k: v for k, v in ns.items() if not k.startswith("__")}
+        )
+
+    return rerun
+
+
+def judge(
+    item: dict, value: object, out: str, ns: dict, rerun: object = None
+) -> list[str]:
     """Problems with one run's result against the item's expect / stdout / check."""
     found: list[str] = []
     expect = item.get("expect")
@@ -96,9 +148,14 @@ def judge(item: dict, value: object, out: str, ns: dict) -> list[str]:
         found.append(f"printed {out!r}, expected {stdout!r}")
     check = item.get("check")
     if check is not None:
+        # a shallow copy: the check sees the same objects (identity tests
+        # hold) and `rerun` stays out of the drill's own namespace
+        env = dict(ns)
+        if rerun is not None:
+            env["rerun"] = rerun
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                ok = eval(compile(check, "<check>", "eval"), ns)
+                ok = eval(compile(check, "<check>", "eval"), env)
         except Exception as ex:  # noqa: BLE001 (any failure of the check)
             found.append(f"check raised {type(ex).__name__}: {ex}")
         else:
@@ -109,15 +166,17 @@ def judge(item: dict, value: object, out: str, ns: dict) -> list[str]:
 
 def attempt(item: dict, preamble: str, code: str, name: str):
     """Runs code after preamble + setup: (problems, value)."""
-    try:
-        ns = fresh(preamble, item.get("setup", ""))
-    except Exception as ex:  # noqa: BLE001
-        return [f"preamble or setup raised {type(ex).__name__}: {ex}"], NOVALUE
-    try:
-        value, out = run(code, ns, name)
-    except Exception as ex:  # noqa: BLE001
-        return [f"{name} raised {type(ex).__name__}: {ex}"], NOVALUE
-    return judge(item, value, out, ns), value
+    with isolated():
+        try:
+            ns = fresh(preamble, item.get("setup", ""))
+        except Exception as ex:  # noqa: BLE001
+            return [f"preamble or setup raised {type(ex).__name__}: {ex}"], NOVALUE
+        try:
+            value, out = run(code, ns, name)
+        except Exception as ex:  # noqa: BLE001
+            return [f"{name} raised {type(ex).__name__}: {ex}"], NOVALUE
+        rerun = rerunner(preamble, code, name)
+        return judge(item, value, out, ns, rerun), value
 
 
 def check_item(item: dict, preamble: str) -> list[str]:

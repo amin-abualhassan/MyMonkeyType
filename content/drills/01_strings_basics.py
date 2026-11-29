@@ -21,6 +21,7 @@
 #     difficulty: medium
 #     prompt: Lowercase `s` and keep only letters/digits, as one string.
 #     expect: "'helloworld'"
+#     check: rerun(s="Ab 12, c!") == "ab12c"
 #     tags: [seed]
 #     notes: Filter with isalnum inside one join; the usual first step of a
 #       palindrome check that ignores punctuation.

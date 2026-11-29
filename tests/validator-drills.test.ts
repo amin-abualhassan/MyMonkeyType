@@ -78,6 +78,61 @@ const BROKEN: Record<string, [DrillItem, string]> = {
     header(TRANSLATE, "res.append(x * x)", "res.append(x + x)"),
     "original: check is false",
   ],
+  // rerun(...) in a check tries the code on other values: "aba" is its own
+  // reverse, so the wrong alternative `s[:]` is caught only by the rerun
+  check_rerun: [
+    {
+      header: [
+        "- id: rev",
+        "  title: Reverse",
+        "  drill_type: write",
+        "  prompt: Reverse `s`.",
+        `  expect: "'aba'"`,
+        '  check: rerun(s="ab") == "ba"',
+      ],
+      code: [
+        "# @item rev",
+        "# @setup",
+        's = "aba"',
+        "# @answer",
+        "s[::-1]",
+        "# @alt",
+        "s[:]",
+      ],
+    },
+    "alternative 1: check is false",
+  ],
+  // review finding: the type must match at every level, dict items in order
+  predict_nested_type: [
+    {
+      header: [
+        "- id: halves",
+        "  title: Division makes floats",
+        "  drill_type: predict",
+        "  prompt: |-",
+        "    What does this evaluate to?",
+        "    ```python",
+        "    [x / 1 for x in [1, 2]]",
+        "    ```",
+        '  expect: "[1, 2]"',
+      ],
+      code: ["# @item halves", "[1, 2]"],
+    },
+    "prompt code",
+  ],
+  expect_dict_order: [
+    {
+      header: [
+        "- id: order",
+        "  title: A dict in order",
+        "  drill_type: write",
+        "  prompt: Make the dict.",
+        `  expect: "{'a': 2, 'b': 1}"`,
+      ],
+      code: ["# @item order", '{"b": 1, "a": 2}'],
+    },
+    "!= expect",
+  ],
   translate_unchanged: [
     {
       header: [
@@ -210,6 +265,39 @@ beforeAll(() => {
     ],
     { preamble: ["from dataclasses import dataclass", "", ""] },
   );
+  files["drills/state_items.py"] = drillFile(
+    "drill.state-items",
+    [
+      {
+        header: [
+          "- id: low-limit",
+          "  title: A low recursion limit",
+          "  drill_type: write",
+          "  prompt: Set the recursion limit to 120.",
+          "  check: sys.getrecursionlimit() == 120",
+        ],
+        code: ["# @item low-limit", "sys.setrecursionlimit(120)", ""],
+      },
+      {
+        header: [
+          "- id: deep",
+          "  title: Deep recursion",
+          "  drill_type: write",
+          "  prompt: Recurse 400 levels deep.",
+          '  expect: "400"',
+        ],
+        code: [
+          "# @item deep",
+          "def depth(n):",
+          "    return 0 if n == 0 else 1 + depth(n - 1)",
+          "",
+          "",
+          "depth(400)",
+        ],
+      },
+    ],
+    { preamble: ["import sys", "", ""] },
+  );
   for (const [name, [item]] of Object.entries(BROKEN)) {
     files[`drills/${name}.py`] = drillFile(`drill.${name.replace(/_/g, "-")}`, [
       item,
@@ -230,6 +318,17 @@ describe("validate_snippets.py, drills (D2.3)", () => {
     );
     expect(r.status).toBe(0);
   });
+
+  it(
+    "puts the recursion limit back after each item",
+    { timeout: 120_000 },
+    () => {
+      // review finding: a low limit set by one item broke the next one
+      const r = validate("drills/state_items.py");
+      expect(r.stdout + r.stderr).toContain("validate: OK, 1 file(s)");
+      expect(r.status).toBe(0);
+    },
+  );
 
   it("runs dataclasses in drill code", { timeout: 120_000 }, () => {
     const r = validate("drills/dataclass_item.py");

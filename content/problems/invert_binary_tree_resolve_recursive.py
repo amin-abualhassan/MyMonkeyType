@@ -12,9 +12,9 @@
 # variant_of: lc.invert-binary-tree
 # drill_type: resolve
 # recall: true
-# prompt: Re-solve Invert Binary Tree from a blank editor, in this style - recursively.
-#   Return None for an empty tree; otherwise swap root.left and root.right in one tuple
-#   assignment, invert both children by calling invertTree, and return root.
+# prompt: Re-solve Invert Binary Tree from a blank editor, in this style - recursively,
+#   mirroring each node by swapping its two children and then doing the same below
+#   each of them.
 # notes: Swapping before or after the two calls both work, since each subtree is
 #   mirrored on its own. O(h) call stack.
 # ---

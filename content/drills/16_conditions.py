@@ -101,7 +101,7 @@
 #     title: Walrus in a while loop
 #     prompt: Read `f` with `f.readline()` and `:=` in the `while` condition,
 #       collecting each line without its newline in `lines`.
-#     check: "lines == ['ab', 'cd']"
+#     check: "lines == ['ab', ' cd ']"
 #     notes: "`readline` returns '' at the end, which is falsy and ends the loop; `:=`
 #       assigns and tests in one place (Python 3.8+)."
 #   - id: in-operator
@@ -256,15 +256,15 @@ def pick(x, default):
 
 # @item walrus-while
 # @setup
-f = io.StringIO("ab\ncd\n")
+f = io.StringIO("ab\n cd \n")
 # @answer
 lines = []
 while line := f.readline():
-    lines.append(line.strip())
+    lines.append(line.rstrip("\n"))
 # @alt
 lines = []
 while line := f.readline():
-    lines.append(line.rstrip("\n"))
+    lines.append(line.removesuffix("\n"))
 
 # @item in-operator
 (False, True, False, True)

@@ -12,7 +12,8 @@
 #     difficulty: easy
 #     prompt: Build a 3 x 4 grid of zeros whose rows are separate lists, so setting
 #       `grid[0][0] = 1` changes one row only.
-#     check: len(grid) == 3 and grid[0] is not grid[1] and grid[2] == [0] * 4
+#     check: len(grid) == 3 and len({id(row) for row in grid}) == 3 and all(row ==
+#       [0] * 4 for row in grid)
 #     notes: "`[[0] * 4] * 3` repeats one row object three times: every row is the
 #       same list."
 #   - id: deep-copy
@@ -20,7 +21,7 @@
 #     drill_type: write
 #     prompt: Make `b` an independent copy of the nested list `a`, so changing
 #       `b[0][0]` leaves `a` alone.
-#     check: b == a and b is not a and b[0] is not a[0]
+#     check: b == a and b is not a and all(x is not y for x, y in zip(b, a))
 #     notes: "`a[:]` and `list(a)` copy only the outer list; the rows stay shared."
 #   - id: floor-negative
 #     title: Floor division of a negative number
