@@ -6,6 +6,7 @@
  * Defaults are left out, so an empty query means the default setup.
  */
 import { PRACTICE_MODES, type PracticeMode } from "../data/schema.ts";
+import { QUESTION_KEYS, decodeQuestions, encodeQuestions } from "./question-url.ts";
 import { FADE_STYLES, type FadeStyle } from "../engine/fade-styles.ts";
 import {
   CLOZE_STRATEGIES,
@@ -107,6 +108,8 @@ export const SETUP_KEYS: readonly string[] = [
   "drillmix",
   "drillk",
   "cap",
+  // question track
+  ...QUESTION_KEYS,
 ];
 
 const num = (s: string) => (s === "" ? undefined : Number(s));
@@ -197,6 +200,7 @@ export function encodeSetup(setup: PracticeSetup): URLSearchParams {
 
 /** Phase 2 session keys (left out when absent or default). */
 function encodePhase2(s: SessionSettings, q: URLSearchParams): void {
+  encodeQuestions(s.questions, q);
   if (s.practiceMode && s.practiceMode !== "normal") q.set("pmode", s.practiceMode);
   if (s.chunk) q.set("chunk", String(s.chunk.first + 1) + "-" + String(s.chunk.last + 1));
   if (s.repeatUntilClean) q.set("clean", String(s.repeatUntilClean));
@@ -294,6 +298,8 @@ const DIGITS_RE = /^\d+$/;
 
 /** Phase 2 session keys; absent keys leave the Phase 1 defaults untouched. */
 function decodePhase2(q: URLSearchParams, session: SessionSettings): void {
+  const questions = decodeQuestions(q);
+  if (questions) session.questions = questions;
   const pmode = q.get("pmode");
   if ((PRACTICE_MODES as readonly string[]).includes(pmode ?? "") && pmode !== "normal")
     session.practiceMode = pmode as PracticeMode;

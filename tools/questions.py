@@ -625,9 +625,15 @@ def list_concept_files(content_dir: Path) -> list[str]:
     return sorted(out)
 
 
+def link_text(s: str) -> str:
+    return "\n".join(ln.rstrip() for ln in s.split("\n")).rstrip()
+
+
 def cross_check_concepts(
-    concepts: list[dict], snippet_ids: set[str]
+    concepts: list[dict], snippet_targets: dict
 ) -> list[tuple[str, int, str]]:
+    """snippet_targets: every snippet id (units and files) -> the unit's
+    target (None for a file id). Mirrors crossCheckConcepts in questions.ts."""
     problems = []
     owner: dict[str, str] = {}
     for c in concepts:
@@ -643,11 +649,31 @@ def cross_check_concepts(
             if r not in owner:
                 problems.append((c["file"], 1, f"related concept '{r}' does not exist"))
         for s in c["snippets"]:
-            if s not in snippet_ids:
+            if s not in snippet_targets:
                 problems.append((c["file"], 1, f"snippet '{s}' does not exist"))
         for q in c["questions"]:
-            if q["snippet"] is not None and q["snippet"] not in snippet_ids:
+            if q["snippet"] is None:
+                continue
+            if q["snippet"] not in snippet_targets:
                 problems.append(
                     (c["file"], q["line"], f"snippet '{q['snippet']}' does not exist")
                 )
+            elif q["type"] not in ("write", "fix"):
+                problems.append(
+                    (
+                        c["file"],
+                        q["line"],
+                        "only a write or fix question can name a snippet",
+                    )
+                )
+            else:
+                target = snippet_targets[q["snippet"]]
+                if target is None or link_text(target) != link_text(q["answer"] or ""):
+                    problems.append(
+                        (
+                            c["file"],
+                            q["line"],
+                            f"the standard answer is not snippet '{q['snippet']}''s code",
+                        )
+                    )
     return problems

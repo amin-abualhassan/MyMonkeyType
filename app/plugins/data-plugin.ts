@@ -106,6 +106,18 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
           },
         }),
       );
+      server.middlewares.use(
+        API_PATHS.questionAttempts,
+        route({
+          GET: (_req, res) => send(res, 200, store.readQuestionAttempts()),
+          POST: async (req, res) => {
+            const { attempt, duplicate } = store.appendQuestionAttempt(
+              await readBody(req),
+            );
+            send(res, duplicate ? 200 : 201, { id: attempt.id, duplicate });
+          },
+        }),
+      );
       if (misses) {
         server.middlewares.use(
           API_PATHS.misses,
@@ -135,6 +147,7 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
               mode?: unknown;
               user?: unknown;
               attempts?: unknown;
+              questionAttempts?: unknown;
             };
             if (body.mode !== "merge" && body.mode !== "replace")
               throw new Error("mode must be merge or replace");
@@ -143,7 +156,14 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
             send(
               res,
               200,
-              store.importData(body.mode, body.user, body.attempts),
+              store.importData(
+                body.mode,
+                body.user,
+                body.attempts,
+                Array.isArray(body.questionAttempts)
+                  ? body.questionAttempts
+                  : [],
+              ),
             );
           },
         }),

@@ -25,6 +25,8 @@ export const MODE_LABELS: Record<PracticeMode, string> = {
   cloze: "fill in the blanks",
   sprint: "sprint",
   "symbol-drill": "symbol drill",
+  questions: "questions",
+  solve: "solve from blank",
 };
 
 const input =

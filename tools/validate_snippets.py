@@ -1540,9 +1540,13 @@ def main() -> int:
                 jobs.append(("canonical", path, rel, content_dir / canonical))
 
     # question track: parse errors, repo-wide links, then a proof job per file
-    snippet_ids = {u["id"] for p, _, _ in parsed_all.values() for u in p.units} | {
-        u["fileId"] for p, _, _ in parsed_all.values() for u in p.units
-    }
+    snippet_ids: dict = {}
+    for p, _, _ in parsed_all.values():
+        for u in p.units:
+            snippet_ids.setdefault(u["fileId"], None)
+    for p, _, _ in parsed_all.values():
+        for u in p.units:
+            snippet_ids[u["id"]] = u["target"]
     good = [c for c, _ in concepts_all.values() if c is not None]
     for f, line, message in cross_check_concepts(good, snippet_ids):
         if f in chosen_concepts:

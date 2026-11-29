@@ -12,7 +12,7 @@ import type { PracticeData, Preset } from "../presets/presets.ts";
 import { SYNTAX_DRILLS_RECIPE, type RecipeData } from "../practice/recipes.ts";
 import type { ApiVocab } from "../engine/tokens.ts";
 import { publicConcept } from "./question-types.ts";
-import { loadConcepts } from "./questions.ts";
+import { loadConcepts, loadMigration } from "./questions.ts";
 import type {
   ContentIndex,
   ContentProblem,
@@ -163,7 +163,8 @@ export function buildIndex(contentDir: string): ServerContentIndex {
   // the Syntax drills recipe (Phase 2.5) is listed with the file recipes
   const allRecipes = [SYNTAX_DRILLS_RECIPE, ...recipes.filter((r) => r.id !== SYNTAX_DRILLS_RECIPE.id)];
   const concepts = loadConcepts(contentDir, vocab, snippets, problems);
-  return { snippets, api, lists, decks, recipes: allRecipes, concepts, problems, builtAt: Date.now() };
+  const migration = loadMigration(contentDir, concepts, problems);
+  return { snippets, api, lists, decks, recipes: allRecipes, concepts, migration, problems, builtAt: Date.now() };
 }
 
 const strings = (v: unknown): string[] =>

@@ -5,8 +5,9 @@
  */
 import { create } from "zustand";
 import { api } from "./api.ts";
-import { offlineQueue } from "./offline-queue.ts";
+import { offlineQuestionQueue, offlineQueue } from "./offline-queue.ts";
 import { defaultUser, type AttemptRecord, type UserState } from "./schema.ts";
+import type { QuestionAttempt } from "./question-schema.ts";
 
 export const FLUSH_INTERVAL_MS = 10_000;
 
@@ -25,6 +26,8 @@ type DataState = {
   unsynced: number;
   /** user.json changes that didn't reach the server yet */
   userDirty: boolean;
+  /** question track attempts (data/question-history.jsonl plus unsent ones), oldest first */
+  questionAttempts: QuestionAttempt[];
 };
 
 export const useData = create<DataState>(() => ({
@@ -36,6 +39,7 @@ export const useData = create<DataState>(() => ({
   user: defaultUser(),
   unsynced: 0,
   userDirty: false,
+  questionAttempts: [],
 }));
 
 const byFinished = (a: AttemptRecord, b: AttemptRecord) => a.finishedAt.localeCompare(b.finishedAt);
@@ -46,9 +50,15 @@ function merge(a: AttemptRecord[], b: AttemptRecord[]): AttemptRecord[] {
   return [...seen.values()].sort(byFinished);
 }
 
+function mergeQuestions(a: QuestionAttempt[], b: QuestionAttempt[]): QuestionAttempt[] {
+  const seen = new Map<string, QuestionAttempt>();
+  for (const x of [...a, ...b]) seen.set(x.id, x);
+  return [...seen.values()].sort((x, y) => x.finishedAt.localeCompare(y.finishedAt));
+}
+
 async function queuedCount(): Promise<number> {
   try {
-    return (await offlineQueue.all()).length;
+    return (await offlineQueue.all()).length + (await offlineQuestionQueue.all()).length;
   } catch {
     return 0;
   }
@@ -61,15 +71,24 @@ async function queuedCount(): Promise<number> {
  */
 export async function loadData(): Promise<void> {
   const queued = await offlineQueue.all().catch(() => [] as AttemptRecord[]);
-  const [history, user] = await Promise.allSettled([api.getAttempts(), api.getUser()]);
+  const queuedQ = await offlineQuestionQueue.all().catch(() => [] as QuestionAttempt[]);
+  const [history, user, questions] = await Promise.allSettled([
+    api.getAttempts(),
+    api.getUser(),
+    api.getQuestionAttempts(),
+  ]);
   useData.setState((s) => ({
     loaded: true,
+    questionAttempts: mergeQuestions(
+      questions.status === "fulfilled" ? questions.value.attempts : s.questionAttempts,
+      queuedQ,
+    ),
     attempts: merge(history.status === "fulfilled" ? history.value.attempts : s.attempts, queued),
     historyError: history.status === "rejected" ? String((history.reason as Error).message) : null,
     ...(user.status === "fulfilled"
       ? { user: user.value, userLoaded: true, userError: null }
       : { userError: String((user.reason as Error).message) }),
-    unsynced: queued.length,
+    unsynced: queued.length + queuedQ.length,
   }));
 }
 
@@ -102,6 +121,19 @@ export async function addAttempt(a: AttemptRecord): Promise<"saved" | "queued"> 
   }
 }
 
+/** Stores a question track attempt (API, else the offline queue). */
+export async function addQuestionAttempt(a: QuestionAttempt): Promise<"saved" | "queued"> {
+  useData.setState((s) => ({ questionAttempts: mergeQuestions(s.questionAttempts, [a]) }));
+  try {
+    await api.postQuestionAttempt(a);
+    return "saved";
+  } catch {
+    await offlineQuestionQueue.add(a);
+    useData.setState({ unsynced: await queuedCount() });
+    return "queued";
+  }
+}
+
 /** Sends queued attempts and unsaved user state; safe to call any time. */
 export async function flush(): Promise<void> {
   const queued = await offlineQueue.all().catch(() => [] as AttemptRecord[]);
@@ -109,6 +141,15 @@ export async function flush(): Promise<void> {
     try {
       await api.postAttempt(a);
       await offlineQueue.remove(a.id);
+    } catch {
+      break;
+    }
+  }
+  const queuedQ = await offlineQuestionQueue.all().catch(() => [] as QuestionAttempt[]);
+  for (const a of queuedQ) {
+    try {
+      await api.postQuestionAttempt(a);
+      await offlineQuestionQueue.remove(a.id);
     } catch {
       break;
     }

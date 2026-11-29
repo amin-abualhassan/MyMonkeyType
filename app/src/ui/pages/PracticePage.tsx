@@ -54,6 +54,11 @@ import {
   isStreamMode,
 } from "../practice/StreamHost.tsx";
 import { practiceModeOf } from "../../content/filters.ts";
+import {
+  QUESTION_ID_PREFIX,
+  QuestionHost,
+  isQuestionId,
+} from "../questions/QuestionHost.tsx";
 import { RecipeHost } from "../practice/RecipeHost.tsx";
 import {
   MODE_DEFAULTS_KEY,
@@ -114,9 +119,11 @@ export function PracticePage() {
     // P2-4: a sprint or symbol drill is one step holding the whole stream
     const queue = isStreamMode(s.session)
       ? [`${STREAM_ID_PREFIX}${practiceModeOf(s.session)}`]
-      : key.startsWith("snippet:")
-        ? [key.slice(8)]
-        : selectSnippets(snippets, s, env).queue;
+      : practiceModeOf(s.session) === "questions"
+        ? [`${QUESTION_ID_PREFIX}session`]
+        : key.startsWith("snippet:")
+          ? [key.slice(8)]
+          : selectSnippets(snippets, s, env).queue;
     beginRun(queue, s, key, withSetup(new URLSearchParams(), s).toString());
   };
 
@@ -230,7 +237,7 @@ export function PracticePage() {
 
   // the snippet on screen left the library (deleted, or its file is broken)
   const current = run && !run.finished ? currentSnippet(run) : null;
-  const missing = isStreamId(current) ? null : current;
+  const missing = isStreamId(current) || isQuestionId(current) ? null : current;
   const missingGone =
     missing !== null && !snippets.some((s) => s.id === missing);
   useEffect(() => {
@@ -419,6 +426,30 @@ export function PracticePage() {
                   skipped: false,
                   attemptIds: rec.attemptIds,
                   sprintId: rec.id,
+                }),
+            }
+          : {})}
+      />
+    );
+  } else if (run && isQuestionId(id)) {
+    // like a stream: the session plans its questions when it mounts, from
+    // the run's own setup
+    const q = runMeta().query;
+    const questionSetup = q ? decodeSetup(new URLSearchParams(q)) : setup;
+    body = (
+      <QuestionHost
+        key={`${run.id}|${runMeta().restarts}`}
+        setup={questionSetup}
+        settings={attemptSettings}
+        sessionId={run.id}
+        onAgain={() => start(setup)}
+        {...(recipe?.phase === "running"
+          ? {
+              recipeRunId: recipe.id,
+              onDone: (r: { attemptIds: string[] }) =>
+                recipeStepEnded({
+                  skipped: false,
+                  attemptIds: r.attemptIds,
                 }),
             }
           : {})}

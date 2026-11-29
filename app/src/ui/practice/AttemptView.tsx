@@ -193,6 +193,16 @@ export function AttemptView({
 
   // a drill's setup is always shown (it is context, never typed)
   const usePrefill = s.prefill || snippet.kind === "drill";
+  // question track S2.3: versions you saved from a question on this unit
+  // are accepted like the file's own alternatives
+  const myVersions = useData((st) => st.user.myVersions);
+  const alternatives = useMemo(() => {
+    const own = (myVersions ?? [])
+      .filter((m) => m.unitId === snippet.id)
+      .map((m) => m.code.replace(/\s+$/, ""))
+      .filter((c) => c && c !== snippet.target);
+    return [...new Set([...(snippet.alternatives ?? []), ...own])];
+  }, [myVersions, snippet]);
   const config = useMemo<SessionConfig>(
     () => ({
       snippet: {
@@ -222,9 +232,7 @@ export function AttemptView({
       ...(layout ? { layout } : {}),
       ...(showLength !== undefined ? { cloze: { showLength } } : {}),
       // D2.4: accepted alternatives, and either quote style
-      ...(snippet.alternatives?.length
-        ? { alternatives: snippet.alternatives }
-        : {}),
+      ...(alternatives.length ? { alternatives } : {}),
       quoteSwap: drillOpts.eitherQuotes,
     }),
     [
@@ -241,6 +249,7 @@ export function AttemptView({
       api,
       layout,
       showLength,
+      alternatives,
     ],
   );
 
@@ -310,7 +319,7 @@ export function AttemptView({
     (usePrefill ? snippet.prefill.split("\n").length : 0) +
     Math.max(
       snippet.typedLines,
-      ...(snippet.alternatives ?? []).map((a) => a.split("\n").length),
+      ...alternatives.map((a) => a.split("\n").length),
     );
   const heightPx = Math.min(lines + 2, 18) * config.appearance.lineHeight + 24;
   const vscode = settings.display.layout === "vscode";

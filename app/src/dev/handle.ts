@@ -3,6 +3,7 @@
  * Tests read the live session's state, timings and editor through it.
  */
 import type { TypingSession } from "../editor/session.ts";
+import type { AnswerEditor } from "../editor/answer-editor.ts";
 
 export type DevHandle = {
   session: TypingSession | null;
@@ -16,6 +17,8 @@ export type DevHandle = {
   commits: number;
   /** preview a theme without saving it (null = back to the saved one) */
   previewTheme: ((name: string | null) => void) | null;
+  /** question track: the code answer editor on screen */
+  answerEditor?: AnswerEditor | null;
 };
 
 export const devHandle: DevHandle = {

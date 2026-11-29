@@ -16,6 +16,7 @@ const btn =
 export function DataTransfer() {
   const user = useData((s) => s.user);
   const attempts = useData((s) => s.attempts);
+  const questionAttempts = useData((s) => s.questionAttempts);
   const [file, setFile] = useState<{ name: string; data: ParsedBundle } | null>(
     null,
   );
@@ -27,9 +28,16 @@ export function DataTransfer() {
   );
 
   const exportNow = () => {
-    const blob = new Blob([JSON.stringify(makeBundle(user, attempts))], {
-      type: "application/json",
-    });
+    const blob = new Blob(
+      [
+        JSON.stringify(
+          makeBundle(user, attempts, new Date(), questionAttempts),
+        ),
+      ],
+      {
+        type: "application/json",
+      },
+    );
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -62,6 +70,7 @@ export function DataTransfer() {
         mode,
         file.data.user,
         file.data.attempts,
+        file.data.questionAttempts ?? [],
       );
       await loadData();
       setMessage({

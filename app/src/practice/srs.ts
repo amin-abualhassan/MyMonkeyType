@@ -453,6 +453,9 @@ export type ReviewLogEntry = {
   rating: Grade | null;
   /** days to the next review after this one */
   scheduledDays: number | null;
+  /** concept cards (question track): the question answered and its type */
+  questionId?: string;
+  qtype?: string;
 };
 
 export type CardBase = {

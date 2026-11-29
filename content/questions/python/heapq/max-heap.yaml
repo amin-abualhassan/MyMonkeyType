@@ -18,7 +18,36 @@ questions:
       top = -heapq.heappop(h)
     check: top == 8 and sorted(-v for v in h) == [1, 5]
     requires: [heappush, heappop]
+
+  - id: w2
+    type: write
+    prompt: Build `mh` as a max-heap of 5, 1 and 8 (heapq keeps the smallest first), then take the largest into `largest`.
+    setup: |
+      import heapq
+    answer: |
+      mh = []
+      for x in [5, 1, 8]:
+          heapq.heappush(mh, -x)
+      largest = -heapq.heappop(mh)
+    check: largest == 8 and sorted(mh) == [-5, -1]
+    requires: [heappush, heappop]
     snippet: py.heapq.max-heap
+
+  - id: s1
+    type: parsons
+    prompt: Order the lines so `top` ends up as the largest of the three numbers and the other two stay in the heap.
+    setup: |
+      import heapq
+      h = []
+    answer: |
+      heapq.heappush(h, -5)
+      heapq.heappush(h, -1)
+      heapq.heappush(h, -8)
+      top = -heapq.heappop(h)
+    distractors:
+      - code: top = heapq.heappop(h)
+        why: The heap stores negatives; without the minus `top` is -8.
+    check: top == 8 and sorted(h) == [-5, -1]
 
   - id: c1
     type: choice

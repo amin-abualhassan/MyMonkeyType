@@ -503,6 +503,44 @@ function parseQuestion(rq: unknown, line: number, err: Err, ctx: Ctx): Question 
   return q;
 }
 
+/**
+ * content/questions/_migration.yaml (S6): old drill item id -> question id,
+ * so drill attempts count towards the concept cards. Entries pointing at a
+ * question that doesn't exist are problems (and left out).
+ */
+export function loadMigration(
+  contentDir: string,
+  concepts: readonly Concept[],
+  problems: ContentProblem[],
+): Record<string, string> {
+  const file = `${QUESTIONS_DIR}/${MIGRATION_FILE}`;
+  let text: string;
+  try {
+    text = readFileSync(path.join(contentDir, file), "utf8");
+  } catch {
+    return {};
+  }
+  const doc = parseDocument(text, { version: "1.1", uniqueKeys: true });
+  if (doc.errors.length) {
+    problems.push({ file, line: 1, message: `not valid YAML: ${doc.errors[0]!.message.split("\n")[0]}` });
+    return {};
+  }
+  const raw = doc.toJS() as unknown;
+  if (raw === null || raw === undefined) return {};
+  if (!isObj(raw)) {
+    problems.push({ file, line: 1, message: "the migration table is a mapping of drill id -> question id" });
+    return {};
+  }
+  const known = new Set(concepts.flatMap((c) => c.questions.map((q) => q.id)));
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!isStr(v)) problems.push({ file, line: 1, message: `'${k}' must map to a question id` });
+    else if (!known.has(v)) problems.push({ file, line: 1, message: `'${k}' maps to unknown question '${v}'` });
+    else out[k] = v;
+  }
+  return out;
+}
+
 /** Concept files under content/questions/ (posix, relative to contentDir), sorted; `_*.yaml` are not concepts. */
 export function listConceptFiles(contentDir: string): string[] {
   const root = path.join(contentDir, QUESTIONS_DIR);
@@ -525,8 +563,26 @@ export function listConceptFiles(contentDir: string): string[] {
   return out.sort();
 }
 
-/** Repo-wide checks: unique concept ids, related and snippet links that exist. */
-export function crossCheckConcepts(concepts: Concept[], snippetIds: ReadonlySet<string>): ContentProblem[] {
+/** Code compared for a snippet link: trailing whitespace per line and at the end dropped. */
+export const linkText = (s: string) =>
+  s
+    .split("\n")
+    .map((l) => l.replace(/\s+$/, ""))
+    .join("\n")
+    .replace(/\s+$/, "");
+
+/**
+ * Repo-wide checks: unique concept ids, related and snippet links that
+ * exist. `snippetTargets`: every snippet id (units and files) -> the unit's
+ * target (null for a file id). A question's `snippet` must be a write or fix
+ * question whose standard answer is that unit's code (Save my version feeds
+ * the unit's alternatives, so the two must be the same task).
+ */
+export function crossCheckConcepts(
+  concepts: Concept[],
+  snippetTargets: ReadonlyMap<string, string | null>,
+): ContentProblem[] {
+  const snippetIds = snippetTargets;
   const problems: ContentProblem[] = [];
   const owner = new Map<string, string>();
   for (const c of concepts) {
@@ -539,9 +595,20 @@ export function crossCheckConcepts(concepts: Concept[], snippetIds: ReadonlySet<
       if (!owner.has(r)) problems.push({ file: c.file, line: 1, message: `related concept '${r}' does not exist` });
     for (const s of c.snippets)
       if (!snippetIds.has(s)) problems.push({ file: c.file, line: 1, message: `snippet '${s}' does not exist` });
-    for (const q of c.questions)
-      if (q.snippet !== null && !snippetIds.has(q.snippet))
+    for (const q of c.questions) {
+      if (q.snippet === null) continue;
+      const target = snippetTargets.get(q.snippet);
+      if (target === undefined)
         problems.push({ file: c.file, line: q.line, message: `snippet '${q.snippet}' does not exist` });
+      else if (q.type !== "write" && q.type !== "fix")
+        problems.push({ file: c.file, line: q.line, message: "only a write or fix question can name a snippet" });
+      else if (target === null || linkText(target) !== linkText(q.answer ?? ""))
+        problems.push({
+          file: c.file,
+          line: q.line,
+          message: `the standard answer is not snippet '${q.snippet}''s code`,
+        });
+    }
   }
   return problems;
 }
@@ -550,7 +617,7 @@ export function crossCheckConcepts(concepts: Concept[], snippetIds: ReadonlySet<
 export function loadConcepts(
   contentDir: string,
   vocab: Vocab,
-  snippets: readonly Pick<Snippet, "id" | "fileId">[],
+  snippets: readonly Pick<Snippet, "id" | "fileId" | "itemId" | "target">[],
   problems: ContentProblem[],
 ): Concept[] {
   const parsed: Concept[] = [];
@@ -563,11 +630,9 @@ export function loadConcepts(
       problems.push({ file, line: 1, message: `cannot parse: ${(ex as Error).message}` });
     }
   }
-  const ids = new Set<string>();
-  for (const s of snippets) {
-    ids.add(s.id);
-    ids.add(s.fileId);
-  }
+  const ids = new Map<string, string | null>();
+  for (const s of snippets) if (!ids.has(s.fileId)) ids.set(s.fileId, null);
+  for (const s of snippets) ids.set(s.id, s.itemId === null && s.id === s.fileId ? s.target : s.target);
   const cross = crossCheckConcepts(parsed, ids);
   problems.push(...cross);
   const broken = new Set(cross.map((p) => p.file));

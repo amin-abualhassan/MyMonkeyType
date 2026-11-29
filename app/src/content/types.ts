@@ -141,6 +141,8 @@ export type ContentIndex = {
   recipes?: Preset<RecipeData>[];
   /** question track: concepts and their questions (client: public view, no grading specs) */
   concepts?: PublicConcept[];
+  /** S6: old drill item id -> question id (content/questions/_migration.yaml) */
+  migration?: Record<string, string>;
   problems: ContentProblem[];
   builtAt: number;
 };

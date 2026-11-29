@@ -30,6 +30,10 @@ import {
   type AttemptRecord,
   type UserState,
 } from "../src/data/schema.ts";
+import {
+  migrateQuestionAttempt,
+  type QuestionAttempt,
+} from "../src/data/question-schema.ts";
 
 export const KEEP_BACKUPS = 14;
 const DAY_DIR = /^\d{4}-\d{2}-\d{2}$/;
@@ -48,6 +52,7 @@ function localDay(d: Date): string {
 
 export class DataStore {
   private ids: Set<string> | null = null;
+  private questionIds: Set<string> | null = null;
 
   constructor(
     readonly dir: string,
@@ -60,6 +65,11 @@ export class DataStore {
 
   get userFile(): string {
     return path.join(this.dir, "user.json");
+  }
+
+  /** question track attempts (S3), apart from the typing history */
+  get questionHistoryFile(): string {
+    return path.join(this.dir, "question-history.jsonl");
   }
 
   get backupsDir(): string {
@@ -131,6 +141,47 @@ export class DataStore {
     return { attempts, skipped };
   }
 
+  /** All question attempts, oldest first; unreadable lines are skipped and counted. */
+  readQuestionAttempts(): { attempts: QuestionAttempt[]; skipped: number } {
+    if (!existsSync(this.questionHistoryFile))
+      return { attempts: [], skipped: 0 };
+    const attempts: QuestionAttempt[] = [];
+    let skipped = 0;
+    for (const line of readFileSync(this.questionHistoryFile, "utf8").split(
+      "\n",
+    )) {
+      if (line.trim() === "") continue;
+      try {
+        attempts.push(migrateQuestionAttempt(JSON.parse(line) as unknown));
+      } catch {
+        skipped++;
+      }
+    }
+    return { attempts, skipped };
+  }
+
+  /** Appends one question attempt (an id already stored is skipped). */
+  appendQuestionAttempt(raw: unknown): {
+    attempt: QuestionAttempt;
+    duplicate: boolean;
+  } {
+    const attempt = migrateQuestionAttempt(raw);
+    if (!this.questionIds)
+      this.questionIds = new Set(
+        this.readQuestionAttempts().attempts.map((a) => a.id),
+      );
+    if (this.questionIds.has(attempt.id)) return { attempt, duplicate: true };
+    this.ensureDir();
+    this.backupIfDue();
+    const sep = this.endsWithNewline(this.questionHistoryFile) ? "" : "\n";
+    appendFileSync(
+      this.questionHistoryFile,
+      `${sep}${JSON.stringify(attempt)}\n`,
+    );
+    this.questionIds.add(attempt.id);
+    return { attempt, duplicate: false };
+  }
+
   /** Appends one attempt; an id already stored (a re-sent queue entry) is skipped. */
   appendAttempt(raw: unknown): { attempt: AttemptRecord; duplicate: boolean } {
     const attempt = migrateAttempt(raw);
@@ -154,9 +205,13 @@ export class DataStore {
     mode: ImportMode,
     rawUser: unknown,
     rawAttempts: readonly unknown[],
+    rawQuestionAttempts: readonly unknown[] = [],
   ): { attempts: number; added: number } {
     const user = migrateUser(rawUser);
     const incoming = rawAttempts.map((a) => migrateAttempt(a));
+    const incomingQuestions = rawQuestionAttempts.map((a) =>
+      migrateQuestionAttempt(a),
+    );
     this.ensureDir();
     this.backupBeforeImport();
     const current = this.readAttempts().attempts;
@@ -174,6 +229,23 @@ export class DataStore {
         .join(""),
     );
     this.ids = new Set(next.map((a) => a.id));
+    // question track attempts: merged the same way (replace: only when the
+    // import carries some, so an older export doesn't wipe them)
+    if (incomingQuestions.length || mode === "replace") {
+      const curQ =
+        mode === "replace" ? [] : this.readQuestionAttempts().attempts;
+      const seen = new Set(curQ.map((a) => a.id));
+      const nextQ = [
+        ...curQ,
+        ...incomingQuestions.filter((a) => !seen.has(a.id)),
+      ].sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
+      if (nextQ.length || existsSync(this.questionHistoryFile))
+        atomicWrite(
+          this.questionHistoryFile,
+          nextQ.map((a) => `${JSON.stringify(a)}\n`).join(""),
+        );
+      this.questionIds = new Set(nextQ.map((a) => a.id));
+    }
     const nextUser =
       mode === "replace" ? user : mergeUser(this.readUser(), user);
     atomicWrite(
@@ -188,9 +260,11 @@ export class DataStore {
   }
 
   private backupBeforeImport(): void {
-    const files = [this.historyFile, this.userFile].filter((f) =>
-      existsSync(f),
-    );
+    const files = [
+      this.historyFile,
+      this.userFile,
+      this.questionHistoryFile,
+    ].filter((f) => existsSync(f));
     if (files.length === 0) return;
     const stamp = this.now().toISOString().replace(/[:.]/g, "-");
     const target = path.join(this.backupsDir, `import-${stamp}`);
@@ -203,9 +277,11 @@ export class DataStore {
     const day = localDay(this.now());
     const target = path.join(this.backupsDir, day);
     if (existsSync(target)) return;
-    const files = [this.historyFile, this.userFile].filter((f) =>
-      existsSync(f),
-    );
+    const files = [
+      this.historyFile,
+      this.userFile,
+      this.questionHistoryFile,
+    ].filter((f) => existsSync(f));
     if (files.length === 0) return;
     mkdirSync(target, { recursive: true });
     for (const f of files) copyFileSync(f, path.join(target, path.basename(f)));

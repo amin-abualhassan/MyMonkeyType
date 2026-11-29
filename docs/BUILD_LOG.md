@@ -385,8 +385,8 @@ The prompt (replacing an earlier "check mode" idea), in short:
 |---|---|---|
 | X0 baseline | done | see below |
 | X1 runner + grader | done | gate on 467c75e79 |
-| X2 schema + samples | done | see below |
-| X3 answering UI | pending | |
+| X2 schema + samples | done | gate on 66fa7a174 |
+| X3 answering UI | done | see below |
 | X4 concept cards | pending | |
 | X5 solve + integration | pending | |
 | X6 drills migration | pending | |
@@ -412,3 +412,13 @@ The prompt (replacing an earlier "check mode" idea), in short:
 - `docs/QUESTION_FORMAT.md`: the concept, every type with a full example, the spec rules, what the validator proves, what the client sends.
 - Samples: `py.heapq.max-heap` (write, choice with verify, fill, predict, trace) and `pattern.complement-map` (write with tests, fix, parsons with your own indentation and a distractor, pattern, complexity): all nine types.
 - Tests: `tests/questions-crosscheck.test.ts` (both parsers on every real file and on a valid fixture plus 48 malformed ones, each failing for its own reason); `pnpm e2e:questions` (`e2e/questions/all-questions.spec.ts`, DECISIONS #242) green on the samples with no surviving mutant; validate: `questions: 2 concept file(s), 10 question(s) proved`.
+- Gate on 66fa7a174: `pnpm check` green (unit 1,688, validate with `questions: 2 concept file(s), 10 question(s) proved`, E2E **327/327** in 12.1 min) and `pnpm e2e:questions` 3/3.
+
+## X3 (done)
+
+- Answering UI (`app/src/ui/questions/`): `QuestionView` (prompt with code, the input for each type, submit through `/api/answer`, a "running…" state, feedback: ✓/✗ with the reason and a trimmed traceback or the failing test, the standard answer and "your version differs", the picked option's why, the concept's notes, Next ↵ / try again / type it / save my version, optional auto-advance), `inputs.tsx` (value input with Python colours under a transparent input, numbered options, complexity chip rows, fill blanks as inputs in the locked template, DECISIONS #244), `ParsonsInput` (↑/↓, Alt+↑/↓, Tab / Shift+Tab, x, drag and drop), `CodeInput` over `editor/answer-editor.ts` (Monaco with the user's editor preset, no suggestions, ghost or marks; Ctrl+Enter submits), `TypeItOverlay` (the typing engine on the standard answer, recorded as practice), `QuestionHost` (a question session as one run step: intro card with the notes and a worked example, the questions, a summary). Keyboard handling per DECISIONS #245.
+- Hints (`practice/question-hints.ts`, pure): the standard answer's next token (write, fix, the current blank), one wrong option removed (choice, pattern), one line placed (parsons), the answer's type (predict, trace), one wrong chip per row (complexity); `Ctrl+'` reveals.
+- Data: `data/question-history.jsonl` via `/api/question-attempts`, offline queue, backups, export/import, `myVersions` in user.json (DECISIONS #243); Save my version feeds the typing track's alternatives for a question linked to a snippet (#246; both parsers check the link).
+- Practice integration: `pmode=questions` with the source in the URL (`qtopic`, `qtype`, `qstate`, `qtag`, `qdiff`, `qconcept`, `qid`, `qmis`, `qnonew`; `content/question-url.ts`), runs as one step like a stream.
+- Samples: `py.heapq.max-heap` gains `w2` (the snippet's own code, linked to `py.heapq.max-heap`) and `s1` (parsons whose pushes may come in any order).
+- Tests: E2E `e2e/questions-ui.spec.ts` (10, keyboard only): choice (wrong pick → its why, the retry not recorded), write (non-standard correct, "differs", Save my version, then the typing track completes on your version), fill (non-standard filler, Tab / Shift+Tab), fix (a different correct fix), parsons twice (moving with Alt+arrows, another valid order; your own indentation, a placed distractor fails with its why), predict with a hint recorded, trace with a reveal recorded, pattern and complexity by number keys and Shift+number, Type it recorded as practice. Unit: hints (5), data store question attempts (2: own file, duplicates, backups, merge / replace import).
