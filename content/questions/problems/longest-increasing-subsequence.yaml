@@ -1,0 +1,119 @@
+id: problem.longest-increasing-subsequence
+title: Longest Increasing Subsequence
+topic: dp
+difficulty: medium
+notes: dp[i] is the longest increasing pick ending at index i (1 plus the best dp[j] of an earlier, smaller
+  value), and the answer is max(dp), not dp[-1]. Keeping the smallest tail per length with bisect brings
+  it to O(n log n).
+snippets:
+- lc.longest-increasing-subsequence
+preamble: |
+  import random
+  from itertools import combinations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Pick elements of nums in their original order, skipping any you like, so that every picked value
+    is strictly larger than the one before it. Return the largest number of elements such a pick can contain.
+  answer:
+  - dp-1d
+  - dp-on-subsequences
+  - binary-search
+  distractors:
+  - pattern: greedy
+    why: Always taking the next larger value can lock in a bad start; in [4, 10, 4, 3, 8, 9] taking 4
+      and 10 leaves nothing larger, though 3, 8, 9 exists.
+  - pattern: dp-2d
+    why: One index is enough; the longest pick ending at i depends only on picks ending earlier.
+  - pattern: sliding-window
+    why: The picked values needn't be next to each other, so there is no contiguous window.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n numbers?
+  code: |
+    class Solution:
+        def lengthOfLIS(self, nums: List[int]) -> int:
+            dp = [1] * len(nums)
+            for i in range(len(nums)):
+                for j in range(i):
+                    if nums[j] < nums[i]:
+                        dp[i] = max(dp[i], dp[j] + 1)
+            return max(dp)
+  time: O(n²)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so dp[i] becomes the longest increasing pick that ends at index i.
+  template: |
+    class Solution:
+        def lengthOfLIS(self, nums: List[int]) -> int:
+            dp = [1] * len(nums)
+            for i in range(len(nums)):
+                for j in range(i):
+                    {{if nums[j] < nums[i]:}}
+                        {{dp[i] = max(dp[i], dp[j] + 1)}}
+            return max(dp)
+  tests: |
+    def brute_lis(nums):
+        for size in range(len(nums), 0, -1):
+            for picked in combinations(nums, size):
+                if all(a < b for a, b in zip(picked, picked[1:])):
+                    return size
+        return 0
+
+
+    def test_examples():
+        s = Solution()
+        assert s.lengthOfLIS([4, 10, 4, 3, 8, 9]) == 3
+        assert s.lengthOfLIS([0, 8, 4, 12, 2, 10, 6, 14]) == 4
+        assert s.lengthOfLIS([2, 5, 3, 7, 1, 8]) == 4
+        assert s.lengthOfLIS([1, 2, 3]) == 3
+
+
+    def test_edges():
+        s = Solution()
+        assert s.lengthOfLIS([5]) == 1
+        assert s.lengthOfLIS([3, 3, 3]) == 1
+        assert s.lengthOfLIS([9, 7, 5]) == 1
+        assert s.lengthOfLIS([1, 5, 2, 3]) == 3
+- id: order
+  type: parsons
+  prompt: Put the lines of lengthOfLIS in order so it returns the length of the longest increasing subsequence.
+  answer: |
+    class Solution:
+        def lengthOfLIS(self, nums: List[int]) -> int:
+            dp = [1] * len(nums)
+            for i in range(len(nums)):
+                for j in range(i):
+                    if nums[j] < nums[i]:
+                        dp[i] = max(dp[i], dp[j] + 1)
+            return max(dp)
+  distractors:
+  - code: 'if nums[j] <= nums[i]:'
+    why: Values must strictly increase; <= lets equal values extend a pick, so [3, 3, 3] would give 3.
+  - code: return dp[-1]
+    why: The longest pick may end anywhere, not necessarily at the last element.
+  tests: |
+    def brute_lis(nums):
+        for size in range(len(nums), 0, -1):
+            for picked in combinations(nums, size):
+                if all(a < b for a, b in zip(picked, picked[1:])):
+                    return size
+        return 0
+
+
+    def test_examples():
+        s = Solution()
+        assert s.lengthOfLIS([4, 10, 4, 3, 8, 9]) == 3
+        assert s.lengthOfLIS([0, 8, 4, 12, 2, 10, 6, 14]) == 4
+        assert s.lengthOfLIS([2, 5, 3, 7, 1, 8]) == 4
+        assert s.lengthOfLIS([1, 2, 3]) == 3
+
+
+    def test_edges():
+        s = Solution()
+        assert s.lengthOfLIS([5]) == 1
+        assert s.lengthOfLIS([3, 3, 3]) == 1
+        assert s.lengthOfLIS([9, 7, 5]) == 1
+        assert s.lengthOfLIS([1, 5, 2, 3]) == 3

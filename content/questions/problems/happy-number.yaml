@@ -1,0 +1,110 @@
+id: problem.happy-number
+title: Happy Number
+topic: math
+difficulty: easy
+notes: The sequence either reaches 1 or falls into a cycle, so run slow and fast pointers over it (a seen
+  set works too). Pull digits off with divmod(x, 10).
+snippets:
+- lc.happy-number
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Keep replacing a positive integer with the sum of the squares of its decimal digits. Report
+    whether this process ever reaches 1 rather than circling forever.
+  answer:
+  - fast-slow-pointers
+  - hashing
+  distractors:
+  - pattern: two-pointers
+    why: There is no list with two ends; each number decides the next one, forming a chain.
+  - pattern: recursion
+    why: Recursing on the next number never stops on a cycle unless you also remember what was seen.
+  - pattern: dp-1d
+    why: There is no table of sub-answers to fill; each number has exactly one successor and the only
+      question is whether the chain loops.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a starting number n?
+  code: |
+    class Solution:
+        def isHappy(self, n: int) -> bool:
+            def next_num(x: int) -> int:
+                total = 0
+                while x:
+                    x, digit = divmod(x, 10)
+                    total += digit * digit
+                return total
+
+            slow, fast = n, next_num(n)
+            while fast != 1 and slow != fast:
+                slow = next_num(slow)
+                fast = next_num(next_num(fast))
+            return fast == 1
+  time: O(log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so next_num peels off the digits and the fast walker moves two steps.
+  template: |
+    class Solution:
+        def isHappy(self, n: int) -> bool:
+            def next_num(x: int) -> int:
+                total = 0
+                while x:
+                    {{x, digit = divmod(x, 10)}}
+                    total += digit * digit
+                return total
+
+            slow, fast = n, next_num(n)
+            while fast != 1 and slow != fast:
+                slow = next_num(slow)
+                {{fast = next_num(next_num(fast))}}
+            return fast == 1
+  tests: |
+    def brute_is_happy(n):
+        seen = set()
+        while n != 1 and n not in seen:
+            seen.add(n)
+            n = sum(int(ch) ** 2 for ch in str(n))
+        return n == 1
+
+
+    def test_is_happy():
+        s = Solution()
+        assert s.isHappy(1) is True
+        assert s.isHappy(7) is True
+        assert s.isHappy(100) is True
+        assert s.isHappy(2) is False
+        assert s.isHappy(4) is False
+
+
+    def test_small_range_and_large():
+        s = Solution()
+        happy = [n for n in range(1, 50) if s.isHappy(n)]
+        assert happy == [1, 7, 10, 13, 19, 23, 28, 31, 32, 44, 49]
+        assert s.isHappy(2**31 - 1) == brute_is_happy(2**31 - 1)
+        assert s.isHappy(1_000_000_000) is True
+- id: order
+  type: parsons
+  prompt: Order the lines of `next_num` so it returns the sum of the squares of the decimal digits of
+    `x`.
+  answer: |
+    def next_num(x):
+        total = 0
+        while x:
+            x, digit = divmod(x, 10)
+            total += digit * digit
+        return total
+  distractors:
+  - code: digit, x = divmod(x, 10)
+    why: divmod returns (quotient, remainder); the quotient is the rest of the number and the remainder
+      is the last digit.
+  tests: |
+    def test_next_num():
+        case(next_num, (19,), 82)
+        case(next_num, (7,), 49)
+        case(next_num, (100,), 1)
+        case(next_num, (0,), 0)
+        case(next_num, (999,), 243)

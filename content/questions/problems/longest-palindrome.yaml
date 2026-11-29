@@ -1,0 +1,122 @@
+id: problem.longest-palindrome
+title: Longest Palindrome
+topic: string
+difficulty: easy
+notes: Every letter contributes its count rounded down to an even number. If any letter was left over,
+  one odd letter can sit in the middle for one more.
+snippets:
+- lc.longest-palindrome
+preamble: |
+  import random
+  from collections import Counter
+  from itertools import product
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Using any of the letters of a string, each at most as often as it occurs there, how long is
+    the longest palindrome you could arrange? Case matters: ''A'' and ''a'' are different letters. Return
+    only the length.'
+  answer:
+  - counting
+  - greedy
+  distractors:
+  - pattern: two-pointers
+    why: Expanding around centres finds palindromes inside the string, but here the letters may be rearranged
+      freely, so only their counts matter.
+  - pattern: dp-2d
+    why: A table over substrings handles palindromes that keep the original order; these letters can be
+      rearranged.
+  - pattern: top-k
+    why: Which letters are most frequent doesn't matter; only whether each count is even or odd does.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length n over a fixed alphabet?
+  code: |
+    class Solution:
+        def longestPalindrome(self, s: str) -> int:
+            count = Counter(s)
+            res = 0
+            for c in count.values():
+                res += c // 2 * 2
+            if res < len(s):
+                res += 1
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so each letter adds its even part and one odd letter may take the middle.
+  template: |
+    class Solution:
+        def longestPalindrome(self, s: str) -> int:
+            count = Counter(s)
+            res = 0
+            for c in count.values():
+                {{res += c // 2 * 2}}
+            {{if res < len(s):}}
+                res += 1
+            return res
+  tests: |
+    def brute_longest_palindrome(s):
+        counts = list(Counter(s).values())
+        best = 0
+        for used in product(*(range(c + 1) for c in counts)):
+            if sum(u % 2 for u in used) <= 1:
+                best = max(best, sum(used))
+        return best
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.longestPalindrome("aabbbcd") == 5
+        assert sol.longestPalindrome("Aa") == 1
+        assert sol.longestPalindrome("xxyyzz") == 6
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.longestPalindrome("") == 0
+        assert sol.longestPalindrome("q") == 1
+        assert sol.longestPalindrome("zzzz") == 4
+        assert sol.longestPalindrome("aaabbb") == 5
+- id: order
+  type: parsons
+  prompt: Put the lines of longestPalindrome in order so it returns the length of the longest palindrome
+    the letters can form.
+  answer: |
+    class Solution:
+        def longestPalindrome(self, s: str) -> int:
+            count = Counter(s)
+            res = 0
+            for c in count.values():
+                res += c // 2 * 2
+            if res < len(s):
+                res += 1
+            return res
+  distractors:
+  - code: res += c
+    why: A letter with an odd count can only use an even number of copies on the two sides; c // 2 * 2
+      rounds it down.
+  tests: |
+    def brute_longest_palindrome(s):
+        counts = list(Counter(s).values())
+        best = 0
+        for used in product(*(range(c + 1) for c in counts)):
+            if sum(u % 2 for u in used) <= 1:
+                best = max(best, sum(used))
+        return best
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.longestPalindrome("aabbbcd") == 5
+        assert sol.longestPalindrome("Aa") == 1
+        assert sol.longestPalindrome("xxyyzz") == 6
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.longestPalindrome("") == 0
+        assert sol.longestPalindrome("q") == 1
+        assert sol.longestPalindrome("zzzz") == 4
+        assert sol.longestPalindrome("aaabbb") == 5

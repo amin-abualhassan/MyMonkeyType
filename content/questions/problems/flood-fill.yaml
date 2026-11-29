@@ -1,0 +1,137 @@
+id: problem.flood-fill
+title: Flood Fill
+topic: graph
+difficulty: easy
+notes: 'If the new colour equals the old one, return right away: repainted pixels would still match the
+  old colour and the DFS would never stop.'
+snippets:
+- lc.flood-fill
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: An image is a grid of colour numbers. Starting at pixel (sr, sc), repaint it with color, and
+    likewise every pixel of the same original colour that links to it through up/down/left/right steps.
+    Return the image.
+  answer:
+  - dfs
+  - bfs
+  - in-place
+  distractors:
+  - pattern: backtracking
+    why: Nothing is chosen and undone; a repainted pixel stays repainted and each pixel is visited once.
+  - pattern: union-find
+    why: Building sets for the whole image does work for every region when only the one reachable from
+      the start matters.
+  - pattern: multi-source-bfs
+    why: The spread starts from one pixel, not from many sources at once.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for an image of m rows and n columns?
+  code: |
+    class Solution:
+        def floodFill(
+            self, image: List[List[int]], sr: int, sc: int, color: int
+        ) -> List[List[int]]:
+            original = image[sr][sc]
+            if original == color:
+                return image
+            rows, cols = len(image), len(image[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+            def dfs(r: int, c: int) -> None:
+                image[r][c] = color
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and image[nr][nc] == original:
+                        dfs(nr, nc)
+
+            dfs(sr, sc)
+            return image
+  time: O(m·n)
+  space: O(m·n)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so floodFill repaints the region and never loops forever.
+  template: |
+    class Solution:
+        def floodFill(
+            self, image: List[List[int]], sr: int, sc: int, color: int
+        ) -> List[List[int]]:
+            original = image[sr][sc]
+            {{if original == color:}}
+                return image
+            rows, cols = len(image), len(image[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+            def dfs(r: int, c: int) -> None:
+                image[r][c] = color
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and image[nr][nc] == original:
+                        dfs(nr, nc)
+
+            dfs(sr, sc)
+            return image
+  tests: |
+    def brute_flood_fill(image, sr, sc, color):
+        rows, cols = len(image), len(image[0])
+        original = image[sr][sc]
+        region = {(sr, sc)}
+        grown = True
+        while grown:
+            grown = False
+            for r in range(rows):
+                for c in range(cols):
+                    if (r, c) in region or image[r][c] != original:
+                        continue
+                    near = ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1))
+                    if any(cell in region for cell in near):
+                        region.add((r, c))
+                        grown = True
+        res = [row[:] for row in image]
+        for r, c in region:
+            res[r][c] = color
+        return res
+
+
+    def test_fills_one_region():
+        s = Solution()
+        image = [[1, 1, 0], [0, 1, 0], [1, 0, 1]]
+        assert s.floodFill(image, 0, 0, 3) == [[3, 3, 0], [0, 3, 0], [1, 0, 1]]
+        ring = [[2, 2, 2], [2, 4, 2], [2, 2, 2]]
+        assert s.floodFill(ring, 1, 1, 9) == [[2, 2, 2], [2, 9, 2], [2, 2, 2]]
+        ring = [[2, 2, 2], [2, 4, 2], [2, 2, 2]]
+        assert s.floodFill(ring, 0, 2, 0) == [[0, 0, 0], [0, 4, 0], [0, 0, 0]]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.floodFill([[5]], 0, 0, 7) == [[7]]
+        assert s.floodFill([[0, 0], [0, 1]], 0, 0, 0) == [[0, 0], [0, 1]]
+        assert s.floodFill([[1, 1], [1, 1]], 1, 1, 1) == [[1, 1], [1, 1]]
+- id: order
+  type: parsons
+  prompt: Order the lines so the region of `original`-coloured pixels around (sr, sc) is repainted with
+    `color`, moving only up, down, left and right.
+  setup: |
+    image = [[0, 1, 0, 1], [1, 1, 1, 0], [0, 1, 0, 1]]
+    sr, sc = 1, 1
+    original, color = 1, 7
+    rows, cols = 3, 4
+    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+  answer: |
+    def dfs(r, c):
+        image[r][c] = color
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and image[nr][nc] == original:
+                dfs(nr, nc)
+    dfs(sr, sc)
+  distractors:
+  - code: 'if 0 <= nr < rows and 0 <= nc < cols and image[nr][nc] == color:'
+    why: A neighbour joins the region when it has the original colour; testing the new colour spreads
+      into the wrong pixels.
+  check: image == [[0, 7, 0, 1], [7, 7, 7, 0], [0, 7, 0, 1]]

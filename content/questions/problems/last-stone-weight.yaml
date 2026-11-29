@@ -1,0 +1,126 @@
+id: problem.last-stone-weight
+title: Last Stone Weight
+topic: heap
+difficulty: easy
+notes: heapq is a min-heap, so store negated weights. Pop twice, push back the negated difference only
+  when it is not zero.
+snippets:
+- lc.last-stone-weight
+preamble: |
+  import heapq
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Repeatedly take the two heaviest stones and smash them together. Equal weights destroy each
+    other; otherwise one stone survives whose weight is the difference. Once at most one stone is left,
+    report its weight, or 0 if none remain.
+  answer:
+  - simulation
+  distractors:
+  - pattern: greedy
+    why: There is no choice to optimise; the rules fix which stones meet, so the job is only to repeat
+      them efficiently.
+  - pattern: knapsack
+    why: Choosing which stones to smash to make the last one small is a knapsack question; here the two
+      heaviest always meet, so the result is fixed.
+  - pattern: two-pointers
+    why: Two indexes over a sorted list break as soon as a new stone has to go back into its sorted place.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n stones?
+  code: |
+    class Solution:
+        def lastStoneWeight(self, stones: List[int]) -> int:
+            heap = [-s for s in stones]
+            heapq.heapify(heap)
+            while len(heap) > 1:
+                first = -heapq.heappop(heap)
+                second = -heapq.heappop(heap)
+                if first != second:
+                    heapq.heappush(heap, -(first - second))
+            return -heap[0] if heap else 0
+  time: O(n log n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so the surviving piece goes back among the stones.
+  template: |
+    class Solution:
+        def lastStoneWeight(self, stones: List[int]) -> int:
+            heap = [-s for s in stones]
+            heapq.heapify(heap)
+            while len(heap) > 1:
+                first = -heapq.heappop(heap)
+                second = -heapq.heappop(heap)
+                if first != second:
+                    {{heapq.heappush(heap, -(first - second))}}
+            return -heap[0] if heap else 0
+  tests: |
+    def test_smashes():
+        s = Solution()
+        assert s.lastStoneWeight([3, 8, 5, 1]) == 1
+        assert s.lastStoneWeight([10, 4]) == 6
+        assert s.lastStoneWeight([9, 3, 3, 2]) == 1
+
+
+    def test_edges():
+        s = Solution()
+        assert s.lastStoneWeight([7]) == 7
+        assert s.lastStoneWeight([4, 4]) == 0
+        assert s.lastStoneWeight([2, 2, 2]) == 2
+        assert s.lastStoneWeight([1, 1, 1, 1]) == 0
+
+
+    def brute_last_stone(stones):
+        stones = sorted(stones)
+        while len(stones) > 1:
+            first = stones.pop()
+            second = stones.pop()
+            if first != second:
+                stones.append(first - second)
+                stones.sort()
+        return stones[0] if stones else 0
+- id: order
+  type: parsons
+  prompt: Put the lines of lastStoneWeight in order so it returns the weight of the last stone, or 0.
+  answer: |
+    class Solution:
+        def lastStoneWeight(self, stones: List[int]) -> int:
+            heap = [-s for s in stones]
+            heapq.heapify(heap)
+            while len(heap) > 1:
+                first = -heapq.heappop(heap)
+                second = -heapq.heappop(heap)
+                if first != second:
+                    heapq.heappush(heap, -(first - second))
+            return -heap[0] if heap else 0
+  distractors:
+  - code: heapq.heappush(heap, first - second)
+    why: The heap stores negated weights, so the surviving stone must go back as -(first - second).
+  tests: |
+    def test_smashes():
+        s = Solution()
+        assert s.lastStoneWeight([3, 8, 5, 1]) == 1
+        assert s.lastStoneWeight([10, 4]) == 6
+        assert s.lastStoneWeight([9, 3, 3, 2]) == 1
+
+
+    def test_edges():
+        s = Solution()
+        assert s.lastStoneWeight([7]) == 7
+        assert s.lastStoneWeight([4, 4]) == 0
+        assert s.lastStoneWeight([2, 2, 2]) == 2
+        assert s.lastStoneWeight([1, 1, 1, 1]) == 0
+
+
+    def brute_last_stone(stones):
+        stones = sorted(stones)
+        while len(stones) > 1:
+            first = stones.pop()
+            second = stones.pop()
+            if first != second:
+                stones.append(first - second)
+                stones.sort()
+        return stones[0] if stones else 0

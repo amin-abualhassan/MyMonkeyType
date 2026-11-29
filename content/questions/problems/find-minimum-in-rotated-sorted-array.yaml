@@ -1,0 +1,123 @@
+id: problem.find-minimum-in-rotated-sorted-array
+title: Find Minimum In Rotated Sorted Array
+topic: array
+difficulty: medium
+notes: 'Compare mid with the right end: nums[mid] > nums[hi] means the drop is to the right of mid, so
+  lo = mid + 1; otherwise mid itself may be the minimum, so hi = mid. Comparing with the left end fails
+  on an unrotated list.'
+snippets:
+- lc.find-minimum-in-rotated-sorted-array
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'A non-empty ascending list of distinct integers was rotated: some suffix (possibly empty) was
+    moved to the front. Find its smallest value in O(log n).'
+  answer:
+  - binary-search
+  distractors:
+  - pattern: binary-search-on-answer
+    why: There is no range of candidate answers with a yes/no feasibility test; the halving runs over
+      the list's own positions.
+  - pattern: two-pointers
+    why: Moving two ends inward one step at a time finds the drop in O(n), not O(log n).
+  - pattern: sliding-window
+    why: No contiguous stretch is being measured; the minimum is a single position.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n numbers?
+  code: |
+    class Solution:
+        def findMin(self, nums: List[int]) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if nums[mid] > nums[hi]:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            return nums[lo]
+  time: O(log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so findMin returns the smallest value in O(log n).
+  template: |
+    class Solution:
+        def findMin(self, nums: List[int]) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                {{if nums[mid] > nums[hi]:}}
+                    lo = mid + 1
+                else:
+                    {{hi = mid}}
+            return nums[lo]
+  tests: |
+    def brute_find_min(nums):
+        best = nums[0]
+        for x in nums:
+            if x < best:
+                best = x
+        return best
+
+
+    def test_rotated():
+        s = Solution()
+        assert s.findMin([8, 10, 14, -2, 3, 5]) == -2
+        assert s.findMin([6, 1, 2, 3, 4, 5]) == 1
+        assert s.findMin([2, 3, 4, 5, 6, 1]) == 1
+        assert s.findMin([9, 4]) == 4
+
+
+    def test_not_rotated_and_small():
+        s = Solution()
+        assert s.findMin([1, 2, 3, 4, 5]) == 1
+        assert s.findMin([4, 9]) == 4
+        assert s.findMin([7]) == 7
+        assert s.findMin([-5, -1, 0]) == -5
+- id: order
+  type: parsons
+  prompt: Put the lines of findMin in order so it returns the smallest value in O(log n).
+  answer: |
+    class Solution:
+        def findMin(self, nums: List[int]) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if nums[mid] > nums[hi]:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            return nums[lo]
+  distractors:
+  - code: hi = mid - 1
+    why: When nums[mid] <= nums[hi], mid itself may be the minimum, so it must stay in range.
+  - code: 'if nums[mid] > nums[lo]:'
+    why: Comparing with the left end can't tell an unrotated list from a rotated one, so it sends the
+      search the wrong way on a sorted list.
+  tests: |
+    def brute_find_min(nums):
+        best = nums[0]
+        for x in nums:
+            if x < best:
+                best = x
+        return best
+
+
+    def test_rotated():
+        s = Solution()
+        assert s.findMin([8, 10, 14, -2, 3, 5]) == -2
+        assert s.findMin([6, 1, 2, 3, 4, 5]) == 1
+        assert s.findMin([2, 3, 4, 5, 6, 1]) == 1
+        assert s.findMin([9, 4]) == 4
+
+
+    def test_not_rotated_and_small():
+        s = Solution()
+        assert s.findMin([1, 2, 3, 4, 5]) == 1
+        assert s.findMin([4, 9]) == 4
+        assert s.findMin([7]) == 7
+        assert s.findMin([-5, -1, 0]) == -5

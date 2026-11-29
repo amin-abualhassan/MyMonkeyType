@@ -1,0 +1,126 @@
+id: problem.hand-of-straights
+title: Hand of Straights
+topic: array
+difficulty: medium
+notes: The smallest card left must start a run. Walk the distinct values in sorted order and, from each
+  value that still has copies, take that many runs at once; any card of the run in short supply means
+  false.
+snippets:
+- lc.hand-of-straights
+preamble: |
+  import random
+  from collections import Counter
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: hand lists card values, possibly with repeats. Decide whether all the cards can be dealt into
+    groups of exactly groupSize cards where each group is a run of groupSize consecutive values.
+  answer:
+  - greedy
+  - counting
+  distractors:
+  - pattern: backtracking
+    why: Trying different groupings is exponential, yet the smallest card left can only start a run, so
+      no choice ever needs undoing.
+  - pattern: dp-1d
+    why: There are no options to compare and no sub-answers to reuse; each step is forced.
+  - pattern: two-pointers
+    why: Two indexes over the sorted hand can't handle a value whose copies belong to several runs at
+      once; counts per value can.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n cards?
+  code: |
+    class Solution:
+        def isNStraightHand(self, hand: List[int], groupSize: int) -> bool:
+            if len(hand) % groupSize:
+                return False
+            count = Counter(hand)
+            for start in sorted(count):
+                need = count[start]
+                if need == 0:
+                    continue
+                for card in range(start, start + groupSize):
+                    if count[card] < need:
+                        return False
+                    count[card] -= need
+            return True
+  time: O(n log n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so every run that starts at `start` takes its cards at once.
+  template: |
+    class Solution:
+        def isNStraightHand(self, hand: List[int], groupSize: int) -> bool:
+            if len(hand) % groupSize:
+                return False
+            count = Counter(hand)
+            for start in sorted(count):
+                need = count[start]
+                if need == 0:
+                    continue
+                for card in range(start, start + groupSize):
+                    {{if count[card] < need:}}
+                        return False
+                    {{count[card] -= need}}
+            return True
+  tests: |
+    def brute_straights(hand, size):
+        cards = sorted(hand)
+        while cards:
+            low = cards[0]
+            for card in range(low, low + size):
+                if card not in cards:
+                    return False
+                cards.remove(card)
+        return True
+
+
+    def test_straights():
+        s = Solution()
+        assert s.isNStraightHand([5, 3, 4, 6, 7, 8], 3)
+        assert s.isNStraightHand([2, 1, 2, 3, 3, 4], 3)
+        assert s.isNStraightHand([1, 2, 4, 5], 2)
+        assert not s.isNStraightHand([1, 2, 3, 3, 4, 6], 3)
+
+
+    def test_edges():
+        s = Solution()
+        assert s.isNStraightHand([9], 1)
+        assert not s.isNStraightHand([1, 2, 3], 2)
+        assert s.isNStraightHand([4, 4, 5, 5], 2)
+        assert not s.isNStraightHand([7, 7], 2)
+        assert not s.isNStraightHand([0, 2], 2)
+        assert s.isNStraightHand([1, 1, 2, 2, 3, 3], 3)
+- id: order
+  type: parsons
+  prompt: '`count` is a Counter of the cards left and `start` the smallest value still in it. Order the
+    lines of `take_runs` so it removes `count[start]` runs of `size` consecutive values starting at `start`,
+    returning False when some card runs short.'
+  answer: |
+    def take_runs(count, start, size):
+        need = count[start]
+        for card in range(start, start + size):
+            if count[card] < need:
+                return False
+            count[card] -= need
+        return True
+  distractors:
+  - code: count[card] -= 1
+    why: All the runs that start at `start` are taken together, so each card in them loses `need` copies,
+      not one.
+  tests: |
+    def test_takes_the_runs():
+        count = Counter([1, 1, 2, 2, 3, 3, 4])
+        assert take_runs(count, 1, 3) is True
+        assert [count[v] for v in range(1, 5)] == [0, 0, 0, 1]
+        count = Counter([4, 5])
+        assert take_runs(count, 4, 2) is True
+        assert [count[4], count[5]] == [0, 0]
+
+
+    def test_short_supply():
+        assert take_runs(Counter([5, 5, 6, 7, 7]), 5, 3) is False
+        assert take_runs(Counter([2, 3]), 2, 3) is False

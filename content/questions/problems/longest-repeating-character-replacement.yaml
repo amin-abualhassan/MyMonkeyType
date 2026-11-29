@@ -1,0 +1,113 @@
+id: problem.longest-repeating-character-replacement
+title: Longest Repeating Character Replacement
+topic: string
+difficulty: medium
+notes: 'A window is fine while its length minus the count of its most common letter is at most k. max_freq
+  never needs to go down: the answer only grows when some letter beats the old maximum.'
+snippets:
+- lc.longest-repeating-character-replacement
+preamble: |
+  import random
+  from collections import Counter
+questions:
+- id: pattern
+  type: pattern
+  prompt: In a string of uppercase letters you may overwrite at most k characters with any letter you
+    like. What is the length of the longest block of one repeated letter you can end up with?
+  answer:
+  - sliding-window
+  - counting
+  distractors:
+  - pattern: two-pointers
+    why: Ends closing in from both sides can't keep letter counts for a stretch; the stretch must grow
+      on the right and give up letters on the left.
+  - pattern: prefix-sum
+    why: Running counts per letter can measure any stretch, but trying every stretch is still O(n²).
+  - pattern: monotonic-deque
+    why: No maximum of a moving range of values is needed; the most common letter's count comes straight
+      from the counts.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length n (uppercase letters only)?
+  code: |
+    class Solution:
+        def characterReplacement(self, s: str, k: int) -> int:
+            count = Counter()
+            l = 0
+            max_freq = 0
+            res = 0
+            for r, ch in enumerate(s):
+                count[ch] += 1
+                max_freq = max(max_freq, count[ch])
+                while (r - l + 1) - max_freq > k:
+                    count[s[l]] -= 1
+                    l += 1
+                res = max(res, r - l + 1)
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so the stretch shrinks while it needs more than k overwrites.
+  template: |
+    class Solution:
+        def characterReplacement(self, s: str, k: int) -> int:
+            count = Counter()
+            l = 0
+            max_freq = 0
+            res = 0
+            for r, ch in enumerate(s):
+                count[ch] += 1
+                max_freq = max(max_freq, count[ch])
+                {{while (r - l + 1) - max_freq > k:}}
+                    count[s[l]] -= 1
+                    l += 1
+                res = max(res, r - l + 1)
+            return res
+  tests: |
+    def brute_replacement(s, k):
+        best = 0
+        for i in range(len(s)):
+            for j in range(i + 1, len(s) + 1):
+                window = s[i:j]
+                if len(window) - max(Counter(window).values()) <= k:
+                    best = max(best, len(window))
+        return best
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.characterReplacement("ABBBAC", 1) == 4
+        assert sol.characterReplacement("AABCAA", 2) == 6
+        assert sol.characterReplacement("ABCD", 0) == 1
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.characterReplacement("", 3) == 0
+        assert sol.characterReplacement("AAAA", 2) == 4
+        assert sol.characterReplacement("AB", 5) == 2
+        assert sol.characterReplacement("BAAAB", 0) == 3
+- id: order
+  type: parsons
+  prompt: Order the lines so `res` ends up as the longest stretch of `s` that becomes one repeated letter
+    after at most `k` overwrites.
+  setup: |
+    s, k = "ABBBAC", 1
+    count = Counter()
+    l = max_freq = res = 0
+  answer: |
+    for r, ch in enumerate(s):
+        count[ch] += 1
+        max_freq = max(max_freq, count[ch])
+        while (r - l + 1) - max_freq > k:
+            count[s[l]] -= 1
+            l += 1
+        res = max(res, r - l + 1)
+  distractors:
+  - code: count[s[r]] -= 1
+    why: When the stretch shrinks it gives up its leftmost letter, s[l].
+  - code: res = max(res, r - l)
+    why: The stretch s[l..r] holds r - l + 1 letters.
+  check: res == 4 and rerun(s="AABCAA", k=2, count=Counter(), l=0, max_freq=0, res=0).res == 6 and rerun(s="BAAAB",
+    k=0, count=Counter(), l=0, max_freq=0, res=0).res == 3
