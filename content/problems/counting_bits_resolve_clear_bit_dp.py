@@ -12,6 +12,8 @@
 # variant_of: lc.counting-bits
 # drill_type: resolve
 # recall: true
+# requires: [BitAnd]
+# forbids: [RShift]
 # prompt: Re-solve Counting Bits from a blank editor, in this style - dp over i, where
 #   i & (i - 1) is i with its lowest set bit cleared, so it has one 1 bit fewer.
 # notes: dp[i] = dp[i & (i - 1)] + 1, and i & (i - 1) < i for i >= 1, so it is already

@@ -12,6 +12,7 @@
 # variant_of: lc.merge-intervals
 # drill_type: resolve
 # recall: true
+# forbids: [pop]
 # prompt: Re-solve Merge Intervals from a blank editor, in this style - sort, then for
 #   each interval either stretch the last one in the result list or append a new one.
 # notes: Stretch with max(res[-1][1], end), since an interval can sit fully inside the

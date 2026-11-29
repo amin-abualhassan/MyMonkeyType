@@ -12,6 +12,7 @@
 # variant_of: lc.merge-intervals
 # drill_type: resolve
 # recall: true
+# requires: [pop]
 # prompt: Re-solve Merge Intervals from a blank editor, in this style - sort, then keep
 #   a stack: on overlap pop the top and push back the merged interval, otherwise
 #   push the new one.

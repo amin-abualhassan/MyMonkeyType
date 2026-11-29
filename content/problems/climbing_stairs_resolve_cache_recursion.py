@@ -11,6 +11,7 @@
 # variant_of: lc.climbing-stairs
 # drill_type: resolve
 # recall: true
+# requires: [cache]
 # prompt: Re-solve Climbing Stairs from a blank editor, in this style - a recursive
 #   dfs(i) memoised with @cache that counts the ways to climb i steps.
 # notes: Top-down: dfs(i) = dfs(i - 1) + dfs(i - 2) with base case i <= 1. @cache turns

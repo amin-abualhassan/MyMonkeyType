@@ -12,6 +12,7 @@
 # variant_of: lc.balanced-binary-tree
 # drill_type: resolve
 # recall: true
+# requires: [USub]
 # prompt: Re-solve Balanced Binary Tree from a blank editor, in this style - a nested
 #   dfs that returns a subtree's height, or -1 once any subtree below is unbalanced
 #   (a child already -1, or child heights more than 1 apart); the tree is balanced when

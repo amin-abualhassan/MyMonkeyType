@@ -12,6 +12,7 @@
 # variant_of: lc.maximum-subarray
 # drill_type: resolve
 # recall: true
+# requires: [min]
 # prompt: Re-solve Maximum Subarray from a blank editor, in this style - a running
 #   prefix sum minus the smallest prefix sum seen before it.
 # notes: A run's sum is prefix[j] - prefix[i], best with the smallest earlier prefix

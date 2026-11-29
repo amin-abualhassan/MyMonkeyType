@@ -12,6 +12,7 @@
 # variant_of: lc.single-number
 # drill_type: resolve
 # recall: true
+# requires: [Counter]
 # prompt: Re-solve Single Number from a blank editor, in this style - count the
 #   numbers with a Counter and return the one whose count is 1.
 # notes: Obvious and linear, and it works for any repeat pattern, but the Counter is

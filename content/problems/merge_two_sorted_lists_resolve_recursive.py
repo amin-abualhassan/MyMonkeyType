@@ -12,6 +12,7 @@
 # variant_of: lc.merge-two-sorted-lists
 # drill_type: resolve
 # recall: true
+# forbids: [While]
 # prompt: Re-solve Merge Two Sorted Lists from a blank editor, in this style -
 #   recursively. If either list is empty return the other; otherwise keep the smaller
 #   head (the first list's on ties), set its next to the merge of the rest, return it.

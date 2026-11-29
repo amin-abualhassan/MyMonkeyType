@@ -12,6 +12,7 @@
 # variant_of: lc.single-number
 # drill_type: resolve
 # recall: true
+# requires: [BitXor]
 # prompt: Re-solve Single Number from a blank editor, in this style - start res at 0
 #   and XOR every number into it; what is left is the lone value.
 # notes: x ^ x is 0 and x ^ 0 is x, in any order, so every pair cancels. The only

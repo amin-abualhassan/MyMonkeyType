@@ -11,6 +11,7 @@
 # variant_of: lc.first-bad-version
 # drill_type: resolve
 # recall: true
+# requires: [bisect_left, key=]
 # prompt: Re-solve First Bad Version from a blank editor, in this style - one
 #   bisect.bisect_left call over range(1, n + 1) with key=isBadVersion, searching for
 #   the first True.

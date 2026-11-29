@@ -11,6 +11,7 @@
 # variant_of: lc.majority-element
 # drill_type: resolve
 # recall: true
+# requires: [sort]
 # prompt: Re-solve Majority Element from a blank editor, in this style - sort nums in
 #   place and return the element at index len(nums) // 2.
 # notes: A value filling more than half of a sorted list always covers its middle

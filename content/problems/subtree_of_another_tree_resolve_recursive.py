@@ -12,6 +12,7 @@
 # variant_of: lc.subtree-of-another-tree
 # drill_type: resolve
 # recall: true
+# forbids: [While, join]
 # prompt: Re-solve Subtree of Another Tree from a blank editor, in this style - a nested
 #   same(p, q) tree-equality helper, then recursion in isSubtree itself. An empty
 #   subRoot is found everywhere, an empty root holds nothing, else try same at root and

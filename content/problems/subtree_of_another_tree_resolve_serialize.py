@@ -12,6 +12,7 @@
 # variant_of: lc.subtree-of-another-tree
 # drill_type: resolve
 # recall: true
+# requires: [join, In]
 # prompt: Re-solve Subtree of Another Tree from a blank editor, in this style -
 #   serialize both trees in preorder into lists of string tokens, with "," before
 #   every value and ",#" for every missing child, then check that the joined subRoot

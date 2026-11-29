@@ -11,6 +11,8 @@
 # variant_of: lc.missing-number
 # drill_type: resolve
 # recall: true
+# requires: [sum]
+# forbids: [For]
 # prompt: Re-solve Missing Number from a blank editor, in this style - with the
 #   arithmetic series formula: the numbers 0 to n have a known total, and the
 #   missing one is how far the list falls short of it.

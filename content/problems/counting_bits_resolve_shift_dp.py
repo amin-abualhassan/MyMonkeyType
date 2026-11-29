@@ -12,6 +12,7 @@
 # variant_of: lc.counting-bits
 # drill_type: resolve
 # recall: true
+# requires: [RShift]
 # prompt: Re-solve Counting Bits from a blank editor, in this style - dp over i, where
 #   i has the bits of i >> 1 plus its own lowest bit.
 # notes: dp[i] = dp[i >> 1] + (i & 1); the parentheses matter, since + binds tighter

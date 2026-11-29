@@ -12,6 +12,7 @@
 # variant_of: lc.maximum-depth-of-binary-tree
 # drill_type: resolve
 # recall: true
+# forbids: [While, deque]
 # prompt: Re-solve Maximum Depth of Binary Tree from a blank editor, in this style -
 #   recursively. An empty tree has depth 0; otherwise the depth is 1 plus the larger of
 #   the two subtree depths, both found by calling maxDepth itself.

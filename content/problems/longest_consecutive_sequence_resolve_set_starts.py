@@ -12,6 +12,8 @@
 # variant_of: lc.longest-consecutive-sequence
 # drill_type: resolve
 # recall: true
+# requires: [set]
+# forbids: [sort, sorted]
 # prompt: Re-solve Longest Consecutive Sequence from a blank editor, in this style -
 #   put the numbers in a set, loop over the set, and only at a value whose num - 1 is
 #   missing count upward while num + length is in the set.

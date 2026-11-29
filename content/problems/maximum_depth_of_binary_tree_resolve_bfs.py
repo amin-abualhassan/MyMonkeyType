@@ -12,6 +12,7 @@
 # variant_of: lc.maximum-depth-of-binary-tree
 # drill_type: resolve
 # recall: true
+# requires: [deque, While]
 # prompt: Re-solve Maximum Depth of Binary Tree from a blank editor, in this style - BFS
 #   by levels with a deque. Return 0 for an empty tree; otherwise count the rounds,
 #   each one popping exactly len(q) nodes and queueing their children.

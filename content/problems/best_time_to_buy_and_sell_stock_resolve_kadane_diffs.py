@@ -12,6 +12,7 @@
 # variant_of: lc.best-time-to-buy-and-sell-stock
 # drill_type: resolve
 # recall: true
+# forbids: [min]
 # prompt: Re-solve Best Time to Buy and Sell Stock from a blank editor, in this style -
 #   Kadane over the day-to-day price changes, with the running gain floored at 0.
 # notes: A trade's profit is the sum of the daily changes between buy and sell, so the

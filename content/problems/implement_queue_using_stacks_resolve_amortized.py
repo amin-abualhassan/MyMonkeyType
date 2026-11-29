@@ -12,6 +12,7 @@
 # variant_of: lc.implement-queue-using-stacks
 # drill_type: resolve
 # recall: true
+# requires: [If]
 # prompt: Re-solve Implement Queue using Stacks from a blank editor, in this style -
 #   push onto in_stack, serve pop and peek from out_stack, and refill out_stack from
 #   in_stack (which reverses the order) only when out_stack is empty.

@@ -12,6 +12,7 @@
 # variant_of: lc.number-of-islands
 # drill_type: resolve
 # recall: true
+# forbids: [While, deque, set]
 # prompt: Re-solve Number of Islands from a blank editor, in this style - a recursive
 #   dfs that sinks every land cell it reaches to "0", on a copy of the grid, so no
 #   seen set is needed.
