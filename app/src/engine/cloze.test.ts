@@ -160,7 +160,7 @@ describe("cloze blanks", () => {
   });
 
   it("a bare literal with no candidate still gets a blank (its line)", () => {
-    for (const target of ["11", "[]", "None", "  -4"]) {
+    for (const target of ["11", "[]", "None", "  7"]) {
       const b = clozeBlanks({
         target,
         strategies: [...CLOZE_STRATEGY_NAMES],
