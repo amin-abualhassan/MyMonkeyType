@@ -12,6 +12,7 @@
 # variant_of: lc.number-of-islands
 # drill_type: resolve
 # recall: true
+# requires: [deque, set]
 # prompt: Re-solve Number of Islands from a blank editor, in this style - a bfs helper
 #   with a deque that floods each new island, and a seen set instead of editing the
 #   grid.

@@ -12,6 +12,7 @@
 # variant_of: lc.valid-anagram
 # drill_type: resolve
 # recall: true
+# requires: [ord]
 # prompt: Re-solve Valid Anagram from a blank editor, in this style - one 26-slot
 #   count list, +1 for each letter of s and -1 for each letter of t, then check that
 #   every slot is back to zero.

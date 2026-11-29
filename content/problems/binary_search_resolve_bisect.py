@@ -12,6 +12,7 @@
 # variant_of: lc.binary-search
 # drill_type: resolve
 # recall: true
+# requires: [bisect_left]
 # prompt: Re-solve Binary Search from a blank editor, in this style - bisect.bisect_left
 #   finds where the target would go, then check that slot really holds it.
 # notes: bisect_left returns an insertion point, not a match, and it can be len(nums);

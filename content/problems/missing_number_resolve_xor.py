@@ -12,6 +12,7 @@
 # variant_of: lc.missing-number
 # drill_type: resolve
 # recall: true
+# requires: [BitXor]
 # prompt: Re-solve Missing Number from a blank editor, in this style - start res at
 #   len(nums), then XOR in every index and every value with one enumerate loop.
 # notes: Each present value cancels against the equal index, leaving the missing one.

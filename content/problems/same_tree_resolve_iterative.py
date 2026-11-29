@@ -12,6 +12,7 @@
 # variant_of: lc.same-tree
 # drill_type: resolve
 # recall: true
+# requires: [While, pop]
 # prompt: Re-solve Same Tree from a blank editor, in this style - a stack of (a, b)
 #   node pairs starting with (p, q). Skip a pair of two Nones; return False when only
 #   one is None or the values differ; else push the left pair and the right pair.

@@ -12,6 +12,7 @@
 # variant_of: lc.min-cost-climbing-stairs
 # drill_type: resolve
 # recall: true
+# forbids: [List]
 # prompt: Re-solve Min Cost Climbing Stairs from a blank editor, in this style - two
 #   rolling variables holding the cheapest cost to reach the two latest steps.
 # notes: prev and cur are dp[i - 2] and dp[i - 1]; one tuple assignment shifts both

@@ -11,6 +11,7 @@
 # variant_of: lc.middle-of-the-linked-list
 # drill_type: resolve
 # recall: true
+# requires: [FloorDiv]
 # prompt: Re-solve Middle of the Linked List from a blank editor, in this style - two
 #   passes. Count the nodes into n with a first walk, then start again from head and
 #   step n // 2 times; that node is the middle (the second one for an even count).

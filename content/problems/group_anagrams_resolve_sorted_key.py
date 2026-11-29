@@ -12,6 +12,7 @@
 # variant_of: lc.group-anagrams
 # drill_type: resolve
 # recall: true
+# requires: [sorted]
 # prompt: Re-solve Group Anagrams from a blank editor, in this style - a
 #   defaultdict(list) keyed by each word's letters sorted and joined back into a
 #   string, then return the dict's values as a list.

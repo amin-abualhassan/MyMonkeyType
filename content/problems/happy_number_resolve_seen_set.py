@@ -12,6 +12,7 @@
 # variant_of: lc.happy-number
 # drill_type: resolve
 # recall: true
+# requires: [set]
 # prompt: Re-solve Happy Number from a blank editor, in this style - keep a set of the
 #   numbers already visited and stop at 1 or at the first number that comes back.
 # notes: A repeat means a cycle that will never reach 1. Simpler to recall than slow and

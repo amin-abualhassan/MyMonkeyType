@@ -12,6 +12,7 @@
 # variant_of: lc.reverse-linked-list
 # drill_type: resolve
 # recall: true
+# requires: [While]
 # prompt: Re-solve Reverse Linked List from a blank editor, in this style - a loop with
 #   prev and cur that saves cur.next in nxt, points cur back at prev, then steps both
 #   forward; prev is the new head.

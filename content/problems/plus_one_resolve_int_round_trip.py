@@ -11,6 +11,7 @@
 # variant_of: lc.plus-one
 # drill_type: resolve
 # recall: true
+# requires: [int]
 # prompt: Re-solve Plus One from a blank editor, in this style - join the digits into
 #   a string, turn it into an int and add 1, then turn the result back into a list of
 #   int digits.

@@ -12,6 +12,7 @@
 # variant_of: lc.valid-palindrome
 # drill_type: resolve
 # recall: true
+# requires: [While]
 # prompt: Re-solve Valid Palindrome from a blank editor, in this style - l and r from
 #   both ends; inner while loops move each one past characters that are not letters
 #   or digits, then compare the lowercased pair and step both inward.

@@ -12,6 +12,7 @@
 # variant_of: lc.group-anagrams
 # drill_type: resolve
 # recall: true
+# requires: [ord]
 # prompt: Re-solve Group Anagrams from a blank editor, in this style - for each word
 #   fill a 26-slot count list, turn it into a tuple and use that as the key of a
 #   defaultdict(list); return the dict's values as a list.

@@ -12,6 +12,8 @@
 # variant_of: lc.contains-duplicate
 # drill_type: resolve
 # recall: true
+# requires: [set]
+# forbids: [For]
 # prompt: Re-solve Contains Duplicate from a blank editor, in this style - one
 #   return line that compares the length of a set with the length of the list.
 # notes: A set drops repeats, so it is shorter exactly when something repeats. It

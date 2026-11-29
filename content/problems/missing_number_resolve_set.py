@@ -12,6 +12,7 @@
 # variant_of: lc.missing-number
 # drill_type: resolve
 # recall: true
+# requires: [set]
 # prompt: Re-solve Missing Number from a blank editor, in this style - put nums in a
 #   set, then loop i over 0..len(nums) and return the first i the set doesn't have.
 # notes: Easy to see why it works, and set lookups are O(1) on average, but it costs

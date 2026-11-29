@@ -12,6 +12,8 @@
 # variant_of: lc.diameter-of-binary-tree
 # drill_type: resolve
 # recall: true
+# requires: [Tuple]
+# forbids: [Nonlocal]
 # prompt: Re-solve Diameter of Binary Tree from a blank editor, in this style - no
 #   nonlocal. A nested dfs returns a (height, best) tuple for each subtree, (0, 0) for
 #   None; best is the larger of left + right and the two children's bests.

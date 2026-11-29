@@ -12,6 +12,7 @@
 # variant_of: lc.valid-anagram
 # drill_type: resolve
 # recall: true
+# requires: [get]
 # prompt: Re-solve Valid Anagram from a blank editor, in this style - return False on
 #   different lengths, then fill two plain dicts with count.get(ch, 0) + 1, one per
 #   string, in a single index loop, and compare the dicts.

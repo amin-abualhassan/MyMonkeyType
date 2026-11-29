@@ -12,6 +12,7 @@
 # variant_of: lc.reverse-linked-list
 # drill_type: resolve
 # recall: true
+# forbids: [While]
 # prompt: Re-solve Reverse Linked List from a blank editor, in this style - recursively.
 #   Reverse everything after head first, then hang head behind its old next node and
 #   cut head's own link; return the new head found by the deepest call.

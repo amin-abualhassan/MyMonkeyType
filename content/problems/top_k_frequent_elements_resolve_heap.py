@@ -12,6 +12,7 @@
 # variant_of: lc.top-k-frequent-elements
 # drill_type: resolve
 # recall: true
+# requires: [heappush, heappop]
 # prompt: Re-solve Top K Frequent Elements from a blank editor, in this style - count
 #   with a Counter, push (count, value) pairs onto a min-heap and pop whenever it
 #   holds more than k; the values left in the heap are the answer.

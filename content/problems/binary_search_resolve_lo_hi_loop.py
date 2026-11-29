@@ -12,6 +12,7 @@
 # variant_of: lc.binary-search
 # drill_type: resolve
 # recall: true
+# requires: [While]
 # prompt: Re-solve Binary Search from a blank editor, in this style - an inclusive
 #   lo/hi window, a loop while lo <= hi, and moves that skip mid on both sides.
 # notes: The inclusive window needs lo <= hi so a one-element window is still checked,

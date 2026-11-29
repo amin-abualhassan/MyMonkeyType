@@ -12,6 +12,7 @@
 # variant_of: lc.product-of-array-except-self
 # drill_type: resolve
 # recall: true
+# requires: [AugAssign]
 # prompt: Re-solve Product of Array Except Self from a blank editor, in this style -
 #   O(1) extra space: fill res with the left products (res[i] = res[i - 1] *
 #   nums[i - 1]), then walk back from the end with a running suffix product that

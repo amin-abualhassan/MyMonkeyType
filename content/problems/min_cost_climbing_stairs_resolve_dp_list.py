@@ -12,6 +12,7 @@
 # variant_of: lc.min-cost-climbing-stairs
 # drill_type: resolve
 # recall: true
+# requires: [List]
 # prompt: Re-solve Min Cost Climbing Stairs from a blank editor, in this style - a dp
 #   list of n + 1 entries where dp[i] is the cheapest way to arrive at step i.
 # notes: dp[0] = dp[1] = 0 because you may start on either; the top is dp[n], one past

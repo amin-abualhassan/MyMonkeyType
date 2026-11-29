@@ -12,6 +12,7 @@
 # variant_of: lc.merge-two-sorted-lists
 # drill_type: resolve
 # recall: true
+# requires: [ListNode]
 # prompt: Re-solve Merge Two Sorted Lists from a blank editor, in this style - a dummy
 #   node and a cur pointer. Attach the smaller head each step (the first list's on
 #   ties), then hang whatever is left of the other list on the end; return dummy.next.

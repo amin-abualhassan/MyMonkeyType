@@ -11,6 +11,7 @@
 # variant_of: lc.number-of-1-bits
 # drill_type: resolve
 # recall: true
+# requires: [bin]
 # prompt: Re-solve Number of 1 Bits from a blank editor, in this style - one line that
 #   counts the "1" characters in the binary string bin(n).
 # notes: bin(n) starts with "0b", which holds no 1, so counting is safe. n.bit_count()

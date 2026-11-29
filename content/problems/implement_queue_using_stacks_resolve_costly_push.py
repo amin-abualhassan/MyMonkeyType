@@ -12,6 +12,7 @@
 # variant_of: lc.implement-queue-using-stacks
 # drill_type: resolve
 # recall: true
+# forbids: [If]
 # prompt: Re-solve Implement Queue using Stacks from a blank editor, in this style -
 #   keep the oldest item on top of self.stack. To push, move everything onto self.tmp,
 #   append x, then move it all back; pop, peek and empty just use self.stack.

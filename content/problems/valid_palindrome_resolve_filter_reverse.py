@@ -11,6 +11,7 @@
 # variant_of: lc.valid-palindrome
 # drill_type: resolve
 # recall: true
+# requires: [Slice]
 # prompt: Re-solve Valid Palindrome from a blank editor, in this style - join the
 #   lowercased letters and digits of s into a cleaned string, then compare it with
 #   cleaned[::-1].
