@@ -15,10 +15,12 @@ import { FilterSections } from "../components/FilterSections.tsx";
 import { chunkQuery, requestStart } from "../practice/run-actions.ts";
 import { useLineSelect } from "../components/LineSelect.ts";
 import { CardDrawer, dueLabel } from "../library/CardDrawer.tsx";
+import { DrillSetsView } from "../library/DrillSetsView.tsx";
 import { useCards, useSrEvents } from "../practice/cards.ts";
 import { coverageQuery, useListCoverage } from "../stats/ListCoveragePanel.tsx";
 import type { DerivedCard } from "../../practice/srs.ts";
 import { useFilterEnv, useStatsById } from "../practice/selection.ts";
+import { InlineText } from "../components/PromptText.tsx";
 
 type Col =
   | "title"
@@ -137,6 +139,8 @@ export function LibraryPage() {
       settings: { ...u.settings, [CARD_COLUMNS_KEY]: !cardColumnsOn },
     }));
   const desc = search.get("dir") === "desc";
+  // Phase 2.5: the drill sets view (D4.3)
+  const drillView = search.get("view") === "sets";
   const previewId = search.get("sel");
 
   const setFilters = (f: PracticeFilters) =>
@@ -266,6 +270,15 @@ export function LibraryPage() {
         )}
         <button
           type="button"
+          data-testid="toggle-drill-sets"
+          aria-pressed={drillView}
+          className={`hover:text-text ${drillView ? "text-main" : ""}`}
+          onClick={() => setParam("view", drillView ? null : "sets")}
+        >
+          drill sets
+        </button>
+        <button
+          type="button"
           data-testid="toggle-card-columns"
           aria-pressed={cardColumnsOn}
           className={`hover:text-text ${cardColumnsOn ? "text-main" : ""}`}
@@ -322,159 +335,173 @@ export function LibraryPage() {
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 overflow-x-auto">
-          <table className="w-full text-sm" data-testid="library-table">
-            <thead>
-              <tr className="border-b border-sub-alt text-left text-xs text-sub">
-                <th className="w-6 py-2">
-                  <input
-                    type="checkbox"
-                    aria-label="select all shown"
-                    data-testid="select-all"
-                    checked={allChosen}
-                    onChange={(e) =>
-                      setSelected(
-                        e.target.checked ? shown.map((s) => s.id) : [],
-                      )
-                    }
-                  />
-                </th>
-                {columns.map((c) => (
-                  <th
-                    key={c.col}
-                    className={`py-2 pr-2 font-normal ${c.numeric ? "text-right" : ""}`}
-                    aria-sort={
-                      col === c.col
-                        ? desc
-                          ? "descending"
-                          : "ascending"
-                        : "none"
-                    }
-                  >
-                    <button
-                      type="button"
-                      data-sort={c.col}
-                      className="hover:text-text"
-                      onClick={() => sortBy(c.col)}
-                    >
-                      {c.label}
-                      {col === c.col ? (desc ? " ↓" : " ↑") : ""}
-                    </button>
+      {drillView ? (
+        <DrillSetsView
+          onPractise={(q) => {
+            requestStart(q);
+            void navigate(`/?${q}`);
+          }}
+        />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="min-w-0 overflow-x-auto">
+            <table className="w-full text-sm" data-testid="library-table">
+              <thead>
+                <tr className="border-b border-sub-alt text-left text-xs text-sub">
+                  <th className="w-6 py-2">
+                    <input
+                      type="checkbox"
+                      aria-label="select all shown"
+                      data-testid="select-all"
+                      checked={allChosen}
+                      onChange={(e) =>
+                        setSelected(
+                          e.target.checked ? shown.map((s) => s.id) : [],
+                        )
+                      }
+                    />
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((s) => {
-                const st = statsById.get(s.id);
-                const card = cardOf(s.id);
-                const marks = [
-                  user.stars.includes(s.id) ? "★" : "",
-                  user.flags.includes(s.id) ? "⚑" : "",
-                ].join("");
-                return (
-                  <tr
-                    key={s.id}
-                    data-testid={`snippet-${s.id}`}
-                    data-row={s.id}
-                    aria-selected={previewId === s.id}
-                    className={`cursor-pointer border-b border-sub-alt/50 hover:bg-sub-alt/40 ${previewId === s.id ? "bg-sub-alt/60" : ""}`}
-                    onClick={() => setParam("sel", s.id)}
-                  >
-                    <td className="py-1.5" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        aria-label={`select ${s.title}`}
-                        data-select={s.id}
-                        checked={chosen.includes(s.id)}
-                        onChange={(e) =>
-                          setSelected((cur) =>
-                            e.target.checked
-                              ? [...cur, s.id]
-                              : cur.filter((x) => x !== s.id),
-                          )
-                        }
-                      />
-                    </td>
-                    <td className="py-1.5 pr-2 text-text [overflow-wrap:anywhere]">
-                      {s.title}
-                      {marks && <span className="ml-2 text-main">{marks}</span>}
-                      {user.hidden.includes(s.id) && (
-                        <span className="ml-2 text-xs text-sub">hidden</span>
+                  {columns.map((c) => (
+                    <th
+                      key={c.col}
+                      className={`py-2 pr-2 font-normal ${c.numeric ? "text-right" : ""}`}
+                      aria-sort={
+                        col === c.col
+                          ? desc
+                            ? "descending"
+                            : "ascending"
+                          : "none"
+                      }
+                    >
+                      <button
+                        type="button"
+                        data-sort={c.col}
+                        className="hover:text-text"
+                        onClick={() => sortBy(c.col)}
+                      >
+                        {c.label}
+                        {col === c.col ? (desc ? " ↓" : " ↑") : ""}
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((s) => {
+                  const st = statsById.get(s.id);
+                  const card = cardOf(s.id);
+                  const marks = [
+                    user.stars.includes(s.id) ? "★" : "",
+                    user.flags.includes(s.id) ? "⚑" : "",
+                  ].join("");
+                  return (
+                    <tr
+                      key={s.id}
+                      data-testid={`snippet-${s.id}`}
+                      data-row={s.id}
+                      aria-selected={previewId === s.id}
+                      className={`cursor-pointer border-b border-sub-alt/50 hover:bg-sub-alt/40 ${previewId === s.id ? "bg-sub-alt/60" : ""}`}
+                      onClick={() => setParam("sel", s.id)}
+                    >
+                      <td
+                        className="py-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`select ${s.title}`}
+                          data-select={s.id}
+                          checked={chosen.includes(s.id)}
+                          onChange={(e) =>
+                            setSelected((cur) =>
+                              e.target.checked
+                                ? [...cur, s.id]
+                                : cur.filter((x) => x !== s.id),
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="py-1.5 pr-2 text-text [overflow-wrap:anywhere]">
+                        {s.title}
+                        {marks && (
+                          <span className="ml-2 text-main">{marks}</span>
+                        )}
+                        {user.hidden.includes(s.id) && (
+                          <span className="ml-2 text-xs text-sub">hidden</span>
+                        )}
+                      </td>
+                      <td className="py-1.5 pr-2 text-sub">{s.kind}</td>
+                      <td className="py-1.5 pr-2 text-sub">{s.difficulty}</td>
+                      <td className="py-1.5 pr-2 text-right font-code text-xs">
+                        {!st || st.mastered < 0 ? "–" : st.mastered}
+                      </td>
+                      <td className="py-1.5 pr-2 text-right font-code text-xs">
+                        {st?.attempts ?? 0}
+                      </td>
+                      <td className="py-1.5 pr-2 text-right font-code text-xs">
+                        {st ? fmt.cpm(st.bestCpm) : "–"}
+                      </td>
+                      <td className="py-1.5 pr-2 text-right font-code text-xs">
+                        {st ? fmt.pct(st.bestAccuracy) : "–"}
+                      </td>
+                      <td className="py-1.5 pr-2 text-right text-xs whitespace-nowrap text-sub">
+                        {st ? ago(st.lastPractisedAt, now) : "never"}
+                      </td>
+                      {cardColumnsOn && (
+                        <>
+                          <td
+                            className="py-1.5 pr-2 text-xs text-sub"
+                            data-card-state={card?.state ?? "new"}
+                          >
+                            {card?.state ?? "new"}
+                          </td>
+                          <td className="py-1.5 pr-2 text-right text-xs whitespace-nowrap text-sub">
+                            {dueLabel(card, now)}
+                          </td>
+                          <td className="py-1.5 pr-2 text-right font-code text-xs">
+                            {card?.retrievability == null
+                              ? "–"
+                              : `${Math.round(card.retrievability * 100)}%`}
+                          </td>
+                        </>
                       )}
-                    </td>
-                    <td className="py-1.5 pr-2 text-sub">{s.kind}</td>
-                    <td className="py-1.5 pr-2 text-sub">{s.difficulty}</td>
-                    <td className="py-1.5 pr-2 text-right font-code text-xs">
-                      {!st || st.mastered < 0 ? "–" : st.mastered}
-                    </td>
-                    <td className="py-1.5 pr-2 text-right font-code text-xs">
-                      {st?.attempts ?? 0}
-                    </td>
-                    <td className="py-1.5 pr-2 text-right font-code text-xs">
-                      {st ? fmt.cpm(st.bestCpm) : "–"}
-                    </td>
-                    <td className="py-1.5 pr-2 text-right font-code text-xs">
-                      {st ? fmt.pct(st.bestAccuracy) : "–"}
-                    </td>
-                    <td className="py-1.5 pr-2 text-right text-xs whitespace-nowrap text-sub">
-                      {st ? ago(st.lastPractisedAt, now) : "never"}
-                    </td>
-                    {cardColumnsOn && (
-                      <>
-                        <td
-                          className="py-1.5 pr-2 text-xs text-sub"
-                          data-card-state={card?.state ?? "new"}
-                        >
-                          {card?.state ?? "new"}
-                        </td>
-                        <td className="py-1.5 pr-2 text-right text-xs whitespace-nowrap text-sub">
-                          {dueLabel(card, now)}
-                        </td>
-                        <td className="py-1.5 pr-2 text-right font-code text-xs">
-                          {card?.retrievability == null
-                            ? "–"
-                            : `${Math.round(card.retrievability * 100)}%`}
-                        </td>
-                      </>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {shown.length === 0 && (
-            <p
-              className="py-8 text-center text-sub"
-              data-testid="library-empty"
-            >
-              nothing matches these filters.
-            </p>
-          )}
-        </div>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {shown.length === 0 && (
+              <p
+                className="py-8 text-center text-sub"
+                data-testid="library-empty"
+              >
+                nothing matches these filters.
+              </p>
+            )}
+          </div>
 
-        <aside className="lg:sticky lg:top-4 lg:self-start">
-          {preview ? (
-            <Preview
-              snippet={preview}
-              stats={statsById.get(preview.id)}
-              marks={{
-                starred: user.stars.includes(preview.id),
-                flagged: user.flags.includes(preview.id),
-                hidden: user.hidden.includes(preview.id),
-              }}
-              now={now}
-              onClose={() => setParam("sel", null)}
-              onCard={() => setParam("card", preview.id)}
-            />
-          ) : (
-            <p className="rounded-lg bg-sub-alt/40 p-4 text-sm text-sub">
-              click a snippet to preview it.
-            </p>
-          )}
-        </aside>
-      </div>
+          <aside className="lg:sticky lg:top-4 lg:self-start">
+            {preview ? (
+              <Preview
+                snippet={preview}
+                stats={statsById.get(preview.id)}
+                marks={{
+                  starred: user.stars.includes(preview.id),
+                  flagged: user.flags.includes(preview.id),
+                  hidden: user.hidden.includes(preview.id),
+                }}
+                now={now}
+                onClose={() => setParam("sel", null)}
+                onCard={() => setParam("card", preview.id)}
+              />
+            ) : (
+              <p className="rounded-lg bg-sub-alt/40 p-4 text-sm text-sub">
+                click a snippet to preview it.
+              </p>
+            )}
+          </aside>
+        </div>
+      )}
       {cardFor && (
         <CardDrawer
           snippet={cardFor}
@@ -617,7 +644,7 @@ function Preview({
       )}
       {s.notes && (
         <p className="text-xs text-sub" data-testid="preview-notes">
-          note: {s.notes}
+          note: <InlineText text={s.notes} />
         </p>
       )}
       <p className="font-code text-xs text-sub" data-testid="preview-stats">

@@ -17,6 +17,7 @@ Coding conventions for the code itself: `docs/STYLE_GUIDE.md`. Allowed vocabular
   | `algorithms/` | `algorithm` | `algo.` (`algo.graph.` in `algorithms/graph/`) |
   | `patterns/` | `pattern` | `pattern.` |
   | `problems/` | `problem` | `lc.<leetcode-slug>` |
+  | `drills/` | `drill` | `drill.<set>` (see "Drills" below) |
 
 - Subfolders are allowed (`algorithms/graph/dijkstra.py`); the folder path becomes the "path" filter.
 - File names: `snake_case.py`. Never use ad-blocker words in names (`ads`, `track`, `banner`, `pixel`, …; see `CLAUDE.md`).
@@ -86,7 +87,7 @@ The file starts with a line `# ---` and the header ends at the next `# ---`. Eve
 |---|---|---|
 | `id` | yes | unique, stable, dotted lowercase-kebab: `ds.union-find`. History is keyed by id: renaming or moving the file keeps history, changing the id does not. |
 | `title` | yes | text |
-| `kind` | yes | `idiom`, `gotcha`, `boilerplate`, `data-structure`, `algorithm`, `pattern`, `problem`; must match the folder |
+| `kind` | yes | `idiom`, `gotcha`, `boilerplate`, `data-structure`, `algorithm`, `pattern`, `problem`, `drill`; must match the folder |
 | `topics` | yes | non-empty list from `_vocab.yaml` `topics` |
 | `difficulty` | yes | `easy`, `medium`, `hard` |
 | `patterns` | no | list from `_vocab.yaml` `patterns` |
@@ -100,6 +101,8 @@ The file starts with a line `# ---` and the header ends at the next `# ---`. Eve
 | `variant_of` | no | id of the main version (for alternatives such as a brute-force variant) |
 | `related` | no | ids of related snippets |
 | `items` | multi-item files | see below |
+| `drill_type` | drills | `write`, `predict`, `fix`, `translate` (a drill file's default for its items); on a problem only `resolve` (a re-solve variant) |
+| `recall` | no | `true`: recall-first, fade 3 with the prompt from the first attempt (drills are always recall-first); required on a `resolve` variant |
 
 Unknown fields are errors (they are usually typos).
 
@@ -232,6 +235,58 @@ def test_random_against_brute():
 
 Keep inputs small (the whole file has a 10 s budget). `import random` goes at the top of the file with the other imports.
 
+## Drills (Phase 2.5)
+
+Short recall tasks typed from memory (`docs/sources/python-syntax-drills.md`). One multi-item file per set under `content/drills/`, numbered for curriculum order (`01_strings_basics.py`); the file is the set and its title is the set's name. Every item needs a `prompt`, a `drill_type` (its own or the file's) and at least one automatic check.
+
+```python
+# ---
+# id: drill.strings
+# title: "Strings: basics"
+# kind: drill
+# topics: [string]
+# difficulty: easy
+# drill_type: write
+# items:
+#   - id: reverse
+#     title: Reverse a string
+#     prompt: Reverse `s`.
+#     expect: "'dlroW ,olleH'"
+#     tags: [seed]
+#     notes: A slice with step -1 walks backwards; O(n).
+#   - id: floor-negative
+#     title: Floor division of a negative number
+#     drill_type: predict
+#     prompt: |-
+#       What does this evaluate to?
+#       ```python
+#       -7 // 2
+#       ```
+#     expect: "-4"
+# ---
+from collections import Counter
+
+# @item reverse
+# @setup
+s = "Hello, World"
+# @answer
+s[::-1]
+# @alt
+"".join(reversed(s))
+
+# @item floor-negative
+-4
+
+# @tests
+```
+
+- **Item code.** An item's block holds its answer. `# @setup` (first thing after `# @item`) starts setup code shown **locked above** the answer (never typed; it is the unit's prefill and is shown even with "prefill off"); `# @answer` ends it. Each `# @alt` starts an **accepted alternative** (at most 4): any of them completes the item. An alternative may not repeat another answer or be a prefix of one, in either quote style (that one would complete first). Code before the first `# @item` (imports, helper classes) runs before every item but is never shown.
+- **Per-item fields** in `items`: `prompt` (required), `drill_type`, `expect` (the value, written exactly as Python's `repr` prints it, as a YAML string: `expect: "'abc'"`, `expect: "[1, 4, 9]"`), `expect_stdout` (the exact text printed, newlines included: `expect_stdout: "4\n3\n"` or a `|` block), `check` (a Python expression that must hold after the answer: `check: grid[1] == [0, 0, 7, 0]`; in it, `rerun(name=value, ...)` runs the same code again on other inputs, after the preamble and with those names in place of the setup, and gives the value of its last expression, or its variables as attributes: `check: rerun(s="Ab 12, c!") == "ab12c"` catches `isalpha` for `isalnum` where the setup has no digit), plus `title`, `difficulty`, `tags`, `notes` and the other item keys. Item prompts are YAML, so a `|-` block keeps line breaks and fenced code.
+- **Types.** `write`: a task, you type the code. `predict`: the prompt shows code in a fenced block, you type its result as a literal (the answer is that literal; `expect` says the same as `repr` prints it). `fix`: buggy code in the prompt, you type the corrected code. `translate`: working code in one style, you type it in the style asked for. `resolve` (problems only): a whole solution from a blank editor in a named style, with `variant_of`, `recall: true`, a prefill and its own tests.
+- **Prompts** pin down the form when the technique is the point ("using `.get`", "one expression"); alternatives are for genuinely equivalent forms. Inline backticks and fenced blocks render as code in the app.
+- **Checks (validator, `tools/drill_runner.py`).** Each item runs in a fresh namespace: preamble, setup, then the answer, and separately each alternative. With `expect` the answer must end in an expression whose value equals `ast.literal_eval(expect)` with the same type at every level (`[1, 2]` is not `[1.0, 2.0]`; dict items in the order they print) and, for a string, `repr` exactly; with `expect_stdout` the printed text must match exactly; a `check` must be true. A `predict` answer must be a literal and the prompt's code, run the same way, must evaluate to it (compared the same strict way). Process-wide state an item changes (the recursion limit, `sys.stdin`) is put back before the next item. A `fix` item's buggy code (the prompt's block) must fail the checks (or raise) and the answer must pass. A `translate` item's original must pass the same checks, give the same value when both end in an expression, and differ from the answer. A `resolve` variant also passes its canonical problem's `test_*` functions (run with the variant's classes in place of the canonical ones). `test_*` functions are optional in drill files; when present the file also runs top to bottom.
+- **Accepted quote style.** The app also accepts `'` or `"` for any string literal without a quote inside (setting "accept either quote style", on by default, every snippet), so answers keep the house style (`ruff format`, double quotes).
+
 ## What the validator checks (`pnpm validate`)
 
 1. The file compiles.
@@ -241,6 +296,7 @@ Keep inputs small (the whole file has a 10 s budget). `import random` goes at th
 5. Tests contain at least 3 asserts.
 6. Prompts: every problem has one, ≤ 400 characters, and none contain tell-tale copied phrasing (`Example 1`, `Constraints:`, `Input:`, `Given an integer array nums`, …; full list in the validator).
 7. Phase 2: every problem has a prefill; authored blanks occur and are balanced (above); `# @blank` is the only comment besides `# why:` allowed in a typed region. The report ends with the cross-check count.
+8. Phase 2.5: drill files and items (above): the markers in order, a prompt, a drill type and a check per item, alternatives that are distinct and never prefixes of each other; every item's checks run in its own namespace (`tools/drill_runner.py`); `resolve` variants pass their canonical problem's tests. Drill files need no `test_*` functions.
 
 Validate one file: `node tools/run_python.mjs tools/validate_snippets.py content/python/heapq_basics.py`. Inspect what the parser extracts: add `--dump`.
 

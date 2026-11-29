@@ -372,6 +372,8 @@ export function evaluateGapIn(
   ranges: readonly DocRange[],
   cursorOffset: number | null,
   profile: EngineProfile = DEFAULT_PROFILE,
+  /** the gap's target as typed so far allows (D2.4 quote style); same length */
+  target: string = gapTarget(layout, k),
 ): GapState {
   const r = ranges[k]!;
   const at =
@@ -381,7 +383,7 @@ export function evaluateGapIn(
   const evaluation = evaluateGap(
     doc.slice(r.start, r.end),
     gapCursor(doc, r, at),
-    gapTarget(layout, k),
+    target,
     gapContext(layout, k, doc, ranges),
     profile,
   );

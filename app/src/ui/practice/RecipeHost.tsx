@@ -188,10 +188,11 @@ export function RecipeHost({
   }
 
   if (!step) return null;
+  const stepCtx = context(run.pinned, 1);
   const est = estimateStepMs(
     step,
-    context(run.pinned, 1),
-    averageAttemptMs(history),
+    stepCtx,
+    averageAttemptMs(history, stepCtx.snippets),
   );
   const next = run.data.steps[run.index + 1];
   return (

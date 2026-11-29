@@ -48,7 +48,11 @@ export function useCards(): CardLookup {
       attempts,
       events,
       settings,
-      snippets.map((s) => ({ id: s.id, kind: s.kind })),
+      snippets.map((s) => ({
+        id: s.id,
+        kind: s.kind,
+        recall: s.recall === true,
+      })),
       mastery,
     );
     const f = scheduler(settings);

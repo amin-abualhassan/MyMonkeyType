@@ -349,6 +349,18 @@ describe("recipes (P2-6)", () => {
         rec("normal", 40_000),
       ]),
     ).toBe(50_000);
+    // drills (a line or two) leave the average for whole snippets alone
+    const drill = { ...rec("normal", 4_000), snippetId: "drill.x.y" };
+    const units = [
+      { id: "drill.x.y", kind: "drill" as const },
+      { id: "a", kind: "pattern" as const },
+    ];
+    expect(
+      averageAttemptMs(
+        [rec("normal", 60_000), drill, drill, rec("normal", 40_000)],
+        units,
+      ),
+    ).toBe(50_000);
   });
 
   it("the step editor: a step as a setup and back, nothing lost", () => {

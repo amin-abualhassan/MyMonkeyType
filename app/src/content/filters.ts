@@ -73,6 +73,13 @@ export type PracticeFilters = {
   /** days */
   stability?: Range;
   lapses?: Range;
+  // Phase 2.5 drills
+  /** values write, predict, fix, translate, resolve */
+  drillTypes?: ChipFilter;
+  /** values: drill set ids (drill file ids) */
+  drillSets?: ChipFilter;
+  /** solid = clean recalls on 2 different days */
+  solid?: YesNo;
 };
 
 /** P2-5.3: due now / today / in the next N days / overdue by more than N days. */
@@ -96,6 +103,8 @@ export type SnippetContext = {
   struggling?: boolean;
   /** P2-5: the spaced-repetition card now (null = not known) */
   card?: DerivedCard | null;
+  /** Phase 2.5: a drill with clean recalls on 2 different days */
+  solid?: boolean;
 };
 
 export type FilterEnv = {
@@ -197,6 +206,10 @@ export function matches(s: IndexedSnippet, f: PracticeFilters, env: FilterEnv): 
   if (!inRange(f.retrievability, card?.retrievability == null ? null : card.retrievability * 100)) return false;
   if (!inRange(f.stability, card?.stability ?? null)) return false;
   if (!inRange(f.lapses, card ? card.lapses : 0)) return false;
+  // drills
+  if (!chipMatch(f.drillTypes, s.drillType ? [s.drillType] : [])) return false;
+  if (!chipMatch(f.drillSets, s.kind === "drill" ? [s.fileId] : [])) return false;
+  if (!yesNo(f.solid, ctx.solid ?? false)) return false;
   return true;
 }
 
@@ -406,8 +419,17 @@ export function selectSnippets(
   setup: PracticeSetup,
   env: FilterEnv,
 ): { matching: IndexedSnippet[]; queue: string[] } {
+  // D4.2: fill in the blanks leaves drills out (they are recall tasks
+  // already) unless the filters ask for drills or name them
+  const skipDrills =
+    setup.session.practiceMode === "cloze" &&
+    setup.filters.kinds?.values["drill"] !== "include" &&
+    !(setup.filters.ids && setup.filters.ids.length > 0);
   const matching = sortSnippets(
-    all.filter((s) => matches(s, setup.filters, env)),
+    all.filter(
+      (s) =>
+        matches(s, setup.filters, env) && !(skipDrills && s.kind === "drill"),
+    ),
     setup.sort,
     env,
     setup.seed,
@@ -426,6 +448,8 @@ export function contextFor(
   extra: {
     struggling?: ReadonlySet<string>;
     card?: (id: string) => DerivedCard | null;
+    /** Phase 2.5: drills that are solid */
+    solid?: ReadonlySet<string>;
   } = {},
 ): (s: IndexedSnippet) => SnippetContext {
   const variants = new Set<string>();
@@ -443,6 +467,7 @@ export function contextFor(
     hasVariants: variants.has(s.id) || variants.has(s.fileId),
     struggling: extra.struggling?.has(s.id) ?? false,
     card: extra.card ? extra.card(s.id) : null,
+    solid: extra.solid?.has(s.id) ?? false,
   });
 }
 

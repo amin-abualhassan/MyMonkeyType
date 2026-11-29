@@ -3,7 +3,8 @@
  * keystroke planner in each built-in editor preset (real key presses),
  * finishing at 100% accuracy. Then, per snippet, one strict run with a
  * wrong key in the middle and one run with the prefill off, rotating
- * through the presets so each preset meets every kind of run. Slow by
+ * through the presets so each preset meets every kind of run; and every
+ * accepted alternative of every drill (D2.4), once each. Slow by
  * design; run it when the engine, the editor or the content changes. (The
  * default suite types only the samples.) Phase 2's runs (gaps, chunks,
  * cloze, fade styles) are in extended.spec.ts (`pnpm e2e:content:extended`).
@@ -14,6 +15,7 @@ import {
   openSnippet,
   perform,
   plan,
+  planAnswer,
   PRESETS,
   typeSnippet,
 } from "../typing.ts";
@@ -63,8 +65,30 @@ test.describe("strict, one wrong key mid-snippet", () => {
   });
 });
 
+test.describe("accepted alternatives", () => {
+  let n = 0;
+  for (const s of snippets) {
+    (s.alternatives ?? []).forEach((alt, k) => {
+      const preset = PRESETS[n++ % PRESETS.length]!;
+      test(`${s.id} alternative ${k + 1} (${preset})`, async ({ page }) => {
+        await openSnippet(page, { id: s.id, preset });
+        const info = await typeSnippet(page, planAnswer(s, alt, preset));
+        expect(info.complete, `not complete:\n${info.doc}`).toBe(true);
+        expect(info.errors).toBe(0);
+        expect(info.accuracy).toBe(1);
+        await expect(page.getByTestId("result-form")).toHaveText(
+          `alternative ${k + 1}`,
+        );
+      });
+    });
+  }
+});
+
 test.describe("prefill off", () => {
-  const withPrefill = snippets.filter((s) => s.prefill !== "");
+  // a drill's setup is always shown, so it has no prefill-off run
+  const withPrefill = snippets.filter(
+    (s) => s.prefill !== "" && s.kind !== "drill",
+  );
   withPrefill.forEach((s, i) => {
     const preset = PRESETS[i % PRESETS.length]!;
     test(`${s.id} (${preset})`, async ({ page }) => {

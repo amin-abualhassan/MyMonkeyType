@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { saveBindings, useBindings } from "../app-state.ts";
 import {
-  ACTION_IDS,
-  ACTIONS,
+  actionLabel,
+  ALL_ACTION_IDS,
+  allDefaultBindings,
   checkBinding,
   comboFromEvent,
-  defaultBindings,
-  type ActionId,
+  type AnyActionId,
 } from "../shortcuts.ts";
 
 /** Rebind app shortcuts (§6.3) with conflict checks against the editor and each other. */
 export function ShortcutEditor() {
   const bindings = useBindings();
-  const [capturing, setCapturing] = useState<ActionId | null>(null);
+  const [capturing, setCapturing] = useState<AnyActionId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const btn =
     "rounded px-2 py-0.5 text-xs text-sub hover:bg-sub-alt hover:text-text";
@@ -20,9 +20,9 @@ export function ShortcutEditor() {
     <div className="space-y-2" data-testid="shortcut-editor">
       <table className="w-full text-sm">
         <tbody>
-          {ACTION_IDS.map((a) => (
+          {ALL_ACTION_IDS.map((a) => (
             <tr key={a} data-shortcut={a}>
-              <td className="py-1 text-text">{ACTIONS[a].label}</td>
+              <td className="py-1 text-text">{actionLabel(a)}</td>
               <td className="py-1">
                 {capturing === a ? (
                   <input
@@ -87,7 +87,7 @@ export function ShortcutEditor() {
       <button
         type="button"
         className={btn}
-        onClick={() => saveBindings(defaultBindings())}
+        onClick={() => saveBindings(allDefaultBindings())}
         data-testid="shortcut-reset"
       >
         reset to defaults

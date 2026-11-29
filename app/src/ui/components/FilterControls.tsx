@@ -20,6 +20,7 @@ export function ChipGroup({
   value,
   onChange,
   multi,
+  labels,
 }: {
   label: string;
   testId: string;
@@ -28,6 +29,8 @@ export function ChipGroup({
   onChange: (v: ChipFilter | undefined) => void;
   /** show the any/all switch (multi-value fields) */
   multi?: boolean;
+  /** what a chip shows, when not its value (drill sets show their titles) */
+  labels?: ReadonlyMap<string, string>;
 }) {
   const values = value?.values ?? {};
   const mode = value?.mode ?? "any";
@@ -76,7 +79,7 @@ export function ChipGroup({
               onClick={() => set(opt)}
               className={`rounded px-2 py-0.5 text-xs transition-colors ${chipClass[state]}`}
             >
-              {opt}
+              {labels?.get(opt) ?? opt}
             </button>
           );
         })}

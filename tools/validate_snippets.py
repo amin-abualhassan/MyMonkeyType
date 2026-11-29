@@ -65,12 +65,20 @@ KINDS = [
     "algorithm",
     "pattern",
     "problem",
+    "drill",
 ]
+# Phase 2.5 syntax drills (keep in sync with types.ts)
+DRILL_TYPES = ["write", "predict", "fix", "translate", "resolve"]
+DRILL_ITEM_TYPES = ["write", "predict", "fix", "translate"]
+MAX_ALTERNATIVES = 4
 DIFFICULTIES = ["easy", "medium", "hard"]
 HEADER_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?: (.*)|)$")
 MARKER = re.compile(
-    r"^\s*# @(type-start|type-end|prefill-start|prefill-end|tests|item)(?: +(\S.*?))?\s*$"
+    r"^\s*# @(type-start|type-end|prefill-start|prefill-end|tests|item|setup|answer|alt)"
+    r"(?: +(\S.*?))?\s*$"
 )
+# markers inside a drill item: its setup, its answer, accepted alternatives
+SUB_MARKERS = {"setup", "answer", "alt"}
 MARKER_LIKE = re.compile(r"^\s*#\s*@[A-Za-z]")
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -92,6 +100,8 @@ HEADER_KEYS = {
     "related",
     "items",
     "blanks",
+    "drill_type",
+    "recall",
 }
 ITEM_KEYS = {
     "id",
@@ -108,6 +118,10 @@ ITEM_KEYS = {
     "notes",
     "related",
     "blanks",
+    "drill_type",
+    "expect",
+    "expect_stdout",
+    "check",
 }
 # a trailing "# @blank" marks a typed line as an authored cloze blank (P2-3)
 BLANK_MARK_RE = re.compile(r"\s+# @blank$")
@@ -191,6 +205,9 @@ class Parsed:
     # (unit id, first file line, last file line) of each typed region, 1-based
     typed_ranges: list[tuple[str, int, int]] = field(default_factory=list)
     tests_line: int = 0
+    # drill files: the code before the first item (imports, helper classes),
+    # run before every item's setup
+    preamble: str = ""
 
 
 # ---- parser (mirror of parser.ts) ------------------------------------------
@@ -286,6 +303,11 @@ def check_item(item) -> list[str]:
         out.append("bad item related")
     if "blanks" in item and not is_blank_list(item["blanks"]):
         out.append("item blanks must be a non-empty list of text")
+    if "drill_type" in item and item["drill_type"] not in DRILL_TYPES:
+        out.append("bad item drill_type")
+    for k in ("expect", "expect_stdout", "check"):
+        if k in item and not is_nonempty_str(item[k]):
+            out.append(f"item {k} must be non-empty text (quote it)")
     return out
 
 
@@ -327,6 +349,10 @@ def check_header(values: dict, err, line) -> None:
         err(line("related"), "related must be a list of ids")
     if "blanks" in v and not is_blank_list(v["blanks"]):
         err(line("blanks"), "blanks must be a non-empty list of text")
+    if "drill_type" in v and v["drill_type"] not in DRILL_TYPES:
+        err(line("drill_type"), f"drill_type must be one of {DRILL_TYPES}")
+    if "recall" in v and not isinstance(v["recall"], bool):
+        err(line("recall"), "recall must be true or false")
     if "items" in v:
         items = v["items"]
         if not (isinstance(items, list) and len(items) >= 1):
@@ -459,6 +485,54 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
             err(1, "problems need a 'prompt'")
         if "leetcode" not in header:
             err(1, "problems need 'leetcode'")
+    # ---- drills (Phase 2.5) ----
+    items_line = line("items")
+    type_line = line("drill_type")
+    if header["kind"] == "drill":
+        if not header.get("items"):
+            err(1, "drill files list their drills in 'items'")
+        if "drill_type" in header and header["drill_type"] not in DRILL_ITEM_TYPES:
+            err(
+                type_line,
+                f"drill_type '{header['drill_type']}' is for problem variants",
+            )
+        for item in header.get("items") or []:
+            dt = item.get("drill_type", header.get("drill_type"))
+            if dt is None:
+                err(items_line, f"drill '{item['id']}' needs a drill_type")
+            elif dt not in DRILL_ITEM_TYPES:
+                err(
+                    items_line,
+                    f"drill '{item['id']}': drill_type '{dt}' is for problem variants",
+                )
+            if item.get("prompt", header.get("prompt")) is None:
+                err(items_line, f"drill '{item['id']}' needs a prompt")
+            if not (
+                item.get("expect") or item.get("expect_stdout") or item.get("check")
+            ):
+                err(
+                    items_line,
+                    f"drill '{item['id']}' needs expect, expect_stdout or check",
+                )
+    else:
+        for item in header.get("items") or []:
+            if any(
+                k in item for k in ("drill_type", "expect", "expect_stdout", "check")
+            ):
+                err(
+                    items_line,
+                    f"item '{item['id']}': drill fields are only for kind: drill",
+                )
+        if "drill_type" in header:
+            if header["kind"] != "problem" or header["drill_type"] != "resolve":
+                err(
+                    type_line,
+                    "drill_type outside drills/ can only be 'resolve' (a problem variant)",
+                )
+            elif "variant_of" not in header:
+                err(type_line, "a resolve variant needs variant_of")
+            elif header.get("recall") is not True:
+                err(type_line, "a resolve variant needs recall: true")
 
     # ---- markers ----
     markers: list[dict] = []
@@ -481,6 +555,15 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
         if mk["name"] == "item":
             if mk["arg"] is None:
                 err(mk["index"] + 1, "'# @item' needs an item id")
+            continue
+        if mk["name"] in SUB_MARKERS:
+            if mk["arg"] is not None:
+                err(mk["index"] + 1, f"'# @{mk['name']}' takes no argument")
+            if header["kind"] != "drill" or not header.get("items"):
+                err(
+                    mk["index"] + 1,
+                    f"'# @{mk['name']}' is only for items of drill files (kind: drill)",
+                )
             continue
         if mk["arg"] is not None:
             err(mk["index"] + 1, f"'# @{mk['name']}' takes no argument")
@@ -547,6 +630,84 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
     if res.errors:
         return res
 
+    # ---- drill items: setup, answer, alternatives (line ranges [from, to)) ----
+    item_parts: list[dict] = []
+    if items:
+        bounds = [mk["index"] for mk in item_markers] + [tests_index]
+
+        def blank_between(a: int, b: int) -> bool:
+            return all(ln.strip() == "" for ln in lines[a:b])
+
+        for k in range(len(items)):
+            frm, to = bounds[k], bounds[k + 1]
+            subs = [
+                mk
+                for mk in markers
+                if mk["name"] in SUB_MARKERS and frm < mk["index"] < to
+            ]
+            setup_mk = answer_mk = None
+            alts: list[dict] = []
+            for mk in subs:
+                if mk["name"] == "setup":
+                    if setup_mk or answer_mk or alts:
+                        err(mk["index"] + 1, "'# @setup' must come first in an item")
+                    elif not blank_between(frm + 1, mk["index"]):
+                        err(
+                            mk["index"] + 1, "'# @setup' must directly follow '# @item'"
+                        )
+                    else:
+                        setup_mk = mk
+                elif mk["name"] == "answer":
+                    if answer_mk:
+                        err(mk["index"] + 1, "duplicate '# @answer'")
+                    elif alts:
+                        err(mk["index"] + 1, "'# @answer' must come before '# @alt'")
+                    else:
+                        answer_mk = mk
+                else:
+                    alts.append(mk)
+            if setup_mk and not answer_mk:
+                err(
+                    setup_mk["index"] + 1,
+                    "'# @setup' needs an '# @answer' marker after it",
+                )
+            if (
+                answer_mk
+                and not setup_mk
+                and not blank_between(frm + 1, answer_mk["index"])
+            ):
+                err(
+                    answer_mk["index"] + 1,
+                    "code before '# @answer' needs a '# @setup' marker",
+                )
+            if len(alts) > MAX_ALTERNATIVES:
+                err(
+                    alts[MAX_ALTERNATIVES]["index"] + 1,
+                    f"at most {MAX_ALTERNATIVES} '# @alt' per item",
+                )
+            answer_from = answer_mk["index"] + 1 if answer_mk else frm + 1
+            answer_to = alts[0]["index"] if alts else to
+            item_parts.append(
+                {
+                    "setup": (setup_mk["index"] + 1, answer_mk["index"])
+                    if setup_mk and answer_mk
+                    else None,
+                    "answer": (answer_from, answer_to),
+                    "alts": [
+                        {
+                            "from": mk["index"] + 1,
+                            "to": alts[j + 1]["index"] if j + 1 < len(alts) else to,
+                            "marker": mk["index"],
+                        }
+                        for j, mk in enumerate(alts)
+                    ],
+                }
+            )
+    if res.errors:
+        return res
+    if items:
+        res.preamble = "\n".join(lines[end + 1 : item_markers[0]["index"]])
+
     # ---- regions -> units ----
     def base_meta(h: dict, fallback: dict | None) -> dict:
         def pick(k, default):
@@ -574,7 +735,26 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
     file_meta = base_meta(header, None)
     folder = "/".join(parts[:-1])
 
-    def make_unit(meta, uid, item_id, prefill_lines, typed_lines, start, blank_list):
+    file_drill = {
+        "drillType": header.get("drill_type"),
+        "recall": header["kind"] == "drill" or header.get("recall") is True,
+        "expect": None,
+        "expectStdout": None,
+        "check": None,
+    }
+
+    def make_unit(
+        meta,
+        uid,
+        item_id,
+        prefill_lines,
+        typed_lines,
+        start,
+        blank_list,
+        drill=None,
+        alts=(),
+    ):
+        drill = drill if drill is not None else file_drill
         if not typed_lines:
             err(start + 1, f"typed region of '{uid}' is empty")
             return None
@@ -601,6 +781,39 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
         target = "\n".join(tgt)
         res.typed_ranges.append((uid, start + 1, start + len(typed_lines)))
         blanks = [b for b in (blank_list or []) if whole_occurrences(target, b)]
+
+        # accepted alternatives: never empty, never a repeat, never a prefix
+        # of another answer, with either quote style (mirror of parser.ts)
+        def same_quotes(t: str) -> str:
+            return t.replace("'", '"')
+
+        alternatives: list[str] = []
+        for j, alt in enumerate(alts):
+            if not alt["lines"]:
+                err(alt["marker"] + 1, f"alternative {j + 1} of '{uid}' is empty")
+                continue
+            text = "\n".join(dedent([prefill_lines, alt["lines"]])[1])
+            res.typed_ranges.append(
+                (uid, alt["start"] + 1, alt["start"] + len(alt["lines"]))
+            )
+            q = same_quotes(text)
+            clash = next(
+                (
+                    o
+                    for o in [target, *alternatives]
+                    if same_quotes(o).startswith(q) or q.startswith(same_quotes(o))
+                ),
+                None,
+            )
+            if clash is not None:
+                err(
+                    alt["marker"] + 1,
+                    f"alternative {j + 1} of '{uid}' repeats another answer"
+                    if same_quotes(clash) == q
+                    else f"alternative {j + 1} of '{uid}' and another answer are "
+                    "prefixes of each other",
+                )
+            alternatives.append(text)
         return {
             **meta,
             "blanks": blanks,
@@ -617,24 +830,46 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
             "hasPrefill": prefill != "",
             "hash": hash_snippet(prefill, target),
             "startLine": start + 1,
+            **drill,
+            "alternatives": alternatives,
+            "fileTitle": header["title"],
         }
 
     file_blanks = header.get("blanks")
     units = []
     if items:
-        bounds = [mk["index"] for mk in item_markers] + [tests_index]
         for k, item in enumerate(items):
-            typed, start = region(lines, bounds[k] + 1, bounds[k + 1])
-            (ded,) = dedent([typed])
+            parts = item_parts[k]
+            typed, start = region(lines, *parts["answer"])
+            setup = region(lines, *parts["setup"])[0] if parts["setup"] else []
+            if parts["setup"] and not setup:
+                err(
+                    parts["setup"][0],
+                    f"setup of '{header['id']}.{item['id']}' is empty",
+                )
+            alts = []
+            for a in parts["alts"]:
+                alt_lines, alt_start = region(lines, a["from"], a["to"])
+                alts.append(
+                    {"lines": alt_lines, "start": alt_start, "marker": a["marker"]}
+                )
             units.append(
                 make_unit(
                     base_meta(item, file_meta),
                     f"{header['id']}.{item['id']}",
                     item["id"],
-                    [],
-                    ded,
+                    setup,
+                    typed,
                     start,
                     item.get("blanks", file_blanks),
+                    {
+                        "drillType": item.get("drill_type", header.get("drill_type")),
+                        "recall": file_drill["recall"],
+                        "expect": item.get("expect"),
+                        "expectStdout": item.get("expect_stdout"),
+                        "check": item.get("check"),
+                    },
+                    alts,
                 )
             )
     elif type_start and type_end:
@@ -898,10 +1133,166 @@ def run_tests(path: Path, rel: str) -> list[Problem]:
     return [Problem(rel, 1, "tests failed:\n      " + "\n      ".join(detail))]
 
 
+DRILL_RUNNER = Path(__file__).resolve().parent / "drill_runner.py"
+
+
+def has_test_functions(text: str, parsed: Parsed) -> bool:
+    tests_src = "\n".join(text.split("\n")[parsed.tests_line :])
+    try:
+        tree = ast.parse(tests_src)
+    except SyntaxError:
+        return False
+    return any(
+        isinstance(n, ast.FunctionDef) and n.name.startswith("test_") for n in tree.body
+    )
+
+
+def is_drill_file(parsed: Parsed) -> bool:
+    return any(u["kind"] == "drill" for u in parsed.units)
+
+
+def drill_spec(parsed: Parsed) -> dict:
+    """What tools/drill_runner.py needs to check a drill file's items."""
+    return {
+        "preamble": parsed.preamble,
+        "items": [
+            {
+                "id": u["id"],
+                "drillType": u["drillType"],
+                "prompt": u["prompt"],
+                "setup": u["prefill"],
+                "answer": u["target"],
+                "alternatives": u["alternatives"],
+                "expect": u["expect"],
+                "expectStdout": u["expectStdout"],
+                "check": u["check"],
+            }
+            for u in parsed.units
+        ],
+    }
+
+
+def run_drill_checks(rel: str, parsed: Parsed) -> list[Problem]:
+    """D2.3: every drill item checked in its own namespace (drill_runner.py)."""
+    import tempfile
+
+    line_of = {u["id"]: u["startLine"] for u in parsed.units}
+    with tempfile.TemporaryDirectory() as tmp:
+        spec = Path(tmp) / "spec.json"
+        spec.write_text(json.dumps(drill_spec(parsed)), encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(DRILL_RUNNER), str(spec)],
+                capture_output=True,
+                check=False,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=TEST_TIMEOUT_S * 2,
+                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1"},
+                cwd=tmp,
+            )
+        except subprocess.TimeoutExpired:
+            return [
+                Problem(rel, 1, f"drill checks timed out after {TEST_TIMEOUT_S * 2}s")
+            ]
+    out: list[Problem] = []
+    for ln in proc.stdout.splitlines():
+        try:
+            rec = json.loads(ln)
+        except json.JSONDecodeError:
+            continue
+        out.append(
+            Problem(
+                rel, line_of.get(rec["id"], 1), f"drill '{rec['id']}': {rec['message']}"
+            )
+        )
+    if proc.returncode not in (0, 1) or (proc.returncode == 1 and not out):
+        detail = (proc.stdout + proc.stderr).strip().splitlines()[-12:]
+        out.append(
+            Problem(rel, 1, "drill checks failed:\n      " + "\n      ".join(detail))
+        )
+    return out
+
+
+CANONICAL_RUNNER = r"""
+import ast, sys, traceback
+canonical, variant = sys.argv[1], sys.argv[2]
+def load(path):
+    g = {"__name__": "snippet_under_test"}
+    src = open(path, encoding="utf-8").read()
+    exec(compile(src, path, "exec"), g)
+    return g, ast.parse(src)
+g, _ = load(canonical)
+v, vtree = load(variant)
+# the variant's own classes and functions stand in for the canonical ones
+names = [
+    n.name
+    for n in vtree.body
+    if isinstance(n, (ast.ClassDef, ast.FunctionDef))
+    and not n.name.startswith(("test_", "brute"))
+]
+for name in names:
+    if name in g:
+        g[name] = v[name]
+tests = [(n, f) for n, f in list(g.items()) if n.startswith("test_") and callable(f)]
+failed = 0
+for name, fn in tests:
+    try:
+        fn()
+    except BaseException:
+        failed += 1
+        print(f"FAILED canonical {name}:")
+        traceback.print_exc(limit=-2, file=sys.stdout)
+print(f"ran {len(tests)} canonical test(s), {failed} failed")
+sys.exit(1 if failed or not tests else 0)
+"""
+
+
+def run_canonical_tests(path: Path, rel: str, canonical: Path) -> list[Problem]:
+    """D3.3: a re-solve variant also passes its canonical problem's tests."""
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-c", CANONICAL_RUNNER, str(canonical), str(path)],
+            capture_output=True,
+            check=False,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=TEST_TIMEOUT_S * 2,
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1"},
+            cwd=str(path.parent),
+        )
+    except subprocess.TimeoutExpired:
+        return [Problem(rel, 1, "canonical tests timed out")]
+    if proc.returncode == 0:
+        return []
+    detail = (proc.stdout + proc.stderr).strip().splitlines()[-12:]
+    return [
+        Problem(
+            rel,
+            1,
+            "canonical problem's tests failed:\n      " + "\n      ".join(detail),
+        )
+    ]
+
+
+RUFF_BATCH = 60
+
+
 def ruff_problems(paths: list[tuple[Path, str]]) -> list[Problem]:
+    """`ruff format --check`, in batches: one command line with every
+    absolute path is too long for Windows in a deep checkout (WinError 206)."""
     if not paths:
         return []
     ensure_module("ruff", "ruff")
+    out: list[Problem] = []
+    for i in range(0, len(paths), RUFF_BATCH):
+        out += _ruff_batch(paths[i : i + RUFF_BATCH])
+    return out
+
+
+def _ruff_batch(paths: list[tuple[Path, str]]) -> list[Problem]:
     proc = subprocess.run(
         [
             sys.executable,
@@ -1022,7 +1413,9 @@ def main() -> int:
         return 0
 
     problems: list[Problem] = []
-    to_test: list[tuple[Path, str]] = []
+    # (kind, args): file tests, drill checks, canonical tests of a variant
+    jobs: list[tuple] = []
+    file_of = {u["id"]: r for r, (p, _, _) in parsed_all.items() for u in p.units}
     for rel in chosen:
         parsed, text, raw_bytes = parsed_all[rel]
         path = content_dir / rel
@@ -1038,16 +1431,35 @@ def main() -> int:
         if parsed.errors:
             continue
         problems += comment_problems(rel, text, parsed)
-        problems += assert_problems(rel, text, parsed)
+        drills = is_drill_file(parsed)
+        if drills:
+            # every drill item carries its own check (D2.3); test_* functions
+            # are optional on top, and run the file top to bottom when present
+            jobs.append(("drills", rel, parsed))
+            if has_test_functions(text, parsed):
+                jobs.append(("tests", path, rel))
+        else:
+            problems += assert_problems(rel, text, parsed)
+            jobs.append(("tests", path, rel))
         problems += prompt_problems(rel, parsed)
         problems += prefill_problems(rel, parsed)
-        to_test.append((path, rel))
+        for u in parsed.units:
+            canonical = file_of.get(u["variantOf"] or "")
+            if u["drillType"] == "resolve" and canonical and canonical != rel:
+                jobs.append(("canonical", path, rel, content_dir / canonical))
+
+    def run_job(job: tuple) -> list[Problem]:
+        if job[0] == "drills":
+            return run_drill_checks(job[1], job[2])
+        if job[0] == "canonical":
+            return run_canonical_tests(*job[1:])
+        return run_tests(*job[1:])
 
     all_units = [u for p, _, _ in parsed_all.values() for u in p.units]
     problems += [p for p in cross_check(all_units) if p.file in chosen]
     problems += ruff_problems([(content_dir / rel, rel) for rel in chosen])
     with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 4)) as pool:
-        for found in pool.map(lambda pr: run_tests(*pr), to_test):
+        for found in pool.map(run_job, jobs):
             problems += found
 
     unit_count = sum(len(parsed_all[rel][0].units) for rel in chosen)

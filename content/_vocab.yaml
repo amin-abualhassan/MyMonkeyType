@@ -10,6 +10,7 @@ kind:
   - algorithm
   - pattern
   - problem
+  - drill
 
 # folder under content/ -> the kind its files must have
 categories:
@@ -20,6 +21,7 @@ categories:
   algorithms: algorithm
   patterns: pattern
   problems: problem
+  drills: drill
 
 topics:
   - array
@@ -75,6 +77,11 @@ topics:
   - median
   - connectivity
   - bitmask
+  - oop
+  - debugging
+  - complexity
+  - itertools
+  - truthiness
 
 patterns:
   - sliding-window

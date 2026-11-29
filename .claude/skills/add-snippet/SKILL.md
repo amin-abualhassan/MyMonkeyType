@@ -93,3 +93,57 @@ counts the problem files with a cross-check (`--crosschecks` lists them).
 `pnpm e2e:content` types every snippet with real key presses in all three
 editor presets and must finish at 100% accuracy. It starts its own server on
 port 4546, so only one run at a time.
+
+## Phase 2.5: syntax drills (`content/drills/`, `kind: drill`)
+
+Read `docs/CONTENT_FORMAT.md` "Drills" and the source sheet
+`docs/sources/python-syntax-drills.md`; model: `content/drills/27_gotchas.py`.
+
+13. **One file per set**, `content/drills/NN_<topic>.py` (`NN` = curriculum
+    order), id `drill.<topic>`, title = the set's name, 10–20 items. Item ids
+    are slugs; each unit id is `drill.<topic>.<item>`.
+14. **Each item** has, in its `items` entry: `title`, `prompt` (one clear
+    sentence in our own words, plus a `|-` block with a fenced ```` ```python ````
+    block for predict / fix / translate), `drill_type` (`write`, `predict`,
+    `fix`, `translate`), `difficulty` (mix easy, medium and a few hard
+    "tricky" ones), `notes` (the why, the trap or the complexity, one line),
+    `tags` (`seed` for the sheet's own items), and **at least one check**:
+    `expect` (the value as Python's `repr` prints it, as a YAML string:
+    `expect: "[1, 4, 9]"`, `expect: "'abc'"`), `expect_stdout` (exact text,
+    `"4\n3\n"`), or `check` (a Python expression true after the answer:
+    `check: grid[1] == [0, 0, 7, 0] and grid[0] == [0] * 4`).
+15. **Item code** under `# @item <id>`: optional `# @setup` (values shown
+    locked above the answer: never typed) then `# @answer`; up to four
+    `# @alt` blocks for genuinely equivalent answers (never the requested
+    technique skipped: "using `.get`" means only `.get` answers; "two
+    different ways" means two items). An alternative may not be a prefix of
+    another answer. Shared imports and helper classes go before the first
+    `# @item`. House style applies to answers (ruff: double quotes); the app
+    accepts either quote style anyway.
+16. **Types.** `predict`: the prompt's code ends in an expression; the
+    answer is that value as a literal (`-4`, `"dlroW ,olleH"`, `[1, 4, 9]`)
+    and `expect` says the same in repr form. `fix`: the prompt's block is
+    the buggy code (it must fail the checks or raise); the answer is the
+    corrected code (whole snippet, or the corrected lines with the rest as
+    setup). `translate`: the prompt's block is working code in one style;
+    the answer does the same in the style asked for (must differ).
+17. **Checks must catch mistakes.** Prefer `check` over a lone `expect` when
+    the answer is statements; check every value the task mentions; for
+    "without changing `nums`" also check `nums` is unchanged. Imagine an
+    off-by-one or the wrong method: the check must fail. When one setup
+    value can't tell right from wrong (a palindrome, a list with no zero),
+    try the code on more inputs with `rerun(...)` in the check:
+    `check: rerun(nums=[0, 1]) is False` (DECISIONS #225).
+18. Drill files need no `test_*` functions (the item checks are the tests).
+
+## Phase 2.5: re-solve variants (`problems/`, `drill_type: resolve`)
+
+19. A re-solve variant is a problem file next to the canonical one:
+    `problems/<slug>_resolve_<style>.py`, id `lc.<slug>.resolve-<style>`,
+    title `"<Problem> (re-solve: <style in words>)"`, the canonical's
+    `leetcode` and `sources`, `variant_of: lc.<slug>`, `drill_type: resolve`,
+    `recall: true`, the same prefill (signature), a prompt that names the
+    problem and **the style** ("Re-solve Valid Anagram from a blank editor,
+    in this style - one 26-slot list, +1 for s and -1 for t."), its own tests
+    (3+ asserts, a cross-check when easy). The validator also runs the
+    canonical problem's tests against it.

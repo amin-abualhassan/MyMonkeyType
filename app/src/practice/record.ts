@@ -13,8 +13,22 @@ export type AttemptExtras = Partial<
     | "drill"
     | "recipeRunId"
     | "blockIndex"
+    | "firstKeyMs"
+    | "awayMs"
   >
 >;
+
+/** D2.5: what a recall-first unit records about its timing (nothing for other units). */
+export function recallTiming(
+  r: Pick<AttemptResult, "firstKeyMs" | "awayMs">,
+  recall: boolean | undefined,
+): Pick<AttemptExtras, "firstKeyMs" | "awayMs"> {
+  if (!recall) return {};
+  return {
+    ...(r.firstKeyMs !== null ? { firstKeyMs: r.firstKeyMs } : {}),
+    ...(r.awayMs > 0 ? { awayMs: r.awayMs } : {}),
+  };
+}
 
 export function attemptRecord(
   r: AttemptResult,
@@ -61,6 +75,9 @@ export function attemptRecord(
     hints: m.hints,
     timePerLine: m.timePerLine.map((t) => Math.round(t)),
     ...style,
+    // Phase 2.5: only when it happened (an ordinary attempt keeps its shape)
+    ...(r.revealed ? { revealed: true as const } : {}),
+    ...(r.alt > 0 ? { alt: r.alt } : {}),
     ...Object.fromEntries(
       Object.entries(phase2).filter(([, v]) => v !== undefined),
     ),

@@ -18,13 +18,19 @@ type MasteryInput = Pick<
   AttemptRecord,
   "fadeLevel" | "accuracy" | "hints" | "completed"
 > &
-  Partial<Pick<AttemptRecord, "mode" | "chunk" | "fadeStyle">>;
+  Partial<Pick<AttemptRecord, "mode" | "chunk" | "fadeStyle" | "revealed">>;
 
 export function qualifiesForMastery(
   a: MasteryInput,
   opts: MasteryOptions = DEFAULT_MASTERY,
 ): boolean {
-  return a.completed && a.accuracy >= opts.minAccuracy && a.hints.length === 0;
+  return (
+    a.completed &&
+    a.accuracy >= opts.minAccuracy &&
+    a.hints.length === 0 &&
+    // D2.5: an attempt whose answer was revealed never masters a level
+    !a.revealed
+  );
 }
 
 /**

@@ -85,6 +85,20 @@ export function isBalanced(s: string): boolean {
 
 const nonSpace = (s: string) => s.replace(/\s/g, "").length;
 
+/** The first line with code, as a blank without its indentation (balanced only). */
+function firstLineBlank(target: string): Candidate | null {
+  let at = 0;
+  for (const line of target.split("\n")) {
+    const code = line.trim();
+    if (code !== "" && isBalanced(code)) {
+      const start = at + line.length - line.trimStart().length;
+      return { start, end: start + code.length, strategy: "lines" };
+    }
+    at += line.length + 1;
+  }
+  return null;
+}
+
 /** Every candidate blank for the chosen strategies. */
 export function clozeCandidates(input: ClozeInput): Candidate[] {
   const { target } = input;
@@ -271,6 +285,15 @@ export function clozeBlanks(input: ClozeInput): ClozeBlanks {
     )[0]!;
     chosen = [smallest];
     hidden = shareOf(chosen);
+  }
+  if (chosen.length === 0) {
+    // no candidate at all (a bare literal like `11`, a drill's answer): the
+    // first line with code, without its indentation, so there is a blank
+    const whole = firstLineBlank(input.target);
+    if (whole) {
+      chosen = [whole];
+      hidden = shareOf(chosen);
+    }
   }
   return {
     gaps: mergeTouching(chosen),

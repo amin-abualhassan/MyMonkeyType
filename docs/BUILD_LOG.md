@@ -267,3 +267,102 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 ## Open issues (Phase 2)
 
 - none blocking. Known gap: "blanks never touch" allows two blanks separated by a single space.
+
+---
+
+# Phase 2.5: Python syntax drills (build prompt of 2026-11-29)
+
+- Source: the user's drill sheet, verbatim in `docs/sources/python-syntax-drills.md`. Branch `drills` from `main` = 9ef12086e.
+- `data/` backed up to `data/backups/pre-drills-20261129-104117/` before any drill code ran (history.jsonl sha256 d89b2bfd…, user.json fa82f6f3…, the same as the Phase 2 backup).
+- The user practises from `../MyMonkeyType-run` (8 attempts newer than the repo's `data/`): left at b85013132, its data backed up, never touched (DECISIONS #191). Long runs: `../MyMonkeyType-drillrun` (third checkout, own `node_modules`); short E2E specs in the main checkout on port 4547 (`MMT_E2E_PORT`).
+
+## Status
+
+| M | Status | Notes |
+|---|---|---|
+| R0 baseline | done | ad88f1514 |
+| R1 format + engine | done | final gate with R5 |
+| R2 practice + misses | done | final gate with R5 |
+| R3 drill library | done | 425 drills in 28 sets |
+| R4 re-solve variants | done | 82 variants across 38 problems |
+| R5 final | done | gate on 2efe2992a + check on 6b3ce393e; merged into `main` |
+
+## R0
+
+- Baseline on unchanged `main` (9ef12086e) in `../MyMonkeyType-drillrun`: `pnpm check` green (typecheck, lint, unit 938/938, validate OK, E2E 304/304 in 10.3 min); `e2e:content` 1,476/1,476 (39.1 min, slower than Phase 2's 30 min because short specs ran alongside on port 4547).
+
+## R1 (done)
+
+- Format: `kind: drill`, `drill_type`, `recall`, per-item `expect` / `expect_stdout` / `check`, `# @setup` / `# @answer` / `# @alt` (both parsers, cross-checked; 15 malformed drill fixtures). Validator: per-item checks in `tools/drill_runner.py`, canonical tests for `resolve` variants.
+- Engine: `engine/alternatives.ts` (alternatives, either quote style); session: alternatives, adaptive quotes, reveal (Ctrl+'), time to first key.
+- Practice: recall-first fade 3, prompt with code (`ui/components/PromptText.tsx`), expected output, drill rating rule, first-clean-recall entry, new-drill budget, solid/done/redo (`practice/drills.ts`), Settings → drills, drill rules in Settings → spaced repetition.
+- Samples: 8 drills in `content/drills/27_gotchas.py` (2 write, 2 predict, 2 fix, 2 translate), 2 re-solve variants of Contains Duplicate.
+
+## R2 (done)
+
+- Recipe **Syntax drills (15 min)** (`SYNTAX_DRILLS_RECIPE`, listed with the file recipes; the four built-ins stay as Phase 2's tests pin them): drills to redo (latest recall in 7 days rated Again), due drills, new drills from the first unfinished set (learning items first, then new ones within `srs.newDrillsPerDay`), 1–2 easy problems at fade 3; every step skip-if-empty. Daily's new cards and Today's counts leave drills out.
+- Quick picks as actions (drawer row, palette, Today): Syntax drills, Drill set…, Mixed drill review, Predict the output, Fix the bug, Re-solve from blank, Drill sprint. Palette also: every drill set, "Note a miss", "Reveal the answer".
+- Sprints carry each drill's prompt, setup, recall fade (auto → 3), alternatives and time to first key; fill in the blanks leaves drills out unless the filters ask for them.
+- Filters `dtype`, `dset`, `solid` (drawer, library, presets, URL). Library → drill sets (`?view=sets`); Stats → drills.
+- My misses: `/api/misses` (content folder of the server), the note-a-miss box (results, Today, palette, Settings → content with delete), `process-misses` skill; inbox seeded with only its header.
+- Tests: unit +11 (`drill-recipe.test.ts`: recipe steps, filters, cloze rule, mixed review, misses file) +5 (`prompt-parts.test.ts`); E2E `drills.spec.ts` (7) and `drills-practice.spec.ts` (8: drawer quick picks, drill sprint, cloze + filters, palette, drill sets view, stats panel, note a miss end to end, a Syntax drills recipe run on a seeded history to its summary). Skills: drill rules in `add-snippet` (13–19) and `content-batch`; `tools/drill_mutation_check.py`.
+
+## R3 + R4 (done)
+
+- Written by 12 parallel subagents in isolated worktrees (9 for drill sets, 3 for re-solve variants), each validating and mutation-checking its own files; merged one branch at a time, `pnpm validate` after each. Their worktrees started on `main`, not `drills` (DECISIONS #216), so each moved its branch onto `drills` first. The session running the trees / graphs / recursion writer was cut off before that writer committed: its three files were validated and mutation-checked here and committed (fa26df25c).
+- Writers' findings fixed in the tools, each with a test: `@dataclass` in drill code (the runner's namespace is now a registered module, b5dc93177); a mutant that loops forever hung the mutation check (5 s per mutant, 81bb54ed6); ruff's single command line was too long in a deep worktree (batches, 2596d1e09); a unit whose answer is a bare literal (`11`) got no cloze blank (its first line is the blank then, 48aef94ab).
+- **Counts** (`node tools/run_python.mjs tools/drills_report.py --markdown`): 425 drills in 28 sets (target 320+ in 26+); predict 52, fix 41, translate 33 (126 non-write; target 70+, 20+ each); every set 13–16 items with 2+ non-write items and mixed difficulty; 69 seed items (all 67 of the sheet's, two split in two) mapped in `docs/sources/drills-coverage.md`, kept true by `tests/drills-coverage.test.ts`. **Re-solve variants: 82 across 38 problems** (target 75+ across 30+), each also passing its canonical problem's tests; the prompt's required ones (Contains Duplicate ×2, Valid Anagram ×3, Two Sum, Group Anagrams ×2) included.
+
+| set | items | write | predict | fix | translate | difficulty | seed |
+|---|---|---|---|---|---|---|---|
+| Strings: basics | 16 | 11 | 3 | 1 | 1 | e7 h2 m7 | 7 |
+| Strings: building and parsing | 16 | 13 | 1 | 1 | 1 | e5 h2 m9 | 2 |
+| Strings: interview patterns | 13 | 9 | 2 | 1 | 1 | e4 h4 m5 | 1 |
+| Lists: core | 16 | 12 | 2 | 1 | 1 | e8 h2 m6 | 7 |
+| Grids and matrices | 16 | 12 | 2 | 1 | 1 | e6 h2 m8 | 2 |
+| Dicts | 16 | 12 | 1 | 2 | 1 | e8 h3 m5 | 6 |
+| Sets, tuples and hashing | 16 | 12 | 2 | 1 | 1 | e7 h2 m7 | 4 |
+| collections | 16 | 13 | 1 | 1 | 1 | e9 h2 m5 | 4 |
+| heapq | 15 | 10 | 3 | 1 | 1 | e3 h4 m8 | 0 |
+| bisect and binary search | 14 | 10 | 1 | 2 | 1 | e4 h3 m7 | 0 |
+| Loops and ranges | 16 | 13 | 1 | 1 | 1 | e7 h2 m7 | 7 |
+| Comprehensions and functional | 16 | 12 | 1 | 2 | 1 | e8 h2 m6 | 7 |
+| Sorting deep-dive | 15 | 12 | 1 | 1 | 1 | e7 h3 m5 | 4 |
+| Numbers and maths | 16 | 11 | 3 | 1 | 1 | e9 h3 m4 | 4 |
+| Bit manipulation | 15 | 11 | 2 | 1 | 1 | e3 h4 m8 | 0 |
+| Conditions, truthiness and None | 15 | 10 | 2 | 2 | 1 | e7 h3 m5 | 6 |
+| Functions and scope | 16 | 10 | 2 | 2 | 2 | e7 h3 m6 | 0 |
+| Classes and OOP | 14 | 10 | 1 | 2 | 1 | e6 h3 m5 | 3 |
+| Linked lists | 15 | 12 | 1 | 1 | 1 | e7 h3 m5 | 4 |
+| Trees | 16 | 12 | 1 | 1 | 2 | e8 h3 m5 | 0 |
+| Graphs | 14 | 10 | 1 | 2 | 1 | e4 h4 m6 | 0 |
+| Stacks, queues, monotonic | 13 | 9 | 2 | 1 | 1 | e3 h4 m6 | 1 |
+| Recursion and backtracking skeletons | 14 | 8 | 2 | 2 | 2 | e2 h4 m8 | 0 |
+| DP skeletons | 14 | 10 | 2 | 1 | 1 | e4 h3 m7 | 0 |
+| itertools and friends | 15 | 12 | 1 | 1 | 1 | e5 h2 m8 | 0 |
+| Printing and debugging | 16 | 12 | 2 | 1 | 1 | e7 h2 m7 | 0 |
+| Gotchas | 16 | 2 | 7 | 5 | 2 | e5 h2 m9 | 0 |
+| Complexity-aware idioms | 15 | 9 | 2 | 2 | 2 | e7 h3 m5 | 0 |
+| **total** | **425** | **299** | **52** | **41** | **33** | | **69** |
+
+- **Mutation spot-check** (D3.4, `tools/drill_mutation_check.py --seed 2026 --count 30 --mutants 4`): 63/68 killed; the 5 survivors are equivalent (`extend` of a one-character string, `-0 == 0`, `rsplit()` without arguments ×2) or bound to the sheet's own values (`isalpha` for `isalnum` on "Hello, World", which has no digits). Over every drill (`--all --mutants 3`): 883/911 killed (97%); all 28 survivors are equivalent on any input (21) or bound to seed values kept as the sheet has them (7: "racecar", "dcba", "Hello, World", a list with no zero). The writers had already strengthened every check their own runs caught.
+- Validator: `validate: OK, 393 file(s), 788 practice unit(s)`; unit tests 1,661, all green.
+
+## R5 (done)
+
+- **Gate on 077b0d98e** (`../MyMonkeyType-drillrun`): `pnpm check` green (unit 1,661; validate 396 files / 832 units; E2E 319/319 in 10.8 min). `e2e:content` then failed 6 runs by 1,257: three drills (`compare-count-lists`, `unpack-call`, `count-components`) in every preset. Cause: the suite clicks the middle of the editor, which for a setup taller than its answer is locked text, and keys typed there were dropped (DECISIONS #227; a user clicking the setup hit the same). Fixed with an E2E regression (click on the setup line, then type); the gate was stopped there and runs again on the fixed head.
+- **Real-Chrome check** (Claude in Chrome, extensions on, isolated server on port 4560 with scratch data and content; GIF `e2e/screenshots/drills-real-chrome.gif`): Syntax drills recipe (empty steps skipped, new drills from "Strings: basics"), a drill with inline code and "→" expected, single quotes accepted, a predict item (highlighted code block, no expected shown), a fix item, a drill sprint, reveal (rated Again, "1 to redo"), Library → drill sets, Stats → drills, note a miss (saved to the scratch inbox, listed and deleted in Settings). No console errors. Found and fixed: the miss box lost its keys to the editor and named the stream as context (#229, 8126b330f); notes showed literal backticks and drills skewed the time estimate (#230). Rechecked in real Chrome after the fixes: notes render code; a click on the setup then typing completes at 100%.
+- **Independent review** (subagent, engine alternatives + 35 random units, `random.Random(31)`): no correctness bug in alternatives or quote adaptation for whole snippets. Findings, all fixed with tests (4c260157c, f7cbefc2f): time in another window never counted against a drill (#222); the first-key clock stopped on any key (#223); the drill median included copies and reveals (#224); `same_value` only compared types at the top level, one-input checks let wrong answers pass, runner state leaked between items (#225: strict compare, isolation, `rerun(...)`; 7 weak checks and grid-dims strengthened, each wrong answer the review found now caught); a gap splitting two literals could swap the wrong quotes, and the prefix rule ignored quote style (#226); worst lines mapped alternative attempts onto the target (#228); two re-solve prompts read out their answer (#231). 33 of the 35 sampled units were fine as they were.
+- **Mutation check over every drill** (`--all --mutants 3`, after the fixes): 889/911 killed, exit 0 (no drill whose check catches none of its mutants; before: 883/911, exit 1 on `grid-dims`). The 22 survivors are equivalent on any input.
+- Tests added: unit (pickAlternative, gapQuoteSwaps, away and median rules, worst lines with alternatives, estimate without drills), validator (nested types, dict order, recursion limit, `rerun`, prefix in the other quote style), E2E (miss box during a sprint, recall timing, notes as code, click in the setup).
+- **Screens** (`pnpm e2e:screens`, port 4547): 6/6 looks, 126 shots, no console errors; reviewed the drill prompt with code, predict (no expected shown), fix, drill results with notes as code, Library → drill sets, Stats → drills and the miss box. One fix: the solid-items chart's axis read "0, 0, 0" with nothing solid yet; a count axis now tops out at an even whole number (c1d0913b5).
+- **Gate on c1d0913b5** stopped at validate: `drill.functions.global-fix`'s check calls a function that updates a global and then reads it, which the check's copied namespace hid (the `rerun` change; I had validated only the edited files). Checks run in the item's own namespace again, with `rerun` lent for the check only (50d273617, regression in `validator-drills.test.ts`); full `pnpm validate` OK, mutation sweep unchanged (889/911, exit 0).
+- **Data**: the repo's `data/` is byte-identical to the start (history d89b2bfd…, user fa82f6f3…) apart from the additive backup folder. `../MyMonkeyType-run` gained one attempt at 11:55 UTC on `lc.house-robber-ii` (appended; the earlier file is an exact prefix), typed in that copy's own app, which has no drills: your practice, not a test run. Every E2E run's data guard reported `data/` unchanged.
+- Agent worktrees (12, all merged into `drills`) removed with their branches.
+- **Gate on 07a63d0ee**: unit 1,677, validate OK, E2E 321/322: Phase 1's "the prefill is read-only" (Ctrl+Home, type, the key must be dropped, not counted) failed, because the caret clamp of #227 also caught keyboard moves. Only a mouse click is put back now (2efe2992a); `typing-behaviour.spec.ts` and `drills.spec.ts` 27/27 and the three content drills pass.
+- **Final gate on 2efe2992a** (`../g7-*.log`; the laptop ran on battery from about 13:45 to 15:15 UTC, when tests ran at half speed):
+  - `pnpm check`: unit 1,677, validate OK (396 files, 832 units), E2E 321/322. The one failure: `typing-samples` · vscode · `py.heapq.push-pop` waited 30 s for the page's session (passed in the other presets in 2 s, and 9/9 on rerun).
+  - `e2e:content`: 3,733/3,734 in 2.0 h. The one failure: vscode · `drill.bisect.first-greater` waited the whole 10 min for the page's session while on battery (the 52 tests after it passed in the same 8 minutes, and the battery drained half as fast: the machine was asleep); 8/8 on rerun.
+  - `e2e:content:extended`: 2,686/2,687 in 37.7 min. The one failure was real, in the test helper: `drill.stacks-queues.guard-short-circuit`'s answer `[]` has no token that may be a gap on its own, so gap mode had nothing to type. The helper now blanks the first line with code then, as cloze does (6b3ce393e); the only unit affected.
+- **`pnpm check` on 6b3ce393e** (the merged head's code, on mains power): typecheck, lint, unit 1,677, validate OK, E2E 322/322 in 10.1 min. The three tests above on that head: 15/15 (all presets, strict, gap mode, cloze, fade styles). Every run's data guard: `data/` unchanged.
+- Merged into `main` and pushed.

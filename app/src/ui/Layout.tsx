@@ -1,3 +1,4 @@
+import { MissBox } from "./MissBox.tsx";
 import { Profiler } from "react";
 import { NavLink, Outlet } from "react-router";
 import { devHandle } from "../dev/handle.ts";
@@ -67,6 +68,7 @@ export function Layout() {
         </main>
         <GlobalShortcuts />
         <CommandPalette />
+        <MissBox />
       </div>
     </Profiler>
   );

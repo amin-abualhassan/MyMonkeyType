@@ -35,6 +35,9 @@ const CHIP_KEYS = {
   trend: "trend",
   mastered: "mastered",
   srState: "srstate",
+  // Phase 2.5
+  drillTypes: "dtype",
+  drillSets: "dset",
 } as const satisfies Partial<Record<keyof PracticeFilters, string>>;
 
 const RANGE_KEYS = {
@@ -63,6 +66,8 @@ const YESNO_KEYS = {
   flagged: "flagged",
   changedSinceLast: "changed",
   struggling: "struggling",
+  // Phase 2.5
+  solid: "solid",
 } as const satisfies Partial<Record<keyof PracticeFilters, string>>;
 
 /** Every query key the setup uses (others, like `snippet`, are left alone). */

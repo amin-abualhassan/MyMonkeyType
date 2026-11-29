@@ -55,3 +55,17 @@ Launch them in one message so they run in parallel.
    style and prompts in our own words.
 4. `pnpm check`, update `docs/BUILD_LOG.md` (counts per category), commit
    `feat(content): …`.
+
+### Phase 2.5 additions (syntax drills)
+
+- Drill sets live in `content/drills/` (one file per set; rules 13–18 of
+  `add-snippet`), re-solve variants in `content/problems/` (rule 19).
+- One subagent per group of 3–4 sets; give each its sets (number, topic,
+  must-include list from the build prompt's catalogue), the seed items of the
+  sheet it must reproduce faithfully (same intent, setup values and expected
+  results, tagged `seed`), and the minimum counts (10+ items per set, 2+
+  non-write items per set, mixed difficulty).
+- Every batch passes `pnpm validate` before integration. Then a mutation
+  spot-check of drills: `node tools/run_python.mjs tools/drill_mutation_check.py`
+  (changes answers slightly; every check must catch it).
+- `pnpm e2e:content` types every drill and every accepted alternative.

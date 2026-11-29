@@ -5,12 +5,15 @@
  * When everything is done: "All caught up", the next due time, and a few
  * optional extras. Collapsible; the state is remembered.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { updateUser, useData } from "../../data/store.ts";
 import { averageAttemptMs, estimateMs } from "../../practice/recipes.ts";
 import { today } from "../../practice/srs.ts";
 import { useContent } from "../../content/store.ts";
-import { usePresetStore } from "../app-state.ts";
+import { openMissBox, usePresetStore } from "../app-state.ts";
+import { firstUnfinishedSet, toRedo } from "../../practice/drills.ts";
+import { useDrillProgress } from "./drill-progress.ts";
+import { useDrillPick } from "./DrillQuickPicks.tsx";
 import { useCards, useSrSettings } from "./cards.ts";
 import {
   beginRecipe,
@@ -69,7 +72,7 @@ export function TodayPanel() {
     return {
       now: ctx.now,
       t,
-      est: estimateMs(daily.data, ctx, averageAttemptMs(history)),
+      est: estimateMs(daily.data, ctx, averageAttemptMs(history, ctx.snippets)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- context reads the same data
   }, [cards, sr, history, daily]);
@@ -190,6 +193,59 @@ export function TodayPanel() {
           {daily.name}: {daily.data.steps.length} steps, {span(view.est)}
         </p>
       )}
+      {!collapsed && <TodayDrills />}
     </section>
+  );
+}
+
+/** Phase 2.5: the drills row (to redo, due, the set you're on), Syntax drills, note a miss. */
+function TodayDrills() {
+  const progress = useDrillProgress();
+  const cards = useCards();
+  const history = useData((s) => s.attempts);
+  const sr = useSrSettings();
+  const pick = useDrillPick();
+  // the clock is read once when the panel opens; the counts follow history
+  const [now] = useState(() => Date.now());
+  const view = useMemo(() => {
+    const redo = toRedo(history, progress.ids, now, sr.drillThresholds);
+    const due = progress.ids.filter((id) => {
+      const c = cards.card(id);
+      return c?.state === "review" && c.due !== null && c.due <= now;
+    });
+    return { redo: redo.length, due: due.length };
+  }, [history, progress, cards, now, sr.drillThresholds]);
+  if (progress.sets.length === 0) return null;
+  const current = firstUnfinishedSet(progress.sets, progress.items);
+  const btn =
+    "rounded px-2 py-0.5 text-xs text-sub hover:bg-sub-alt hover:text-text";
+  return (
+    <div
+      className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+      data-testid="today-drills"
+    >
+      <span className="text-sub">drills:</span>
+      <span className="font-code text-sub" data-testid="today-drill-counts">
+        <span data-count="redo">{view.redo}</span> to redo ·{" "}
+        <span data-count="due">{view.due}</span> due ·{" "}
+        {current ? `set: ${current.title}` : "every set done"}
+      </span>
+      <button
+        type="button"
+        className={btn}
+        data-testid="today-syntax-drills"
+        onClick={() => pick("syntax-drills")}
+      >
+        Syntax drills
+      </button>
+      <button
+        type="button"
+        className={btn}
+        data-testid="today-note-miss"
+        onClick={() => openMissBox(null)}
+      >
+        note a miss
+      </button>
+    </div>
   );
 }

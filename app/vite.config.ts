@@ -24,7 +24,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    dataPlugin({ dataDir }),
+    dataPlugin({ dataDir, contentDir }),
     contentPlugin({ contentDir }),
   ],
   server: {

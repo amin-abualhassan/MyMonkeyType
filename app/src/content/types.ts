@@ -11,8 +11,26 @@ export const KINDS = [
   "algorithm",
   "pattern",
   "problem",
+  "drill",
 ] as const;
 export type Kind = (typeof KINDS)[number];
+
+/**
+ * Phase 2.5 syntax drills (docs/sources/python-syntax-drills.md): what you see
+ * and what you type. `resolve` is a re-solve-from-blank problem variant.
+ */
+export const DRILL_TYPES = [
+  "write",
+  "predict",
+  "fix",
+  "translate",
+  "resolve",
+] as const;
+export type DrillType = (typeof DRILL_TYPES)[number];
+/** drill types a `kind: drill` item may have (resolve is for problems) */
+export const DRILL_ITEM_TYPES = ["write", "predict", "fix", "translate"] as const;
+/** accepted alternative answers per item, at most */
+export const MAX_ALTERNATIVES = 4;
 
 export const DIFFICULTIES = ["easy", "medium", "hard"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
@@ -68,6 +86,22 @@ export type Snippet = SnippetMeta & {
   blanks?: string[];
   /** authored cloze blanks: target lines marked `# @blank` (0-based) */
   blankLines?: number[];
+  // ---- Phase 2.5 drills: both parsers always set them (null/[]/false when
+  // unused); optional here so older fixtures and tests stay valid ----
+  /** drill type (`kind: drill` items, and `resolve` problem variants) */
+  drillType?: DrillType | null;
+  /** recall-first: `kind: drill`, or a `recall: true` header (fade 3 from the first attempt) */
+  recall?: boolean;
+  /** other accepted answers (normalised like the target), in file order */
+  alternatives?: string[];
+  /** the expected value, as Python's repr prints it */
+  expect?: string | null;
+  /** the exact text the answer prints */
+  expectStdout?: string | null;
+  /** a Python boolean expression that holds after the answer */
+  check?: string | null;
+  /** the file's title (a drill file's title names its set) */
+  fileTitle?: string;
 };
 
 /** A snippet in the live index, with fields only the indexer knows. */

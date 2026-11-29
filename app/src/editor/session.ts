@@ -11,6 +11,12 @@
  * so it nets out inside the same undo group). Free mode keeps it and
  * underlines the wrong range. Errors are counted when made.
  */
+import {
+  adaptQuotes,
+  gapQuoteSwaps,
+  pickAlternative,
+  type QuoteSwap,
+} from "../engine/alternatives.ts";
 import type { Cursor, Evaluation } from "../engine/evaluate.ts";
 import type { FadeLevel } from "../engine/fade.ts";
 import {
@@ -101,6 +107,10 @@ export type SessionConfig = {
   api?: ApiVocab;
   /** P2-3: the gaps are cloze blanks, drawn as placeholders */
   cloze?: { showLength: boolean };
+  /** D2.4: other accepted answers (the snippet's alternatives; whole-snippet layouts only) */
+  alternatives?: readonly string[];
+  /** D2.4: a string literal may be typed with either quote style */
+  quoteSwap?: boolean;
 };
 
 export type SessionStatus = "ready" | "typing" | "complete" | "submitted";
@@ -150,9 +160,36 @@ export type AttemptResult = {
   hiddenShare: number;
   /** per gap, when the layout has locked text between or after gaps */
   gaps: GapResult[] | null;
+  /** D2.5: ms from the snippet being shown to the first typed character (only while the editor had focus) */
+  firstKeyMs: number | null;
+  /** D2.5: the longest single stretch away from the window during the attempt (0 = never left) */
+  awayMs: number;
+  /** D2.5: the whole answer was revealed (Ctrl+') */
+  revealed: boolean;
+  /** D2.4: which accepted answer was typed (0 = the canonical one) */
+  alt: number;
 };
 
 type PendingChange = { inserted: string; undoRedo: boolean };
+
+/** One accepted answer's layout and what the session derives from it once. */
+type AltView = {
+  layout: LockedLayout;
+  textLines: string[];
+  gapTargets: string[];
+  /** per gap: literals that may take either quote (empty when the setting is off) */
+  swaps: QuoteSwap[][];
+  hiddenCols: ColRanges[];
+  share: number;
+};
+
+/** The evaluation of a document: the alternative it fits, per gap. */
+type Evaluated = {
+  alt: number;
+  states: GapState[];
+  /** each gap's target, quote style adapted to what is typed */
+  targets: string[];
+};
 
 /** mapRanges over several content events in order (edited gaps united). */
 function mapEvents(
@@ -195,17 +232,17 @@ export class TypingSession {
   readonly latency: number[] = [];
   /** ms from a gap completing to the caret landing in the next one (smoothness tests) */
   readonly gapJumps: number[] = [];
-  readonly layout: LockedLayout;
+  /** D2.4: the canonical answer first, then the accepted alternatives */
+  private readonly alts: AltView[];
   private readonly model: monaco.editor.ITextModel;
   private readonly overlayHost: HTMLElement;
-  private readonly textLines: string[];
-  private readonly gapTargets: string[];
-  /** string literals of each gap's target (lexed on first use) */
-  private readonly stringSpans: { start: number; end: number }[][] = [];
+  /** string literals of each gap's target, per alternative (lexed on first use) */
+  private readonly stringSpans = new Map<
+    string,
+    { start: number; end: number }[]
+  >();
   /** more than Phase 1's shape: locked text after a gap, or several gaps */
   private readonly lockedMode: boolean;
-  private readonly hiddenCols: ColRanges[];
-  private readonly share: number;
   private readonly metrics: MetricsRecorder;
   private readonly overlayDecorations: monaco.editor.IEditorDecorationsCollection;
   private readonly disposables: (() => void)[] = [];
@@ -218,13 +255,32 @@ export class TypingSession {
     ranges: DocRange[];
     states: GapState[];
     layoutEval: LayoutEvaluation;
+    /** the accepted answer in use, its gap targets (quotes adapted) and text lines */
+    alt: number;
+    targets: string[];
+    textLines: string[];
   };
+  /** the text lines the ghost holds now */
+  private ghostLines: string[];
+  private effKey = "";
+  private effLinesCache: string[] = [];
+  /** D2.5: time to the first key, counted only while the editor has focus */
+  private focusedMs = 0;
+  private focusSince: number | null = null;
+  /** the last key down (the first key that types stamps firstKeyMs with it) */
+  private lastKeyAt: number | null = null;
+  /** window blurred since (review finding: time spent in another window) */
+  private awaySince: number | null = null;
+  private awayMaxMs = 0;
+  private firstKeyMs: number | null = null;
+  private revealedAll = false;
   private pending: PendingChange | null = null;
   /** the content events since the last evaluation, each with its own changes */
   private pendingChanges: TextChange[][] = [];
   private reverting = false;
   private moving = false;
-  private revealed: TargetRange[] = [];
+  /** hint reveals, in the text of the alternative they were made in */
+  private revealed: (TargetRange & { alt: number })[] = [];
   private lastHint: { progress: number; kind: "token" | "line" } | null = null;
   private status: SessionStatus = "ready";
   private result: AttemptResult | null = null;
@@ -260,16 +316,19 @@ export class TypingSession {
     const { snippet, behavior, appearance } = config;
     applyPythonRules(behavior);
 
-    this.layout =
+    const showPrefill = config.usePrefill && snippet.prefill !== "";
+    const layout =
       config.layout ??
-      prefillLayout(
-        snippet.prefill,
-        snippet.target,
-        config.usePrefill && snippet.prefill !== "",
-      );
-    const layout = this.layout;
-    this.textLines = layout.text.split("\n");
-    this.gapTargets = layout.gaps.map((_, k) => gapTarget(layout, k));
+      prefillLayout(snippet.prefill, snippet.target, showPrefill);
+    // D2.4: alternatives share the locked text (the setup) and differ in
+    // what is typed; chunk and cloze layouts have none
+    const layouts = [layout];
+    if (!config.layout) {
+      for (const a of config.alternatives ?? [])
+        layouts.push(prefillLayout(snippet.prefill, a, showPrefill));
+    }
+    this.alts = layouts.map((l) => this.makeView(l));
+    this.ghostLines = this.alts[0]!.textLines;
     this.lockedMode =
       layout.gaps.length > 1 ||
       (layout.gaps[0] !== undefined && layout.gaps[0].end < layout.text.length);
@@ -279,8 +338,6 @@ export class TypingSession {
       firstTry: null,
       tryOpen: false,
     }));
-    this.hiddenCols = this.computeHidden();
-    this.share = this.computeShare();
 
     const container = document.createElement("div");
     container.className = "mmt-editor-stack";
@@ -319,7 +376,10 @@ export class TypingSession {
 
     this.metrics = new MetricsRecorder({
       effectiveChars: effectiveGapChars(layout),
-      targetLines: Math.max(1, this.textLines.length - layout.originLine),
+      targetLines: Math.max(
+        1,
+        ...this.alts.map((v) => v.textLines.length - v.layout.originLine),
+      ),
       idleMs: config.idleMs,
       hesitationMs: config.hesitationMs,
     });
@@ -327,13 +387,20 @@ export class TypingSession {
     const first = this.model.getPositionAt(start.ranges[0]?.end ?? 0);
     this.editor.setPosition(first);
     forceTokenization(this.model, first.lineNumber);
-    const states = this.evaluateAll(start.doc, start.ranges);
+    const ev = this.evaluateAll(start.doc, start.ranges);
     this.prev = {
       text: start.doc,
       selections: this.editor.getSelections() ?? [],
       ranges: start.ranges,
-      states,
-      layoutEval: combineGaps(layout, states, this.cursorGapOf(start.ranges)),
+      states: ev.states,
+      layoutEval: combineGaps(
+        this.alts[ev.alt]!.layout,
+        ev.states,
+        this.cursorGapOf(start.ranges),
+      ),
+      alt: ev.alt,
+      targets: ev.targets,
+      textLines: this.effLines(ev),
     };
 
     this.installHandlers();
@@ -343,6 +410,63 @@ export class TypingSession {
       this.editor.revealPositionInCenterIfOutsideViewport(first);
     }
     this.editor.focus();
+    // D2.5: the clock to the first key runs while the editor has focus
+    if (this.editor.hasTextFocus()) this.focusSince = performance.now();
+  }
+
+  /** What the session derives once per accepted answer. */
+  private makeView(layout: LockedLayout): AltView {
+    const gapTargets = layout.gaps.map((_, k) => gapTarget(layout, k));
+    const textLines = layout.text.split("\n");
+    const hiddenCols = this.computeHidden(layout, textLines, gapTargets);
+    return {
+      layout,
+      textLines,
+      gapTargets,
+      swaps: this.config.quoteSwap
+        ? gapQuoteSwaps(layout)
+        : layout.gaps.map(() => []),
+      hiddenCols,
+      share: this.computeShare(layout, textLines, hiddenCols),
+    };
+  }
+
+  /** The alternative in use (the canonical answer until the typing says otherwise). */
+  get layout(): LockedLayout {
+    return this.view.layout;
+  }
+
+  private get view(): AltView {
+    return this.alts[this.prev?.alt ?? 0]!;
+  }
+
+  /** Gap targets of the answer in use, quote style adapted to the typing. */
+  private get gapTargets(): readonly string[] {
+    return this.prev?.targets ?? this.alts[0]!.gapTargets;
+  }
+
+  private get textLines(): readonly string[] {
+    return this.prev?.textLines ?? this.alts[0]!.textLines;
+  }
+
+  private get hiddenCols(): readonly ColRanges[] {
+    return this.view.hiddenCols;
+  }
+
+  /** The layout text with the adapted gap targets (same length), as lines. */
+  private effLines(ev: Evaluated): string[] {
+    const v = this.alts[ev.alt]!;
+    if (ev.targets.every((t, k) => t === v.gapTargets[k])) return v.textLines;
+    const key = `${ev.alt}\u0001${ev.targets.join("\u0001")}`;
+    if (key !== this.effKey) {
+      let text = v.layout.text;
+      v.layout.gaps.forEach((g, k) => {
+        text = text.slice(0, g.start) + ev.targets[k]! + text.slice(g.end);
+      });
+      this.effKey = key;
+      this.effLinesCache = text.split("\n");
+    }
+    return this.effLinesCache;
   }
 
   // ---- public API ----------------------------------------------------------
@@ -402,7 +526,22 @@ export class TypingSession {
   }
 
   get targetText(): string {
-    return this.lockedMode ? this.layout.text : this.gapTargets[0]!;
+    return this.lockedMode ? this.textLines.join("\n") : this.gapTargets[0]!;
+  }
+
+  /** The unit being typed (a sprint item's own id, not the sprint's). */
+  get snippetId(): string {
+    return this.config.snippet.id;
+  }
+
+  /** D2.4: which accepted answer the typing follows (0 = canonical). */
+  get altIndex(): number {
+    return this.prev.alt;
+  }
+
+  /** D2.5: the whole answer was revealed. */
+  get revealedAnswer(): boolean {
+    return this.revealedAll;
   }
 
   subscribe(fn: (s: LiveState) => void): () => void {
@@ -432,6 +571,7 @@ export class TypingSession {
       kind === "line" ? restOfLineRange(target, p) : nextTokenRange(target, p);
     if (!range) return;
     this.revealed.push({
+      alt: this.prev.alt,
       start: g.start + range.start,
       end: g.start + range.end,
     });
@@ -439,6 +579,16 @@ export class TypingSession {
     const pos = recordedPos(this.layout, g.start + range.start);
     this.metrics.hint({ line: pos.line, col: pos.col, kind });
     this.gapStats[k]!.hints++;
+    this.render();
+  }
+
+  /**
+   * D2.5 "reveal answer" (Ctrl+'): the whole answer shows. The attempt goes
+   * on (you may type it) but is rated Again and never counts as clean.
+   */
+  reveal(): void {
+    if (this.result || this.revealedAll) return;
+    this.revealedAll = true;
     this.render();
   }
 
@@ -499,22 +649,22 @@ export class TypingSession {
   }
 
   /** Fade masks per gap, mapped onto the layout's lines (none for cloze). */
-  private computeHidden(): ColRanges[] {
-    const out: ColRanges[] = this.textLines.map(() => []);
+  private computeHidden(
+    layout: LockedLayout,
+    textLines: readonly string[],
+    gapTargets: readonly string[],
+  ): ColRanges[] {
+    const out: ColRanges[] = textLines.map(() => []);
     if (this.config.cloze) return out;
-    const starts = lineStarts(this.textLines);
-    this.layout.gaps.forEach((g, k) => {
-      const mask = fadeMask(
-        this.gapTargets[k]!,
-        this.config.fadeStyle ?? "lines",
-        {
-          level: this.config.fadeLevel,
-          seed: this.config.fadeSeed,
-          blockIndex: this.config.blockIndex ?? 0,
-          ...(this.config.api ? { api: this.config.api } : {}),
-        },
-      );
-      const line0 = this.layout.text.slice(0, g.start).split("\n").length - 1;
+    const starts = lineStarts(textLines);
+    layout.gaps.forEach((g, k) => {
+      const mask = fadeMask(gapTargets[k]!, this.config.fadeStyle ?? "lines", {
+        level: this.config.fadeLevel,
+        seed: this.config.fadeSeed,
+        blockIndex: this.config.blockIndex ?? 0,
+        ...(this.config.api ? { api: this.config.api } : {}),
+      });
+      const line0 = layout.text.slice(0, g.start).split("\n").length - 1;
       const base = g.start - starts[line0]!;
       mask.forEach((ranges, j) => {
         const shift = j === 0 ? base : 0;
@@ -525,19 +675,23 @@ export class TypingSession {
     return out;
   }
 
-  private computeShare(): number {
+  private computeShare(
+    layout: LockedLayout,
+    textLines: readonly string[],
+    hiddenCols: readonly ColRanges[],
+  ): number {
     if (this.config.cloze) return 0;
     let hidden = 0;
     let total = 0;
-    const starts = lineStarts(this.textLines);
-    this.layout.gaps.forEach((g) => {
-      const t = this.layout.text.slice(g.start, g.end);
-      const line0 = this.layout.text.slice(0, g.start).split("\n").length - 1;
+    const starts = lineStarts(textLines);
+    layout.gaps.forEach((g) => {
+      const t = layout.text.slice(g.start, g.end);
+      const line0 = layout.text.slice(0, g.start).split("\n").length - 1;
       const base = g.start - starts[line0]!;
       const mask = t
         .split("\n")
         .map((_, j) =>
-          (this.hiddenCols[line0 + j] ?? []).map(
+          (hiddenCols[line0 + j] ?? []).map(
             ([a, b]) =>
               [a - (j === 0 ? base : 0), b - (j === 0 ? base : 0)] as [
                 number,
@@ -619,18 +773,20 @@ export class TypingSession {
     const text2 = text.slice(0, at) + text.slice(at + 1);
     const m2 = mapRanges(mapped.ranges, [{ offset: at, length: 1, text: "" }]);
     if (!m2) return null;
-    const without = this.evaluateAll(text2, m2.ranges)[k]!.evaluation;
+    const res = this.evaluateAll(text2, m2.ranges);
+    const without = res.states[k]!.evaluation;
     if (without.status === "off-track") return null;
     // the closer is what the target wants right here: keep it (overtype)
-    const target = this.gapTargets[k]!;
+    const target = res.targets[k]!;
     if (target[without.progressIndex] === inserted[1]) return null;
     // drop it when it makes the key wrong, or when the opener sits inside a
     // string literal (there the closer, if any, is typed by hand later; left
     // in place it would be pushed along and end up in the wrong spot)
-    const withCloser = this.evaluateAll(text, mapped.ranges)[k]!.evaluation;
+    const withCloser = this.evaluateAll(text, mapped.ranges).states[k]!
+      .evaluation;
     if (
       withCloser.status !== "off-track" &&
-      !this.inTargetString(k, without.progressIndex - 1)
+      !this.inTargetString(res.alt, k, without.progressIndex - 1)
     )
       return null;
     const sel = this.editor.getSelections();
@@ -659,27 +815,59 @@ export class TypingSession {
     };
   }
 
-  /** Is character i of gap k's target inside a string literal (not its quotes)? */
-  private inTargetString(k: number, i: number): boolean {
-    let spans = this.stringSpans[k];
+  /** Is character i of gap k's target (of alternative `alt`) inside a string literal (not its quotes)? */
+  private inTargetString(alt: number, k: number, i: number): boolean {
+    const key = `${alt}:${k}`;
+    let spans = this.stringSpans.get(key);
     if (!spans) {
-      spans = lexPython(this.gapTargets[k]!).filter((t) => t.kind === "string");
-      this.stringSpans[k] = spans;
+      spans = lexPython(this.alts[alt]!.gapTargets[k]!).filter(
+        (t) => t.kind === "string",
+      );
+      this.stringSpans.set(key, spans);
     }
     return spans.some((t) => t.start < i && i < t.end - 1);
   }
 
-  private evaluateAll(text: string, ranges: readonly DocRange[]): GapState[] {
-    return this.layout.gaps.map((_, k) =>
+  /** One alternative's evaluation of the document (quote style adapted per gap). */
+  private evaluateAlt(
+    a: number,
+    text: string,
+    ranges: readonly DocRange[],
+  ): Evaluated {
+    const v = this.alts[a]!;
+    const targets = v.gapTargets.map((t, k) => {
+      const sw = v.swaps[k]!;
+      if (sw.length === 0) return t;
+      const r = ranges[k]!;
+      return adaptQuotes(t, sw, text.slice(r.start, r.end));
+    });
+    const states = v.layout.gaps.map((_, k) =>
       evaluateGapIn(
-        this.layout,
+        v.layout,
         k,
         text,
         ranges,
         this.caretFor(k, ranges),
         this.profile,
+        targets[k],
       ),
     );
+    return { alt: a, states, targets };
+  }
+
+  /**
+   * D2.4: the document against every accepted answer. The first complete one
+   * wins, else the first still on track; when none fits, the one in use stays
+   * (mistakes are read against it).
+   */
+  private evaluateAll(text: string, ranges: readonly DocRange[]): Evaluated {
+    if (this.alts.length === 1) return this.evaluateAlt(0, text, ranges);
+    const all = this.alts.map((_, a) => this.evaluateAlt(a, text, ranges));
+    const pick = pickAlternative(
+      all.map((e) => combineGaps(this.alts[e.alt]!.layout, e.states, -1)),
+      this.prev?.alt ?? 0,
+    );
+    return all[pick]!;
   }
 
   /** A key: the caret stops blinking until the keys stop for IDLE_BLINK_MS. */
@@ -753,10 +941,17 @@ export class TypingSession {
     );
 
     sub(
-      ed.onDidChangeCursorSelection(() => {
+      ed.onDidChangeCursorSelection((e) => {
         if (this.pending || this.reverting || this.result) return;
         const was = this.prev.states.map((st) => st.complete);
-        if (this.lockedMode && !this.moving && this.keepCaretInGap()) {
+        // locked layouts keep the caret in a gap; above a whole snippet only
+        // a click is put back (content gate finding: the keys after a click
+        // in a tall setup were dropped). Keyboard moves into a prefill stay,
+        // and keys typed there are dropped as before (Phase 1, read-only)
+        const clamp =
+          this.lockedMode ||
+          (e.source === "mouse" && this.layout.gaps[0]!.start > 0);
+        if (clamp && !this.moving && this.keepCaretInGap()) {
           this.afterCaretMove(was);
           return;
         }
@@ -775,12 +970,31 @@ export class TypingSession {
       }),
     );
 
-    sub(ed.onDidBlurEditorText(() => this.metrics.blur(performance.now())));
-    const onWindowBlur = () => this.metrics.blur(performance.now());
-    window.addEventListener("blur", onWindowBlur);
-    this.disposables.push(() =>
-      window.removeEventListener("blur", onWindowBlur),
+    sub(
+      ed.onDidBlurEditorText(() => {
+        this.metrics.blur(performance.now());
+        this.pauseFirstKeyClock();
+      }),
     );
+    sub(
+      ed.onDidFocusEditorText(() => {
+        if (this.firstKeyMs === null && this.focusSince === null)
+          this.focusSince = performance.now();
+      }),
+    );
+    const onWindowBlur = () => {
+      const now = performance.now();
+      this.metrics.blur(now);
+      this.pauseFirstKeyClock(now);
+      if (!this.result) this.awaySince ??= now;
+    };
+    const onWindowFocus = () => this.endAway(performance.now());
+    window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("focus", onWindowFocus);
+    this.disposables.push(() => {
+      window.removeEventListener("blur", onWindowBlur);
+      window.removeEventListener("focus", onWindowFocus);
+    });
 
     // no pasting or dropping text in: count the attempt instead
     const block = (e: Event) => {
@@ -817,20 +1031,46 @@ export class TypingSession {
     }
   }
 
-  /** Locked text can't hold the caret: put it back in the gap it was in. */
   /** Every key: hesitation and timing metrics, and the first key starts the attempt. */
   private recordKeyDown(key: string): void {
     const k = this.currentGap();
     const g = this.layout.gaps[k];
     const p = this.prev.states[k]?.evaluation.progressIndex ?? 0;
     const at = recordedPos(this.layout, (g?.start ?? 0) + p);
-    this.metrics.key(performance.now(), at.line, at.col);
+    const now = performance.now();
+    this.metrics.key(now, at.line, at.col);
     this.markActive();
+    this.endAway(now);
+    this.lastKeyAt = now;
     if (this.status === "ready") {
       this.status = "typing";
       this.startedAt = Date.now();
     }
     if (key === "Backspace") this.metrics.backspace();
+  }
+
+  /**
+   * D2.5 (review finding): the first key that types stops the clock to the
+   * first key; an arrow key, Escape or a shortcut does not.
+   */
+  private stampFirstKey(fallback: number): void {
+    if (this.firstKeyMs !== null) return;
+    this.pauseFirstKeyClock(this.lastKeyAt ?? fallback);
+    this.firstKeyMs = Math.round(this.focusedMs);
+  }
+
+  /** Back in the window: the stretch away counts if it is the longest. */
+  private endAway(now: number): void {
+    if (this.awaySince === null) return;
+    this.awayMaxMs = Math.max(this.awayMaxMs, now - this.awaySince);
+    this.awaySince = null;
+  }
+
+  /** D2.5: the time to the first key only counts while the editor has focus. */
+  private pauseFirstKeyClock(now = performance.now()): void {
+    if (this.firstKeyMs !== null || this.focusSince === null) return;
+    this.focusedMs += now - this.focusSince;
+    this.focusSince = null;
   }
 
   /**
@@ -867,6 +1107,7 @@ export class TypingSession {
     return true;
   }
 
+  /** Locked text can't hold the caret: put it back in the gap it was in. */
   private keepCaretInGap(): boolean {
     const sel = this.editor.getSelection();
     if (!sel || !sel.isEmpty()) return false;
@@ -877,7 +1118,9 @@ export class TypingSession {
       return false;
     }
     const r = this.prev.ranges[this.activeGap] ?? this.prev.ranges[0]!;
-    this.moveCaret(at < r.start ? r.start : r.end);
+    // a click in the setup or prefill above a whole snippet (content gate
+    // finding: the keys after it were dropped) goes where typing goes on
+    this.moveCaret(this.lockedMode && at < r.start ? r.start : r.end);
     return true;
   }
 
@@ -934,11 +1177,14 @@ export class TypingSession {
   }
 
   private reevaluate(): void {
-    const states = this.evaluateAll(this.prev.text, this.prev.ranges);
-    this.prev.states = states;
+    const ev = this.evaluateAll(this.prev.text, this.prev.ranges);
+    this.prev.states = ev.states;
+    this.prev.alt = ev.alt;
+    this.prev.targets = ev.targets;
+    this.prev.textLines = this.effLines(ev);
     this.prev.layoutEval = combineGaps(
       this.layout,
-      states,
+      ev.states,
       this.cursorGapOf(this.prev.ranges),
     );
     if (this.prev.layoutEval.cursorGap >= 0)
@@ -952,6 +1198,7 @@ export class TypingSession {
     this.pendingChanges = [];
     if (!change || this.result) return;
     const t0 = performance.now();
+    if (!change.undoRedo) this.stampFirstKey(t0);
     // keep tokens up to the cursor so the next Enter applies the indent rules
     forceTokenization(this.model, this.editor.getPosition()?.lineNumber ?? 1);
     let text = this.model.getValue();
@@ -983,7 +1230,8 @@ export class TypingSession {
       }
     }
 
-    const states = this.evaluateAll(text, mapped.ranges);
+    const res = this.evaluateAll(text, mapped.ranges);
+    const states = res.states;
     const cursorGap = gapAt(mapped.ranges, this.cursorOffset());
     const k = mapped.edited[0] ?? Math.max(0, cursorGap);
     const before = this.prev.states[k]!.evaluation;
@@ -1042,7 +1290,10 @@ export class TypingSession {
       selections: this.editor.getSelections() ?? [],
       ranges: mapped.ranges,
       states,
-      layoutEval: combineGaps(this.layout, states, cursorGap),
+      layoutEval: combineGaps(this.alts[res.alt]!.layout, states, cursorGap),
+      alt: res.alt,
+      targets: res.targets,
+      textLines: this.effLines(res),
     };
     if (cursorGap >= 0) this.activeGap = cursorGap;
     this.render();
@@ -1132,14 +1383,25 @@ export class TypingSession {
     return cols;
   }
 
+  /** Hint reveals in the answer in use; everything typed once the answer is revealed. */
+  private revealedRanges(): TargetRange[] {
+    if (this.revealedAll) return this.layout.gaps.map((g) => ({ ...g }));
+    return this.revealed.filter((r) => r.alt === this.prev.alt);
+  }
+
   private render(): void {
+    // D2.4: the ghost follows the answer in use (and the quote style typed)
+    if (this.prev.textLines !== this.ghostLines) {
+      this.ghost.replaceText(this.prev.textLines.join("\n"));
+      this.ghostLines = this.prev.textLines;
+    }
     this.ghost.renderRuns(
       layoutRuns({
         textLines: this.textLines,
         gaps: this.layout.gaps,
         typedCols: this.typedCols(),
         hidden: this.hiddenCols,
-        revealed: this.revealed,
+        revealed: this.revealedRanges(),
         showShape: this.config.showShape,
         blanks: Boolean(this.config.cloze),
       }),
@@ -1222,11 +1484,10 @@ export class TypingSession {
       const restFrom = typedLen;
       const lineOffset = this.gapTargets[k]!.length - tLines[last]!.length;
       let content = "";
+      const revealed = this.revealedRanges();
       for (let c = restFrom; c < tLines[last]!.length; c++) {
         const off = g.start + lineOffset + c;
-        const shown = this.revealed.some(
-          (rv) => off >= rv.start && off < rv.end,
-        );
+        const shown = revealed.some((rv) => off >= rv.start && off < rv.end);
         content += shown ? tLines[last]![c]! : cloze ? "_" : " ";
       }
       if (cloze && !cloze.showLength && !this.prev.states[k]!.complete)
@@ -1316,14 +1577,15 @@ export class TypingSession {
       mistakeMode: this.config.behavior.mistakeMode,
       editorPresetId: this.config.editorPresetId,
       usedPrefill: this.config.usePrefill && this.config.snippet.prefill !== "",
+      // the answer typed counts (D2.4: an alternative has its own length)
       metrics: completed
-        ? this.metrics.snapshot()
+        ? this.metrics.snapshot(effectiveGapChars(this.layout))
         : this.metrics.snapshot(this.typedEffective()),
       startedAt: this.startedAt ?? Date.now(),
       finishedAt: Date.now(),
       fadeSeed: this.config.fadeSeed,
       fadeStyle: this.config.fadeStyle ?? "lines",
-      hiddenShare: this.share,
+      hiddenShare: this.view.share,
       gaps: this.lockedMode
         ? this.layout.gaps.map((_, k) => {
             const s = this.gapStats[k]!;
@@ -1337,11 +1599,16 @@ export class TypingSession {
             };
           })
         : null,
+      firstKeyMs: this.firstKeyMs,
+      awayMs: Math.round(this.awayMaxMs),
+      revealed: this.revealedAll,
+      alt: this.prev.alt,
     };
     this.editor.updateOptions({ readOnly: true });
     this.container.classList.add("mmt-done");
     this.emit();
-    for (const fn of this.completionListeners) fn(this.result);
+    const result = this.result;
+    for (const fn of this.completionListeners) fn(result);
   }
 
   private emit(): void {

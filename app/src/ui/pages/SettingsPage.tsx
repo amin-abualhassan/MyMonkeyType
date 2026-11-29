@@ -1,3 +1,5 @@
+import { MissesEditor } from "../settings/MissesEditor.tsx";
+import { DrillOptionsEditor } from "../settings/DrillOptionsEditor.tsx";
 import { useState } from "react";
 import { useContent } from "../../content/store.ts";
 import { decodeSetup } from "../../content/setup-url.ts";
@@ -200,6 +202,13 @@ export function SettingsPage() {
       node: <SrSettingsEditor />,
     },
     {
+      id: "drills",
+      title: "drills",
+      keywords:
+        "drills syntax recall quote quotes style single double expected output result predict reveal",
+      node: <DrillOptionsEditor />,
+    },
+    {
       id: "cloze",
       title: "fill in the blanks",
       keywords:
@@ -224,6 +233,13 @@ export function SettingsPage() {
       title: "data",
       keywords: "data export import backup restore history merge replace json",
       node: <DataTransfer />,
+    },
+    {
+      id: "content",
+      title: "content",
+      keywords:
+        "content misses my misses inbox looked up drills process-misses note",
+      node: <MissesEditor />,
     },
     {
       id: "problems",

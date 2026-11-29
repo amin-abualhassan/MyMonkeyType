@@ -4,19 +4,31 @@ import { useLineSelect } from "../components/LineSelect.ts";
 import type { AttemptRecord } from "../../data/schema.ts";
 import type { MasteryLevel } from "../../practice/mastery.ts";
 import { fmt } from "../../practice/record.ts";
+import { AWAY_LOOKUP_MS } from "../../practice/srs.ts";
 import { comparison } from "../../practice/stats.ts";
 import { Sparkline } from "../components/Sparkline.tsx";
 import { normalize } from "../../engine/text.ts";
 import { HeatmapCode } from "./HeatmapCode.tsx";
+import { openMissBox } from "../app-state.ts";
+import {
+  CodeBlock,
+  InlineText,
+  PromptText,
+} from "../components/PromptText.tsx";
+import { expectedText } from "../../practice/drill-options.ts";
 
-/** What the attempt typed: with prefill off, the signature was typed too. */
+/**
+ * What the attempt typed: with prefill off, the signature was typed too; an
+ * accepted alternative (D2.4) is its own text.
+ */
 function typedTarget(
-  s: { prefill: string; target: string },
-  a: { usedPrefill: boolean },
+  s: { prefill: string; target: string; alternatives?: string[] },
+  a: { usedPrefill: boolean; alt?: number },
 ): string {
+  const answer = (a.alt && s.alternatives?.[a.alt - 1]) || s.target;
   return a.usedPrefill || !s.prefill
-    ? s.target
-    : normalize(`${s.prefill}\n${s.target}`);
+    ? answer
+    : normalize(`${s.prefill}\n${answer}`);
 }
 
 export type ResultsActions = {
@@ -247,11 +259,50 @@ export function ResultsView(p: Props) {
       />
 
       <div className="space-y-2 text-sm">
-        {p.snippet.prompt && (
-          <p data-testid="result-prompt">
-            <span className="text-sub">task </span>
-            {p.snippet.prompt}
+        {a.revealed && (
+          <p className="text-error" data-testid="result-revealed">
+            answer revealed: rated Again, not a clean recall
           </p>
+        )}
+        {(a.awayMs ?? 0) > AWAY_LOOKUP_MS && (
+          <p className="text-error" data-testid="result-away">
+            {Math.round((a.awayMs ?? 0) / 1000)} s in another window: rated
+            Again, not a clean recall
+          </p>
+        )}
+        {(p.snippet.alternatives?.length ?? 0) > 0 && (
+          <section data-testid="result-forms" className="space-y-1">
+            <p className="text-sub">
+              accepted answers (you typed{" "}
+              <span data-testid="result-form" className="text-text">
+                {a.alt ? `alternative ${a.alt}` : "the main one"}
+              </span>
+              )
+            </p>
+            {[p.snippet.target, ...(p.snippet.alternatives ?? [])].map(
+              (form, i) => (
+                <div
+                  key={i}
+                  className={(a.alt ?? 0) === i ? "" : "opacity-60"}
+                  data-testid="result-form-code"
+                >
+                  <CodeBlock code={form} />
+                </div>
+              ),
+            )}
+          </section>
+        )}
+        {expectedText(p.snippet) !== null && (
+          <p data-testid="result-expected" className="font-code">
+            <span className="text-sub">→ </span>
+            {expectedText(p.snippet)}
+          </p>
+        )}
+        {p.snippet.prompt && (
+          <div data-testid="result-prompt">
+            <span className="text-sub">task </span>
+            <PromptText text={p.snippet.prompt} />
+          </div>
         )}
         {p.snippet.complexity && (
           <p data-testid="result-complexity">
@@ -265,7 +316,7 @@ export function ResultsView(p: Props) {
         {p.snippet.notes && (
           <p data-testid="result-notes">
             <span className="text-sub">note </span>
-            {p.snippet.notes}
+            <InlineText text={p.snippet.notes} />
           </p>
         )}
         {p.related.length > 0 && (
@@ -354,6 +405,15 @@ export function ResultsView(p: Props) {
             {selecting ? "cancel selection" : "select lines…"}
           </button>
         )}
+        <button
+          type="button"
+          className={btn}
+          onClick={() => openMissBox(p.snippet.id)}
+          data-testid="btn-note-miss"
+          title="what did you have to look up? (becomes a drill)"
+        >
+          note a miss
+        </button>
         {p.actions.next && (
           <button
             type="button"

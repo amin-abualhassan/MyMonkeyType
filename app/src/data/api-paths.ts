@@ -5,4 +5,6 @@ export const API_PATHS = {
   attempts: "/api/attempts",
   /** POST an export bundle: { mode: "merge" | "replace", user, attempts } */
   dataImport: "/api/import",
+  /** Phase 2.5: "my misses" (GET list, POST {text, context}, DELETE ?id=) */
+  misses: "/api/misses",
 } as const;

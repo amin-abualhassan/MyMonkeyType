@@ -12,7 +12,10 @@ import {
   skipSnippet,
 } from "./practice/run-actions.ts";
 import { useData } from "../data/store.ts";
-import { usePresets, usePresetStore, useUi } from "./app-state.ts";
+import { openMissBox, usePresets, usePresetStore, useUi } from "./app-state.ts";
+import { DRILL_PICKS } from "./practice/drill-actions.ts";
+import { useDrillPick } from "./practice/DrillQuickPicks.tsx";
+import { useDrillProgress } from "./practice/drill-progress.ts";
 import { activeSession } from "./practice/active-session.ts";
 import type { AppearanceData } from "../presets/presets.ts";
 import { MONOSPACE_FONTS } from "../theme/fonts.ts";
@@ -68,6 +71,8 @@ function PaletteBody() {
   const favs = useFavoriteThemes();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
+  const drillPick = useDrillPick();
+  const drillProgress = useDrillProgress();
 
   const close = () => useUi.setState({ paletteOpen: false });
   const commands = useMemo<Command[]>(() => {
@@ -175,6 +180,35 @@ function PaletteBody() {
           requestStart(q);
           void navigate(`${ROUTES.practice}?${q}`);
         },
+      },
+      // Phase 2.5: the drill quick picks, every drill set, note a miss
+      ...DRILL_PICKS.map((p) => ({
+        id: `drill-${p.id}`,
+        group: "drills",
+        label: `Drills: ${p.label}`,
+        run: () => {
+          if (drillPick(p.id)) void navigate(ROUTES.practice);
+        },
+      })),
+      ...drillProgress.sets.map((set) => ({
+        id: `drill-set-${set.id}`,
+        group: "drills",
+        label: `Drill set: ${set.title}`,
+        run: () => {
+          if (drillPick("drill-set", set.id)) void navigate(ROUTES.practice);
+        },
+      })),
+      {
+        id: "note-miss",
+        group: "drills",
+        label: "Note a miss (what did you have to look up?)",
+        run: () => openMissBox(null),
+      },
+      {
+        id: "reveal-answer",
+        group: "practice",
+        label: "Reveal the answer (rated Again)",
+        run: () => activeSession()?.reveal(),
       },
       // P2-6: start a recipe (its first interstitial on the practice page)
       ...recipes.map((p) => ({
@@ -342,6 +376,8 @@ function PaletteBody() {
     lastSession,
     look,
     favs,
+    drillPick,
+    drillProgress,
   ]);
 
   const shown = useMemo(

@@ -36,11 +36,16 @@ export type RunAttempt = {
   id: string;
   accuracy: number;
   hints?: readonly unknown[];
+  /** D2.5 */
+  revealed?: boolean;
 };
 
 /** P2-2: 98% or better and no hints. */
 export function isClean(a: RunAttempt): boolean {
-  return a.accuracy >= CLEAN_ACCURACY && (a.hints?.length ?? 0) === 0;
+  // D2.5: a revealed answer is never clean
+  return (
+    a.accuracy >= CLEAN_ACCURACY && (a.hints?.length ?? 0) === 0 && !a.revealed
+  );
 }
 
 export function startRun(

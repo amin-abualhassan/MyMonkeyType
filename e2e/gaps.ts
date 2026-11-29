@@ -40,6 +40,20 @@ export function randomTokenGaps(
   const picked = tokens.filter(() => rand() < share);
   if (picked.length === 0 && tokens.length > 0)
     picked.push(tokens[Math.floor(rand() * tokens.length)]!);
+  if (picked.length === 0) {
+    // no token may be a gap on its own (a drill's answer `[]`: brackets
+    // only): the first line with code is the gap, as cloze does (#220),
+    // so there is always something to type (final gate finding)
+    let at = 0;
+    for (const line of target.split("\n")) {
+      const code = line.trim();
+      if (code) {
+        const start = at + line.indexOf(code);
+        return [{ start, end: start + code.length }];
+      }
+      at += line.length + 1;
+    }
+  }
   return picked.map((t) => ({ start: t.start, end: t.end }));
 }
 

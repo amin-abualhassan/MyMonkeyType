@@ -105,11 +105,21 @@ export function plan(
   preset: PresetId,
   prefill = true,
 ): LinePlan[] {
-  const showPrefill = prefill && snippet.prefill !== "";
+  return planAnswer(snippet, snippet.target, preset, prefill);
+}
+
+/** Keys for typing `answer` (the target, or one of its accepted alternatives, D2.4). */
+export function planAnswer(
+  snippet: IndexedSnippet,
+  answer: string,
+  preset: PresetId,
+  prefill = true,
+): LinePlan[] {
+  // a drill's setup is always shown (never typed)
+  const showPrefill =
+    (prefill || snippet.kind === "drill") && snippet.prefill !== "";
   const target =
-    showPrefill || !snippet.prefill
-      ? snippet.target
-      : `${snippet.prefill}\n${snippet.target}`;
+    showPrefill || !snippet.prefill ? answer : `${snippet.prefill}\n${answer}`;
   const first = target.split("\n")[0] ?? "";
   const startIndent = showPrefill ? first.length - first.trimStart().length : 0;
   return planKeys(target, PLANNER_PRESETS[preset], startIndent);

@@ -62,7 +62,7 @@ export function RecipeEditor({ lastQuery }: { lastQuery: string }) {
 
   const est = useMemo(() => {
     const ctx = context(null, 1);
-    const per = averageAttemptMs(history);
+    const per = averageAttemptMs(history, ctx.snippets);
     return {
       total: estimateMs(draft.data, ctx, per),
       each: draft.data.steps.map((s) => estimateStepMs(s, ctx, per)),

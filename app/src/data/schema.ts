@@ -87,6 +87,15 @@ export const attemptSchema = z.object({
   drill: z.object({ text: z.string(), source: z.string() }).optional(),
   /** a recipe run (P2-6) this attempt belonged to */
   recipeRunId: z.string().optional(),
+  // ---- Phase 2.5 drills (optional; absent on everything else) ----
+  /** recall-first units: ms from the item being shown to its first key (editor focused) */
+  firstKeyMs: z.number().min(0).optional(),
+  /** recall-first units: the longest single stretch away from the window, when there was one */
+  awayMs: z.number().min(0).optional(),
+  /** the whole answer was revealed (Ctrl+'): rated Again, never clean */
+  revealed: z.literal(true).optional(),
+  /** which accepted alternative was typed (absent = the canonical answer) */
+  alt: z.number().int().min(1).max(4).optional(),
 });
 
 export type AttemptRecord = z.infer<typeof attemptSchema>;

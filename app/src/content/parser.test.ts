@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { DRILL_FILES } from "../../../tests/fixtures/drills.ts";
 import { MALFORMED } from "../../../tests/fixtures/malformed.ts";
 import { loadVocab } from "./indexer.ts";
 import { hashSnippet, measure, parseSnippetFile } from "./parser.ts";
@@ -129,5 +130,64 @@ describe("parseSnippetFile: malformed files", () => {
     expect(res.errors.length).toBeGreaterThan(0);
     expect(res.errors.map((e) => e.line)).toContain(line);
     expect(res.errors.map((e) => e.message).join(" | ")).toContain(message);
+  });
+});
+
+describe("parseSnippetFile: drills (Phase 2.5)", () => {
+  const [rel, text] = Object.entries(DRILL_FILES)[0]!;
+  const units = parseOk(text, rel);
+  const byItem = new Map(units.map((u) => [u.itemId, u]));
+
+  it("makes one recall-first unit per item with its drill fields", () => {
+    expect(units.map((u) => u.id)).toEqual([
+      "drill.sample.reverse",
+      "drill.sample.floor",
+      "drill.sample.countdown",
+      "drill.sample.grid",
+      "drill.sample.squares",
+    ]);
+    for (const u of units) {
+      expect(u.kind).toBe("drill");
+      expect(u.recall).toBe(true);
+    }
+    expect(units.map((u) => u.drillType)).toEqual([
+      "write",
+      "predict",
+      "write",
+      "fix",
+      "translate",
+    ]);
+  });
+
+  it("shows the setup locked (the prefill), types the answer, keeps alternatives", () => {
+    const r = byItem.get("reverse")!;
+    expect(r.prefill).toBe('s = "Hello, World"');
+    expect(r.hasPrefill).toBe(true);
+    expect(r.target).toBe("s[::-1]");
+    expect(r.alternatives).toEqual(['"".join(reversed(s))']);
+    expect(r.expect).toBe("'dlroW ,olleH'");
+    expect(r.tags).toEqual(["seed"]);
+    expect(r.hash).toBe(hashSnippet(r.prefill, r.target));
+    const sq = byItem.get("squares")!;
+    expect(sq.prefill).toBe("nums = [1, 2, 3]");
+    expect(sq.check).toBe("res == [1, 4, 9]");
+    expect(byItem.get("countdown")!.expectStdout).toBe("2\n1\n0\n");
+    expect(byItem.get("countdown")!.target).toBe(
+      "for i in range(2, -1, -1):\n    print(i)",
+    );
+  });
+
+  it("keeps a prompt's fenced code block line by line", () => {
+    expect(byItem.get("floor")!.prompt).toBe(
+      "What does this evaluate to?\n```python\n-7 // 2\n```",
+    );
+  });
+
+  it("gives non-drill units empty drill fields", () => {
+    const [u] = parseOk(`${header()}\nx = 1${tests}`);
+    expect(u!.drillType).toBeNull();
+    expect(u!.recall).toBe(false);
+    expect(u!.alternatives).toEqual([]);
+    expect([u!.expect, u!.expectStdout, u!.check]).toEqual([null, null, null]);
   });
 });

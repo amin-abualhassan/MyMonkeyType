@@ -1,4 +1,10 @@
 /** Hooks that connect the pure selection engine to live content and history. */
+import { setTitles, useDrillProgress } from "./drill-progress.ts";
+import { DRILL_TYPES } from "../../content/types.ts";
+import {
+  drillOptions,
+  type DrillOptions,
+} from "../../practice/drill-options.ts";
 import { useMemo } from "react";
 import {
   contextFor,
@@ -71,6 +77,12 @@ export function useStatsById(): Map<string, SnippetStats> {
 }
 
 /** The configurable practice options (§4.6, §5.3). */
+/** Phase 2.5: either quote style, expected output before typing. */
+export function useDrillOptions(): DrillOptions {
+  const settings = useData((s) => s.user.settings);
+  return useMemo(() => drillOptions(settings), [settings]);
+}
+
 export function usePracticeOptions(): PracticeOptions {
   const settings = useData((s) => s.user.settings);
   return useMemo(() => practiceOptions(settings), [settings]);
@@ -82,6 +94,7 @@ export function useFilterEnv(): FilterEnv {
   const stats = useStatsById();
   const struggling = useStruggling();
   const cards = useCards();
+  const drills = useDrillProgress();
   return useMemo(
     () => ({
       // read at filter time, not during render
@@ -91,9 +104,10 @@ export function useFilterEnv(): FilterEnv {
       context: contextFor(snippets, stats, user, {
         struggling,
         card: cards.card,
+        solid: drills.solid,
       }),
     }),
-    [snippets, stats, user, struggling, cards],
+    [snippets, stats, user, struggling, cards, drills],
   );
 }
 
@@ -129,6 +143,19 @@ export function useFacetOptions() {
       difficulty: ["easy", "medium", "hard"],
       trend: ["improving", "flat", "declining"],
       mastered: ["none", "0", "1", "2", "3"],
+      // Phase 2.5 drills: types present, and drill sets in curriculum order
+      drillTypes: DRILL_TYPES.filter((t) =>
+        snippets.some((s) => s.drillType === t),
+      ),
+      drillSets: [
+        ...new Set(
+          [...snippets]
+            .filter((s) => s.kind === "drill")
+            .sort((a, b) => a.order - b.order)
+            .map((s) => s.fileId),
+        ),
+      ],
+      drillSetTitles: setTitles(snippets),
     };
   }, [snippets]);
 }

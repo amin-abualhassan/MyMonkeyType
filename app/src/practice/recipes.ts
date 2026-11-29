@@ -24,6 +24,12 @@ import {
   type Today,
 } from "./srs.ts";
 import { isWholeAttempt } from "./attempt-kinds.ts";
+import {
+  drillSets,
+  itemProgress,
+  toRedo,
+  type ItemProgress,
+} from "./drills.ts";
 
 export const RECIPE_MODES = [
   "normal",
@@ -33,6 +39,11 @@ export const RECIPE_MODES = [
   "chunk-worst",
   "due-reviews",
   "new-cards",
+  // Phase 2.5 syntax drills (D4.1)
+  "drill-redo",
+  "drill-due",
+  "drill-new",
+  "recall-easy",
 ] as const;
 export type RecipeMode = (typeof RECIPE_MODES)[number];
 
@@ -44,6 +55,10 @@ export const RECIPE_MODE_LABELS: Record<RecipeMode, string> = {
   "chunk-worst": "worst lines",
   "due-reviews": "due reviews",
   "new-cards": "new cards",
+  "drill-redo": "drills to redo",
+  "drill-due": "due drills",
+  "drill-new": "new drills",
+  "recall-easy": "easy problems from memory",
 };
 
 /** a count, a time, or (due reviews / new cards) "up to today's limit" (n unused) */
@@ -218,6 +233,35 @@ export const BUILTIN_RECIPES: readonly {
   },
 ];
 
+/**
+ * Phase 2.5 (D4.1): "Syntax drills (15 min)". Read-only like the four
+ * above, kept apart from them (their list is pinned by Phase 2's tests) and
+ * listed with the file recipes through the content index.
+ */
+export const SYNTAX_DRILLS_RECIPE: {
+  id: string;
+  name: string;
+  builtIn: true;
+  data: RecipeData;
+} = {
+  id: "syntax-drills",
+  name: "Syntax drills (15 min)",
+  builtIn: true,
+  data: {
+    description:
+      "drills you missed this week, due drills, new drills from your current set, then 1-2 easy problems from memory",
+    steps: [
+      step("drill-redo", { size: { kind: "count", n: 10 } }),
+      step("drill-due", { size: { kind: "count", n: 25 } }),
+      step("drill-new", { size: { kind: "count", n: 8 } }),
+      step("recall-easy", {
+        size: { kind: "count", n: 2 },
+        fade: { style: "lines", level: 3 },
+      }),
+    ],
+  },
+};
+
 // ---- resolving a step ---------------------------------------------------------------
 
 export type StepContext = {
@@ -283,11 +327,16 @@ function hiddenIds(ctx: StepContext): Set<string> {
   );
 }
 
-/** New cards to introduce (P2-5.4's new-card source), up to n. */
+/**
+ * New cards to introduce (P2-5.4's new-card source), up to n. Drills have
+ * their own budget and come through the Syntax drills recipe (D4.1).
+ */
 export function newCards(ctx: StepContext, n: number): string[] {
   const hidden = hiddenIds(ctx);
   const fresh = (s: IndexedSnippet) =>
-    !hidden.has(s.id) && (ctx.cards.get(s.id)?.state ?? "new") === "new";
+    s.kind !== "drill" &&
+    !hidden.has(s.id) &&
+    (ctx.cards.get(s.id)?.state ?? "new") === "new";
   let pool: IndexedSnippet[];
   if (ctx.sr.newSource === "preset" && ctx.sr.newPresetId) {
     const setup = ctx.preset(ctx.sr.newPresetId);
@@ -323,6 +372,87 @@ export function newCards(ctx: StepContext, n: number): string[] {
   }
   return pool
     .filter(fresh)
+    .slice(0, n)
+    .map((s) => s.id);
+}
+
+// ---- Phase 2.5 drill steps (D4.1) ------------------------------------------------
+
+function drillContext(ctx: StepContext) {
+  const hidden = hiddenIds(ctx);
+  const units = ctx.snippets.filter(
+    (s) => s.kind === "drill" && !hidden.has(s.id),
+  );
+  const sets = drillSets(units);
+  const ids = sets.flatMap((s) => s.items);
+  const items = itemProgress(ctx.history, ids, ctx.sr.drillThresholds);
+  return { sets, ids, items };
+}
+
+/** Drills whose latest recall in the last 7 days was rated Again (the sheet's ✗), up to n. */
+export function drillsToRedo(ctx: StepContext, n: number): string[] {
+  const { ids } = drillContext(ctx);
+  return toRedo(ctx.history, ids, ctx.now, ctx.sr.drillThresholds).slice(0, n);
+}
+
+/** Due drill reviews, in Today's order (due first, least retrievable first), up to n. */
+export function dueDrills(ctx: StepContext, n: number): string[] {
+  const drills = new Set(drillContext(ctx).ids);
+  return ctx.today.due.filter((id) => drills.has(id)).slice(0, n);
+}
+
+/**
+ * New drills from the first unfinished set in curriculum order: the set's
+ * started-but-not-yet-recalled items first (they take no budget), then new
+ * ones up to today's new-drill budget. A set with neither (everything in
+ * review, waiting to become solid) passes to the next unfinished one.
+ */
+export function newDrills(ctx: StepContext, n: number): string[] {
+  const { sets, items } = drillContext(ctx);
+  const budget = ctx.today.newDrillsLeft ?? ctx.sr.newDrillsPerDay;
+  const state = (id: string) => ctx.cards.get(id)?.state ?? "new";
+  const solid = (id: string) =>
+    (items.get(id) as ItemProgress | undefined)?.solid ?? false;
+  for (const set of sets) {
+    if (set.items.every(solid)) continue;
+    const learning = set.items.filter((id) => state(id) === "learning");
+    const fresh = set.items
+      .filter((id) => state(id) === "new")
+      .slice(0, Math.max(0, budget));
+    const pick = [...learning, ...fresh].slice(0, n);
+    if (pick.length > 0) return pick;
+  }
+  return [];
+}
+
+/** D4.1 step 4: easy problems (re-solve variants included) from memory, due first, then least recently practised. */
+export function easyRecall(ctx: StepContext, n: number): string[] {
+  const hidden = hiddenIds(ctx);
+  const last = new Map<string, number>();
+  for (const a of ctx.history) {
+    const t = Date.parse(a.finishedAt);
+    if (t > (last.get(a.snippetId) ?? -Infinity)) last.set(a.snippetId, t);
+  }
+  const pool = ctx.snippets.filter(
+    (s) =>
+      s.kind === "problem" &&
+      s.difficulty === "easy" &&
+      !hidden.has(s.id) &&
+      ctx.cards.get(s.id)?.state !== "suspended",
+  );
+  const due = (s: IndexedSnippet) => {
+    const c = ctx.cards.get(s.id);
+    return c && c.state === "review" && c.due !== null && c.due <= ctx.now
+      ? c.due
+      : Infinity;
+  };
+  return pool
+    .sort(
+      (a, b) =>
+        due(a) - due(b) ||
+        (last.get(a.id) ?? -Infinity) - (last.get(b.id) ?? -Infinity) ||
+        a.order - b.order,
+    )
     .slice(0, n)
     .map((s) => s.id);
 }
@@ -400,6 +530,30 @@ export function resolveStep(st: RecipeStep, ctx: StepContext): ResolvedStep {
         ctx.today.newLeft,
       );
       queue = ctx.pinned ? [ctx.pinned] : newCards(ctx, n);
+      pin(queue);
+      break;
+    }
+    case "drill-redo":
+    case "drill-due":
+    case "drill-new":
+    case "recall-easy": {
+      const n =
+        st.size.kind === "count"
+          ? st.size.n
+          : st.mode === "drill-new"
+            ? ctx.sr.newDrillsPerDay
+            : 25;
+      queue =
+        st.mode === "drill-redo"
+          ? drillsToRedo(ctx, n)
+          : st.mode === "drill-due"
+            ? dueDrills(ctx, n)
+            : st.mode === "drill-new"
+              ? newDrills(ctx, n)
+              : easyRecall(ctx, n);
+      // easy problems are recalled, not copied (D4.1: "at recall fade")
+      if (st.mode === "recall-easy" && st.fade.level === "auto")
+        q.set("fade", "3");
       pin(queue);
       break;
     }
@@ -500,6 +654,10 @@ export const STEP_PRACTICE_MODE: Record<RecipeMode, PracticeMode> = {
   "chunk-worst": "chunk",
   "due-reviews": "normal",
   "new-cards": "normal",
+  "drill-redo": "normal",
+  "drill-due": "normal",
+  "drill-new": "normal",
+  "recall-easy": "normal",
 };
 
 /** The setup the step editor shows: its own filters (a custom source) and its options. */
@@ -586,12 +744,23 @@ export function moveStep<T>(list: readonly T[], from: number, to: number): T[] {
 // ---- estimates -----------------------------------------------------------------------
 
 /** Average active time of a whole attempt (default 45 s). */
-export function averageAttemptMs(history: readonly AttemptRecord[]): number {
-  // whole snippets in an ordinary session (a sprint item is far shorter)
+export function averageAttemptMs(
+  history: readonly AttemptRecord[],
+  snippets: readonly Pick<IndexedSnippet, "id" | "kind">[] = [],
+): number {
+  // whole snippets in an ordinary session (a sprint item is far shorter);
+  // drills are a line or two and their steps have their own estimate, so
+  // they would only drag the average down (found in the real-Chrome check)
+  const drills = new Set(
+    snippets.filter((s) => s.kind === "drill").map((s) => s.id),
+  );
   const whole = history
     .filter(
       (a) =>
-        a.completed && isWholeAttempt(a) && (a.mode ?? "normal") === "normal",
+        a.completed &&
+        isWholeAttempt(a) &&
+        (a.mode ?? "normal") === "normal" &&
+        !drills.has(a.snippetId),
     )
     .slice(-200);
   if (whole.length === 0) return 45_000;
@@ -612,6 +781,13 @@ export function estimateStepMs(
       return Math.min(n, ctx.today.newLeft) * perAttempt;
     case "chunk-worst":
       return st.size.n * 3 * perAttempt * 0.4;
+    case "drill-redo":
+    case "drill-due":
+    case "drill-new":
+      // a drill is a line or two: about 15 s each
+      return Math.min(n, 25) * 15_000;
+    case "recall-easy":
+      return st.size.n * perAttempt;
     case "cloze":
       return st.size.n * perAttempt * 0.5;
     case "sprint":

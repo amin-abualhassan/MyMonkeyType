@@ -10,7 +10,7 @@ import {
   togglePause,
 } from "./practice/run-actions.ts";
 import { ROUTES } from "./routes.ts";
-import { comboFromEvent, type ActionId } from "./shortcuts.ts";
+import { comboFromEvent, type AnyActionId } from "./shortcuts.ts";
 
 /** App shortcuts (§6.3), rebindable in Settings. Keys the editor handles never reach here. */
 export function GlobalShortcuts() {
@@ -18,7 +18,7 @@ export function GlobalShortcuts() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const run = useEffectEvent((action: ActionId): boolean => {
+  const run = useEffectEvent((action: AnyActionId): boolean => {
     const ui = useUi.getState();
     const onPractice = location.pathname === ROUTES.practice;
     const snippetId = ui.run ? currentSnippet(ui.run) : null;
@@ -47,6 +47,9 @@ export function GlobalShortcuts() {
       case "hint":
         activeSession()?.hint();
         return activeSession() !== null;
+      case "reveal":
+        activeSession()?.reveal();
+        return activeSession() !== null;
       case "submit": {
         const s = activeSession();
         if (!s) return false;
@@ -65,7 +68,7 @@ export function GlobalShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       const combo = comboFromEvent(e);
       if (!combo) return;
-      const action = (Object.keys(bindings) as ActionId[]).find(
+      const action = (Object.keys(bindings) as AnyActionId[]).find(
         (a) => bindings[a] === combo,
       );
       if (!action) return;
