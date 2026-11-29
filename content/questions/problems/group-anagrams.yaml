@@ -1,0 +1,144 @@
+id: problem.group-anagrams
+title: Group Anagrams
+topic: string
+difficulty: medium
+notes: Two words are anagrams exactly when their letter counts match, so a tuple of 26 counts is a hashable
+  key for a defaultdict(list). Sorting each word as the key also works, at O(k log k) per word.
+snippets:
+- lc.group-anagrams
+preamble: |
+  import random
+  from collections import Counter, defaultdict
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Split a list of lowercase words into groups so that the words in each group are rearrangements
+    of one another. Return the list of groups; neither the groups nor the words inside a group have to
+    be in a particular order.
+  answer:
+  - hashing
+  - counting
+  distractors:
+  - pattern: two-pointers
+    why: Comparing words pair by pair costs O(n²) comparisons; a shared key puts each word in its group
+      in one pass.
+  - pattern: sliding-window
+    why: That finds anagrams of a pattern inside one long string; here whole words are grouped, so there
+      is nothing to slide.
+  - pattern: union-find
+    why: Joining words pairwise after an anagram test costs O(n²) tests; a canonical key groups them directly.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n words of length at most k?
+  code: |
+    class Solution:
+        def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+            groups = defaultdict(list)
+            for s in strs:
+                count = [0] * 26
+                for ch in s:
+                    count[ord(ch) - ord("a")] += 1
+                groups[tuple(count)].append(s)
+            return list(groups.values())
+  time: O(n·k)
+  space: O(n·k)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so each word is counted letter by letter and filed under its counts.
+  template: |
+    class Solution:
+        def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+            groups = defaultdict(list)
+            for s in strs:
+                count = [0] * 26
+                for ch in s:
+                    {{count[ord(ch) - ord("a")] += 1}}
+                {{groups[tuple(count)].append(s)}}
+            return list(groups.values())
+  tests: |
+    def normalise(groups):
+        return sorted(sorted(g) for g in groups)
+
+
+    def brute_group_anagrams(strs):
+        groups = []
+        for s in strs:
+            for g in groups:
+                if Counter(g[0]) == Counter(s):
+                    g.append(s)
+                    break
+            else:
+                groups.append([s])
+        return groups
+
+
+    def test_examples():
+        s = Solution()
+        got = s.groupAnagrams(["stop", "pots", "tops", "spot", "post", "opts", "top"])
+        assert normalise(got) == [
+            ["opts", "post", "pots", "spot", "stop", "tops"],
+            ["top"],
+        ]
+        got = s.groupAnagrams(["abc", "bca", "abd", "dab", "x"])
+        assert normalise(got) == [["abc", "bca"], ["abd", "dab"], ["x"]]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.groupAnagrams([]) == []
+        assert normalise(s.groupAnagrams([""])) == [[""]]
+        assert normalise(s.groupAnagrams(["", "", "a"])) == [["", ""], ["a"]]
+        assert normalise(s.groupAnagrams(["ab", "ba", "ab"])) == [["ab", "ab", "ba"]]
+        assert normalise(s.groupAnagrams(["aab", "abb"])) == [["aab"], ["abb"]]
+- id: order
+  type: parsons
+  prompt: Put the lines of groupAnagrams in order so words with the same letter counts end up in one group.
+  answer: |
+    class Solution:
+        def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+            groups = defaultdict(list)
+            for s in strs:
+                count = [0] * 26
+                for ch in s:
+                    count[ord(ch) - ord("a")] += 1
+                groups[tuple(count)].append(s)
+            return list(groups.values())
+  distractors:
+  - code: groups[count].append(s)
+    why: A list can't be a dict key (it is mutable, so unhashable); the counts must become a tuple first.
+  tests: |
+    def normalise(groups):
+        return sorted(sorted(g) for g in groups)
+
+
+    def brute_group_anagrams(strs):
+        groups = []
+        for s in strs:
+            for g in groups:
+                if Counter(g[0]) == Counter(s):
+                    g.append(s)
+                    break
+            else:
+                groups.append([s])
+        return groups
+
+
+    def test_examples():
+        s = Solution()
+        got = s.groupAnagrams(["stop", "pots", "tops", "spot", "post", "opts", "top"])
+        assert normalise(got) == [
+            ["opts", "post", "pots", "spot", "stop", "tops"],
+            ["top"],
+        ]
+        got = s.groupAnagrams(["abc", "bca", "abd", "dab", "x"])
+        assert normalise(got) == [["abc", "bca"], ["abd", "dab"], ["x"]]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.groupAnagrams([]) == []
+        assert normalise(s.groupAnagrams([""])) == [[""]]
+        assert normalise(s.groupAnagrams(["", "", "a"])) == [["", ""], ["a"]]
+        assert normalise(s.groupAnagrams(["ab", "ba", "ab"])) == [["ab", "ab", "ba"]]
+        assert normalise(s.groupAnagrams(["aab", "abb"])) == [["aab"], ["abb"]]

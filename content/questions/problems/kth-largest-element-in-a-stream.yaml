@@ -1,0 +1,137 @@
+id: problem.kth-largest-element-in-a-stream
+title: Kth Largest Element In a Stream
+topic: heap
+difficulty: easy
+notes: Keep only the k largest values in a min-heap; its smallest element, heap[0], is the k-th largest.
+  Push the new value and pop once the heap grows past k.
+snippets:
+- lc.kth-largest-element-in-a-stream
+preamble: |
+  import heapq
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Write a class built from k and a starting list of scores. Each call to add(val) records one
+    more score and returns the k-th highest score seen so far, where equal scores each take their own
+    place. Every add call has at least k scores to rank.
+  answer:
+  - top-k
+  - design
+  distractors:
+  - pattern: two-heaps
+    why: Two heaps follow a moving middle; the k-th highest has a fixed rank from the top, so one heap
+      of size k does it.
+  - pattern: quickselect
+    why: Running a selection again after every add costs O(n) per call instead of O(log k).
+  - pattern: binary-search
+    why: A sorted list with bisect finds the rank fast, but every insert shifts the list in O(n).
+- id: complexity
+  type: complexity
+  prompt: Time of one add call and the space, where k is the rank asked for?
+  code: |
+    class KthLargest:
+        def __init__(self, k: int, nums: List[int]):
+            self.k = k
+            self.heap = []
+            for num in nums:
+                self.add(num)
+
+        def add(self, val: int) -> int:
+            heapq.heappush(self.heap, val)
+            if len(self.heap) > self.k:
+                heapq.heappop(self.heap)
+            return self.heap[0]
+  time: O(log k)
+  space: O(k)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the heap keeps only the k largest scores and add returns the k-th.
+  template: |
+    class KthLargest:
+        def __init__(self, k: int, nums: List[int]):
+            self.k = k
+            self.heap = []
+            for num in nums:
+                self.add(num)
+
+        def add(self, val: int) -> int:
+            heapq.heappush(self.heap, val)
+            {{if len(self.heap) > self.k:}}
+                heapq.heappop(self.heap)
+            {{return self.heap[0]}}
+  tests: |
+    def test_stream():
+        s = KthLargest(3, [9, 2, 7, 4])
+        assert s.add(5) == 5
+        assert s.add(1) == 5
+        assert s.add(10) == 7
+        assert s.add(8) == 8
+
+
+    def test_starts_short():
+        s = KthLargest(2, [6])
+        assert s.add(3) == 3
+        assert s.add(-1) == 3
+        assert s.add(7) == 6
+
+
+    def test_k_one_and_duplicates():
+        s = KthLargest(1, [])
+        assert s.add(-4) == -4
+        assert s.add(-9) == -4
+        t = KthLargest(2, [5, 5, 5])
+        assert t.add(1) == 5
+        assert t.add(6) == 5
+
+
+    def brute_kth(values, k):
+        return sorted(values, reverse=True)[k - 1]
+- id: order
+  type: parsons
+  prompt: Put the lines of KthLargest in order so add returns the k-th highest score so far.
+  answer: |
+    class KthLargest:
+        def __init__(self, k: int, nums: List[int]):
+            self.k = k
+            self.heap = []
+            for num in nums:
+                self.add(num)
+
+        def add(self, val: int) -> int:
+            heapq.heappush(self.heap, val)
+            if len(self.heap) > self.k:
+                heapq.heappop(self.heap)
+            return self.heap[0]
+  distractors:
+  - code: return self.heap[-1]
+    why: Only heap[0] is guaranteed to be the smallest kept score (the k-th largest); the last slot of
+      a heap is not ordered.
+  tests: |
+    def test_stream():
+        s = KthLargest(3, [9, 2, 7, 4])
+        assert s.add(5) == 5
+        assert s.add(1) == 5
+        assert s.add(10) == 7
+        assert s.add(8) == 8
+
+
+    def test_starts_short():
+        s = KthLargest(2, [6])
+        assert s.add(3) == 3
+        assert s.add(-1) == 3
+        assert s.add(7) == 6
+
+
+    def test_k_one_and_duplicates():
+        s = KthLargest(1, [])
+        assert s.add(-4) == -4
+        assert s.add(-9) == -4
+        t = KthLargest(2, [5, 5, 5])
+        assert t.add(1) == 5
+        assert t.add(6) == 5
+
+
+    def brute_kth(values, k):
+        return sorted(values, reverse=True)[k - 1]

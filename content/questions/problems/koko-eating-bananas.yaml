@@ -1,0 +1,121 @@
+id: problem.koko-eating-bananas
+title: Koko Eating Bananas
+topic: array
+difficulty: medium
+notes: Hours needed only drop as k grows, so binary search k in [1, max(piles)] for the first speed that
+  fits; one pile takes ceil(p / k) = (p + k - 1) // k hours.
+snippets:
+- lc.koko-eating-bananas
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Piles of bananas must all be eaten within h hours, where h is at least the number of piles.
+    Each hour the eater picks one pile and eats up to k bananas from it (less if fewer remain; leftover
+    time that hour is wasted). Find the smallest whole k that finishes in time.
+  answer:
+  - binary-search-on-answer
+  distractors:
+  - pattern: simulation
+    why: Trying speeds 1, 2, 3, … until one fits works but can take max(piles) checks of O(n) each.
+  - pattern: greedy
+    why: The order of eating doesn't change the hours; the speed has to be checked against all the piles.
+  - pattern: dp-1d
+    why: No sub-answers combine; what matters is that the hours needed only fall as the speed rises.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for m piles where the largest pile holds n bananas?
+  code: |
+    class Solution:
+        def minEatingSpeed(self, piles: List[int], h: int) -> int:
+            lo, hi = 1, max(piles)
+            while lo < hi:
+                mid = (lo + hi) // 2
+                hours = sum((p + mid - 1) // mid for p in piles)
+                if hours <= h:
+                    hi = mid
+                else:
+                    lo = mid + 1
+            return lo
+  time: O(m log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so each candidate speed is tested by the hours it needs.
+  template: |
+    class Solution:
+        def minEatingSpeed(self, piles: List[int], h: int) -> int:
+            lo, hi = 1, max(piles)
+            while lo < hi:
+                mid = (lo + hi) // 2
+                {{hours = sum((p + mid - 1) // mid for p in piles)}}
+                {{if hours <= h:}}
+                    hi = mid
+                else:
+                    lo = mid + 1
+            return lo
+  tests: |
+    def brute_min_speed(piles, h):
+        k = 1
+        while sum(-(-p // k) for p in piles) > h:
+            k += 1
+        return k
+
+
+    def test_examples():
+        s = Solution()
+        assert s.minEatingSpeed([4, 9, 5, 12], 7) == 5
+        assert s.minEatingSpeed([25, 8, 14], 6) == 9
+        assert s.minEatingSpeed([10, 10], 5) == 5
+
+
+    def test_edges():
+        s = Solution()
+        assert s.minEatingSpeed([4, 9, 5, 12], 4) == 12
+        assert s.minEatingSpeed([4, 9, 5, 12], 100) == 1
+        assert s.minEatingSpeed([1], 1) == 1
+        assert s.minEatingSpeed([17], 3) == 6
+        assert s.minEatingSpeed([1_000_000_000], 2) == 500_000_000
+- id: order
+  type: parsons
+  prompt: Put the lines of minEatingSpeed in order so it returns the slowest speed that finishes in time.
+  answer: |
+    class Solution:
+        def minEatingSpeed(self, piles: List[int], h: int) -> int:
+            lo, hi = 1, max(piles)
+            while lo < hi:
+                mid = (lo + hi) // 2
+                hours = sum((p + mid - 1) // mid for p in piles)
+                if hours <= h:
+                    hi = mid
+                else:
+                    lo = mid + 1
+            return lo
+  distractors:
+  - code: hours = sum(p // mid for p in piles)
+    why: Floor division drops the hour spent on a pile's leftover bananas; each pile needs ceil(p / mid)
+      hours.
+  tests: |
+    def brute_min_speed(piles, h):
+        k = 1
+        while sum(-(-p // k) for p in piles) > h:
+            k += 1
+        return k
+
+
+    def test_examples():
+        s = Solution()
+        assert s.minEatingSpeed([4, 9, 5, 12], 7) == 5
+        assert s.minEatingSpeed([25, 8, 14], 6) == 9
+        assert s.minEatingSpeed([10, 10], 5) == 5
+
+
+    def test_edges():
+        s = Solution()
+        assert s.minEatingSpeed([4, 9, 5, 12], 4) == 12
+        assert s.minEatingSpeed([4, 9, 5, 12], 100) == 1
+        assert s.minEatingSpeed([1], 1) == 1
+        assert s.minEatingSpeed([17], 3) == 6
+        assert s.minEatingSpeed([1_000_000_000], 2) == 500_000_000

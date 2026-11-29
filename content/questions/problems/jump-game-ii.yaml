@@ -1,0 +1,136 @@
+id: problem.jump-game-ii
+title: Jump Game II
+topic: array
+difficulty: medium
+notes: 'BFS by levels without a queue: end is the edge of the range reachable with the jumps counted so
+  far, farthest the edge of the next one. Loop only up to len(nums) - 2, or a jump from the last index
+  gets counted.'
+snippets:
+- lc.jump-game-ii
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: From index i of a list of non-negative integers you may jump forward by 1 up to the value stored
+    at i. The last index can always be reached from index 0; return the smallest number of jumps that
+    gets there.
+  answer:
+  - greedy
+  - bfs
+  distractors:
+  - pattern: dp-1d
+    why: Filling the fewest jumps for every index from every earlier one works but costs O(n²).
+  - pattern: backtracking
+    why: Trying every sequence of jumps is exponential.
+  - pattern: shortest-path
+    why: Dijkstra works but adds a heap and up to O(n²) edges, although every jump costs the same.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n numbers?
+  code: |
+    class Solution:
+        def jump(self, nums: List[int]) -> int:
+            res = 0
+            end = farthest = 0
+            for i in range(len(nums) - 1):
+                farthest = max(farthest, i + nums[i])
+                if i == end:
+                    res += 1
+                    end = farthest
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so jump counts one jump each time it passes the edge of the current reach.
+  template: |
+    class Solution:
+        def jump(self, nums: List[int]) -> int:
+            res = 0
+            end = farthest = 0
+            {{for i in range(len(nums) - 1):}}
+                farthest = max(farthest, i + nums[i])
+                if i == end:
+                    res += 1
+                    {{end = farthest}}
+            return res
+  tests: |
+    def brute_jump(nums):
+        n = len(nums)
+        dp = [0] + [float("inf")] * (n - 1)
+        for i in range(n):
+            for j in range(i + 1, min(n, i + nums[i] + 1)):
+                dp[j] = min(dp[j], dp[i] + 1)
+        return dp[-1]
+
+
+    def random_reachable(rng):
+        while True:
+            nums = [rng.randint(0, 3) for _ in range(rng.randint(1, 9))]
+            if brute_jump(nums) < float("inf"):
+                return nums
+
+
+    def test_jump():
+        s = Solution()
+        assert s.jump([1, 2, 1, 1, 1]) == 3
+        assert s.jump([3, 1, 1, 2, 0]) == 2
+        assert s.jump([1, 1, 1, 1]) == 3
+
+
+    def test_edges():
+        s = Solution()
+        assert s.jump([0]) == 0
+        assert s.jump([7]) == 0
+        assert s.jump([9, 0, 0, 0]) == 1
+        assert s.jump([2, 3, 0, 1, 4, 0, 0]) == 3
+- id: order
+  type: parsons
+  prompt: Put the lines of jump in order so it returns the fewest jumps to the last index.
+  answer: |
+    class Solution:
+        def jump(self, nums: List[int]) -> int:
+            res = 0
+            end = farthest = 0
+            for i in range(len(nums) - 1):
+                farthest = max(farthest, i + nums[i])
+                if i == end:
+                    res += 1
+                    end = farthest
+            return res
+  distractors:
+  - code: 'for i in range(len(nums)):'
+    why: Visiting the last index counts one jump too many when the reach ends exactly on it, as in [1,
+      1].
+  tests: |
+    def brute_jump(nums):
+        n = len(nums)
+        dp = [0] + [float("inf")] * (n - 1)
+        for i in range(n):
+            for j in range(i + 1, min(n, i + nums[i] + 1)):
+                dp[j] = min(dp[j], dp[i] + 1)
+        return dp[-1]
+
+
+    def random_reachable(rng):
+        while True:
+            nums = [rng.randint(0, 3) for _ in range(rng.randint(1, 9))]
+            if brute_jump(nums) < float("inf"):
+                return nums
+
+
+    def test_jump():
+        s = Solution()
+        assert s.jump([1, 2, 1, 1, 1]) == 3
+        assert s.jump([3, 1, 1, 2, 0]) == 2
+        assert s.jump([1, 1, 1, 1]) == 3
+
+
+    def test_edges():
+        s = Solution()
+        assert s.jump([0]) == 0
+        assert s.jump([7]) == 0
+        assert s.jump([9, 0, 0, 0]) == 1
+        assert s.jump([2, 3, 0, 1, 4, 0, 0]) == 3

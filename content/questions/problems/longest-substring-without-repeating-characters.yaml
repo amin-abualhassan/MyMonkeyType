@@ -1,0 +1,125 @@
+id: problem.longest-substring-without-repeating-characters
+title: Longest Substring Without Repeating Characters
+topic: string
+difficulty: medium
+notes: Slide a window and remember each character's last index. On a repeat, jump l past the earlier copy,
+  but only if that copy is inside the window (last[ch] >= l); otherwise l would move backwards.
+snippets:
+- lc.longest-substring-without-repeating-characters
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: How long is the longest stretch of consecutive characters in a string in which no character
+    occurs twice?
+  answer:
+  - sliding-window
+  distractors:
+  - pattern: two-pointers
+    why: Closing in from both ends can't tell which end holds the repeat; the stretch must grow on the
+      right and give up characters on the left.
+  - pattern: prefix-sum
+    why: Running totals measure sums, not whether a character repeats inside a stretch.
+  - pattern: monotonic-deque
+    why: No running maximum of values is needed; what matters is where each character was last seen.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length n over a fixed alphabet?
+  code: |
+    class Solution:
+        def lengthOfLongestSubstring(self, s: str) -> int:
+            last = {}
+            l = 0
+            res = 0
+            for r, ch in enumerate(s):
+                if ch in last and last[ch] >= l:
+                    l = last[ch] + 1
+                last[ch] = r
+                res = max(res, r - l + 1)
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so l only jumps past a repeat that is inside the current stretch.
+  template: |
+    class Solution:
+        def lengthOfLongestSubstring(self, s: str) -> int:
+            last = {}
+            l = 0
+            res = 0
+            for r, ch in enumerate(s):
+                {{if ch in last and last[ch] >= l:}}
+                    l = last[ch] + 1
+                last[ch] = r
+                res = max(res, r - l + 1)
+            return res
+  tests: |
+    def brute_longest(s):
+        best = 0
+        for i in range(len(s)):
+            for j in range(i, len(s)):
+                if len(set(s[i : j + 1])) == j - i + 1:
+                    best = max(best, j - i + 1)
+        return best
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.lengthOfLongestSubstring("abcabd") == 4
+        assert sol.lengthOfLongestSubstring("xyzxyzw") == 4
+        assert sol.lengthOfLongestSubstring(" x ") == 2
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.lengthOfLongestSubstring("") == 0
+        assert sol.lengthOfLongestSubstring("q") == 1
+        assert sol.lengthOfLongestSubstring("zzzz") == 1
+        assert sol.lengthOfLongestSubstring("abba") == 2
+        assert sol.lengthOfLongestSubstring("tmmzuxt") == 5
+- id: order
+  type: parsons
+  prompt: Put the lines of lengthOfLongestSubstring in order so it returns the longest stretch without
+    a repeated character.
+  answer: |
+    class Solution:
+        def lengthOfLongestSubstring(self, s: str) -> int:
+            last = {}
+            l = 0
+            res = 0
+            for r, ch in enumerate(s):
+                if ch in last and last[ch] >= l:
+                    l = last[ch] + 1
+                last[ch] = r
+                res = max(res, r - l + 1)
+            return res
+  distractors:
+  - code: 'if ch in last:'
+    why: A copy seen before l is already outside the stretch; jumping past it would move l backwards (try
+      'abba').
+  tests: |
+    def brute_longest(s):
+        best = 0
+        for i in range(len(s)):
+            for j in range(i, len(s)):
+                if len(set(s[i : j + 1])) == j - i + 1:
+                    best = max(best, j - i + 1)
+        return best
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.lengthOfLongestSubstring("abcabd") == 4
+        assert sol.lengthOfLongestSubstring("xyzxyzw") == 4
+        assert sol.lengthOfLongestSubstring(" x ") == 2
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.lengthOfLongestSubstring("") == 0
+        assert sol.lengthOfLongestSubstring("q") == 1
+        assert sol.lengthOfLongestSubstring("zzzz") == 1
+        assert sol.lengthOfLongestSubstring("abba") == 2
+        assert sol.lengthOfLongestSubstring("tmmzuxt") == 5

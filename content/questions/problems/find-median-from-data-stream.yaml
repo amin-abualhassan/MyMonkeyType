@@ -1,0 +1,125 @@
+id: problem.find-median-from-data-stream
+title: Find Median from Data Stream
+topic: heap
+difficulty: hard
+notes: Keep the lower half in a max-heap (negated) and the upper half in a min-heap, sized equal or one
+  bigger on the low side; every number passes through the low half into the high half first, so the median
+  is always at the tops.
+snippets:
+- lc.find-median-from-data-stream
+preamble: |
+  import heapq
+questions:
+- id: pattern
+  type: pattern
+  prompt: Write a class that receives integers one by one through addNum and can, at any moment, report
+    the median of everything received so far through findMedian (the mean of the two middle values when
+    the count is even).
+  answer:
+  - two-heaps
+  distractors:
+  - pattern: top-k
+    why: Keeping the k largest answers a fixed rank, but the median's rank moves with every new number,
+      so one bounded collection can't follow it.
+  - pattern: binary-search
+    why: Inserting into a sorted list with bisect finds the spot in O(log n), but shifting the list makes
+      every add O(n).
+  - pattern: monotonic-deque
+    why: A monotonic deque discards values that can never be the extreme again, yet any value can later
+      become the median, so nothing may be discarded.
+- id: complexity
+  type: complexity
+  prompt: Time of one addNum call and the space used, after n numbers have been added?
+  code: |
+    class MedianFinder:
+        def __init__(self):
+            self.small = []
+            self.large = []
+
+        def addNum(self, num: int) -> None:
+            heapq.heappush(self.small, -num)
+            heapq.heappush(self.large, -heapq.heappop(self.small))
+            if len(self.large) > len(self.small):
+                heapq.heappush(self.small, -heapq.heappop(self.large))
+
+        def findMedian(self) -> float:
+            if len(self.small) > len(self.large):
+                return -self.small[0]
+            return (-self.small[0] + self.large[0]) / 2
+  time: O(log n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so addNum keeps the two halves balanced and findMedian reads the median off
+    their tops.
+  template: |
+    class MedianFinder:
+        def __init__(self):
+            self.small = []
+            self.large = []
+
+        def addNum(self, num: int) -> None:
+            heapq.heappush(self.small, -num)
+            {{heapq.heappush(self.large, -heapq.heappop(self.small))}}
+            if len(self.large) > len(self.small):
+                {{heapq.heappush(self.small, -heapq.heappop(self.large))}}
+
+        def findMedian(self) -> float:
+            if len(self.small) > len(self.large):
+                return -self.small[0]
+            return {{(-self.small[0] + self.large[0]) / 2}}
+  tests: |
+    import random
+    import statistics
+
+
+    def test_running_median():
+        m = MedianFinder()
+        m.addNum(6)
+        assert m.findMedian() == 6
+        m.addNum(2)
+        assert m.findMedian() == 4
+        m.addNum(9)
+        assert m.findMedian() == 6
+        m.addNum(3)
+        assert m.findMedian() == 4.5
+
+
+    def test_duplicates_and_negatives():
+        m = MedianFinder()
+        for x in [-5, -5, -5]:
+            m.addNum(x)
+        assert m.findMedian() == -5
+        m.addNum(-8)
+        assert m.findMedian() == -5
+        for x in [0, 1, 2]:
+            m.addNum(x)
+        assert m.findMedian() == -5
+        m.addNum(3)
+        assert m.findMedian() == -2.5
+- id: order
+  type: parsons
+  prompt: Order the lines of `add_num`, which adds `num` to the lower half `small` (a max-heap stored
+    as negatives) and the upper half `large` (a min-heap) so that `small` holds the extra element when
+    the count is odd.
+  answer: |
+    def add_num(small, large, num):
+        heapq.heappush(small, -num)
+        heapq.heappush(large, -heapq.heappop(small))
+        if len(large) > len(small):
+            heapq.heappush(small, -heapq.heappop(large))
+  distractors:
+  - code: heapq.heappush(large, heapq.heappop(small))
+    why: small stores negatives, so the value popped from it must be negated back before it goes into
+      large.
+  tests: |
+    def test_add_num_keeps_the_halves():
+        small, large = [], []
+        seen = []
+        for x in [6, 2, 9, 3, 3, -1, 8, 0]:
+            add_num(small, large, x)
+            seen.append(x)
+            assert 0 <= len(small) - len(large) <= 1
+            assert -small[0] == sorted(seen)[(len(seen) - 1) // 2]
+            if large:
+                assert -small[0] <= large[0]

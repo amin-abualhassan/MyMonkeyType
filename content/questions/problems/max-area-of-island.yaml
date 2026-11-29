@@ -1,0 +1,148 @@
+id: problem.max-area-of-island
+title: Max Area of Island
+topic: graph
+difficulty: medium
+notes: 'The DFS returns the size of what it floods: 1 for the cell itself plus the areas of its unseen
+  land neighbours. Mark a cell seen on entry so no cell is counted twice.'
+snippets:
+- lc.max-area-of-island
+preamble: |
+  import random
+  from collections import Counter
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: In a grid of 1s (land) and 0s (water), an island is a group of land cells linked up, down, left
+    or right, and its area is how many cells it has. Return the largest island area, or 0 when there is
+    no land at all.
+  answer:
+  - dfs
+  - bfs
+  - union-find
+  distractors:
+  - pattern: backtracking
+    why: Nothing is undone; once a cell is counted it stays seen, so each cell is visited once.
+  - pattern: dp-2d
+    why: An island can wind back up and to the left, so no single row-by-row order can add up its cells.
+  - pattern: multi-source-bfs
+    why: Spreading from every land cell at once mixes the islands together; each one must be measured
+      on its own.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a grid of m rows and n columns?
+  code: |
+    class Solution:
+        def maxAreaOfIsland(self, grid: List[List[int]]) -> int:
+            rows, cols = len(grid), len(grid[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            seen = set()
+
+            def dfs(r: int, c: int) -> int:
+                seen.add((r, c))
+                area = 1
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                        if grid[nr][nc] == 1:
+                            area += dfs(nr, nc)
+                return area
+
+            res = 0
+            for r in range(rows):
+                for c in range(cols):
+                    if grid[r][c] == 1 and (r, c) not in seen:
+                        res = max(res, dfs(r, c))
+            return res
+  time: O(m·n)
+  space: O(m·n)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so dfs returns the area of everything it floods.
+  template: |
+    class Solution:
+        def maxAreaOfIsland(self, grid: List[List[int]]) -> int:
+            rows, cols = len(grid), len(grid[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            seen = set()
+
+            def dfs(r: int, c: int) -> int:
+                seen.add((r, c))
+                area = 1
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                        if grid[nr][nc] == 1:
+                            {{area += dfs(nr, nc)}}
+                return area
+
+            res = 0
+            for r in range(rows):
+                for c in range(cols):
+                    if grid[r][c] == 1 and (r, c) not in seen:
+                        res = max(res, dfs(r, c))
+            return res
+  tests: |
+    def brute_max_area(grid):
+        rows, cols = len(grid), len(grid[0])
+        label = {
+            (r, c): r * cols + c for r in range(rows) for c in range(cols) if grid[r][c]
+        }
+        changed = True
+        while changed:
+            changed = False
+            for r, c in label:
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if (nr, nc) in label and label[(nr, nc)] < label[(r, c)]:
+                        label[(r, c)] = label[(nr, nc)]
+                        changed = True
+        return max(Counter(label.values()).values(), default=0)
+
+
+    def test_largest_island():
+        s = Solution()
+        grid = [
+            [1, 1, 0, 0, 1],
+            [0, 1, 0, 1, 1],
+            [0, 0, 0, 1, 1],
+            [1, 0, 0, 0, 0],
+        ]
+        assert s.maxAreaOfIsland(grid) == 5
+        hook = [
+            [0, 0, 1],
+            [1, 0, 1],
+            [1, 1, 1],
+        ]
+        assert s.maxAreaOfIsland(hook) == 6
+
+
+    def test_edges():
+        s = Solution()
+        assert s.maxAreaOfIsland([[0]]) == 0
+        assert s.maxAreaOfIsland([[1]]) == 1
+        assert s.maxAreaOfIsland([[0, 0], [0, 0]]) == 0
+        assert s.maxAreaOfIsland([[1, 0], [0, 1]]) == 1
+        assert s.maxAreaOfIsland([[1, 1], [1, 1]]) == 4
+- id: order
+  type: parsons
+  prompt: Order the lines of `dfs(r, c)` so it marks the island around the land cell (r, c) as seen and
+    returns its area.
+  setup: |
+    grid = [[1, 1, 0, 0, 1], [0, 1, 0, 1, 1], [0, 0, 0, 1, 1], [1, 0, 0, 0, 0]]
+    rows, cols = 4, 5
+    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    seen = set()
+  answer: |
+    def dfs(r, c):
+        seen.add((r, c))
+        area = 1
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                if grid[nr][nc] == 1:
+                    area += dfs(nr, nc)
+        return area
+  distractors:
+  - code: area = dfs(nr, nc)
+    why: Each neighbour's part of the island must be added to this cell's count, not replace it.
+  check: dfs(1, 3) == 5 and len(seen) == 5 and dfs(0, 0) == 3 and dfs(3, 0) == 1 and len(seen) == 9

@@ -1,0 +1,124 @@
+id: problem.find-the-duplicate-number
+title: Find The Duplicate Number
+topic: array
+difficulty: medium
+notes: 'Read i -> nums[i] as a linked list; the repeated value is where two arrows meet, i.e. the entrance
+  of a cycle. Floyd: meet inside the loop, then walk one pointer from 0 and one from the meeting point;
+  they meet at the entrance.'
+snippets:
+- lc.find-the-duplicate-number
+preamble: |
+  import random
+  from collections import Counter
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A list holds n + 1 integers, each between 1 and n, and exactly one value occurs more than once
+    (maybe many times). Report that value without changing the list and with only constant extra memory.
+  answer:
+  - fast-slow-pointers
+  distractors:
+  - pattern: hashing
+    why: A set of seen values finds the repeat in one pass but needs O(n) extra memory, which the rules
+      forbid.
+  - pattern: two-pointers
+    why: Closing in from both ends needs the list sorted, and sorting would change it (or a sorted copy
+      costs O(n) memory).
+  - pattern: binary-search-on-answer
+    why: Counting the values <= mid and halving the range 1..n works in O(1) memory but costs O(n log
+      n), slower than the linear answer.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n + 1 numbers?
+  code: |
+    class Solution:
+        def findDuplicate(self, nums: List[int]) -> int:
+            slow = fast = 0
+            while True:
+                slow = nums[slow]
+                fast = nums[nums[fast]]
+                if slow == fast:
+                    break
+            start = 0
+            while start != slow:
+                start = nums[start]
+                slow = nums[slow]
+            return slow
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so findDuplicate finds the repeated value without changing the list.
+  template: |
+    class Solution:
+        def findDuplicate(self, nums: List[int]) -> int:
+            slow = fast = 0
+            while True:
+                slow = nums[slow]
+                {{fast = nums[nums[fast]]}}
+                if slow == fast:
+                    break
+            start = 0
+            {{while start != slow:}}
+                start = nums[start]
+                slow = nums[slow]
+            return slow
+  tests: |
+    def find(nums):
+        before = nums[:]
+        res = Solution().findDuplicate(nums)
+        assert nums == before
+        return res
+
+
+    def test_finds():
+        assert find([3, 1, 4, 2, 3]) == 3
+        assert find([2, 5, 1, 4, 3, 5]) == 5
+        assert find([4, 1, 3, 4, 2]) == 4
+
+
+    def test_edges():
+        assert find([1, 1]) == 1
+        assert find([2, 2, 2]) == 2
+        assert find([1, 3, 3, 3, 2]) == 3
+        assert find([1, 4, 2, 3, 1]) == 1
+
+
+    def brute_duplicate(nums):
+        return Counter(nums).most_common(1)[0][0]
+- id: order
+  type: parsons
+  prompt: '`slow` is where the two walkers met inside the loop of `i -> nums[i]`. Order the lines of `find_entrance`
+    so it returns the value where the loop starts, which is the repeated number.'
+  answer: |
+    def find_entrance(nums, slow):
+        start = 0
+        while start != slow:
+            start = nums[start]
+            slow = nums[slow]
+        return slow
+  distractors:
+  - code: start = nums[nums[start]]
+    why: In the second phase both walkers move one step at a time; a double step makes them miss each
+      other at the entrance.
+  tests: |
+    def meeting_point(nums):
+        slow = fast = 0
+        while True:
+            slow = nums[slow]
+            fast = nums[nums[fast]]
+            if slow == fast:
+                return slow
+
+
+    def test_entrance_is_the_duplicate():
+        for nums, dup in [
+            ([3, 1, 4, 2, 3], 3),
+            ([2, 5, 1, 4, 3, 5], 5),
+            ([4, 1, 3, 4, 2], 4),
+            ([1, 1], 1),
+            ([2, 2, 2], 2),
+            ([1, 4, 2, 3, 1], 1),
+        ]:
+            assert find_entrance(nums, meeting_point(nums)) == dup
