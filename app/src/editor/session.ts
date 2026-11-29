@@ -941,14 +941,17 @@ export class TypingSession {
     );
 
     sub(
-      ed.onDidChangeCursorSelection(() => {
+      ed.onDidChangeCursorSelection((e) => {
         if (this.pending || this.reverting || this.result) return;
         const was = this.prev.states.map((st) => st.complete);
-        if (
-          (this.lockedMode || this.layout.gaps[0]!.start > 0) &&
-          !this.moving &&
-          this.keepCaretInGap()
-        ) {
+        // locked layouts keep the caret in a gap; above a whole snippet only
+        // a click is put back (content gate finding: the keys after a click
+        // in a tall setup were dropped). Keyboard moves into a prefill stay,
+        // and keys typed there are dropped as before (Phase 1, read-only)
+        const clamp =
+          this.lockedMode ||
+          (e.source === "mouse" && this.layout.gaps[0]!.start > 0);
+        if (clamp && !this.moving && this.keepCaretInGap()) {
           this.afterCaretMove(was);
           return;
         }
