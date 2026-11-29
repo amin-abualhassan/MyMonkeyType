@@ -1,0 +1,75 @@
+id: py.dp.table-setup
+title: Set up a DP table
+topic: dp
+tags: [dp-table]
+difficulty: easy
+notes: Size a table one past the input so slot 0 can stand for the empty prefix, build every row of a 2-D table as its own list, and start a "fewest" table at infinity so min() can only improve it.
+questions:
+  - id: table-1d
+    type: write
+    prompt: Make `dp` a list of `n + 1` zeros, one slot for each prefix length from 0 to n.
+    setup: |
+      n = 5
+    answer: |
+      dp = [0] * (n + 1)
+    check: dp == [0, 0, 0, 0, 0, 0]
+    difficulty: easy
+    notes: The extra slot is the empty prefix, so dp[i] can mean "the first i items".
+
+  - id: table-2d
+    type: write
+    prompt: Make `dp` an (m + 1) x (n + 1) table of zeros whose rows are separate lists.
+    setup: |
+      m, n = 2, 3
+    answer: |
+      dp = [[0] * (n + 1) for _ in range(m + 1)]
+    check: len(dp) == m + 1 and all(row == [0] * (n + 1) for row in dp) and len({id(row) for row in dp}) == m + 1
+    difficulty: easy
+    notes: Build each row inside the comprehension; `[[0] * (n + 1)] * (m + 1)` repeats one row object.
+
+  - id: inf-init
+    type: write
+    prompt: Make `dp` a list of `amount + 1` infinities, then set the base case `dp[0]` to 0.
+    setup: |
+      amount = 4
+    answer: |
+      dp = [float("inf")] * (amount + 1)
+      dp[0] = 0
+    check: dp[0] == 0 and len(dp) == amount + 1 and all(x == float("inf") for x in dp[1:])
+    difficulty: easy
+    notes: Infinity means "not reachable yet", so min() can only improve it; making 0 costs nothing.
+
+  - id: c1
+    type: choice
+    prompt: Which line builds `dp` with `rows` rows of `cols` zeros each, so that `dp[r][c] = 1` changes one cell only?
+    setup: |
+      rows, cols = 3, 4
+    options:
+      - code: dp = [[0] * cols for _ in range(rows)]
+        correct: true
+      - code: dp = [[0] * cols] * rows
+        why: Multiplying the outer list repeats one row object, so writing a cell changes that column in every row.
+      - code: dp = [[0] * rows for _ in range(cols)]
+        why: The sizes are swapped, giving 4 rows of 3 cells, so `dp[r][3]` is out of range.
+      - code: dp = [0] * cols * rows
+        why: That is one flat list of 12 zeros, with no rows to index into.
+    verify: {check: "len(dp) == rows and all(row == [0] * cols for row in dp) and len({id(row) for row in dp}) == rows"}
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      m, n = 2, 3
+      dp = [[0] * (n + 1) for _ in range(m + 1)]
+      (len(dp), len(dp[0]))
+    answer: (3, 4)
+    notes: Both sizes get the extra slot for the empty prefix, so the table is (m + 1) by (n + 1).
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `dp` has one row per prefix of `a` (including the empty one) and one column per prefix of `b`, every row its own list.
+    setup: |
+      a, b = "abc", "de"
+    template: |
+      dp = [[0] * {{(len(b) + 1)}} for _ in range({{len(a) + 1}})]
+    check: len(dp) == 4 and all(row == [0, 0, 0] for row in dp) and len({id(row) for row in dp}) == 4

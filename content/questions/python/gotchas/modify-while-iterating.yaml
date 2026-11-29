@@ -1,0 +1,86 @@
+id: py.gotchas.modify-while-iterating
+title: Don't change a collection while looping over it
+topic: iteration
+tags: [mutation, gotcha]
+difficulty: medium
+notes: Removing items from a list while a for loop walks it shifts the rest left, so the loop skips the item after each removal (a dict raises instead). Build a new collection of the keepers, or collect what to remove and remove it after the loop.
+questions:
+  - id: remove-while-iterating
+    type: fix
+    prompt: This should drop the even numbers, but it skips some. Fix it with one line.
+    symptom: Some even numbers survive, because the number right after each removed one is never looked at.
+    setup: |
+      nums = [2, 4, 1, 6, 3]
+    buggy: |
+      for x in nums:
+          if x % 2 == 0:
+              nums.remove(x)
+    answer: |
+      nums = [x for x in nums if x % 2 != 0]
+    check: nums == [1, 3]
+    difficulty: medium
+    notes: Removing shifts the later items left, so the loop jumps over the next one. Build a new list instead.
+
+  - id: loop-to-comprehension
+    type: write
+    prompt: |-
+      Rewrite this loop as one list comprehension that builds `res`.
+      ```python
+      res = []
+      for x in nums:
+          if x > 0:
+              res.append(x * x)
+      ```
+    setup: |
+      nums = [3, -1, 0, 1, 2]
+    answer: |
+      res = [x * x for x in nums if x > 0]
+    check: res == [9, 1, 4]
+    requires: [ListComp]
+    forbids: [For, append]
+    difficulty: easy
+    notes: The `if` filter goes last; the expression comes first.
+
+  - id: p1
+    type: predict
+    prompt: What is `nums` after this runs?
+    code: |
+      nums = [1, 2, 2, 3]
+      for x in nums:
+          if x == 2:
+              nums.remove(x)
+      nums
+    answer: "[1, 2, 3]"
+    notes: Removing the first 2 shifts the second 2 into the slot the loop just finished, so the loop moves on to 3 and never sees it.
+
+  - id: ps1
+    type: parsons
+    prompt: Order and indent the lines so every item with a quantity of 0 is deleted from `stock`.
+    setup: |
+      stock = {"apple": 0, "pear": 3, "fig": 0, "kiwi": 5}
+    answer: |
+      empty = []
+      for name, qty in stock.items():
+          if qty == 0:
+              empty.append(name)
+      for name in empty:
+          del stock[name]
+    distractors:
+      - code: 'for name in stock:'
+        why: Deleting keys from a dict while looping over it raises a RuntimeError (the dict changed size).
+    indent: user
+    check: 'stock == {"pear": 3, "kiwi": 5}'
+
+  - id: t1
+    type: trace
+    prompt: What is `x` the third time execution reaches the marked line?
+    code: |
+      nums = [2, 4, 1, 6, 3]
+      for x in nums:
+          # @here
+          if x % 2 == 0:
+              nums.remove(x)
+    ask: x
+    hit: 3
+    answer: "6"
+    notes: Removing 2 shifts 4 into the slot already visited, so the loop goes 2, 1, 6 and never looks at the 4.

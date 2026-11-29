@@ -1,0 +1,146 @@
+id: py.recursion.choose-explore-undo
+title: Choose, explore, undo
+topic: backtracking
+tags: [backtracking, path]
+difficulty: medium
+notes: A backtracking step appends a choice, recurses, then pops it, so every branch starts from the same path; code after the recursive call runs on the way back up, in reverse order.
+related: [py.recursion.path-copy]
+questions:
+  - id: call-order
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      out = []
+
+
+      def walk(n):
+          if n == 0:
+              return
+          out.append(n)
+          walk(n - 1)
+          out.append(-n)
+
+
+      walk(2)
+      out
+    answer: "[2, 1, -1, -2]"
+    difficulty: medium
+    tags: [call-stack]
+    notes: Code before the call runs on the way down, code after it on the way back up in reverse order. That is where `path.pop()` undoes a choice.
+
+  - id: subsets-loop
+    type: write
+    prompt: Collect every subset of `nums` into `res` with a backtracking `dfs(start)` that records the current `path` on every call and extends it with each later number (append, recurse, pop), then start it.
+    setup: |
+      nums = [1, 2, 3]
+      res, path = [], []
+    answer: |
+      def dfs(start):
+          res.append(path[:])
+          for i in range(start, len(nums)):
+              path.append(nums[i])
+              dfs(i + 1)
+              path.pop()
+
+
+      dfs(0)
+    check: res == [[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]] and path == []
+    requires: [append, pop]
+    difficulty: medium
+    tags: [subsets, path-copy]
+    notes: Every call is a subset, so record before the loop; `i + 1` keeps indices increasing so no subset repeats. O(n * 2^n).
+
+  - id: subsets-take-skip
+    type: write
+    prompt: Collect every subset of `nums` into `res` with a recursive `dfs(i)` that first takes `nums[i]` (append, recurse, pop) and then skips it, recording `path` when `i` reaches the end, then start it.
+    setup: |
+      nums = [1, 2, 3]
+      res, path = [], []
+    answer: |
+      def dfs(i):
+          if i == len(nums):
+              res.append(path[:])
+              return
+          path.append(nums[i])
+          dfs(i + 1)
+          path.pop()
+          dfs(i + 1)
+
+
+      dfs(0)
+    check: res == [[1, 2, 3], [1, 2], [1, 3], [1], [2, 3], [2], [3], []] and path == []
+    requires: [append, pop]
+    difficulty: medium
+    tags: [subsets, path-copy]
+    notes: Two branches per number (take it, skip it) give 2^n leaves, and only the leaves are recorded.
+
+  - id: permutations-used
+    type: write
+    prompt: Collect every ordering of `nums` into `res` with a recursive `dfs()` that tries each index not yet in `path`, marking it in `used` while it is there, then start it.
+    setup: |
+      nums = [1, 2, 3]
+      res, path = [], []
+      used = [False] * len(nums)
+    answer: |
+      def dfs():
+          if len(path) == len(nums):
+              res.append(path[:])
+              return
+          for i in range(len(nums)):
+              if used[i]:
+                  continue
+              used[i] = True
+              path.append(nums[i])
+              dfs()
+              path.pop()
+              used[i] = False
+
+
+      dfs()
+    check: res == [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]] and path == [] and used == [False, False, False]
+    requires: [used, pop]
+    difficulty: hard
+    tags: [permutations, path-copy]
+    notes: Undo in reverse order (pop, then clear `used[i]`) so the next branch starts from the same state. O(n * n!).
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `dfs(0)` collects every subset of `nums` into `res` and leaves `path` empty.
+    setup: |
+      nums = [4, 5, 6]
+      res, path = [], []
+    template: |
+      def dfs(start):
+          res.append(path[:])
+          for i in range(start, len(nums)):
+              path.append(nums[i])
+              {{dfs(i + 1)}}
+              {{path.pop()}}
+
+
+      dfs(0)
+    check: res == [[], [4], [4, 5], [4, 5, 6], [4, 6], [5], [5, 6], [6]] and path == []
+
+  - id: ps1
+    type: parsons
+    prompt: Order and indent the lines so `dfs(0)` collects into `res` every way to pick `k` of the numbers in `nums`, each in index order.
+    setup: |
+      nums = [1, 2, 3]
+      k = 2
+      res, path = [], []
+    answer: |
+      def dfs(start):
+          if len(path) == k:
+              res.append(path[:])
+              return
+          for i in range(start, len(nums)):
+              path.append(nums[i])
+              dfs(i + 1)
+              path.pop()
+    distractors:
+      - code: dfs(start + 1)
+        why: Restarting from `start + 1` instead of just past the number taken lets a number be picked again, giving `[2, 2]`.
+      - code: res.append(path)
+        why: That stores the one shared `path` list, which is empty again once the search is done.
+    indent: user
+    check: dfs(0) is None and res == [[1, 2], [1, 3], [2, 3]] and path == []

@@ -1,0 +1,56 @@
+id: py.gotchas.identity-vs-equality
+title: is compares identity, == compares values
+topic: mutability
+tags: [identity, gotcha]
+difficulty: medium
+notes: '`==` asks whether two values are equal; `is` asks whether they are the same object. Equal lists, strings or big ints can be separate objects, so keep `is` for `None` (and other singletons).'
+questions:
+  - id: is-vs-eq
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      a = [1, 2]
+      b = a[:]
+      (a == b, a is b, [] is [])
+    answer: (True, False, False)
+    difficulty: medium
+    notes: == compares values and is compares identity; every slice or list display builds a new object. Keep is for None.
+
+  - id: is-on-ints
+    type: fix
+    prompt: |-
+      This should say whether two lists have the same total, but it fails on big
+      totals. Fix it.
+    symptom: Small totals compare correctly, but two lists that both add up to 1000 are reported as different.
+    buggy: |
+      def same_total(xs: list[int], ys: list[int]) -> bool:
+          return sum(xs) is sum(ys)
+    answer: |
+      def same_total(xs: list[int], ys: list[int]) -> bool:
+          return sum(xs) == sum(ys)
+    check: same_total([500, 500], [1000]) and same_total([], [0]) and not same_total([1], [2]) and same_total([10**6], [999999, 1])
+    difficulty: medium
+    notes: Equal ints are not promised to be one object (CPython caches only -5 to 256), so is can be False for equal values. Use == for values.
+
+  - id: c1
+    type: choice
+    prompt: In which of these checks is `is` the right operator?
+    options:
+      - text: Checking whether an optional argument was left out (`x is None`)
+        correct: true
+      - text: Comparing two words read from input
+        why: Equal strings built at run time can be different objects, so `is` may say False; compare them with ==.
+      - text: Comparing two sums or counts
+        why: Only small ints are cached as single objects; equal large ints can be separate objects.
+      - text: Checking that two lists hold the same items
+        why: Two lists with the same items are separate objects unless one is the other; == compares the items.
+
+  - id: w1
+    type: write
+    prompt: Set `missing` to True when `found` is None and to False otherwise (also for falsy values like 0 or ""), using the identity test.
+    setup: |
+      found = None
+    answer: |
+      missing = found is None
+    check: missing is True and rerun(found=0).missing is False and rerun(found="").missing is False and rerun(found=[3]).missing is False
+    requires: [Is]
