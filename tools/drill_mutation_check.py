@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import multiprocessing
 import random
 import sys
 from pathlib import Path
@@ -192,6 +193,29 @@ def mutants(code: str) -> list[tuple[str, str]]:
     return out
 
 
+MUTANT_TIMEOUT_S = 5
+
+
+class Judge:
+    """Runs `killed` in a worker process with a time limit: a mutant that
+    loops forever counts as caught (it never gives the expected result)."""
+
+    def __init__(self) -> None:
+        self.pool = multiprocessing.Pool(1)
+
+    def __call__(self, item: dict, preamble: str, code: str) -> bool:
+        job = self.pool.apply_async(killed, (item, preamble, code))
+        try:
+            return job.get(timeout=MUTANT_TIMEOUT_S)
+        except multiprocessing.TimeoutError:
+            self.pool.terminate()
+            self.pool = multiprocessing.Pool(1)
+            return True
+
+    def close(self) -> None:
+        self.pool.terminate()
+
+
 def killed(item: dict, preamble: str, code: str) -> bool:
     """Does the item's check catch this answer?"""
     if item.get("drillType") == "predict":
@@ -234,6 +258,7 @@ def main() -> int:
     chosen = drills if args.all else rng.sample(drills, min(args.count, len(drills)))
     total = dead = 0
     weak: list[str] = []
+    judge = Judge()
     for u, preamble in chosen:
         item = {
             "id": u["id"],
@@ -252,13 +277,14 @@ def main() -> int:
         kills = 0
         for what, code in picked:
             total += 1
-            if killed(item, preamble, code):
+            if judge(item, preamble, code):
                 dead += 1
                 kills += 1
             else:
                 print(f"survived  {u['id']}: {what}\n          {code!r}")
         if picked and kills == 0:
             weak.append(u["id"])
+    judge.close()
     rate = dead / total if total else 1.0
     print(
         f"drill mutants: {dead}/{total} killed ({rate:.0%}) over {len(chosen)} drill(s)"
