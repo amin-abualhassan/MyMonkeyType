@@ -1272,10 +1272,22 @@ def run_canonical_tests(path: Path, rel: str, canonical: Path) -> list[Problem]:
     ]
 
 
+RUFF_BATCH = 60
+
+
 def ruff_problems(paths: list[tuple[Path, str]]) -> list[Problem]:
+    """`ruff format --check`, in batches: one command line with every
+    absolute path is too long for Windows in a deep checkout (WinError 206)."""
     if not paths:
         return []
     ensure_module("ruff", "ruff")
+    out: list[Problem] = []
+    for i in range(0, len(paths), RUFF_BATCH):
+        out += _ruff_batch(paths[i : i + RUFF_BATCH])
+    return out
+
+
+def _ruff_batch(paths: list[tuple[Path, str]]) -> list[Problem]:
     proc = subprocess.run(
         [
             sys.executable,
