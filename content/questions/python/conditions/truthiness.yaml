@@ -1,0 +1,74 @@
+id: py.conditions.truthiness
+title: Truthy and falsy values
+topic: truthiness
+tags: [truthiness]
+difficulty: easy
+notes: "None, False, zero of any number type and empty containers and strings are falsy, everything else is truthy; so `if stack:` tests for items and `x or default` replaces every falsy `x`."
+questions:
+  - id: falsy-values
+    type: write
+    prompt: Which values in `vals` are falsy? Keep them, in order, as a list.
+    setup: |
+      vals = [0, "0", [], [0], None, " "]
+    answer: |
+      [v for v in vals if not v]
+    expect: "[0, [], None]"
+    difficulty: easy
+    tags: [seed]
+    notes: Falsy are None, False, zero of any number type and empty containers and strings; `'0'`, `' '` and `[0]` are not empty, so they are truthy.
+
+  - id: truthy-empty
+    type: write
+    prompt: |-
+      Rewrite `status` with a single return line: a conditional expression that
+      tests `stack` for truthiness (no `len`).
+      ```python
+      def status(stack):
+          if len(stack) == 0:
+              return "empty"
+          return "busy"
+      ```
+    answer: |
+      def status(stack):
+          return "busy" if stack else "empty"
+    check: status([]) == 'empty' and status([0]) == 'busy' and status([1, 2]) == 'busy'
+    requires: [IfExp]
+    forbids: [len]
+    difficulty: easy
+    notes: An empty container is falsy and any non-empty one truthy, even `[0]`; `if not stack` is the idiomatic empty check.
+
+  - id: or-default
+    type: write
+    prompt: Replace each empty or missing name in `names` with `'anonymous'`, using `or`.
+    setup: |
+      names = ["ann", "", None, "bo"]
+    answer: |
+      [name or "anonymous" for name in names]
+    expect: "['ann', 'anonymous', 'anonymous', 'bo']"
+    requires: [Or]
+    difficulty: easy
+    notes: "`a or b` gives `a` if it is truthy, else `b` (a value, not a bool); right here because every falsy name should be replaced."
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      [bool(v) for v in (0.0, "False", [[]], {}, -1, range(0))]
+    answer: "[False, True, True, False, True, False]"
+    notes: Only emptiness and zero count; the string "False" and a list holding an empty list are not empty, and -1 is not zero.
+
+  - id: c1
+    type: choice
+    prompt: Which expression keeps exactly the non-empty rows of `rows`?
+    setup: |
+      rows = [[0], [], [None], [1, 2]]
+    options:
+      - code: "[r for r in rows if r]"
+        correct: true
+      - code: "[r for r in rows if any(r)]"
+        why: "`any` looks at the items, so a row that holds only falsy items, like `[0]`, is dropped too."
+      - code: "[r for r in rows if r is not None]"
+        why: An empty list is not None, so this drops nothing.
+      - code: "[r for r in rows if r[0]]"
+        why: Indexing the first item raises IndexError on the empty row (and would drop `[0]` anyway).
+    verify: {expect: "[[0], [None], [1, 2]]"}

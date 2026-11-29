@@ -1,0 +1,65 @@
+id: py.functions.lambdas
+title: Lambdas as small throwaway functions
+topic: functional
+tags: [functions, lambda]
+difficulty: easy
+notes: "A lambda is one expression with no `return`, handy as a `key=` or a `reduce` step; once it needs a name, write a `def`, which also shows its name in tracebacks."
+preamble: |
+  import sys
+  from functools import cache, reduce
+  from typing import List, Optional, get_type_hints
+questions:
+  - id: lambda-reduce
+    type: write
+    prompt: |-
+      Multiply all of `nums` together into `prod` with `reduce` (already
+      imported from functools) and a `lambda`.
+    setup: |
+      nums = [2, 3, 4]
+    answer: |
+      prod = reduce(lambda a, b: a * b, nums)
+    check: prod == 24 and nums == [2, 3, 4]
+    requires: [reduce, Lambda]
+    difficulty: easy
+    notes: A lambda is one expression with no `return`; `reduce` folds the list left to right through it.
+
+  - id: lambda-to-def
+    type: write
+    prompt: |-
+      Rewrite this lambda as a regular `def` function.
+      ```python
+      area = lambda w, h: w * h
+      ```
+    answer: |
+      def area(w, h):
+          return w * h
+    check: area(3, 4) == 12 and area(5, 1) == 5
+    requires: [FunctionDef]
+    forbids: [Lambda]
+    difficulty: easy
+    notes: Assigning a lambda to a name is what `def` is for; `def` also gives the function a real name in tracebacks.
+
+  - id: c1
+    type: choice
+    prompt: Which call sorts `words` by length, shortest first?
+    setup: |
+      words = ["pear", "fig", "apple", "kiwi"]
+    options:
+      - code: "sorted(words, key=lambda w: len(w))"
+        correct: true
+      - code: "sorted(words, key=lambda w: return len(w))"
+        why: A lambda's body is a single expression; `return` is not allowed in it (SyntaxError).
+      - code: sorted(words, key=len(words))
+        why: This calls `len` once and passes the number 4 as the key; `key` needs a function to call on each item.
+      - code: "sorted(words, lambda w: len(w))"
+        why: "`key` is keyword-only in `sorted`, so passing the function by position raises TypeError."
+    verify: {expect: "['fig', 'pear', 'kiwi', 'apple']"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `oldest` is the name of the oldest person in `people`.
+    setup: |
+      people = [("ann", 31), ("bo", 45), ("cy", 28)]
+    template: |
+      oldest = max(people, key={{lambda p: p[1]}})[0]
+    check: oldest == "bo" and rerun(people=[("x", 1), ("y", 0)]).oldest == "x"

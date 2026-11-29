@@ -1,0 +1,67 @@
+id: py.classes.node-classes
+title: LeetCode's node classes
+topic: oop
+tags: [oop, linked-list, binary-tree]
+difficulty: easy
+notes: "`__init__` takes the fields with defaults (`val=0`, links `None`) and stores each on `self`; a node is just a value plus references to other nodes, and `None` marks the end of a list or a missing child."
+questions:
+  - id: list-node
+    type: write
+    prompt: |-
+      Write the `ListNode` class from memory: `val` defaults to 0 and `next` to
+      `None`.
+    answer: |
+      class ListNode:
+          def __init__(self, val=0, next=None):
+              self.val = val
+              self.next = next
+    check: ListNode().val == 0 and ListNode().next is None and (n := ListNode(5, ListNode(7))).val == 5 and n.next.val == 7 and n.next.next is None
+    difficulty: easy
+    tags: [seed]
+    notes: LeetCode's exact signature; `next` shadows a builtin, which is fine inside the class.
+
+  - id: tree-node
+    type: write
+    prompt: |-
+      Write LeetCode's `TreeNode` class: `val` defaults to 0, `left` and `right`
+      to `None`.
+    answer: |
+      class TreeNode:
+          def __init__(self, val=0, left=None, right=None):
+              self.val = val
+              self.left = left
+              self.right = right
+    check: TreeNode().val == 0 and TreeNode().left is None and TreeNode().right is None and (t := TreeNode(2, TreeNode(1), TreeNode(3))).left.val == 1 and t.right.val == 3 and t.val == 2
+    difficulty: easy
+    notes: Same shape as ListNode with two child pointers; a leaf has both set to None.
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      class ListNode:
+          def __init__(self, val=0, next=None):
+              self.val = val
+              self.next = next
+
+
+      head = ListNode(1, ListNode(2))
+      (head.next.val, head.next.next, ListNode().val)
+    answer: (2, None, 0)
+
+  - id: ps1
+    type: parsons
+    prompt: Order and indent the lines to define LeetCode's `TreeNode` (`val` defaults to 0, both children to `None`).
+    answer: |
+      class TreeNode:
+          def __init__(self, val=0, left=None, right=None):
+              self.val = val
+              self.left = left
+              self.right = right
+    distractors:
+      - code: val = val
+        why: Without `self.` this only rebinds the local parameter, so the node never gets a `val` attribute.
+      - code: "def __init__(val=0, left=None, right=None):"
+        why: A method's first parameter receives the instance; without `self` every argument shifts by one place.
+    indent: user
+    check: TreeNode().val == 0 and TreeNode().right is None and (t := TreeNode(2, TreeNode(1), TreeNode(3))).left.val == 1 and t.right.val == 3 and t.val == 2

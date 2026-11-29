@@ -1,0 +1,69 @@
+id: py.bits.operators-shifts
+title: Bitwise operators, shifts and precedence
+topic: bit
+tags: [bit]
+difficulty: medium
+notes: "`&`, `|` and `^` work bit by bit, `~x` is `-x - 1`, and `x << k` / `x >> k` multiply / floor-divide by 2**k. Shifts bind looser than `+` and `-` but tighter than `&`, which binds tighter than `==`."
+questions:
+  - id: operators
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      (6 & 3, 6 | 3, 6 ^ 3, ~6, 6 << 2, 6 >> 1)
+    answer: (2, 7, 5, -7, 24, 3)
+    difficulty: medium
+    notes: "`~x` is `-x - 1` (two's complement); `<< k` multiplies by 2**k and `>> k` floor-divides by it."
+
+  - id: shifts
+    type: write
+    prompt: Multiply `x` by 8 and floor-divide it by 4, as a tuple, using shifts only.
+    setup: |
+      x = 13
+    answer: |
+      (x << 3, x >> 2)
+    expect: (104, 3)
+    check: rerun(x=-13) == (-104, -4)
+    requires: [LShift, RShift]
+    forbids: [Mult, FloorDiv]
+    difficulty: easy
+    notes: "`x << k` is `x * 2**k` and `x >> k` is `x // 2**k`, which floors, so -13 >> 2 is -4."
+
+  - id: full-mask
+    type: fix
+    prompt: |-
+      `full` should have the lowest `n` bits set (all `n` items chosen), but for
+      `n = 5` it is 16. Fix it.
+    symptom: It holds a single set bit (16) instead of five (31), so comparing a mask with it never says that every item is chosen.
+    setup: |
+      n = 5
+    buggy: |
+      full = 1 << n - 1
+    answer: |
+      full = (1 << n) - 1
+    check: full == 31
+    difficulty: hard
+    notes: "`-` binds tighter than `<<`, so `1 << n - 1` is `1 << (n - 1)`; write `(1 << n) - 1`. A bitmask DP is done when its mask equals this."
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to? Mind which operator binds first.
+    code: |
+      (1 << 3 - 1, 2 + 3 << 1, 6 & 3 == 2)
+    answer: (4, 10, True)
+    notes: "Arithmetic runs before shifts (`3 - 1`, `2 + 3`), and `&` before `==`, so `6 & 3 == 2` is `(6 & 3) == 2` in Python (unlike C)."
+
+  - id: c1
+    type: choice
+    prompt: Which expression equals `x // 4` for every int `x`, negative ones included?
+    setup: |
+      x = -13
+    options:
+      - code: x >> 2
+        correct: true
+      - code: int(x / 4)
+        why: "`int()` truncates toward zero, so -13 gives -3; `//` and `>>` both floor to -4."
+      - code: -(-x >> 2)
+        why: Shifting the magnitude and negating it rounds toward zero too (-3); `>>` on a negative number already floors.
+      - code: x >> 4
+        why: The shift count is the power of two, so `>> 4` divides by 16, not 4.
+    verify: {expect: "-4"}

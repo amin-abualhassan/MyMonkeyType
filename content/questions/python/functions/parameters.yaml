@@ -1,0 +1,86 @@
+id: py.functions.parameters
+title: Parameters, defaults and hints
+topic: functional
+tags: [functions]
+difficulty: easy
+notes: "Parameters with defaults come after the ones without; `*args` collects extra positional arguments into a tuple and `**kwargs` extra keyword ones into a dict; hints (`x: int`, `-> int`) document types but aren't enforced."
+preamble: |
+  import sys
+  from functools import cache, reduce
+  from typing import List, Optional, get_type_hints
+questions:
+  - id: default-arg
+    type: write
+    prompt: |-
+      Write `greet(name, greeting)` where `greeting` defaults to `"Hello"`; it
+      returns an f-string like `Hello, Ann!`.
+    answer: |
+      def greet(name, greeting="Hello"):
+          return f"{greeting}, {name}!"
+    check: greet('Ann') == 'Hello, Ann!' and greet('Bo', 'Hi') == 'Hi, Bo!' and greet('Cy', greeting='Yo') == 'Yo, Cy!'
+    requires: [JoinedStr]
+    difficulty: easy
+    notes: Parameters with defaults come after the ones without; callers may pass them by position or by name.
+
+  - id: args-kwargs
+    type: write
+    prompt: |-
+      Write `collect` that accepts any positional arguments (`args`) and any
+      keyword arguments (`kwargs`) and returns them as the pair `(args, kwargs)`.
+    answer: |
+      from typing import Any
+
+
+      def collect(*args: Any, **kwargs: Any) -> tuple[tuple, dict]:
+          return args, kwargs
+    check: "collect(1, 2, k=3) == ((1, 2), {'k': 3}) and collect() == ((), {}) and collect(x=1) == ((), {'x': 1})"
+    difficulty: easy
+    notes: "`*args` arrives as a tuple and `**kwargs` as a dict; the names are only a convention, the stars do the work."
+
+  - id: type-hints
+    type: write
+    prompt: |-
+      LeetCode style, write `class Solution` with a method `lastOrNone` whose
+      `nums` is a `List[int]` and which returns the last item, or `None` when
+      `nums` is empty (an `Optional[int]`). `List` and `Optional` are imported.
+    answer: |
+      class Solution:
+          def lastOrNone(self, nums: List[int]) -> Optional[int]:
+              return nums[-1] if nums else None
+    check: "Solution().lastOrNone([3, 5, 8]) == 8 and Solution().lastOrNone([]) is None and get_type_hints(Solution.lastOrNone) == {'nums': List[int], 'return': Optional[int]}"
+    difficulty: medium
+    notes: A hint follows each parameter after a colon and the return type follows `->`; Python does not enforce them.
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      def f(a, b=2, *args, **kwargs):
+          return a, b, args, kwargs
+
+
+      f(1, 3, 4, x=5)
+    answer: "(1, 3, (4,), {'x': 5})"
+    notes: Positional arguments fill `a` and `b` first (overriding the default), the rest go to `args`; named ones with no matching parameter go to `kwargs`.
+
+  - id: c1
+    type: choice
+    prompt: Which definition lets both `greet("Ann")` and `greet("Bo", "Hi")` work, giving `Hello, Ann!` and `Hi, Bo!`?
+    options:
+      - code: |
+          def greet(name, greeting="Hello"):
+              return f"{greeting}, {name}!"
+        correct: true
+      - code: |
+          def greet(greeting="Hello", name):
+              return f"{greeting}, {name}!"
+        why: A parameter without a default can't come after one with a default; this is a SyntaxError.
+      - code: |
+          def greet(name, *greeting):
+              return f"{greeting}, {name}!"
+        why: "`*greeting` collects the extra arguments into a tuple: there is no default, and the text would show `('Hi',)`."
+      - code: |
+          def greet(name, greeting):
+              return f"{greeting or 'Hello'}, {name}!"
+        why: Without a default value the parameter is required, so `greet("Ann")` raises TypeError before `or` can help.
+    verify: {check: "greet('Ann') == 'Hello, Ann!' and greet('Bo', 'Hi') == 'Hi, Bo!'"}

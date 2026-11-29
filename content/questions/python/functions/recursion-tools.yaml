@@ -1,0 +1,74 @@
+id: py.functions.recursion-tools
+title: Memoised recursion and the recursion limit
+topic: recursion
+tags: [functions, memoization]
+difficulty: medium
+notes: "`@cache` on a nested `dfs` stores each state's answer, so every state is computed once; CPython stops recursion at depth 1000 by default, so raise it with `sys.setrecursionlimit` before a deep DFS."
+preamble: |
+  import sys
+  from functools import cache, reduce
+  from typing import List, Optional, get_type_hints
+questions:
+  - id: cache-dfs
+    type: write
+    prompt: |-
+      Write `count_paths(rows, cols)`: the number of ways from the top-left to
+      the bottom-right cell moving only right or down, with a nested `dfs(r, c)`
+      memoised by `@cache` (a cell in the last row or column has one path).
+    answer: |
+      def count_paths(rows, cols):
+          @cache
+          def dfs(r, c):
+              if r == rows - 1 or c == cols - 1:
+                  return 1
+              return dfs(r + 1, c) + dfs(r, c + 1)
+
+          return dfs(0, 0)
+    check: count_paths(3, 3) == 6 and count_paths(3, 7) == 28 and count_paths(1, 5) == 1 and count_paths(18, 18) == 2333606220
+    requires: [cache]
+    difficulty: hard
+    notes: "`@cache` sits on the inner `def`, so each call of `count_paths` gets a fresh cache; O(rows * cols) states instead of exponential."
+
+  - id: recursion-limit
+    type: write
+    prompt: |-
+      Raise Python's recursion limit to one million (`10**6`), as before a
+      recursive DFS that can go 10^5 calls deep. `sys` is imported.
+    answer: |
+      sys.setrecursionlimit(10**6)
+    check: "[sys.getrecursionlimit() == 10**6, sys.setrecursionlimit(1000)][0]"
+    difficulty: easy
+    notes: CPython's default limit is 1000, too low for a DFS down a 10^5-node path; an iterative stack avoids the problem.
+
+  - id: p1
+    type: predict
+    prompt: How many times does the body of `fib` run? (`cache` is `functools.cache`.)
+    code: |
+      calls = []
+
+
+      @cache
+      def fib(n):
+          calls.append(n)
+          return n if n < 2 else fib(n - 1) + fib(n - 2)
+
+
+      fib(10)
+      fib(10)
+      len(calls)
+    answer: "11"
+    notes: Each n from 10 down to 0 is computed once; every repeat, including the second `fib(10)`, is answered from the cache.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `climb(n)` counts the ways to climb `n` steps taking 1 or 2 at a time, solving each subproblem only once.
+    template: |
+      def climb(n):
+          @{{cache}}
+          def dfs(i):
+              if i <= 1:
+                  return 1
+              return {{dfs(i - 1) + dfs(i - 2)}}
+
+          return dfs(n)
+    check: climb(1) == 1 and climb(5) == 8 and climb(60) == 2504730781961

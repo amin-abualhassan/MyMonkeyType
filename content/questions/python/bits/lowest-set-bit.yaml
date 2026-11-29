@@ -1,0 +1,61 @@
+id: py.bits.lowest-set-bit
+title: The lowest set bit
+topic: bit
+tags: [bit]
+difficulty: medium
+notes: "`x - 1` flips the lowest set bit and the zeros below it, so `x & (x - 1)` drops that bit and `x & -x` keeps only it; a power of two has nothing left after the drop."
+questions:
+  - id: drop-lowest-bit
+    type: write
+    prompt: Turn off the lowest set bit of every number in `nums`, with a comprehension.
+    setup: |
+      nums = [12, 7, 8]
+    answer: |
+      [x & (x - 1) for x in nums]
+    expect: "[8, 6, 0]"
+    requires: [ListComp]
+    difficulty: medium
+    notes: "`x - 1` flips the lowest set bit and the zeros below it, so `x & (x - 1)` clears just that bit; looping it until 0 counts the set bits (Kernighan)."
+
+  - id: lowest-bit
+    type: write
+    prompt: The lowest set bit of `x` on its own, as a number, in one expression.
+    setup: |
+      x = 0b101100
+    answer: |
+      x & -x
+    expect: "4"
+    check: rerun(x=7) == 1 and rerun(x=96) == 32
+    difficulty: medium
+    notes: "`-x` is `~x + 1`, which shares only the lowest set bit with `x`; Fenwick trees step with `i & -i`."
+
+  - id: power-of-two
+    type: write
+    prompt: Keep the powers of two in `nums`, testing each with the `n & (n - 1)` trick.
+    setup: |
+      nums = [1, 6, 16, 0, 64, -8, 12]
+    answer: |
+      [n for n in nums if n > 0 and n & (n - 1) == 0]
+    expect: "[1, 16, 64]"
+    requires: [BitAnd]
+    difficulty: hard
+    notes: A power of two has exactly one set bit, so dropping it leaves 0; but 0 passes that test too, hence the `n > 0` guard. In Python `&` binds tighter than `==`, unlike C.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      [(x & -x, x & (x - 1)) for x in (12, 7, 1)]
+    answer: "[(4, 8), (1, 6), (1, 0)]"
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so the loop removes one set bit of `i` per step, lowest first, recording `i` before each removal.
+    setup: |
+      i = 13
+      res = []
+    template: |
+      while i:
+          res.append(i)
+          i = {{i & (i - 1)}}
+    check: res == [13, 12, 8] and rerun(i=6, res=[]).res == [6, 4]
