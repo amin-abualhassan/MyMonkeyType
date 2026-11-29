@@ -212,12 +212,21 @@ def main() -> int:
     ap.add_argument("--count", type=int, default=30)
     ap.add_argument("--all", action="store_true", help="every drill, not a sample")
     ap.add_argument("--mutants", type=int, default=3, help="mutants per drill")
+    ap.add_argument(
+        "--file",
+        action="append",
+        default=[],
+        help="only drills in this file (path under content/ or absolute); repeatable",
+    )
     args = ap.parse_args()
 
     content = DEFAULT_CONTENT
     parsed = parse_all(content, load_vocab(content))
+    wanted = {Path(f).resolve().as_posix().lower() for f in args.file}
     drills = []
-    for p, _, _ in parsed.values():
+    for rel, (p, _, _) in parsed.items():
+        if wanted and (content / rel).resolve().as_posix().lower() not in wanted:
+            continue
         for u in p.units:
             if u["kind"] == "drill":
                 drills.append((u, p.preamble))
