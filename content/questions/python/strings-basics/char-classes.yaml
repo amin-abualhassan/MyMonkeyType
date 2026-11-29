@@ -1,0 +1,60 @@
+id: py.strings-basics.char-classes
+title: Character tests (isalnum, isalpha, isdigit, isspace)
+topic: strings-builtin
+tags: [string, filter]
+difficulty: easy
+notes: isalpha is letters only, isalnum adds digits, isdigit rejects a sign or a dot, and every is* method is False on the empty string. They test a whole string, so filter with them one character at a time.
+questions:
+  - id: lower-alnum
+    type: write
+    prompt: Lowercase `s` and keep only letters/digits, as one string.
+    setup: |
+      s = "Hello, World"
+    answer: |
+      "".join(c for c in s.lower() if c.isalnum())
+    expect: "'helloworld'"
+    check: rerun(s="Ab 12, c!") == "ab12c"
+    difficulty: medium
+    tags: [seed]
+    notes: Filter with isalnum inside one join; the usual first step of a palindrome check that ignores punctuation.
+
+  - id: char-classes
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      "ab3".isalnum(), "ab3".isalpha(), "-5".isdigit(), " \t".isspace(), "".isspace()
+    answer: (True, False, False, True, False)
+    difficulty: medium
+    notes: Every is* method is False on the empty string, and "-5".isdigit() is False because of the sign.
+
+  - id: c1
+    type: choice
+    prompt: Which expression keeps only the letters of `s`, dropping digits, spaces and punctuation?
+    setup: |
+      s = "R2-D2 and C-3PO"
+    options:
+      - code: '"".join(c for c in s if c.isalpha())'
+        correct: true
+      - code: '"".join(c for c in s if c.isalnum())'
+        why: isalnum keeps digits as well as letters, so the 2s and the 3 stay.
+      - code: '"".join(c for c in s if not c.isspace())'
+        why: It only removes whitespace; the digits and dashes stay.
+      - code: s.replace(" ", "").isalpha()
+        why: An is* method tests the whole string and returns a bool; it doesn't filter anything.
+    verify: {expect: "'RDandCPO'"}
+
+  - id: fx1
+    type: fix
+    prompt: '`parse_ints` should turn every token that is a whole number (maybe negative) into an int and skip the rest. Fix it.'
+    symptom: Negative numbers disappear from the result; for ["3", "-5", "x"] it returns [3] instead of [3, -5].
+    buggy: |
+      def parse_ints(tokens):
+          return [int(t) for t in tokens if t.isdigit()]
+    answer: |
+      def parse_ints(tokens):
+          return [int(t) for t in tokens if t.lstrip("-").isdigit()]
+    tests: |
+      def test_parse_ints():
+          case(parse_ints, (["3", "-5", "x2", "12"],), [3, -5, 12])
+          case(parse_ints, (["-", "", "7"],), [7])
+          case(parse_ints, (["4.5", "-0"],), [0])

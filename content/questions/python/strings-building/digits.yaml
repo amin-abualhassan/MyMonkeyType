@@ -1,0 +1,77 @@
+id: py.strings-building.digits
+title: Digits of a number, through str or arithmetic
+topic: parsing
+tags: [string, digits, atoi]
+difficulty: easy
+notes: str(n) gives the digits as characters and int(d) turns each back. By hand, n % 10 is the last digit and n // 10 drops it; parsing goes the other way, n = n * 10 + digit, with ord(c) - ord("0") as the digit.
+questions:
+  - id: digit-sum
+    type: write
+    prompt: The sum of the digits of `n`, going through `str`, in one expression.
+    setup: |
+      n = 9875
+    answer: |
+      sum(int(d) for d in str(n))
+    expect: "29"
+    check: rerun(n=105) == 6 and rerun(n=0) == 0
+    requires: [str]
+    forbids: [For, While]
+    difficulty: easy
+    notes: str(n) gives the digits as characters and int(d) turns each back; the math way uses n % 10 and n // 10.
+
+  - id: digits-to-int
+    type: write
+    prompt: Turn the digit string `s` into the int `n` one digit at a time, using only `ord` (no `int`).
+    setup: |
+      s = "4096"
+    answer: |
+      n = 0
+      for c in s:
+          n = n * 10 + ord(c) - ord("0")
+    check: n == 4096 and type(n) is int and rerun(s="70").n == 70
+    requires: [ord]
+    forbids: [int]
+    difficulty: medium
+    notes: Shift what you have one place left (n * 10), then add the new digit; the core of atoi-style parsing.
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `digit_sum(n)` adds up the digits of a non-negative int with arithmetic only.
+    answer: |
+      def digit_sum(n):
+          total = 0
+          while n > 0:
+              total += n % 10
+              n //= 10
+          return total
+    distractors:
+      - code: n /= 10
+        why: / is true division, so n turns into a float and the digits come out as fractions.
+      - code: total += n // 10
+        why: n // 10 is the number without its last digit; the last digit itself is n % 10.
+    indent: user
+    check: digit_sum(9875) == 29 and digit_sum(0) == 0 and digit_sum(7) == 7 and digit_sum(100) == 1
+
+  - id: fx1
+    type: fix
+    prompt: '`to_int` should parse a string of digits without calling `int`. Fix it.'
+    symptom: The numbers come out far too big; to_int("42") returns 570 instead of 42.
+    buggy: |
+      def to_int(s):
+          n = 0
+          for c in s:
+              n = n * 10 + ord(c)
+          return n
+    answer: |
+      def to_int(s):
+          n = 0
+          for c in s:
+              n = n * 10 + ord(c) - ord("0")
+          return n
+    tests: |
+      def test_to_int():
+          case(to_int, ("42",), 42)
+          case(to_int, ("7",), 7)
+          case(to_int, ("1009",), 1009)
+          case(to_int, ("",), 0)
+    forbids: [int]

@@ -1,0 +1,95 @@
+id: py.printing.reading-input
+title: Reading input (read().split(), readline, input().split())
+topic: io
+tags: [input, stdin, parsing]
+difficulty: medium
+notes: sys.stdin.read().split() takes every token at once, newlines included, and an iterator over them hands them out one by one; sys.stdin.readline is a faster input() that keeps the newline. Tokens are strings, so convert with int or map(int, ...).
+preamble: |
+  import io
+  import sys
+
+
+  def error_of(f, *args) -> str | None:
+      try:
+          f(*args)
+      except Exception as ex:
+          return f"{type(ex).__name__}: {ex}"
+      return None
+questions:
+  - id: stdin-read-all
+    type: write
+    prompt: Read all of `sys.stdin` into tokens `data` in one call, then take the count `n` from the first token and the next n tokens as ints `nums`.
+    setup: |
+      sys.stdin = io.StringIO("3\n10 20 30\n99\n")
+    answer: |
+      data = sys.stdin.read().split()
+      n = int(data[0])
+      nums = list(map(int, data[1 : n + 1]))
+    check: data == ['3', '10', '20', '30', '99'] and n == 3 and nums == [10, 20, 30]
+    requires: [sys.stdin.read]
+    difficulty: medium
+    notes: One read() is the fastest way in; split() with no argument splits on any whitespace, newlines included.
+
+  - id: stdin-readline
+    type: write
+    prompt: Bind `input` to `sys.stdin.readline`, then read `n` from the first line and the next n lines as lists of ints `rows`.
+    setup: |
+      sys.stdin = io.StringIO("2\n1 2\n3 4\n5 6\n")
+    answer: |
+      input = sys.stdin.readline
+      n = int(input())
+      rows = [list(map(int, input().split())) for _ in range(n)]
+    check: n == 2 and rows == [[1, 2], [3, 4]] and input() == "5 6\n"
+    requires: [sys.stdin.readline]
+    difficulty: medium
+    notes: readline keeps the newline, but int() and split() ignore it; far faster than the built-in input() on big inputs.
+
+  - id: input-split-map
+    type: write
+    prompt: Using `input()`, `split` and `map`, read `n` and `k` from the first line, then the second line as a list of ints `nums`.
+    setup: |
+      sys.stdin = io.StringIO("3 2\n5 1 4\n")
+    answer: |
+      n, k = map(int, input().split())
+      nums = list(map(int, input().split()))
+    check: (n, k) == (3, 2) and nums == [5, 1, 4]
+    requires: [input, split, map]
+    difficulty: easy
+    notes: split() gives strings; map(int, ...) converts each, and unpacking takes exactly two values.
+
+  - id: t1
+    type: trace
+    prompt: What is `nums` the second time execution reaches the marked line?
+    code: |
+      data = "2\n3 1 4 1\n2 5 9".split()
+      it = iter(data)
+      cases = int(next(it))
+      sums = []
+      for _ in range(cases):
+          k = int(next(it))
+          nums = [int(next(it)) for _ in range(k)]
+          # @here
+          sums.append(sum(nums))
+    ask: nums
+    hit: 2
+    answer: "[5, 9]"
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `n` and `m` come from the first two tokens of the input and `edges` holds the m pairs of ints after them, reading everything at once.
+    setup: |
+      sys.stdin = io.StringIO("3 2\n1 2\n2 3\n")
+    answer: |
+      it = iter(sys.stdin.read().split())
+      n, m = int(next(it)), int(next(it))
+      edges = []
+      for _ in range(m):
+          a, b = int(next(it)), int(next(it))
+          edges.append((a, b))
+    distractors:
+      - code: it = sys.stdin.read().split()
+        why: A list is not an iterator, so next(it) raises TypeError; wrap the tokens in iter().
+      - code: n, m = next(it), next(it)
+        why: Tokens are strings, so range(m) raises TypeError; convert them with int.
+    indent: user
+    check: (n, m) == (3, 2) and edges == [(1, 2), (2, 3)]
