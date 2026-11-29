@@ -781,6 +781,7 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
         target = "\n".join(tgt)
         res.typed_ranges.append((uid, start + 1, start + len(typed_lines)))
         blanks = [b for b in (blank_list or []) if whole_occurrences(target, b)]
+
         # accepted alternatives: never empty, never a repeat, never a prefix
         # of another answer, with either quote style (mirror of parser.ts)
         def same_quotes(t: str) -> str:
