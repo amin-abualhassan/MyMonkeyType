@@ -281,24 +281,24 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 | M | Status | Notes |
 |---|---|---|
 | R0 baseline | done | ad88f1514 |
-| R1 format + engine | code done, final gate running (R5) | see below |
-| R2 practice + misses | code done, final gate running (R5) | see below |
-| R3 drill library | content merged, final gate running (R5) | 425 drills in 28 sets |
-| R4 re-solve variants | content merged, final gate running (R5) | 82 variants across 38 problems |
-| R5 final | review + Chrome check done, fixes committed; final gate running | see below |
+| R1 format + engine | done | final gate with R5 |
+| R2 practice + misses | done | final gate with R5 |
+| R3 drill library | done | 425 drills in 28 sets |
+| R4 re-solve variants | done | 82 variants across 38 problems |
+| R5 final | done | gate on 2efe2992a + check on 6b3ce393e; merged into `main` |
 
 ## R0
 
 - Baseline on unchanged `main` (9ef12086e) in `../MyMonkeyType-drillrun`: `pnpm check` green (typecheck, lint, unit 938/938, validate OK, E2E 304/304 in 10.3 min); `e2e:content` 1,476/1,476 (39.1 min, slower than Phase 2's 30 min because short specs ran alongside on port 4547).
 
-## R1 (in progress)
+## R1 (done)
 
 - Format: `kind: drill`, `drill_type`, `recall`, per-item `expect` / `expect_stdout` / `check`, `# @setup` / `# @answer` / `# @alt` (both parsers, cross-checked; 15 malformed drill fixtures). Validator: per-item checks in `tools/drill_runner.py`, canonical tests for `resolve` variants.
 - Engine: `engine/alternatives.ts` (alternatives, either quote style); session: alternatives, adaptive quotes, reveal (Ctrl+'), time to first key.
 - Practice: recall-first fade 3, prompt with code (`ui/components/PromptText.tsx`), expected output, drill rating rule, first-clean-recall entry, new-drill budget, solid/done/redo (`practice/drills.ts`), Settings → drills, drill rules in Settings → spaced repetition.
 - Samples: 8 drills in `content/drills/27_gotchas.py` (2 write, 2 predict, 2 fix, 2 translate), 2 re-solve variants of Contains Duplicate.
 
-## R2 (code done)
+## R2 (done)
 
 - Recipe **Syntax drills (15 min)** (`SYNTAX_DRILLS_RECIPE`, listed with the file recipes; the four built-ins stay as Phase 2's tests pin them): drills to redo (latest recall in 7 days rated Again), due drills, new drills from the first unfinished set (learning items first, then new ones within `srs.newDrillsPerDay`), 1–2 easy problems at fade 3; every step skip-if-empty. Daily's new cards and Today's counts leave drills out.
 - Quick picks as actions (drawer row, palette, Today): Syntax drills, Drill set…, Mixed drill review, Predict the output, Fix the bug, Re-solve from blank, Drill sprint. Palette also: every drill set, "Note a miss", "Reveal the answer".
@@ -307,7 +307,7 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - My misses: `/api/misses` (content folder of the server), the note-a-miss box (results, Today, palette, Settings → content with delete), `process-misses` skill; inbox seeded with only its header.
 - Tests: unit +11 (`drill-recipe.test.ts`: recipe steps, filters, cloze rule, mixed review, misses file) +5 (`prompt-parts.test.ts`); E2E `drills.spec.ts` (7) and `drills-practice.spec.ts` (8: drawer quick picks, drill sprint, cloze + filters, palette, drill sets view, stats panel, note a miss end to end, a Syntax drills recipe run on a seeded history to its summary). Skills: drill rules in `add-snippet` (13–19) and `content-batch`; `tools/drill_mutation_check.py`.
 
-## R3 + R4 (content merged)
+## R3 + R4 (done)
 
 - Written by 12 parallel subagents in isolated worktrees (9 for drill sets, 3 for re-solve variants), each validating and mutation-checking its own files; merged one branch at a time, `pnpm validate` after each. Their worktrees started on `main`, not `drills` (DECISIONS #216), so each moved its branch onto `drills` first. The session running the trees / graphs / recursion writer was cut off before that writer committed: its three files were validated and mutation-checked here and committed (fa26df25c).
 - Writers' findings fixed in the tools, each with a test: `@dataclass` in drill code (the runner's namespace is now a registered module, b5dc93177); a mutant that loops forever hung the mutation check (5 s per mutant, 81bb54ed6); ruff's single command line was too long in a deep worktree (batches, 2596d1e09); a unit whose answer is a bare literal (`11`) got no cloze blank (its first line is the blank then, 48aef94ab).
@@ -348,7 +348,7 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - **Mutation spot-check** (D3.4, `tools/drill_mutation_check.py --seed 2026 --count 30 --mutants 4`): 63/68 killed; the 5 survivors are equivalent (`extend` of a one-character string, `-0 == 0`, `rsplit()` without arguments ×2) or bound to the sheet's own values (`isalpha` for `isalnum` on "Hello, World", which has no digits). Over every drill (`--all --mutants 3`): 883/911 killed (97%); all 28 survivors are equivalent on any input (21) or bound to seed values kept as the sheet has them (7: "racecar", "dcba", "Hello, World", a list with no zero). The writers had already strengthened every check their own runs caught.
 - Validator: `validate: OK, 393 file(s), 788 practice unit(s)`; unit tests 1,661, all green.
 
-## R5 (in progress)
+## R5 (done)
 
 - **Gate on 077b0d98e** (`../MyMonkeyType-drillrun`): `pnpm check` green (unit 1,661; validate 396 files / 832 units; E2E 319/319 in 10.8 min). `e2e:content` then failed 6 runs by 1,257: three drills (`compare-count-lists`, `unpack-call`, `count-components`) in every preset. Cause: the suite clicks the middle of the editor, which for a setup taller than its answer is locked text, and keys typed there were dropped (DECISIONS #227; a user clicking the setup hit the same). Fixed with an E2E regression (click on the setup line, then type); the gate was stopped there and runs again on the fixed head.
 - **Real-Chrome check** (Claude in Chrome, extensions on, isolated server on port 4560 with scratch data and content; GIF `e2e/screenshots/drills-real-chrome.gif`): Syntax drills recipe (empty steps skipped, new drills from "Strings: basics"), a drill with inline code and "→" expected, single quotes accepted, a predict item (highlighted code block, no expected shown), a fix item, a drill sprint, reveal (rated Again, "1 to redo"), Library → drill sets, Stats → drills, note a miss (saved to the scratch inbox, listed and deleted in Settings). No console errors. Found and fixed: the miss box lost its keys to the editor and named the stream as context (#229, 8126b330f); notes showed literal backticks and drills skewed the time estimate (#230). Rechecked in real Chrome after the fixes: notes render code; a click on the setup then typing completes at 100%.
@@ -360,5 +360,9 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - **Data**: the repo's `data/` is byte-identical to the start (history d89b2bfd…, user fa82f6f3…) apart from the additive backup folder. `../MyMonkeyType-run` gained one attempt at 11:55 UTC on `lc.house-robber-ii` (appended; the earlier file is an exact prefix), typed in that copy's own app, which has no drills: your practice, not a test run. Every E2E run's data guard reported `data/` unchanged.
 - Agent worktrees (12, all merged into `drills`) removed with their branches.
 - **Gate on 07a63d0ee**: unit 1,677, validate OK, E2E 321/322: Phase 1's "the prefill is read-only" (Ctrl+Home, type, the key must be dropped, not counted) failed, because the caret clamp of #227 also caught keyboard moves. Only a mouse click is put back now (2efe2992a); `typing-behaviour.spec.ts` and `drills.spec.ts` 27/27 and the three content drills pass.
-- **Final gate on 2efe2992a** (`../g7-*.log`): `pnpm check` unit 1,677, validate OK, E2E 321/322: one page-load timeout (`typing-samples` · vscode · `py.heapq.push-pop`, 30 s waiting for the session; the same unit passed in the other presets in 2 s and 9/9 on rerun), so `pnpm check` runs again on this commit after the content suites. The laptop went on battery during this gate (tests about twice as slow; 73% at 14:30 UTC); `e2e:content` 742 passed, 0 failed so far.
-- **To resume** if this is cut off: in `../MyMonkeyType-drillrun` (detached at 2efe2992a) run `pnpm e2e:content`, `pnpm e2e:content:extended`, then `pnpm check`; when green, fill in the numbers here, merge `drills` into `main` and push.
+- **Final gate on 2efe2992a** (`../g7-*.log`; the laptop ran on battery from about 13:45 to 15:15 UTC, when tests ran at half speed):
+  - `pnpm check`: unit 1,677, validate OK (396 files, 832 units), E2E 321/322. The one failure: `typing-samples` · vscode · `py.heapq.push-pop` waited 30 s for the page's session (passed in the other presets in 2 s, and 9/9 on rerun).
+  - `e2e:content`: 3,733/3,734 in 2.0 h. The one failure: vscode · `drill.bisect.first-greater` waited the whole 10 min for the page's session while on battery (the 52 tests after it passed in the same 8 minutes, and the battery drained half as fast: the machine was asleep); 8/8 on rerun.
+  - `e2e:content:extended`: 2,686/2,687 in 37.7 min. The one failure was real, in the test helper: `drill.stacks-queues.guard-short-circuit`'s answer `[]` has no token that may be a gap on its own, so gap mode had nothing to type. The helper now blanks the first line with code then, as cloze does (6b3ce393e); the only unit affected.
+- **`pnpm check` on 6b3ce393e** (the merged head's code, on mains power): typecheck, lint, unit 1,677, validate OK, E2E 322/322 in 10.1 min. The three tests above on that head: 15/15 (all presets, strict, gap mode, cloze, fade styles). Every run's data guard: `data/` unchanged.
+- Merged into `main` and pushed.
