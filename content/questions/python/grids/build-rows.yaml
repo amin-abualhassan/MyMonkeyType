@@ -1,0 +1,78 @@
+id: py.grids.build-rows
+title: Every row its own list
+topic: grid
+tags: [grid, aliasing, gotcha]
+difficulty: easy
+notes: Build a grid with a comprehension (`[[0] * cols for _ in range(rows)]`) and copy it row by row. `[[0] * cols] * rows`, `grid[:]` and `list(grid)` leave the rows shared, so one write shows up in several rows.
+related: [py.lists-core.shallow-copies]
+preamble: |
+  import copy
+questions:
+  - id: zero-grid-set
+    type: write
+    prompt: Build a 3 x 4 grid of zeros, then set row 1, column 2 to `7`.
+    answer: |
+      grid = [[0] * 4 for _ in range(3)]
+      grid[1][2] = 7
+    check: grid == [[0, 0, 0, 0], [0, 0, 7, 0], [0, 0, 0, 0]]
+    difficulty: easy
+    tags: [seed]
+    notes: "`[[0] * 4] * 3` repeats one row object three times, so the assignment would change every row."
+
+  - id: shared-row-trap
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      grid = [[0] * 3] * 2
+      grid[0][1] = 5
+      grid
+    answer: "[[0, 5, 0], [0, 5, 0]]"
+    difficulty: medium
+    notes: Multiplying the outer list copies references, so both rows are the same list object.
+
+  - id: visited-grid
+    type: write
+    prompt: Make `seen`, a `rows` x `cols` grid of `False`, then mark `(r, c)` as visited.
+    setup: |
+      rows, cols = 3, 4
+      r, c = 2, 1
+    answer: |
+      seen = [[False] * cols for _ in range(rows)]
+      seen[r][c] = True
+    check: seen == [[False] * 4, [False] * 4, [False, True, False, False]]
+    difficulty: easy
+    notes: Build the rows in a comprehension; `[[False] * cols] * rows` would mark the cell in every row.
+
+  - id: copy-rows
+    type: write
+    prompt: Make `new`, a copy of `grid` that shares no row with it, so changing a cell of `new` leaves `grid` alone.
+    setup: |
+      grid = [[1, 2], [3, 4]]
+    answer: |
+      new = [row[:] for row in grid]
+    check: new == [[1, 2], [3, 4]] and new is not grid and new[0] is not grid[0] and new[1] is not grid[1]
+    difficulty: easy
+    notes: "`grid[:]` and `list(grid)` copy only the outer list; every row needs its own copy."
+
+  - id: c1
+    type: choice
+    prompt: Which line builds a 2 x 3 grid of zeros (2 rows, 3 columns) whose rows can be changed independently?
+    options:
+      - code: g = [[0] * 3 for _ in range(2)]
+        correct: true
+      - code: g = [[0] * 3] * 2
+        why: Multiplying the outer list repeats one row object, so both rows are the same list.
+      - code: g = [[0, 0, 0]] * 2
+        why: Writing the row out doesn't help; `* 2` still lists that one row object twice.
+      - code: g = [[0] * 2 for _ in range(3)]
+        why: Rows and columns are swapped; this is 3 rows of 2.
+    verify: {check: "g == [[0, 0, 0], [0, 0, 0]] and g[0] is not g[1]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `dist` is a `rows` x `cols` grid of -1 whose rows are separate lists.
+    setup: |
+      rows, cols = 3, 4
+    template: |
+      dist = [{{[-1] * cols}} for _ in range({{rows}})]
+    check: dist == [[-1] * 4, [-1] * 4, [-1] * 4] and dist[0] is not dist[1] and dist[1] is not dist[2]

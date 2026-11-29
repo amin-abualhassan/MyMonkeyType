@@ -1,0 +1,117 @@
+id: py.sets-tuples.hashable-keys
+title: Tuples and frozensets as keys
+topic: hashing
+tags: [set, tuple, dict, hashable]
+difficulty: medium
+notes: Dict keys and set items must be hashable. Lists and sets aren't, so turn them into a tuple (when order matters) or a frozenset (when it doesn't) before using them as keys; a tuple is hashable only if everything inside it is.
+preamble: |
+  from collections import defaultdict
+questions:
+  - id: list-as-key
+    type: fix
+    prompt: Using the list `[1, 2]` as a key raises `TypeError`. Fix it.
+    symptom: "It stops with TypeError: unhashable type: 'list'."
+    setup: |
+      d = {}
+    buggy: |
+      d[[1, 2]] = "pair"
+    answer: |
+      d[tuple([1, 2])] = "pair"
+    check: "d == {(1, 2): 'pair'}"
+    difficulty: easy
+    tags: [seed]
+    notes: Lists are mutable, so they have no hash; a tuple of the same values is hashable.
+
+  - id: count-points
+    type: write
+    prompt: |-
+      Count how often each point of `points` occurs, in a dict `count` keyed by
+      `(x, y)` tuples, using `.get`.
+    setup: |
+      points = [[1, 2], [3, 4], [1, 2]]
+    answer: |
+      count = {}
+      for x, y in points:
+          count[(x, y)] = count.get((x, y), 0) + 1
+    check: "count == {(1, 2): 2, (3, 4): 1} and list(count) == [(1, 2), (3, 4)]"
+    requires: [get]
+    difficulty: medium
+    notes: Unpack each `[x, y]` in the `for`, then key by the tuple; the lists themselves can't be keys.
+
+  - id: count-tuple-key
+    type: write
+    prompt: |-
+      Group `strs` into `groups`, keyed by each word's 26-slot letter count turned
+      into a tuple.
+    setup: |
+      strs = ["eat", "tea", "tan", "bat"]
+      groups = defaultdict(list)
+    answer: |
+      for s in strs:
+          count = [0] * 26
+          for ch in s:
+              count[ord(ch) - ord("a")] += 1
+          groups[tuple(count)].append(s)
+    check: list(groups.values()) == [['eat', 'tea'], ['tan'], ['bat']] and all(type(k) is tuple and len(k) == 26 and sum(k) == 3 for k in groups)
+    requires: [tuple]
+    difficulty: hard
+    notes: "`tuple(count)` makes the count list hashable; O(n * k) for n words of length k, no sorting."
+
+  - id: unordered-pairs
+    type: write
+    prompt: |-
+      Collect `pairs` into a set `seen` of unordered pairs, so `("a", "b")` and
+      `("b", "a")` count once, with a set comprehension of frozensets.
+    setup: |
+      pairs = [("a", "b"), ("b", "a"), ("a", "c")]
+    answer: |
+      seen = {frozenset(p) for p in pairs}
+    check: seen == {frozenset(['a', 'b']), frozenset(['a', 'c'])} and pairs == [('a', 'b'), ('b', 'a'), ('a', 'c')]
+    requires: [SetComp, frozenset]
+    difficulty: medium
+    notes: A `set` is unhashable and can't go inside a set; `frozenset` is its immutable, hashable twin.
+
+  - id: p1
+    type: predict
+    prompt: What does this raise?
+    code: |
+      seen = set()
+      seen.add({1, 2})
+    answer_kind: exception
+    answer: TypeError
+    notes: A set is mutable, so it can't be an item of another set; `frozenset({1, 2})` can.
+
+  - id: c1
+    type: choice
+    prompt: Which of these lines build a dict without an error?
+    multi: true
+    options:
+      - code: 'd = {(1, 2): "x"}'
+        correct: true
+      - code: 'd = {frozenset([1, 2]): "x"}'
+        correct: true
+      - code: 'd = {[1, 2]: "x"}'
+        why: A list is mutable, so it has no hash and can't be a key.
+      - code: 'd = {{1, 2}: "x"}'
+        why: A set is mutable and unhashable too; its frozen twin, `frozenset`, is the one that works.
+      - code: 'd = {(1, [2]): "x"}'
+        why: A tuple is hashable only if everything inside it is, and this one holds a list.
+    verify: {check: "len(d) == 1"}
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `groups` maps each word's letters, in sorted order and as a key that can be hashed, to the words made of them.
+    setup: |
+      words = ["eat", "tea", "tan"]
+    answer: |
+      groups = {}
+      for w in words:
+          key = tuple(sorted(w))
+          groups.setdefault(key, []).append(w)
+    distractors:
+      - code: key = sorted(w)
+        why: "`sorted` returns a list, and a list can't be a dict key."
+      - code: key = set(w)
+        why: A set is unhashable, and it would also forget repeated letters.
+    indent: user
+    check: "groups == {('a', 'e', 't'): ['eat', 'tea'], ('a', 'n', 't'): ['tan']}"

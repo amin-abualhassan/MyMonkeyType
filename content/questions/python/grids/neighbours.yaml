@@ -1,0 +1,105 @@
+id: py.grids.neighbours
+title: Grid size, directions and bounds checks
+topic: grid
+tags: [grid, dirs]
+difficulty: medium
+notes: Take `rows, cols = len(grid), len(grid[0])`, step along `dirs`, and check `0 <= nr < rows and 0 <= nc < cols` before indexing; a negative index silently wraps to the other side instead of failing.
+questions:
+  - id: grid-dims
+    type: write
+    prompt: Store the number of rows and columns of `grid` in `rows` and `cols`, in one line.
+    setup: |
+      grid = [[0, 0, 0, 0], [0, 0, 7, 0], [0, 0, 0, 0]]
+    answer: |
+      rows, cols = len(grid), len(grid[0])
+    check: rows == 3 and cols == 4 and rerun(grid=[[1, 2]]).cols == 2
+    difficulty: easy
+    tags: [seed]
+    notes: "`len(grid[0])` assumes at least one row; return early with `if not grid` when the grid can be empty."
+
+  - id: neighbours-in-bounds
+    type: write
+    prompt: Append to `res` the value of each in-bounds neighbour of `(r, c)`, in `dirs` order.
+    setup: |
+      grid = [[1, 2], [3, 4]]
+      rows, cols = len(grid), len(grid[0])
+      dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+      r, c = 1, 1
+      res = []
+    answer: |
+      for dr, dc in dirs:
+          nr, nc = r + dr, c + dc
+          if 0 <= nr < rows and 0 <= nc < cols:
+              res.append(grid[nr][nc])
+    check: res == [2, 3] and rerun(grid=[[1, 2, 3], [4, 5, 6], [7, 8, 9]], rows=3, cols=3, dirs=[(1, 0), (-1, 0), (0, 1), (0, -1)], r=1, c=1, res=[]).res == [8, 2, 6, 4]
+    difficulty: medium
+    notes: Check the bounds before indexing; a negative index would silently wrap to the other side of the grid.
+
+  - id: spiral-walk
+    type: write
+    prompt: Walk `grid` in spiral order into `res`, stepping along `dirs[d]` and turning clockwise when the next cell is off the grid or already in `seen`.
+    setup: |
+      grid = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]
+      rows, cols = len(grid), len(grid[0])
+      dirs = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+      res, seen = [], set()
+      r = c = d = 0
+    answer: |
+      for _ in range(rows * cols):
+          res.append(grid[r][c])
+          seen.add((r, c))
+          nr, nc = r + dirs[d][0], c + dirs[d][1]
+          if not (0 <= nr < rows and 0 <= nc < cols) or (nr, nc) in seen:
+              d = (d + 1) % 4
+          r, c = r + dirs[d][0], c + dirs[d][1]
+    check: res == [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]
+    difficulty: hard
+    notes: "`dirs` is in clockwise order, so `(d + 1) % 4` turns right; `rows * cols` steps visit every cell once."
+
+  - id: p1
+    type: predict
+    code: |
+      grid = [[1, 2], [3, 4]]
+      r, c = 0, 0
+      grid[r - 1][c]
+    answer: "3"
+    notes: Row -1 is the last row, so stepping up from the top row reads the bottom row instead of raising an error.
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `res` lists, in `dirs` order, the neighbours of `(r, c)` that are inside the grid and not yet in `seen`.
+    setup: |
+      rows, cols = 3, 3
+      dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+      r, c = 1, 1
+      seen = {(0, 1)}
+      res = []
+    answer: |
+      for dr, dc in dirs:
+          nr, nc = r + dr, c + dc
+          if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+              res.append((nr, nc))
+    distractors:
+      - code: nr, nc = dr, dc
+        why: The neighbour is the current cell plus the step, not the step itself.
+      - code: "if 0 <= nr <= rows and 0 <= nc <= cols and (nr, nc) not in seen:"
+        why: "`<= rows` lets `nr` reach `rows`, one past the last row."
+    indent: user
+    check: res == [(2, 1), (1, 2), (1, 0)]
+
+  - id: t1
+    type: trace
+    prompt: What is `(r, c)` the third time execution reaches the marked line?
+    code: |
+      rows, cols = 2, 3
+      dirs = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+      r = c = d = 0
+      for _ in range(4):
+          nr, nc = r + dirs[d][0], c + dirs[d][1]
+          if not (0 <= nr < rows and 0 <= nc < cols):
+              d = (d + 1) % 4
+          r, c = r + dirs[d][0], c + dirs[d][1]
+          # @here
+    ask: (r, c)
+    hit: 3
+    answer: (1, 2)

@@ -1,0 +1,99 @@
+id: py.sets-tuples.set-membership
+title: Sets for fast membership and duplicates
+topic: hashing
+tags: [set, seen]
+difficulty: easy
+notes: A set keeps one copy of each value and answers `x in s` in O(1) on average. Compare `len(set(xs))` with `len(xs)` to spot duplicates, test before you add, and use `discard` when the value may be absent (`remove` raises KeyError).
+questions:
+  - id: has-duplicates
+    type: write
+    prompt: Does `nums` contain duplicates? One expression.
+    setup: |
+      nums = [1, 2, 3, 1]
+    answer: |
+      len(set(nums)) != len(nums)
+    expect: "True"
+    forbids: [For]
+    difficulty: easy
+    tags: [seed]
+    notes: A set keeps one copy of each value, so it is shorter exactly when there are duplicates; O(n).
+
+  - id: seen-set
+    type: write
+    prompt: |-
+      In one pass over `nums`, put every value that appears more than once into
+      `dupes`, using the `seen` set.
+    setup: |
+      nums = [3, 1, 4, 1, 5, 3, 1]
+      seen, dupes = set(), set()
+    answer: |
+      for x in nums:
+          if x in seen:
+              dupes.add(x)
+          seen.add(x)
+    check: dupes == {1, 3} and seen == {1, 3, 4, 5} and nums == [3, 1, 4, 1, 5, 3, 1]
+    difficulty: medium
+    notes: Test membership before adding; `x in seen` is O(1) on average.
+
+  - id: add-remove-discard
+    type: write
+    prompt: |-
+      Add 4 to `s`, take out 1 with the method that raises if it is missing, then
+      take out each value of `drop` with the one that doesn't.
+    setup: |
+      s = {1, 2, 3}
+      drop = [3, 9]
+    answer: |
+      s.add(4)
+      s.remove(1)
+      for x in drop:
+          s.discard(x)
+    check: s == {2, 4} and drop == [3, 9]
+    requires: [add, remove, discard]
+    difficulty: easy
+    notes: "`remove` raises KeyError for a missing value, `discard` does nothing; both are O(1)."
+
+  - id: p1
+    type: predict
+    prompt: What does this raise?
+    code: |
+      s = {1, 2}
+      s.discard(5)
+      s.remove(5)
+    answer_kind: exception
+    answer: KeyError
+    notes: "`discard` quietly ignores a missing value; `remove` raises."
+
+  - id: fx1
+    type: fix
+    prompt: This should collect into `dupes` the values that appear more than once. Fix it.
+    symptom: Every value ends up in `dupes`, even the ones that appear only once.
+    setup: |
+      nums = [3, 1, 4, 1, 5, 3]
+      seen, dupes = set(), set()
+    buggy: |
+      for x in nums:
+          seen.add(x)
+          if x in seen:
+              dupes.add(x)
+    answer: |
+      for x in nums:
+          if x in seen:
+              dupes.add(x)
+          seen.add(x)
+    check: dupes == {1, 3} and seen == {1, 3, 4, 5}
+    notes: Once `x` is added, `x in seen` is always true; test first, then add.
+
+  - id: t1
+    type: trace
+    prompt: What is `(len(seen), len(dupes))` the fourth time execution reaches the marked line?
+    code: |
+      seen, dupes = set(), set()
+      for x in [4, 1, 4, 4, 1]:
+          if x in seen:
+              dupes.add(x)
+          seen.add(x)
+          # @here
+    ask: (len(seen), len(dupes))
+    hit: 4
+    answer: (2, 1)

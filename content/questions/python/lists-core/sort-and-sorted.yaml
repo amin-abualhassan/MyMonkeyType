@@ -1,0 +1,95 @@
+id: py.lists-core.sort-and-sorted
+title: sorted() gives a new list, .sort() returns None
+topic: sorting
+tags: [list, mutability]
+difficulty: medium
+notes: "`sorted(x)`, `reversed(x)`, `x[::-1]` and `max(x, key=...)` give you a new value and leave `x` alone; the methods `x.sort()` and `x.reverse()` change `x` in place and return None."
+questions:
+  - id: sorted-desc-copy
+    type: write
+    prompt: Get a copy of `nums` sorted in descending order, without changing `nums`.
+    setup: |
+      nums = [3, 1, 4, 1, 5]
+    answer: |
+      sorted(nums, reverse=True)
+    expect: "[5, 4, 3, 1, 1]"
+    check: nums == [3, 1, 4, 1, 5]
+    difficulty: easy
+    tags: [seed]
+    notes: "`sorted` returns a new list and leaves `nums` alone; `nums.sort()` would change it. O(n log n)."
+
+  - id: reversed-copy
+    type: write
+    prompt: Get a reversed copy of `nums`.
+    setup: |
+      nums = [3, 1, 4, 1, 5]
+    answer: |
+      nums[::-1]
+    expect: "[5, 1, 4, 1, 3]"
+    check: nums == [3, 1, 4, 1, 5]
+    difficulty: easy
+    tags: [seed]
+    notes: "`nums[::-1]` and `list(reversed(nums))` both copy; `nums.reverse()` reverses in place and returns None."
+
+  - id: sort-reverse-none
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      a = [3, 1, 2]
+      b = a.sort()
+      c = a.reverse()
+      a, b, c
+    answer: ([3, 2, 1], None, None)
+    difficulty: hard
+    notes: "`sort()` and `reverse()` change the list in place and return None; `sorted()` and `reversed()` give new objects."
+
+  - id: longest-max-key
+    type: write
+    prompt: |-
+      Write `longest(words)` with a one-line body using `max`: the longest word
+      (the first one on a tie), or `""` when `words` is empty.
+    answer: |
+      def longest(words):
+          return max(words, key=len, default="")
+    check: longest(['kiwi', 'banana', 'fig', 'cherry']) == 'banana' and longest(['ab', 'cd']) == 'ab' and longest([]) == ''
+    requires: [max]
+    difficulty: medium
+    notes: "`max` keeps the first of equal keys, and `default` is returned for an empty input instead of raising ValueError."
+
+  - id: fx1
+    type: fix
+    prompt: This should leave `nums` sorted from largest to smallest. Fix it.
+    symptom: Afterwards `nums` is None instead of a sorted list.
+    setup: |
+      nums = [3, 1, 2]
+    buggy: |
+      nums = nums.sort(reverse=True)
+    answer: |
+      nums.sort(reverse=True)
+    check: nums == [3, 2, 1]
+    difficulty: easy
+
+  - id: c1
+    type: choice
+    prompt: Which expression gives `nums` in descending order as a new list and leaves `nums` unchanged?
+    setup: |
+      nums = [3, 1, 4, 1, 5]
+    options:
+      - code: sorted(nums, reverse=True)
+        correct: true
+      - code: nums.sort(reverse=True)
+        why: The method sorts `nums` itself and evaluates to None.
+      - code: reversed(sorted(nums))
+        why: "`reversed` gives a lazy iterator, not a list."
+      - code: list(reversed(nums))
+        why: This only flips the original order; nothing is sorted.
+    verify: {expect: "[5, 4, 3, 1, 1]", check: "nums == [3, 1, 4, 1, 5]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `best` is the longest word (the first one on a tie), or `""` when `words` is empty.
+    setup: |
+      words = ["kiwi", "banana", "fig", "cherry"]
+    template: |
+      best = max(words, {{key=len}}, {{default=""}})
+    check: best == "banana" and rerun(words=[]).best == "" and rerun(words=["ab", "cd"]).best == "ab"

@@ -1,0 +1,68 @@
+id: py.dicts.merge-update
+title: "Merging dicts: | builds, update changes"
+topic: hashing
+tags: [dict]
+difficulty: easy
+notes: "`a | b` builds a new dict in which `b` wins on shared keys; `a.update(b)` and `a |= b` change `a` in place and return None."
+questions:
+  - id: merge-with-pipe
+    type: write
+    prompt: |-
+      Merge `a` and `b` into a new dict `merged` with the dict merge operator,
+      `b`'s values winning on shared keys, leaving both unchanged.
+    setup: |
+      a = {"x": 1, "y": 2}
+      b = {"y": 20, "z": 30}
+    answer: |
+      merged = a | b
+    check: "merged == {'x': 1, 'y': 20, 'z': 30} and a == {'x': 1, 'y': 2} and b == {'y': 20, 'z': 30}"
+    requires: [BitOr]
+    difficulty: easy
+    notes: "`a | b` (Python 3.9+) builds a new dict; the right side wins on clashes."
+
+  - id: loop-to-update
+    type: write
+    prompt: |-
+      Rewrite the loop as one method call that changes `d` in place.
+      ```python
+      for k, v in extra.items():
+          d[k] = v
+      ```
+    setup: |
+      d = {"a": 1, "b": 2}
+      extra = {"b": 5, "c": 3}
+    answer: |
+      d.update(extra)
+    check: "d == {'a': 1, 'b': 5, 'c': 3} and extra == {'b': 5, 'c': 3}"
+    requires: [update]
+    forbids: [For]
+    difficulty: easy
+    notes: "`update` overwrites shared keys in place and returns None; `d |= extra` does the same."
+
+  - id: p1
+    type: predict
+    code: |
+      a = {"x": 1, "y": 2}
+      b = {"y": 9}
+      c = a.update(b)
+      a, c
+    answer: "({'x': 1, 'y': 9}, None)"
+    notes: "`update` changes `a` itself and returns None, like `list.sort()`."
+
+  - id: c1
+    type: choice
+    prompt: Which expressions give a new dict with the pairs of `a` and `b`, `b` winning on shared keys, and leave `a` unchanged?
+    multi: true
+    setup: |
+      a = {"x": 1, "y": 2}
+      b = {"y": 20, "z": 30}
+    options:
+      - code: a | b
+        correct: true
+      - code: "{**a, **b}"
+        correct: true
+      - code: a.update(b)
+        why: "`update` changes `a` in place and evaluates to None."
+      - code: b | a
+        why: The right operand wins on shared keys, so `y` keeps `a`'s 2.
+    verify: {expect: "{'x': 1, 'y': 20, 'z': 30}", check: "a == {'x': 1, 'y': 2}"}

@@ -1,0 +1,65 @@
+id: py.lists-core.shallow-copies
+title: Shallow copies and repeated lists share inner objects
+topic: copying
+tags: [list, aliasing, gotcha]
+difficulty: medium
+notes: "`list(a)`, `a[:]` and `a.copy()` copy only the outer list, and `[x] * n` repeats one object n times. That is fine for numbers, but inner lists stay shared: copy them with `copy.deepcopy` or a comprehension."
+related: [py.grids.build-rows]
+preamble: |
+  import copy
+  from collections import deque
+questions:
+  - id: deepcopy-fix
+    type: fix
+    prompt: |-
+      Changing `b` should leave the nested list `a` alone, but `a[0][0]` becomes 99
+      too. Fix the copy.
+    symptom: Writing into `b` also changes `a`; afterwards both start with `[99, 2]`.
+    setup: |
+      a = [[1, 2], [3, 4]]
+    buggy: |
+      b = list(a)
+      b[0][0] = 99
+    answer: |
+      b = copy.deepcopy(a)
+      b[0][0] = 99
+    check: a == [[1, 2], [3, 4]] and b == [[99, 2], [3, 4]]
+    difficulty: medium
+    notes: "`list(a)` and `a[:]` copy only the outer list, so the inner lists stay shared; `copy.deepcopy` copies every level."
+
+  - id: five-zeros
+    type: write
+    prompt: Make a list of five zeros.
+    answer: |
+      [0] * 5
+    expect: "[0, 0, 0, 0, 0]"
+    difficulty: easy
+    tags: [seed]
+    notes: "`[0] * n` is fine for immutable items; rows of a grid need a comprehension instead."
+
+  - id: p1
+    type: predict
+    code: |
+      a = [[1], [2]]
+      b = a[:]
+      b[0].append(9)
+      b[1] = [7]
+      a
+    answer: "[[1, 9], [2]]"
+    notes: "`b[0]` is the same inner list as `a[0]`, so appending shows in both; `b[1] = [7]` only replaces a slot of the new outer list."
+
+  - id: c1
+    type: choice
+    prompt: Which line makes `b` a copy of the nested list `a` that shares no inner list with it?
+    setup: |
+      a = [[1, 2], [3, 4]]
+    options:
+      - code: b = copy.deepcopy(a)
+        correct: true
+      - code: b = a[:]
+        why: A slice copies only the outer list; `b[0]` is still the very same list as `a[0]`.
+      - code: b = list(a)
+        why: "`list(a)` is a shallow copy too: new outer list, same inner lists."
+      - code: b = a
+        why: No copy at all, just a second name for the same list.
+    verify: {check: "b == a and b is not a and b[0] is not a[0] and b[1] is not a[1]"}

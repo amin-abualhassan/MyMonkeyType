@@ -1,0 +1,71 @@
+id: py.lists-core.in-place-changes
+title: Change the list, or rebind the name
+topic: mutability
+tags: [list, aliasing]
+difficulty: medium
+notes: "`extend`, `+=`, `append` and slice assignment change the list object itself, so every other name for it sees the change; `nums = nums + more` builds a new list and only moves the name `nums`."
+related: [py.lists-core.shallow-copies]
+questions:
+  - id: extend-in-place
+    type: write
+    prompt: Add the items of `more` to the end of `nums` in place, so `alias` sees them too.
+    setup: |
+      nums = [1, 2]
+      alias = nums
+      more = [3, 4]
+    answer: |
+      nums.extend(more)
+    check: alias == [1, 2, 3, 4] and nums is alias and more == [3, 4]
+    difficulty: medium
+    notes: "`nums = nums + more` builds a new list and rebinds the name, so `alias` keeps the old one; `extend` and `+=` change the list itself."
+
+  - id: slice-assign
+    type: write
+    prompt: Replace `nums[1]`, `nums[2]` and `nums[3]` with the two items `[0, 0]` using one slice assignment.
+    setup: |
+      nums = [9, 8, 7, 6, 5]
+    answer: |
+      nums[1:4] = [0, 0]
+    check: nums == [9, 0, 0, 5]
+    requires: [Slice]
+    difficulty: medium
+    notes: A slice assignment may change the length, since the slice and the new list can differ in size.
+
+  - id: p1
+    type: predict
+    code: |
+      a = [1, 2]
+      b = a
+      a = a + [3]
+      b += [4]
+      a, b
+    answer: ([1, 2, 3], [1, 2, 4])
+    notes: After `a = a + [3]`, `a` names a new list; `b` still names the old one, and `+=` extends that one in place.
+
+  - id: c1
+    type: choice
+    prompt: "`alias` and `nums` name the same list. Which statements make `alias` show the new item 3?"
+    multi: true
+    setup: |
+      nums = [1, 2]
+      alias = nums
+    options:
+      - code: nums.append(3)
+        correct: true
+      - code: nums += [3]
+        correct: true
+      - code: nums = nums + [3]
+        why: "`+` builds a new list and the assignment moves only the name `nums`; `alias` keeps the old list."
+      - code: nums = [*nums, 3]
+        why: Unpacking into a new list literal also builds a new list, so `alias` doesn't change.
+    verify: {check: "alias == [1, 2, 3]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so the middle three items of `nums` become the single item `0`, changing the list in place.
+    setup: |
+      nums = [9, 8, 7, 6, 5]
+      alias = nums
+    template: |
+      nums[{{1:4}}] = [0]
+    check: alias == [9, 0, 5] and alias is nums

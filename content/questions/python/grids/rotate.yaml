@@ -1,0 +1,71 @@
+id: py.grids.rotate
+title: Rotate a grid with reverse and transpose
+topic: matrix
+tags: [grid, zip]
+difficulty: medium
+notes: "Clockwise: reverse the rows, then transpose (`zip(*grid[::-1])`). Anticlockwise: transpose, then reverse the rows. Both work on grids that aren't square; in place on a square grid, transpose and then reverse each row."
+related: [py.grids.zip-columns]
+questions:
+  - id: rotate-clockwise
+    type: write
+    prompt: Rotate `grid` 90 degrees clockwise into `cw`, a new list of lists, using `zip`.
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6]]
+    answer: |
+      cw = [list(row) for row in zip(*grid[::-1])]
+    check: cw == [[4, 1], [5, 2], [6, 3]] and grid == [[1, 2, 3], [4, 5, 6]]
+    requires: [zip]
+    difficulty: medium
+    notes: Clockwise is reverse the rows, then transpose; it works for non-square grids too.
+
+  - id: rotate-anticlockwise
+    type: write
+    prompt: Rotate `grid` 90 degrees anticlockwise into `ccw`, a new list of lists, using `zip`.
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6]]
+    answer: |
+      ccw = [list(col) for col in zip(*grid)][::-1]
+    check: ccw == [[3, 6], [2, 5], [1, 4]] and grid == [[1, 2, 3], [4, 5, 6]]
+    requires: [zip]
+    difficulty: hard
+    notes: Anticlockwise is transpose, then reverse the rows (or reverse each row, then transpose).
+
+  - id: c1
+    type: choice
+    prompt: Which expression rotates `grid` 90 degrees clockwise?
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6]]
+    options:
+      - code: "[list(row) for row in zip(*grid[::-1])]"
+        correct: true
+      - code: "[list(row) for row in zip(*grid)][::-1]"
+        why: Transposing first and reversing the rows afterwards turns the grid anticlockwise.
+      - code: "[list(row) for row in zip(*grid)]"
+        why: A transpose alone mirrors the grid along its diagonal; it is not a rotation.
+      - code: "[row[::-1] for row in grid]"
+        why: Reversing each row mirrors the grid left to right.
+    verify: {expect: "[[4, 1], [5, 2], [6, 3]]"}
+
+  - id: p1
+    type: predict
+    code: |
+      grid = [[1, 2], [3, 4]]
+      [list(col) for col in zip(*[row[::-1] for row in grid])]
+    answer: "[[2, 4], [1, 3]]"
+    notes: Reversing each row and then transposing is the other way to rotate anticlockwise.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so the square grid `m` is rotated 90 degrees clockwise in place, by a transpose followed by a mirror.
+    setup: |
+      m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+      n = len(m)
+    template: |
+      for i in range(n):
+          for j in {{range(i + 1, n)}}:
+              m[i][j], m[j][i] = m[j][i], m[i][j]
+      for row in m:
+          {{row.reverse()}}
+    check: m == [[7, 4, 1], [8, 5, 2], [9, 6, 3]]
+    difficulty: hard
+    notes: The inner loop starts at `i + 1` so each pair is swapped once; swapping every pair twice puts the grid back.

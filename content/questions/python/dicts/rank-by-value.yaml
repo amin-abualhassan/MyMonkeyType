@@ -1,0 +1,80 @@
+id: py.dicts.rank-by-value
+title: Rank keys by value with key=d.get
+topic: sorting
+tags: [dict, key-function]
+difficulty: medium
+notes: "`max`, `min` and `sorted` on a dict work on its keys; `key=count.get` ranks each key by its value. For ties in another order, sort by a tuple and negate the number instead of using `reverse=True`."
+questions:
+  - id: max-key
+    type: write
+    prompt: The key of `count` with the largest count, in one expression.
+    setup: |
+      count = {"a": 3, "b": 1, "c": 1}
+    answer: |
+      max(count, key=count.get)
+    expect: "'a'"
+    forbids: [For]
+    difficulty: easy
+    tags: [seed]
+    notes: "`max(count)` compares the keys themselves; `key=count.get` ranks them by value."
+
+  - id: keys-by-value
+    type: write
+    prompt: The keys of `count` sorted by their values, smallest first.
+    setup: |
+      count = {"b": 2, "a": 3, "c": 1}
+    answer: |
+      sorted(count, key=count.get)
+    expect: "['c', 'b', 'a']"
+    check: "count == {'b': 2, 'a': 3, 'c': 1}"
+    difficulty: medium
+    notes: Sorting a dict sorts its keys; `key=count.get` ranks each key by its value. O(n log n).
+
+  - id: sort-ties-by-key
+    type: fix
+    prompt: |-
+      This should list the `(key, count)` pairs by count, largest first, with ties
+      in alphabetical order, but `'b'` comes before `'a'`. Fix it.
+    symptom: Pairs with the same count keep the dict's order, so `('b', 2)` lands before `('a', 2)`.
+    setup: |
+      count = {"b": 2, "a": 2, "c": 5, "d": 1}
+    buggy: |
+      pairs = sorted(count.items(), key=lambda kv: kv[1], reverse=True)
+    answer: |
+      pairs = sorted(count.items(), key=lambda kv: (-kv[1], kv[0]))
+    check: pairs == [('c', 5), ('a', 2), ('b', 2), ('d', 1)]
+    difficulty: hard
+    notes: "`reverse=True` flips every part of the key, ties too; negate the number instead and keep the key ascending."
+
+  - id: p1
+    type: predict
+    code: |
+      count = {"b": 1, "a": 3, "c": 2}
+      max(count), max(count, key=count.get), sorted(count)
+    answer: ('c', 'a', ['a', 'b', 'c'])
+    notes: Without a key, `max` and `sorted` compare the keys themselves (alphabetically here).
+
+  - id: c1
+    type: choice
+    prompt: Which expression gives the key of `count` with the smallest count?
+    setup: |
+      count = {"b": 2, "a": 3, "c": 1}
+    options:
+      - code: min(count, key=count.get)
+        correct: true
+      - code: min(count)
+        why: Without a key it compares the keys themselves and returns the alphabetically first one.
+      - code: min(count.values())
+        why: That is the smallest count (1), not the key that has it.
+      - code: sorted(count)[0]
+        why: Sorting a dict sorts its keys alphabetically; the values play no part.
+    verify: {expect: "'c'"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `top` holds the two most frequent words, most frequent first, ties in alphabetical order.
+    setup: |
+      count = {"b": 2, "a": 2, "c": 5, "d": 1}
+    template: |
+      top = sorted(count, key={{lambda w: (-count[w], w)}})[:2]
+    check: 'top == ["c", "a"] and rerun(count={"x": 1, "y": 4, "z": 4}).top == ["y", "z"]'

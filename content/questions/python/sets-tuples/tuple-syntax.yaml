@@ -1,0 +1,65 @@
+id: py.sets-tuples.tuple-syntax
+title: The comma makes the tuple; star unpacking
+topic: iteration
+tags: [tuple, unpacking]
+difficulty: medium
+notes: The comma makes a tuple, not the parentheses, so `(5)` is just 5 and `(5,)` or `5,` is a one-item tuple. In an unpacking a starred name collects whatever is left over, always as a list.
+related: [py.lists-core.index-and-unpack]
+questions:
+  - id: star-unpack
+    type: write
+    prompt: |-
+      In one line, unpack `nums` into `first`, `last`, and a list `middle` of
+      everything between.
+    setup: |
+      nums = [1, 2, 3, 4]
+    answer: |
+      first, *middle, last = nums
+    check: first == 1 and middle == [2, 3] and last == 4 and nums == [1, 2, 3, 4]
+    requires: [Starred]
+    difficulty: medium
+    notes: The starred name always gets a list, empty when nothing is left over.
+
+  - id: one-element-tuple
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      a = (5)
+      b = (5,)
+      (type(a).__name__, type(b).__name__, len(b))
+    answer: ("int", "tuple", 1)
+    difficulty: medium
+    notes: The comma makes the tuple, not the parentheses; `(5)` is just 5.
+
+  - id: p1
+    type: predict
+    code: |
+      first, *rest = "abc"
+      a, *b, c = (1, 2)
+      rest, b
+    answer: (['b', 'c'], [])
+    notes: The starred name gets a list whatever is being unpacked (a string, a tuple), and an empty list when nothing is left.
+
+  - id: c1
+    type: choice
+    prompt: Which lines make `t` a tuple holding just the number 5?
+    multi: true
+    options:
+      - code: t = 5,
+        correct: true
+      - code: t = (5,)
+        correct: true
+      - code: t = (5)
+        why: Parentheses alone only group; without a comma this is the int 5.
+      - code: t = tuple(5)
+        why: "`tuple()` needs an iterable to copy from; an int raises TypeError."
+    verify: {check: "t == (5,) and type(t) is tuple"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `head` is the first item of `nums`, `tail` the last, and `mid` a list of everything between.
+    setup: |
+      nums = [1, 2, 3, 4]
+    template: |
+      head, {{*mid}}, tail = nums
+    check: head == 1 and mid == [2, 3] and tail == 4 and rerun(nums=[7, 8]).mid == []
