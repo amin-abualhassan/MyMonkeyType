@@ -283,8 +283,8 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 | R0 baseline | done | ad88f1514 |
 | R1 format + engine | code done, gate pending | see below |
 | R2 practice + misses | code done, gate pending | see below |
-| R3 drill library | pending | |
-| R4 re-solve variants | pending | |
+| R3 drill library | content merged, gate pending | 425 drills in 28 sets |
+| R4 re-solve variants | content merged, gate pending | 82 variants across 38 problems |
 | R5 final | pending | |
 
 ## R0
@@ -306,3 +306,44 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 - Filters `dtype`, `dset`, `solid` (drawer, library, presets, URL). Library → drill sets (`?view=sets`); Stats → drills.
 - My misses: `/api/misses` (content folder of the server), the note-a-miss box (results, Today, palette, Settings → content with delete), `process-misses` skill; inbox seeded with only its header.
 - Tests: unit +11 (`drill-recipe.test.ts`: recipe steps, filters, cloze rule, mixed review, misses file) +5 (`prompt-parts.test.ts`); E2E `drills.spec.ts` (7) and `drills-practice.spec.ts` (8: drawer quick picks, drill sprint, cloze + filters, palette, drill sets view, stats panel, note a miss end to end, a Syntax drills recipe run on a seeded history to its summary). Skills: drill rules in `add-snippet` (13–19) and `content-batch`; `tools/drill_mutation_check.py`.
+
+## R3 + R4 (content merged)
+
+- Written by 12 parallel subagents in isolated worktrees (9 for drill sets, 3 for re-solve variants), each validating and mutation-checking its own files; merged one branch at a time, `pnpm validate` after each. Their worktrees started on `main`, not `drills` (DECISIONS #216), so each moved its branch onto `drills` first. The session running the trees / graphs / recursion writer was cut off before that writer committed: its three files were validated and mutation-checked here and committed (fa26df25c).
+- Writers' findings fixed in the tools, each with a test: `@dataclass` in drill code (the runner's namespace is now a registered module, b5dc93177); a mutant that loops forever hung the mutation check (5 s per mutant, 81bb54ed6); ruff's single command line was too long in a deep worktree (batches, 2596d1e09); a unit whose answer is a bare literal (`11`) got no cloze blank (its first line is the blank then, 48aef94ab).
+- **Counts** (`node tools/run_python.mjs tools/drills_report.py --markdown`): 425 drills in 28 sets (target 320+ in 26+); predict 52, fix 41, translate 33 (126 non-write; target 70+, 20+ each); every set 13–16 items with 2+ non-write items and mixed difficulty; 69 seed items (all 67 of the sheet's, two split in two) mapped in `docs/sources/drills-coverage.md`, kept true by `tests/drills-coverage.test.ts`. **Re-solve variants: 82 across 38 problems** (target 75+ across 30+), each also passing its canonical problem's tests; the prompt's required ones (Contains Duplicate ×2, Valid Anagram ×3, Two Sum, Group Anagrams ×2) included.
+
+| set | items | write | predict | fix | translate | difficulty | seed |
+|---|---|---|---|---|---|---|---|
+| Strings: basics | 16 | 11 | 3 | 1 | 1 | e7 h2 m7 | 7 |
+| Strings: building and parsing | 16 | 13 | 1 | 1 | 1 | e5 h2 m9 | 2 |
+| Strings: interview patterns | 13 | 9 | 2 | 1 | 1 | e4 h4 m5 | 1 |
+| Lists: core | 16 | 12 | 2 | 1 | 1 | e8 h2 m6 | 7 |
+| Grids and matrices | 16 | 12 | 2 | 1 | 1 | e6 h2 m8 | 2 |
+| Dicts | 16 | 12 | 1 | 2 | 1 | e8 h3 m5 | 6 |
+| Sets, tuples and hashing | 16 | 12 | 2 | 1 | 1 | e7 h2 m7 | 4 |
+| collections | 16 | 13 | 1 | 1 | 1 | e9 h2 m5 | 4 |
+| heapq | 15 | 10 | 3 | 1 | 1 | e3 h4 m8 | 0 |
+| bisect and binary search | 14 | 10 | 1 | 2 | 1 | e4 h3 m7 | 0 |
+| Loops and ranges | 16 | 13 | 1 | 1 | 1 | e7 h2 m7 | 7 |
+| Comprehensions and functional | 16 | 12 | 1 | 2 | 1 | e8 h2 m6 | 7 |
+| Sorting deep-dive | 15 | 12 | 1 | 1 | 1 | e7 h3 m5 | 4 |
+| Numbers and maths | 16 | 11 | 3 | 1 | 1 | e9 h3 m4 | 4 |
+| Bit manipulation | 15 | 11 | 2 | 1 | 1 | e3 h4 m8 | 0 |
+| Conditions, truthiness and None | 15 | 10 | 2 | 2 | 1 | e7 h3 m5 | 6 |
+| Functions and scope | 16 | 10 | 2 | 2 | 2 | e7 h3 m6 | 0 |
+| Classes and OOP | 14 | 10 | 1 | 2 | 1 | e6 h3 m5 | 3 |
+| Linked lists | 15 | 12 | 1 | 1 | 1 | e7 h3 m5 | 4 |
+| Trees | 16 | 12 | 1 | 1 | 2 | e8 h3 m5 | 0 |
+| Graphs | 14 | 10 | 1 | 2 | 1 | e4 h4 m6 | 0 |
+| Stacks, queues, monotonic | 13 | 9 | 2 | 1 | 1 | e3 h4 m6 | 1 |
+| Recursion and backtracking skeletons | 14 | 8 | 2 | 2 | 2 | e2 h4 m8 | 0 |
+| DP skeletons | 14 | 10 | 2 | 1 | 1 | e4 h3 m7 | 0 |
+| itertools and friends | 15 | 12 | 1 | 1 | 1 | e5 h2 m8 | 0 |
+| Printing and debugging | 16 | 12 | 2 | 1 | 1 | e7 h2 m7 | 0 |
+| Gotchas | 16 | 2 | 7 | 5 | 2 | e5 h2 m9 | 0 |
+| Complexity-aware idioms | 15 | 9 | 2 | 2 | 2 | e7 h3 m5 | 0 |
+| **total** | **425** | **299** | **52** | **41** | **33** | | **69** |
+
+- **Mutation spot-check** (D3.4, `tools/drill_mutation_check.py --seed 2026 --count 30 --mutants 4`): 63/68 killed; the 5 survivors are equivalent (`extend` of a one-character string, `-0 == 0`, `rsplit()` without arguments ×2) or bound to the sheet's own values (`isalpha` for `isalnum` on "Hello, World", which has no digits). Over every drill (`--all --mutants 3`): 883/911 killed (97%); all 28 survivors are equivalent on any input (21) or bound to seed values kept as the sheet has them (7: "racecar", "dcba", "Hello, World", a list with no zero). The writers had already strengthened every check their own runs caught.
+- Validator: `validate: OK, 393 file(s), 788 practice unit(s)`; unit tests 1,661, all green.
