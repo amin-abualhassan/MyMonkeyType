@@ -24,6 +24,13 @@ import {
 import { useStepContext } from "./RecipeHost.tsx";
 import { defaultRecipe, latestWorstLinesQuery } from "./quick-actions.ts";
 import { requestStart } from "./run-actions.ts";
+import { conceptToday } from "../../practice/question-session.ts";
+import {
+  useConceptCards,
+  useConcepts,
+  useQuestionSettings,
+} from "../questions/concept-cards.ts";
+import { runQuestionPick } from "../questions/QuestionQuickPicks.tsx";
 
 export const TODAY_COLLAPSED_KEY = "todayCollapsed";
 
@@ -193,8 +200,57 @@ export function TodayPanel() {
           {daily.name}: {daily.data.steps.length} steps, {span(view.est)}
         </p>
       )}
+      {!collapsed && <TodayConcepts />}
       {!collapsed && <TodayDrills />}
     </section>
+  );
+}
+
+/** Question track (S7): due, learning and new concepts, their time, Concept review and Solve from blank. */
+function TodayConcepts() {
+  const concepts = useConcepts();
+  const cards = useConceptCards();
+  const qs = useQuestionSettings();
+  const sr = useSrSettings();
+  const [now] = useState(() => Date.now());
+  const t = useMemo(
+    () => conceptToday(cards.all(), now, sr, qs.newConceptsPerDay),
+    [cards, now, sr, qs.newConceptsPerDay],
+  );
+  if (concepts.length === 0) return null;
+  const fresh = Math.min(t.newLeft, t.newAvailable);
+  // about 40 s a question; a new concept is three (intro, recognition, production)
+  const est = (t.due.length + t.learning.length * 2 + fresh * 3) * 40_000;
+  const btn =
+    "rounded px-2 py-0.5 text-xs text-sub hover:bg-sub-alt hover:text-text";
+  return (
+    <div
+      className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+      data-testid="today-concepts"
+    >
+      <span className="text-sub">concepts:</span>
+      <span className="font-code text-sub" data-testid="today-concept-counts">
+        <span data-count="due">{t.due.length}</span> due ·{" "}
+        <span data-count="learning">{t.learning.length}</span> learning ·{" "}
+        <span data-count="new">{fresh}</span> new · {span(est)}
+      </span>
+      <button
+        type="button"
+        className={btn}
+        data-testid="today-concept-review"
+        onClick={() => runQuestionPick("concept-review")}
+      >
+        Concept review
+      </button>
+      <button
+        type="button"
+        className={btn}
+        data-testid="today-solve"
+        onClick={() => runQuestionPick("solve")}
+      >
+        Solve from blank
+      </button>
+    </div>
   );
 }
 

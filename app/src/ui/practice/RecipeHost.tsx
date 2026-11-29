@@ -20,6 +20,16 @@ import {
 } from "../../practice/recipes.ts";
 import { fmt } from "../../practice/record.ts";
 import { today } from "../../practice/srs.ts";
+import {
+  conceptToday,
+  planQuestionSession,
+} from "../../practice/question-session.ts";
+import type { QuestionStepContext } from "../../practice/recipes.ts";
+import {
+  useConceptCards,
+  useConcepts,
+  useQuestionSettings,
+} from "../questions/concept-cards.ts";
 import { findPreset, type PracticeData } from "../../presets/presets.ts";
 import { useDecks, usePresetStore } from "../app-state.ts";
 import { useCards, useSrSettings } from "./cards.ts";
@@ -32,6 +42,36 @@ import { requestStart } from "./run-actions.ts";
 import { useFilterEnv } from "./selection.ts";
 
 /** Builds the step context from live data (reads the clock: call from events). */
+/** Question track (S7): what questions steps read (the concept cards). */
+export function useQuestionStepContext(): (now: number) => QuestionStepContext {
+  const concepts = useConcepts();
+  const cards = useConceptCards();
+  const qs = useQuestionSettings();
+  const sr = useSrSettings();
+  const attempts = useData((s) => s.questionAttempts);
+  return (now) => {
+    const all = cards.all();
+    const t = conceptToday(all, now, sr, qs.newConceptsPerDay);
+    return {
+      plan: (src, size) =>
+        planQuestionSession({
+          concepts,
+          cards: all,
+          src,
+          size,
+          now,
+          sr,
+          weights: qs.typeWeights,
+          newLeft: t.newLeft,
+          seed: 1,
+          attempts,
+        }),
+      due: t.due.length,
+      newLeft: Math.min(t.newLeft, t.newAvailable),
+    };
+  };
+}
+
 export function useStepContext(): (
   pinned: string | null,
   seed: number,
@@ -45,6 +85,7 @@ export function useStepContext(): (
   const decks = useDecks();
   const hidden = useData((s) => s.user.hidden);
   const hiddenSet = new Set(hidden);
+  const questions = useQuestionStepContext();
   return (pinned, seed) => {
     const now = Date.now();
     // hidden snippets stay out of recipes and the Today counts
@@ -64,6 +105,7 @@ export function useStepContext(): (
       now,
       pinned,
       seed,
+      questions: questions(now),
     };
   };
 }

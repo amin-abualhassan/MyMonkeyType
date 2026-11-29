@@ -12,8 +12,19 @@ import { activeSession } from "./active-session.ts";
 const clock = (s: number) =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-export function AttemptCap({ seconds }: { seconds: number }) {
+export function AttemptCap({
+  seconds,
+  onTimeUp,
+}: {
+  seconds: number;
+  /** solve from blank (S5): what happens at zero (default: the typing session ends) */
+  onTimeUp?: () => void;
+}) {
   const el = useRef<HTMLSpanElement>(null);
+  const up = useRef(onTimeUp);
+  useEffect(() => {
+    up.current = onTimeUp;
+  });
   useEffect(() => {
     // the problem is on screen from now
     const shown = performance.now();
@@ -40,7 +51,8 @@ export function AttemptCap({ seconds }: { seconds: number }) {
       if (el.current) el.current.textContent = clock(Math.ceil(left));
       if (left <= 0 && !over) {
         over = true;
-        activeSession()?.timeUp();
+        if (up.current) up.current();
+        else activeSession()?.timeUp();
       }
     };
     tick();

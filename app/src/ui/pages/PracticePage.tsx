@@ -54,6 +54,7 @@ import {
   isStreamMode,
 } from "../practice/StreamHost.tsx";
 import { practiceModeOf } from "../../content/filters.ts";
+import { SolveView } from "../questions/SolveView.tsx";
 import {
   QUESTION_ID_PREFIX,
   QuestionHost,
@@ -453,6 +454,26 @@ export function PracticePage() {
                 }),
             }
           : {})}
+      />
+    );
+  } else if (
+    run &&
+    snippet &&
+    practiceModeOf(attemptSettings.session) === "solve" &&
+    snippet.hasPrefill
+  ) {
+    // S5: solve from blank, graded by the snippet's tests
+    body = (
+      <SolveView
+        key={`${run.id}|${run.index}|${run.repeatsDone}|${runMeta().restarts}|${snippet.hash}`}
+        snippet={snippet}
+        settings={attemptSettings}
+        sessionId={run.id}
+        attemptKey={`${run.id}|${run.index}|${run.repeatsDone}|${runMeta().restarts}`}
+        onRecorded={recordAttempt}
+        onNext={nextAttempt}
+        {...(recipe?.phase === "running" ? { recipeRunId: recipe.id } : {})}
+        nextLabel={nextEndsRun() ? "finish" : "next"}
       />
     );
   } else if (run && snippet) {

@@ -69,14 +69,26 @@ async function queuedCount(): Promise<number> {
  * read doesn't block settings, and a user.json that can't be read is never
  * overwritten with defaults (DECISIONS #110).
  */
+const settle = <T,>(p: Promise<T>): Promise<PromiseSettledResult<T>> =>
+  p.then(
+    (value) => ({ status: "fulfilled" as const, value }),
+    (reason: unknown) => ({ status: "rejected" as const, reason }),
+  );
+
 export async function loadData(): Promise<void> {
-  const queued = await offlineQueue.all().catch(() => [] as AttemptRecord[]);
-  const queuedQ = await offlineQuestionQueue.all().catch(() => [] as QuestionAttempt[]);
-  const [history, user, questions] = await Promise.allSettled([
-    api.getAttempts(),
-    api.getUser(),
-    api.getQuestionAttempts(),
+  // everything at once: a slow first load widens the window in which a
+  // change can be made before user.json is in (see pendingChanges)
+  const [queued, queuedQ, history, user, questions] = await Promise.all([
+    offlineQueue.all().catch(() => [] as AttemptRecord[]),
+    offlineQuestionQueue.all().catch(() => [] as QuestionAttempt[]),
+    settle(api.getAttempts()),
+    settle(api.getUser()),
+    settle(api.getQuestionAttempts()),
   ]);
+  // changes made before user.json was read are applied to it and saved
+  const replay = user.status === "fulfilled" ? pendingChanges.splice(0) : [];
+  const loadedUser =
+    user.status === "fulfilled" ? replay.reduce((u, change) => change(u), user.value) : null;
   useData.setState((s) => ({
     loaded: true,
     questionAttempts: mergeQuestions(
@@ -85,12 +97,27 @@ export async function loadData(): Promise<void> {
     ),
     attempts: merge(history.status === "fulfilled" ? history.value.attempts : s.attempts, queued),
     historyError: history.status === "rejected" ? String((history.reason as Error).message) : null,
-    ...(user.status === "fulfilled"
-      ? { user: user.value, userLoaded: true, userError: null }
-      : { userError: String((user.reason as Error).message) }),
+    ...(loadedUser
+      ? { user: loadedUser, userLoaded: true, userError: null, userDirty: replay.length > 0 }
+      : { userError: String(((user as PromiseRejectedResult).reason as Error).message) }),
     unsynced: queued.length + queuedQ.length,
   }));
+  if (loadedUser && replay.length) {
+    api
+      .putUser(loadedUser)
+      .then(() => {
+        if (useData.getState().user === loadedUser) useData.setState({ userDirty: false });
+      })
+      .catch(() => undefined);
+  }
 }
+
+/**
+ * Changes made before user.json was read (a setting picked while the page
+ * loads): kept in this tab and replayed on the user.json that arrives, so
+ * they are neither lost nor written over an unreadable file (DECISIONS #110).
+ */
+const pendingChanges: ((u: UserState) => UserState)[] = [];
 
 /**
  * Another tab (or a hand edit) may have changed user.json: read it again
@@ -173,6 +200,7 @@ export async function flush(): Promise<void> {
 export function updateUser(change: (u: UserState) => UserState): void {
   const user = change(useData.getState().user);
   if (!useData.getState().userLoaded) {
+    pendingChanges.push(change);
     useData.setState({ user });
     return;
   }

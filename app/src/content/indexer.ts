@@ -9,7 +9,7 @@ import { parse as parseYaml } from "yaml";
 import { DECKS_DIR, parseDeck } from "./decks.ts";
 import { parseSnippetFile } from "./parser.ts";
 import type { PracticeData, Preset } from "../presets/presets.ts";
-import { SYNTAX_DRILLS_RECIPE, type RecipeData } from "../practice/recipes.ts";
+import { CONCEPT_REVIEW_RECIPE, SYNTAX_DRILLS_RECIPE, type RecipeData } from "../practice/recipes.ts";
 import type { ApiVocab } from "../engine/tokens.ts";
 import { publicConcept } from "./question-types.ts";
 import { loadConcepts, loadMigration } from "./questions.ts";
@@ -161,7 +161,8 @@ export function buildIndex(contentDir: string): ServerContentIndex {
   const api = loadApi(contentDir, problems);
   const lists = loadLists(contentDir, problems);
   // the Syntax drills recipe (Phase 2.5) is listed with the file recipes
-  const allRecipes = [SYNTAX_DRILLS_RECIPE, ...recipes.filter((r) => r.id !== SYNTAX_DRILLS_RECIPE.id)];
+  const listed = [CONCEPT_REVIEW_RECIPE, SYNTAX_DRILLS_RECIPE];
+  const allRecipes = [...listed, ...recipes.filter((r) => !listed.some((l) => l.id === r.id))];
   const concepts = loadConcepts(contentDir, vocab, snippets, problems);
   const migration = loadMigration(contentDir, concepts, problems);
   return { snippets, api, lists, decks, recipes: allRecipes, concepts, migration, problems, builtAt: Date.now() };

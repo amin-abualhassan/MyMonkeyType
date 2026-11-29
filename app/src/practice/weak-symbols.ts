@@ -53,6 +53,8 @@ type Typed = Pick<
 function typedText(a: Typed, sources: Sources): string[] | null {
   if (modeOf(a) === "symbol-drill")
     return a.drill ? a.drill.text.split("\n") : null;
+  // a solution from blank (S5) types nothing to count
+  if (modeOf(a) === "solve") return null;
   const src = sources(a.snippetId);
   if (!src) return null;
   const full =

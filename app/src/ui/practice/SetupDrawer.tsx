@@ -17,6 +17,7 @@ import { useSelection } from "./selection.ts";
 import { useData } from "../../data/store.ts";
 import { defaultRecipe, latestWorstLinesQuery } from "./quick-actions.ts";
 import { DrillQuickPicks } from "./DrillQuickPicks.tsx";
+import { QuestionQuickPicks } from "../questions/QuestionQuickPicks.tsx";
 import { beginRecipe } from "./recipe-actions.ts";
 import { requestStart } from "./run-actions.ts";
 
@@ -170,6 +171,7 @@ export function SetupDrawer({
                 Worst lines
               </button>
             </div>
+            <QuestionQuickPicks onDone={onClose} />
             <DrillQuickPicks onDone={onClose} />
             <div className="flex gap-2">
               <input

@@ -14,6 +14,7 @@ import {
 import { usePresets } from "../app-state.ts";
 import { Section } from "../components/FilterControls.tsx";
 import { ModeSettings } from "./ModeSettings.tsx";
+import { QuestionSourceSection } from "../questions/QuestionSourceSection.tsx";
 
 const input =
   "rounded bg-sub-alt px-2 py-1 text-xs text-text outline-none focus:ring-1 focus:ring-main";
@@ -101,6 +102,16 @@ export function SessionSection({
           ...(hide.stream ? { stream: true } : {}),
         }}
       />
+      {s.practiceMode === "questions" && (
+        // question track (S7): which concepts and questions
+        <QuestionSourceSection
+          src={s.questions ?? {}}
+          onChange={(src) =>
+            setS("questions", Object.keys(src).length ? src : undefined)
+          }
+          testPrefix={`${testPrefix}-qsrc`}
+        />
+      )}
       {!hide.size && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-sub">
           <span className="w-32">size</span>

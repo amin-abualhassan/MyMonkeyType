@@ -31,6 +31,7 @@ import {
   localDay,
   nextDayStart,
   rateDrillAttempt,
+  rateSolve,
   scheduler,
   DEFAULT_DRILL_THRESHOLDS,
   type CardBase,
@@ -156,15 +157,12 @@ export function rateQuestionAttempt(
   return Rating.Good;
 }
 
-/** S5: a solution from blank (mode "solve") on its snippet's typing card. */
+/** S5: a solution from blank (mode "solve") on its snippet's typing card (srs.ts owns the rule). */
 export function rateSolveAttempt(
   a: { ok: boolean; hints: number; submitMs: number },
   t: TypeThresholds = DEFAULT_QUESTIONS.solve,
 ): Grade {
-  if (!a.ok || a.hints > 0) return Rating.Again;
-  if (a.submitMs > t.slowMs) return Rating.Hard;
-  if (a.submitMs < t.fastMs) return Rating.Easy;
-  return Rating.Good;
+  return rateSolve(a, t);
 }
 
 // ---- what the replay reads -------------------------------------------------------------------

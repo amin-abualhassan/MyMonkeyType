@@ -101,7 +101,7 @@ test("Today → Daily recipe → summary", async ({ page, request }) => {
   expect(
     Number(await counts.locator("[data-count=new]").textContent()),
   ).toBeGreaterThan(0);
-  await expect(page.getByTestId("today-panel")).toContainText("Daily: 5 steps");
+  await expect(page.getByTestId("today-panel")).toContainText("Daily: 6 steps");
 
   await page.getByTestId("today-start").click();
   expect(await stepLabel(page)).toBe("sprint · 60 s");
@@ -119,7 +119,7 @@ test("Today → Daily recipe → summary", async ({ page, request }) => {
   await page.keyboard.press("Enter");
   await waitForSession(page);
   await expect(page.getByTestId("recipe-progress")).toContainText(
-    "Daily · step 2/5 · due reviews",
+    "Daily · step 2/6 · due reviews",
   );
   await expect(page.getByTestId("today-panel")).toHaveCount(0);
   await expect(page.getByTestId("run-progress")).toHaveText(`1 / ${due}`);
@@ -132,7 +132,8 @@ test("Today → Daily recipe → summary", async ({ page, request }) => {
     await page.getByTestId("btn-next").click();
   }
 
-  // the session ended: on to the next step, which is skipped with the button
+  // the session ended: due concepts (none: skipped on its own, S7), then
+  // the next step, which is skipped with the button
   expect(await stepLabel(page)).toBe("new cards · up to today's limit");
   await page.getByTestId("recipe-skip").click();
   expect(await stepLabel(page)).toBe("symbol drill · 60 s");
@@ -140,16 +141,17 @@ test("Today → Daily recipe → summary", async ({ page, request }) => {
   expect(await stepLabel(page)).toBe("worst lines · 1 item");
   await page.keyboard.press("Alt+n");
 
-  // the summary: the reviews, four steps skipped
+  // the summary: the reviews, five steps skipped
   await expect(page.getByTestId("recipe-summary")).toBeVisible();
   await expect(page.getByTestId("recipe-attempts")).toHaveText(String(due));
   const rows = page.getByTestId("recipe-steps").locator("tr");
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(6);
   await expect(rows.nth(0)).toContainText("skipped");
   await expect(rows.nth(1)).toContainText(
     `${due} attempt${due === 1 ? "" : "s"} ·`,
   );
-  for (const i of [2, 3, 4]) await expect(rows.nth(i)).toContainText("skipped");
+  for (const i of [2, 3, 4, 5])
+    await expect(rows.nth(i)).toContainText("skipped");
 
   // the review is recorded with the recipe run's id
   const run = (await user(page)).settings["lastRecipe"] as {
@@ -183,27 +185,27 @@ test("recipe editor: steps, estimate, preset operations; palette starts a recipe
   await expect(editor).toBeVisible();
   await expect(page.getByTestId("recipe-base")).toHaveValue("daily");
   const rows = editor.locator("[data-step-row]");
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(6);
   const estimate = page.getByTestId("recipe-estimate");
   const ms0 = Number(await estimate.getAttribute("data-ms"));
   expect(ms0).toBeGreaterThan(0);
 
   // add a step (whole snippets) and make it a cloze step: the estimate grows
   await page.getByTestId("recipe-add-step").click();
-  await expect(rows).toHaveCount(6);
-  await rows.nth(5).locator("[data-field=mode]").selectOption("cloze");
-  await rows.nth(5).locator("[data-field=size]").fill("4");
+  await expect(rows).toHaveCount(7);
+  await rows.nth(6).locator("[data-field=mode]").selectOption("cloze");
+  await rows.nth(6).locator("[data-field=size]").fill("4");
   await expect
     .poll(async () => Number(await estimate.getAttribute("data-ms")))
     .toBeGreaterThan(ms0);
 
   // reorder with the keyboard (Alt+↑ on the row) and the buttons
-  await rows.nth(5).locator("[data-field=size]").press("Alt+ArrowUp");
-  await expect(rows.nth(4).locator("[data-field=mode]")).toHaveValue("cloze");
-  await rows.nth(4).locator("[data-action=down]").click();
+  await rows.nth(6).locator("[data-field=size]").press("Alt+ArrowUp");
   await expect(rows.nth(5).locator("[data-field=mode]")).toHaveValue("cloze");
-  await rows.nth(5).locator("[data-action=up]").click();
-  await expect(rows.nth(4).locator("[data-field=mode]")).toHaveValue("cloze");
+  await rows.nth(5).locator("[data-action=down]").click();
+  await expect(rows.nth(6).locator("[data-field=mode]")).toHaveValue("cloze");
+  await rows.nth(6).locator("[data-action=up]").click();
+  await expect(rows.nth(5).locator("[data-field=mode]")).toHaveValue("cloze");
   // reorder by dragging the first step onto the second
   await rows.nth(0).dragTo(rows.nth(1));
   await expect(rows.nth(0).locator("[data-field=mode]")).toHaveValue(
@@ -213,14 +215,14 @@ test("recipe editor: steps, estimate, preset operations; palette starts a recipe
 
   // duplicate, then remove the copy
   await rows.nth(0).locator("[data-action=duplicate-step]").click();
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   await rows.nth(1).locator("[data-action=remove-step]").click();
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(7);
 
   // the cloze step practises your own filters, set with the setup drawer's
   // own controls (point and click, no query text)
-  await rows.nth(4).locator("[data-field=source]").selectOption("custom");
-  const panel = rows.nth(4).locator("[data-step-settings]");
+  await rows.nth(5).locator("[data-field=source]").selectOption("custom");
+  const panel = rows.nth(5).locator("[data-step-settings]");
   await expect(panel).toBeVisible();
   const matching = async () =>
     Number(
@@ -269,12 +271,13 @@ test("recipe editor: steps, estimate, preset operations; palette starts a recipe
   expect(saved.data.steps.map((s) => s.mode)).toEqual([
     "due-reviews",
     "sprint",
+    "questions",
     "new-cards",
     "symbol-drill",
     "cloze",
     "chunk-worst",
   ]);
-  const cloze = saved.data.steps[4]!;
+  const cloze = saved.data.steps[5]!;
   expect(cloze.size.n).toBe(4);
   expect(cloze.source.startsWith("q:")).toBe(true);
   expect(new URLSearchParams(cloze.source.slice(2)).get("topic")).toBe("graph");
@@ -311,7 +314,7 @@ test("recipe editor: steps, estimate, preset operations; palette starts a recipe
   // the default recipe is what Today starts
   await home(page);
   await expect(page.getByTestId("today-panel")).toContainText(
-    "Evening: 6 steps",
+    "Evening: 7 steps",
   );
 
   // the palette starts any recipe
@@ -720,9 +723,10 @@ test("Interview mode from the palette shows its cap before any key", async ({
   await page.keyboard.press("Control+Shift+P");
   await page.getByTestId("palette-input").fill("start recipe interview");
   await page.keyboard.press("Enter");
-  expect(await stepLabel(page)).toBe("whole snippets · 1 item · 25 min cap");
+  // S5: Interview mode solves one hard problem from blank
+  expect(await stepLabel(page)).toBe("solve from blank · 1 item · 25 min cap");
   await page.keyboard.press("Enter");
-  await waitForSession(page);
+  await expect(page.getByTestId("solve")).toBeVisible();
   const cap = page.getByTestId("attempt-cap");
   await expect(cap).toBeVisible();
   await expect.poll(async () => cap.textContent()).toMatch(/^24:5\d$/);

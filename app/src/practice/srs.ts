@@ -74,7 +74,33 @@ export type SrSettings = {
   /** Phase 2.5: new drills a day (their own budget, apart from new problems) */
   newDrillsPerDay: number;
   drillThresholds: DrillThresholds;
+  /** question track S5: solve from blank's Easy / Hard times (absent: the defaults) */
+  solve?: { fastMs: number; slowMs: number };
 };
+
+/** S5 defaults: Easy under 5 minutes, Hard over 20 */
+export const DEFAULT_SOLVE = { fastMs: 5 * 60_000, slowMs: 20 * 60_000 };
+
+/**
+ * S5: a solution written from blank (mode "solve") on its snippet's card:
+ * Again when its tests fail or a hint / reveal was used, else by its time.
+ */
+export function rateSolve(
+  a: { ok: boolean; hints: number; submitMs: number; revealed?: boolean },
+  t: { fastMs: number; slowMs: number } = DEFAULT_SOLVE,
+): Grade {
+  if (!a.ok || a.hints > 0 || a.revealed) return Rating.Again;
+  if (a.submitMs > t.slowMs) return Rating.Hard;
+  if (a.submitMs < t.fastMs) return Rating.Easy;
+  return Rating.Good;
+}
+
+const solveOf = (a: AttemptRecord) => ({
+  ok: a.solve?.ok ?? false,
+  hints: a.solve?.hints ?? 0,
+  submitMs: a.solve?.submitMs ?? a.activeMs,
+  ...(a.revealed ? { revealed: true } : {}),
+});
 
 export const DEFAULT_DRILL_THRESHOLDS: DrillThresholds = {
   againFirstKeyMs: 30_000,
@@ -147,6 +173,21 @@ export function srSettings(settings: Record<string, unknown>): SrSettings {
       typeof raw["newPresetId"] === "string" ? raw["newPresetId"] : null,
     newDrillsPerDay: num(raw["newDrillsPerDay"], 0, 1000, d.newDrillsPerDay),
     drillThresholds: drillThresholds(raw["drillThresholds"]),
+    ...solveSettings(settings["questions"]),
+  };
+}
+
+/** settings.questions.solve (Settings → questions), when set. */
+function solveSettings(q: unknown): {
+  solve?: { fastMs: number; slowMs: number };
+} {
+  const s = (q as { solve?: Record<string, unknown> } | undefined)?.solve;
+  if (!s) return {};
+  return {
+    solve: {
+      fastMs: num(s["fastMs"], 0, 7_200_000, DEFAULT_SOLVE.fastMs),
+      slowMs: num(s["slowMs"], 0, 7_200_000, DEFAULT_SOLVE.slowMs),
+    },
   };
 }
 
@@ -544,9 +585,11 @@ export function replayCard(
 ): CardBase {
   const ctxFor = typeof ctx === "function" ? ctx : () => ctx;
   const rate = (a: Replayable) =>
-    unit.drill
-      ? rateDrillAttempt(a, ctxFor(a), settings.drillThresholds)
-      : rateAttempt(a, ctxFor(a), settings.thresholds);
+    modeOf(a) === "solve"
+      ? rateSolve(solveOf(a), settings.solve)
+      : unit.drill
+        ? rateDrillAttempt(a, ctxFor(a), settings.drillThresholds)
+        : rateAttempt(a, ctxFor(a), settings.thresholds);
   const timeline: (
     | { t: number; kind: "attempt"; a: Replayable }
     | { t: number; kind: "event"; e: SrEvent }
@@ -617,11 +660,17 @@ export function replayCard(
       // (after a reset the ladder is still mastered: a chunk, a cloze or a
       // copy-typed attempt must not bring it back; review finding). A
       // recall-first unit (D2.5) skips the ladder: its first clean recall.
-      const enters = unit.recall
-        ? countsForMastery(a) && isCleanRecall(a)
-        : countsForMastery(a) &&
-          isRecallAttempt(a) &&
-          masteredLevel(ladder, mastery) >= 2;
+      // S5: tests passed from blank, no hint, no reveal: recalled
+      const solved =
+        modeOf(a) === "solve" &&
+        rateSolve(solveOf(a), settings.solve) !== Rating.Again;
+      const enters = solved
+        ? true
+        : unit.recall
+          ? countsForMastery(a) && isCleanRecall(a)
+          : countsForMastery(a) &&
+            isRecallAttempt(a) &&
+            masteredLevel(ladder, mastery) >= 2;
       if (enters) {
         // P2-5.1: the card enters FSRS, first review at the mastery moment
         phase = "review";

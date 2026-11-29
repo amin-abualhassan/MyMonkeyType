@@ -16,6 +16,13 @@ import { openMissBox, usePresets, usePresetStore, useUi } from "./app-state.ts";
 import { DRILL_PICKS } from "./practice/drill-actions.ts";
 import { useDrillPick } from "./practice/DrillQuickPicks.tsx";
 import { useDrillProgress } from "./practice/drill-progress.ts";
+import {
+  QUESTION_PICKS,
+  conceptQuery,
+  runQuestionPick,
+  useQuestionTopics,
+} from "./questions/QuestionQuickPicks.tsx";
+import { useConcepts } from "./questions/concept-cards.ts";
 import { activeSession } from "./practice/active-session.ts";
 import type { AppearanceData } from "../presets/presets.ts";
 import { MONOSPACE_FONTS } from "../theme/fonts.ts";
@@ -73,6 +80,8 @@ function PaletteBody() {
   const [cursor, setCursor] = useState(0);
   const drillPick = useDrillPick();
   const drillProgress = useDrillProgress();
+  const questionTopics = useQuestionTopics();
+  const concepts = useConcepts();
 
   const close = () => useUi.setState({ paletteOpen: false });
   const commands = useMemo<Command[]>(() => {
@@ -181,6 +190,32 @@ function PaletteBody() {
           void navigate(`${ROUTES.practice}?${q}`);
         },
       },
+      // question track (S7): its quick picks, every topic, every concept
+      ...QUESTION_PICKS.map((p) => ({
+        id: `question-${p.id}`,
+        group: "questions",
+        label: p.label,
+        run: () => {
+          if (runQuestionPick(p.id)) void navigate(ROUTES.practice);
+        },
+      })),
+      ...questionTopics.map((t) => ({
+        id: `question-topic-${t}`,
+        group: "questions",
+        label: `Questions by topic: ${t}`,
+        run: () => {
+          if (runQuestionPick("topic", t)) void navigate(ROUTES.practice);
+        },
+      })),
+      ...concepts.map((c) => ({
+        id: `concept-${c.id}`,
+        group: "concept",
+        label: `Practise concept: ${c.title}`,
+        run: () => {
+          requestStart(conceptQuery(c.id));
+          void navigate(ROUTES.practice);
+        },
+      })),
       // Phase 2.5: the drill quick picks, every drill set, note a miss
       ...DRILL_PICKS.map((p) => ({
         id: `drill-${p.id}`,
@@ -378,6 +413,8 @@ function PaletteBody() {
     favs,
     drillPick,
     drillProgress,
+    questionTopics,
+    concepts,
   ]);
 
   const shown = useMemo(

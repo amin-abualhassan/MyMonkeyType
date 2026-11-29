@@ -68,7 +68,7 @@ test("quick picks: Symbol drill, Cloze review, Daily, Worst lines", async ({
   await expect(drawer.locator('[data-quick="daily"]')).toHaveText("Daily");
   await drawer.locator('[data-quick="daily"]').click();
   await expect(page.getByTestId("recipe-interstitial")).toContainText(
-    "Daily · step 1 of 5",
+    "Daily · step 1 of 6",
   );
   await page.getByTestId("recipe-end").click();
   await expect(page.getByTestId("recipe-interstitial")).toHaveCount(0);

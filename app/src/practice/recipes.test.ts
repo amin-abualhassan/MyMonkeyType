@@ -62,6 +62,9 @@ function ctx(over: Partial<StepContext> = {}): StepContext {
   };
 }
 const daily = BUILTIN_RECIPES.find((r) => r.id === "daily")!.data;
+/** a step of Daily by its mode (S7 put a questions step after the due reviews) */
+const dailyStep = (mode: RecipeStep["mode"]) =>
+  daily.steps.find((s) => s.mode === mode)!;
 const q = (s: string) => new URLSearchParams(s);
 
 describe("recipes (P2-6)", () => {
@@ -75,6 +78,7 @@ describe("recipes (P2-6)", () => {
     expect(daily.steps.map((s) => s.mode)).toEqual([
       "sprint",
       "due-reviews",
+      "questions",
       "new-cards",
       "symbol-drill",
       "chunk-worst",
@@ -94,7 +98,7 @@ describe("recipes (P2-6)", () => {
   it("due reviews: today's due cards, up to the step size; empty without any", () => {
     const due = snippets.slice(0, 5).map((s) => s.id);
     const r = resolveStep(
-      { ...daily.steps[1]!, size: { kind: "count", n: 3 } },
+      { ...dailyStep("due-reviews"), size: { kind: "count", n: 3 } },
       ctx({
         today: {
           due,
@@ -108,7 +112,7 @@ describe("recipes (P2-6)", () => {
     expect(r.queue).toEqual(due.slice(0, 3));
     expect(q(r.query).get("ids")).toBe(due.slice(0, 3).join(","));
     expect(q(r.query).get("fade")).toBe("auto");
-    expect(resolveStep(daily.steps[1]!, ctx()).empty).toBe(true);
+    expect(resolveStep(dailyStep("due-reviews"), ctx()).empty).toBe(true);
   });
 
   it("new cards: never-practised units in curriculum order, up to what is left today", () => {
@@ -116,7 +120,7 @@ describe("recipes (P2-6)", () => {
       [snippets[0]!.id, { state: "learning" } as DerivedCard],
     ]);
     const r = resolveStep(
-      daily.steps[2]!,
+      dailyStep("new-cards"),
       ctx({
         cards: practised,
         today: {
@@ -130,7 +134,7 @@ describe("recipes (P2-6)", () => {
     );
     expect(r.queue).toEqual(snippets.slice(1, 3).map((s) => s.id));
     const none = resolveStep(
-      daily.steps[2]!,
+      dailyStep("new-cards"),
       ctx({
         today: {
           due: [],
@@ -155,11 +159,14 @@ describe("recipes (P2-6)", () => {
         hidden,
       }),
     };
-    const fresh = resolveStep(daily.steps[2]!, ctx({ env: hiddenEnv })).queue;
+    const fresh = resolveStep(
+      dailyStep("new-cards"),
+      ctx({ env: hiddenEnv }),
+    ).queue;
     expect(fresh.some((id) => hidden.includes(id))).toBe(false);
     expect(fresh[0]).toBe(byOrder[3]!.id);
     const due = resolveStep(
-      daily.steps[1]!,
+      dailyStep("due-reviews"),
       ctx({
         env: hiddenEnv,
         today: {
@@ -175,8 +182,8 @@ describe("recipes (P2-6)", () => {
   });
 
   it("worst lines of the weakest reviewed card today; empty (skipped) when none was reviewed", () => {
-    expect(resolveStep(daily.steps[4]!, ctx()).empty).toBe(true);
-    expect(daily.steps[4]!.skipIfEmpty).toBe(true);
+    expect(resolveStep(dailyStep("chunk-worst"), ctx()).empty).toBe(true);
+    expect(dailyStep("chunk-worst").skipIfEmpty).toBe(true);
     const id = snippets[3]!.id;
     const card = {
       id,
@@ -190,7 +197,7 @@ describe("recipes (P2-6)", () => {
       ],
     } as unknown as DerivedCard;
     const r = resolveStep(
-      daily.steps[4]!,
+      dailyStep("chunk-worst"),
       ctx({
         cards: new Map([[id, card]]),
         history: [
@@ -220,7 +227,7 @@ describe("recipes (P2-6)", () => {
     expect(p.get("cap")).toBe("25m");
     expect(decodeSetup(p).session.attemptCap).toBe(25 * 60);
     expect(stepLabel(interview.steps[0]!)).toBe(
-      "whole snippets · 1 item · 25 min cap",
+      "solve from blank · 1 item · 25 min cap",
     );
     expect(r.queue).toHaveLength(1);
     expect(snippets.find((s) => s.id === r.queue[0])!.difficulty).toBe("hard");
@@ -252,13 +259,15 @@ describe("recipes (P2-6)", () => {
   });
 
   it("Daily's due reviews and new cards go up to today's limit", () => {
-    expect(stepLabel(daily.steps[1]!)).toBe(
+    expect(stepLabel(dailyStep("due-reviews"))).toBe(
       "due reviews · up to today's limit",
     );
-    expect(stepLabel(daily.steps[2]!)).toBe("new cards · up to today's limit");
+    expect(stepLabel(dailyStep("new-cards"))).toBe(
+      "new cards · up to today's limit",
+    );
     const due = snippets.slice(0, 90).map((s) => s.id);
     const r = resolveStep(
-      daily.steps[1]!,
+      dailyStep("due-reviews"),
       ctx({
         today: {
           due,
@@ -271,7 +280,7 @@ describe("recipes (P2-6)", () => {
     );
     expect(r.queue).toHaveLength(90);
     const n = resolveStep(
-      daily.steps[2]!,
+      dailyStep("new-cards"),
       ctx({
         // you raised new cards per day to 30
         sr: { ...DEFAULT_SR, newPerDay: 30 },

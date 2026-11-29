@@ -26,7 +26,12 @@ export function countsForMastery(a: Kinded): boolean {
   return isWholeAttempt(a) && (a.fadeStyle ?? "lines") === "lines";
 }
 
-/** Belongs to a snippet's own history and stats. */
+/**
+ * Belongs to a snippet's own history and stats. A solution written from
+ * blank (question track S5) counts on the snippet's card only: it types
+ * nothing the typing stats could read.
+ */
 export function isSnippetAttempt(a: Kinded): boolean {
-  return modeOf(a) !== "symbol-drill";
+  const m = modeOf(a);
+  return m !== "symbol-drill" && m !== "solve";
 }
