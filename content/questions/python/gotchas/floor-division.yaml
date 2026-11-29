@@ -1,0 +1,60 @@
+id: py.gotchas.floor-division
+title: Floor division and modulo with negatives
+topic: math
+tags: [division, gotcha]
+difficulty: medium
+notes: '`//` rounds toward negative infinity and `%` takes the sign of the divisor, so `-7 // 2` is -4 and `-7 % 2` is 1; `int(a / b)` truncates toward zero, as C and Java do.'
+questions:
+  - id: floor-negative
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      -7 // 2
+    answer: "-4"
+    difficulty: medium
+    notes: '`//` floors toward negative infinity; `int(-7 / 2)` truncates to -3.'
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      (-7 % 3, 7 % -3)
+    answer: (2, -2)
+    notes: The result of `%` has the sign of the divisor, and `a == (a // b) * b + a % b` always holds.
+
+  - id: w1
+    type: write
+    prompt: Set `q` to `a` divided by `b` rounded toward zero (as C or Java would), for ints of either sign.
+    setup: |
+      a, b = -7, 2
+    answer: |
+      q = int(a / b)
+    check: q == -3 and rerun(a=7, b=2).q == 3 and rerun(a=-8, b=3).q == -2 and rerun(a=7, b=-2).q == -3 and rerun(a=-6, b=2).q == -3
+    notes: Fine for ints of normal size; for huge ints, which floats can't hold exactly, use `-(-a // b)` when the signs differ.
+
+  - id: c1
+    type: choice
+    prompt: '`hour` is a time on a 24-hour clock. Which expression gives the hour 5 hours earlier (2 becomes 21)?'
+    setup: |
+      hour = 2
+    options:
+      - code: (hour - 5) % 24
+        correct: true
+      - code: abs(hour - 5) % 24
+        why: abs() turns -3 into 3, which is 3 hours after midnight, not 3 hours before it.
+      - code: (hour - 5) % -24
+        why: The result of % takes the sign of the divisor, so a negative divisor gives -3.
+      - code: hour - 5 % 24
+        why: '% binds tighter than -, so this is 2 - 5, which is -3.'
+    verify: {expect: 21}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the operator so `i` moves `step` places (backwards when negative) and wraps around to a valid index of `nums`.
+    setup: |
+      nums = [10, 20, 30, 40, 50]
+      i = 1
+      step = -3
+    template: |
+      i = (i + step) {{%}} len(nums)
+    check: i == 3 and rerun(nums=[1, 2, 3], i=0, step=-1).i == 2 and rerun(nums=[1, 2, 3], i=2, step=4).i == 0

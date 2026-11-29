@@ -1,0 +1,128 @@
+id: py.dp.bottom-up
+title: Fill a table bottom-up
+topic: dp
+tags: [bottom-up, dp-table]
+difficulty: medium
+notes: Fill `dp` from the base cases toward the answer, so every entry a step reads is already final; each entry is one small recurrence over earlier entries.
+related: [py.dp.table-setup, py.dp.rolling-variables]
+questions:
+  - id: climb-stairs-table
+    type: write
+    prompt: Write `climb_stairs(n)`, the number of ways up n steps taking 1 or 2 at a time, bottom-up with a `dp` list of `n + 1` ones, ending with `return dp[-1]`.
+    answer: |
+      def climb_stairs(n: int) -> int:
+          dp = [1] * (n + 1)
+          for i in range(2, n + 1):
+              dp[i] = dp[i - 1] + dp[i - 2]
+          return dp[-1]
+    check: '[climb_stairs(n) for n in range(1, 8)] == [1, 2, 3, 5, 8, 13, 21]'
+    requires: [dp]
+    forbids: [cache, lru_cache]
+    difficulty: easy
+    notes: dp[0] and dp[1] are both 1; each later step adds the two before it. O(n) time and space.
+
+  - id: grid-paths-table
+    type: write
+    prompt: Write `unique_paths(m, n)`, the number of right/down paths across an m x n grid, filling a 2-D `dp` of ones from cell (1, 1) and returning the bottom-right cell.
+    answer: |
+      def unique_paths(m: int, n: int) -> int:
+          dp = [[1] * n for _ in range(m)]
+          for r in range(1, m):
+              for c in range(1, n):
+                  dp[r][c] = dp[r - 1][c] + dp[r][c - 1]
+          return dp[-1][-1]
+    check: unique_paths(3, 7) == 28 and unique_paths(3, 2) == 3 and unique_paths(1, 5) == 1 and unique_paths(4, 4) == 20 and unique_paths(2, 3) == 3
+    requires: [dp]
+    forbids: [cache, lru_cache]
+    difficulty: medium
+    notes: Row 0 and column 0 have one path each; every other cell adds the cell above and the cell to its left. O(mn).
+
+  - id: coin-change
+    type: write
+    prompt: Write `coin_change(coins, amount)`, the fewest coins that sum to `amount` (or -1 if none do), with an infinity-filled `dp` whose `dp[0]` is 0.
+    answer: |
+      def coin_change(coins: list[int], amount: int) -> int:
+          dp = [float("inf")] * (amount + 1)
+          dp[0] = 0
+          for i in range(1, amount + 1):
+              for c in coins:
+                  if c <= i:
+                      dp[i] = min(dp[i], dp[i - c] + 1)
+          return dp[-1] if dp[-1] != float("inf") else -1
+    check: coin_change([1, 2, 5], 11) == 3 and coin_change([2], 3) == -1 and coin_change([7], 0) == 0 and coin_change([1], 1) == 1 and coin_change([2, 5], 6) == 3 and coin_change([3, 4], 8) == 2
+    requires: [dp]
+    forbids: [cache, lru_cache]
+    difficulty: medium
+    notes: Unreachable amounts stay infinite, so the last line turns infinity into -1. O(amount * len(coins)).
+
+  - id: lis
+    type: write
+    prompt: Write `lis(nums)`, the length of the longest strictly increasing subsequence, in O(n^2) with `dp[i]` as the best length ending at index i.
+    answer: |
+      def lis(nums: list[int]) -> int:
+          dp = [1] * len(nums)
+          for i in range(len(nums)):
+              for j in range(i):
+                  if nums[j] < nums[i]:
+                      dp[i] = max(dp[i], dp[j] + 1)
+          return max(dp, default=0)
+    check: lis([10, 9, 2, 5, 3, 7, 101, 18]) == 4 and lis([7, 7, 7]) == 1 and lis([1, 2, 3, 4]) == 4 and lis([]) == 0 and lis([4, 3, 2]) == 1
+    requires: [dp]
+    difficulty: medium
+    notes: Every index starts at 1 (itself) and extends any smaller value before it; max(dp, default=0) covers the empty list.
+
+  - id: t1
+    type: trace
+    prompt: What is `dp` the fourth time execution reaches the marked line?
+    code: |
+      nums = [3, 1, 4, 2, 5]
+      dp = [1] * len(nums)
+      for i in range(len(nums)):
+          for j in range(i):
+              if nums[j] < nums[i]:
+                  dp[i] = max(dp[i], dp[j] + 1)
+          # @here
+    ask: dp
+    hit: 4
+    answer: "[1, 1, 2, 2, 1]"
+    notes: After i = 3, entries 0 to 3 are final; entry 4 still holds its starting 1.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `dp[a]` ends up as the fewest coins that make each amount a from 0 to `amount`.
+    setup: |
+      coins = [1, 3, 4]
+      amount = 6
+    template: |
+      dp = [float("inf")] * (amount + 1)
+      dp[0] = 0
+      for i in range(1, amount + 1):
+          for c in coins:
+              if {{c <= i}}:
+                  dp[i] = min(dp[i], {{dp[i - c] + 1}})
+    check: dp == [0, 1, 2, 1, 1, 2, 2]
+
+  - id: ps1
+    type: parsons
+    prompt: Order and indent the lines so `ways(n)` counts the ways up n steps when each move climbs 1, 2 or 3 steps.
+    answer: |
+      def ways(n):
+          dp = [0] * (n + 1)
+          dp[0] = 1
+          for i in range(1, n + 1):
+              for step in (1, 2, 3):
+                  if step <= i:
+                      dp[i] += dp[i - step]
+          return dp[n]
+    distractors:
+      - code: dp[i] = dp[i - step]
+        why: Assigning keeps only the ways through the last step size; the counts through each step size must be added.
+      - code: dp = [1] * (n + 1)
+        why: Starting every entry at 1 counts one extra way at each height before any moves are added.
+    indent: user
+    tests: |
+      def test_ways():
+          case(ways, (0,), 1)
+          case(ways, (1,), 1)
+          case(ways, (3,), 4)
+          case(ways, (5,), 13)

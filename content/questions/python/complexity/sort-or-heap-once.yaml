@@ -1,0 +1,85 @@
+id: py.complexity.sort-or-heap-once
+title: Sort once, or keep a heap of k
+topic: complexity
+tags: [sorting, heap, bisect]
+difficulty: medium
+notes: Pay for order once. Sort in O(n log n) and answer each query with an O(log n) binary search, or keep only k items in a heap for O(n log k) instead of sorting all n.
+preamble: |
+  import heapq
+  from bisect import bisect_right
+  from collections import deque
+questions:
+  - id: sort-once-bisect
+    type: write
+    prompt: For each value in `queries`, count the values of `nums` that are at most it, sorting once into `ordered` and then using `bisect_right` to build `res`.
+    setup: |
+      nums = [5, 1, 3, 3, 8]
+      queries = [3, 0, 10, 4]
+    answer: |
+      ordered = sorted(nums)
+      res = [bisect_right(ordered, x) for x in queries]
+    check: res == [3, 0, 5, 3] and ordered == [1, 3, 3, 5, 8] and nums == [5, 1, 3, 3, 8]
+    requires: [sorted, bisect_right]
+    difficulty: hard
+    notes: One O(n log n) sort, then O(log n) per query; sorting inside the loop would cost O(n log n) per query.
+
+  - id: top-k-heap
+    type: write
+    prompt: Set `top` to the k largest values of `nums`, largest first, with `heapq` in O(n log k) instead of sorting everything.
+    setup: |
+      nums = [4, 9, 1, 5, 7, 2]
+      k = 3
+    answer: |
+      top = heapq.nlargest(k, nums)
+    check: top == [9, 7, 5] and nums == [4, 9, 1, 5, 7, 2]
+    requires: [heapq]
+    forbids: [sorted, sort]
+    difficulty: medium
+    notes: nlargest keeps a heap of only k items while it scans; sorted(nums, reverse=True)[:k] costs O(n log n).
+
+  - id: cx1
+    type: complexity
+    prompt: Time and extra space, for n numbers?
+    code: |
+      top = heapq.nlargest(k, nums)
+    time: O(n log k)
+    space: O(k)
+    notes: Each of the n values is compared against a heap of at most k items, which is all the memory it keeps.
+
+  - id: cx2
+    type: complexity
+    prompt: Time and space, when `nums` and `queries` both hold n values?
+    code: |
+      def count_at_most(nums: list[int], queries: list[int]) -> list[int]:
+          ordered = sorted(nums)
+          return [bisect_right(ordered, x) for x in queries]
+    time: O(n log n)
+    space: O(n)
+    notes: The sort is O(n log n) and the n binary searches add another O(n log n).
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      ordered = [1, 3, 3, 5, 8]
+      (bisect_right(ordered, 3), bisect_right(ordered, 0), bisect_right(ordered, 9))
+    answer: (3, 0, 5)
+    notes: bisect_right gives the position just after the last value <= x, which is how many values are at most x.
+
+  - id: w1
+    type: write
+    prompt: Set `kth` to the k-th largest value of `nums` by keeping a min-heap `heap` of at most k values (push each value, drop the smallest when it grows past k), in O(n log k).
+    setup: |
+      nums = [4, 9, 1, 5, 7, 2]
+      k = 3
+    answer: |
+      heap = []
+      for x in nums:
+          heapq.heappush(heap, x)
+          if len(heap) > k:
+              heapq.heappop(heap)
+      kth = heap[0]
+    check: kth == 5 and sorted(heap) == [5, 7, 9] and rerun(nums=[3, 3, 1, 2], k=2).kth == 3 and rerun(nums=[6], k=1).kth == 6
+    requires: [heappush, heappop]
+    forbids: [sorted, sort, nlargest]
+    notes: The heap's top is the smallest of the k largest values seen so far, which at the end is the k-th largest.

@@ -1,0 +1,73 @@
+id: py.gotchas.shared-references
+title: Repeated and shared references
+topic: copying
+tags: [aliasing, gotcha]
+difficulty: medium
+notes: '`[x] * n` and plain assignment copy references, not objects, so every slot can be one shared list or dict; build each one separately with a comprehension, and use `copy.deepcopy` when nested parts must be independent too.'
+preamble: |
+  import copy
+questions:
+  - id: shared-rows
+    type: write
+    prompt: Build a 3 x 4 grid of zeros whose rows are separate lists, so setting `grid[0][0] = 1` changes one row only.
+    answer: |
+      grid = [[0] * 4 for _ in range(3)]
+    check: len(grid) == 3 and len({id(row) for row in grid}) == 3 and all(row == [0] * 4 for row in grid)
+    difficulty: easy
+    notes: '`[[0] * 4] * 3` repeats one row object three times: every row is the same list.'
+
+  - id: deep-copy
+    type: write
+    prompt: Make `b` an independent copy of the nested list `a`, so changing `b[0][0]` leaves `a` alone.
+    setup: |
+      a = [[1, 2], [3, 4]]
+    answer: |
+      b = copy.deepcopy(a)
+    check: b == a and b is not a and all(x is not y for x, y in zip(b, a))
+    difficulty: medium
+    notes: '`a[:]` and `list(a)` copy only the outer list; the rows stay shared.'
+
+  - id: list-times-dicts
+    type: predict
+    prompt: What is `counts` after this runs?
+    code: |
+      counts = [{}] * 2
+      counts[0]["a"] = 1
+      counts
+    answer: '[{"a": 1}, {"a": 1}]'
+    difficulty: medium
+    notes: list * n copies references, so both slots hold the same dict. Build separate ones with a comprehension, one new dict per slot.
+
+  - id: c1
+    type: choice
+    multi: true
+    prompt: '`a` is a list of lists. Which lines make `b` a copy whose rows are independent of the rows of `a`? Pick all that work.'
+    setup: |
+      a = [[1, 2], [3, 4]]
+    options:
+      - code: b = copy.deepcopy(a)
+        correct: true
+      - code: b = [row[:] for row in a]
+        correct: true
+      - code: b = a[:]
+        why: A slice copies only the outer list; `b[0]` is still the same list as `a[0]`.
+      - code: b = list(a)
+        why: '`list(a)` is a shallow copy too: a new outer list holding the same row objects.'
+      - code: b = copy.copy(a)
+        why: '`copy.copy` is shallow, so the rows are shared just as with a slice.'
+    verify: {check: "b == a and b is not a and all(x is not y for x, y in zip(b, a))"}
+
+  - id: fx1
+    type: fix
+    symptom: Every bucket ends up holding all four numbers, instead of only the numbers with its remainder.
+    setup: |
+      nums = [3, 4, 5, 6]
+    buggy: |
+      buckets = [[]] * 3
+      for x in nums:
+          buckets[x % 3].append(x)
+    answer: |
+      buckets = [[] for _ in range(3)]
+      for x in nums:
+          buckets[x % 3].append(x)
+    check: buckets == [[3, 6], [4], [5]]

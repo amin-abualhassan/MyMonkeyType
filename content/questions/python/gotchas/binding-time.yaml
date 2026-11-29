@@ -1,0 +1,80 @@
+id: py.gotchas.binding-time
+title: When defaults and closures are bound
+topic: scope
+tags: [defaults, closures, gotcha]
+difficulty: hard
+notes: A default value is evaluated once, when `def` runs, so a mutable default is shared by every call; a closure looks its variable up when it is called, so functions made in a loop all see the loop's last value.
+questions:
+  - id: mutable-default
+    type: fix
+    prompt: |-
+      Each call should start from an empty list, but the second call
+      returns `[1, 2]`. Fix it.
+    symptom: Calls without a list keep growing one shared list, so items from earlier calls show up in later results.
+    buggy: |
+      def append_to(x, acc=[]):
+          acc.append(x)
+          return acc
+    answer: |
+      def append_to(x, acc=None):
+          if acc is None:
+              acc = []
+          acc.append(x)
+          return acc
+    check: append_to(1) == [1] and append_to(2) == [2] and append_to(3, [0]) == [0, 3]
+    difficulty: medium
+    notes: A default is built once, when `def` runs; use None and make the list inside.
+
+  - id: late-binding-lambdas
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      fs = [lambda: i for i in range(3)]
+      [f() for f in fs]
+    answer: "[2, 2, 2]"
+    difficulty: hard
+    notes: A lambda looks i up when it is called, not when it is made, and by then the loop ended at 2. Bind it early with a default argument (i=i).
+
+  - id: fx1
+    type: fix
+    symptom: Every function in the list adds 2, so for 10 they all return 12 instead of 10, 11 and 12.
+    buggy: |
+      adders = [lambda x: x + n for n in range(3)]
+    answer: |
+      adders = [lambda x, n=n: x + n for n in range(3)]
+    check: '[f(10) for f in adders] == [10, 11, 12] and [f(0) for f in adders] == [0, 1, 2]'
+    notes: The default `n=n` is evaluated when each lambda is made, so each one keeps its own n.
+
+  - id: p1
+    type: predict
+    prompt: What does the last call return?
+    code: |
+      def add(x, acc=[]):
+          acc.append(x)
+          return acc
+
+
+      add(1)
+      add(2)
+    answer: "[1, 2]"
+    notes: Both calls use the one list made when `def` ran, so the second call sees the 1 left by the first.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so every call without a `counts` dict starts from a fresh one, while a dict the caller passes is updated.
+    template: |
+      def tally(word, counts=None):
+          if {{counts is None}}:
+              counts = {}
+          counts[word] = counts.get(word, 0) + 1
+          return counts
+    tests: |
+      def test_fresh_each_call():
+          assert tally("a") == {"a": 1}
+          assert tally("b") == {"b": 1}
+
+      def test_uses_given_dict():
+          d = {}
+          tally("x", d)
+          assert d == {"x": 1}
+          assert tally("x", d) == {"x": 2}

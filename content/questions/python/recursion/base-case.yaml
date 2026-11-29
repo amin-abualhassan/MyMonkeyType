@@ -1,0 +1,135 @@
+id: py.recursion.base-case
+title: Base case and a shrinking input
+topic: recursion
+tags: [base-case]
+difficulty: medium
+notes: Every call must move the input toward a case you can answer without recursing (the base case), and the shrinking must actually land on it, or the calls never stop.
+questions:
+  - id: factorial-base-case
+    type: write
+    prompt: Write `fact(n)` returning n! for any n >= 0, recursively.
+    answer: |
+      def fact(n):
+          if n == 0:
+              return 1
+          return n * fact(n - 1)
+    check: fact(0) == 1 and fact(1) == 1 and fact(5) == 120 and fact(10) == 3628800 and "fact" in fact.__code__.co_names
+    difficulty: easy
+    tags: [base-case]
+    notes: The base case is the smallest input you can answer directly (0! is 1); without one the calls never stop.
+
+  - id: power-halving
+    type: write
+    prompt: Write `power(x, n)` returning x to the power n (n >= 0) recursively, halving n at each call so it takes O(log n) calls.
+    answer: |
+      def power(x, n):
+          if n == 0:
+              return 1
+          half = power(x, n // 2)
+          if n % 2 == 0:
+              return half * half
+          return half * half * x
+    check: power(2, 0) == 1 and power(5, 1) == 5 and power(2, 10) == 1024 and power(3, 5) == 243 and power(2, 61) == 2 ** 61 and power(1, 5000) == 1 and "power" in power.__code__.co_names
+    difficulty: medium
+    tags: [base-case]
+    notes: Compute the half once and square it. Calling `power(x, n // 2)` twice makes it O(n) again.
+
+  - id: reverse-base-case
+    type: fix
+    prompt: '`reverse("")` never returns (RecursionError). Fix the base case.'
+    symptom: Reversing any non-empty string works, but an empty string makes the calls go on until Python gives up with a RecursionError.
+    buggy: |
+      def reverse(s):
+          if len(s) == 1:
+              return s
+          return reverse(s[1:]) + s[0]
+    answer: |
+      def reverse(s):
+          if not s:
+              return s
+          return reverse(s[1:]) + s[0]
+    check: reverse('') == '' and reverse('a') == 'a' and reverse('ab') == 'ba' and reverse('abc') == 'cba'
+    difficulty: medium
+    tags: [base-case]
+    notes: '`s[1:]` shrinks toward the empty string, so that is where the recursion must stop; a length-1 base case is skipped for an empty input.'
+
+  - id: nested-sum
+    type: write
+    prompt: Write `nested_sum(x)` adding up every int in `x`, where `x` is an int or a list whose items are ints or such lists, recursively.
+    answer: |
+      def nested_sum(x):
+          if isinstance(x, int):
+              return x
+          total = 0
+          for y in x:
+              total += nested_sum(y)
+          return total
+    check: nested_sum([1, [2, [3, 4]], [], 5]) == 15 and nested_sum(7) == 7 and nested_sum([]) == 0 and nested_sum([[[-2]], 1]) == -1
+    difficulty: easy
+    tags: [base-case]
+    notes: The base case is the shape that needs no recursion (a plain int); every list recurses into its items.
+
+  - id: t1
+    type: trace
+    prompt: What is `n` the third time a call of `power` starts (the marked line)?
+    code: |
+      def power(x, n):
+          # @here
+          if n == 0:
+              return 1
+          half = power(x, n // 2)
+          if n % 2 == 0:
+              return half * half
+          return half * half * x
+
+
+      power(2, 10)
+    ask: n
+    hit: 3
+    answer: "2"
+    notes: The calls go 10, 5, 2, 1, 0; halving reaches the base case in about log2(n) steps.
+
+  - id: p1
+    type: predict
+    prompt: What happens when the last line runs?
+    code: |
+      def count_down(n):
+          if n == 0:
+              return "done"
+          return count_down(n - 2)
+
+
+      count_down(5)
+    answer_kind: exception
+    answer: RecursionError
+    notes: Stepping by 2 from an odd number goes 5, 3, 1, -1, … and never equals 0. A base case like `n <= 0` is reached from any start.
+
+  - id: c1
+    type: choice
+    prompt: Which version of `fact` gives the right answer for every n >= 0, including 0?
+    options:
+      - code: |
+          def fact(n):
+              if n == 0:
+                  return 1
+              return n * fact(n - 1)
+        correct: true
+      - code: |
+          def fact(n):
+              if n == 1:
+                  return 1
+              return n * fact(n - 1)
+        why: Starting from 0 the calls go to -1, -2, … and never meet n == 1, so `fact(0)` hits a RecursionError.
+      - code: |
+          def fact(n):
+              if n == 0:
+                  return 0
+              return n * fact(n - 1)
+        why: Every product ends by multiplying by the base value, so returning 0 there makes every answer 0.
+      - code: |
+          def fact(n):
+              if n <= 1:
+                  return n
+              return n * fact(n - 1)
+        why: It returns n itself at the bottom, so `fact(0)` comes out 0 instead of 1.
+    verify: {check: "fact(0) == 1 and fact(1) == 1 and fact(5) == 120"}

@@ -1,0 +1,103 @@
+id: py.recursion.memoisation
+title: Memo dict or @cache
+topic: dp
+tags: [memo, recursion]
+difficulty: medium
+notes: A recursive function that meets the same argument many times can store each answer the first time it is computed (look up before recursing, store before returning); `@cache` does that bookkeeping for a function of hashable arguments.
+preamble: |
+  from functools import cache
+questions:
+  - id: fib-memo-dict
+    type: write
+    prompt: Write `fib(n)` (fib(0) is 0, fib(1) is 1) recursively, caching every result in the dict `memo` so that `fib(80)` returns at once.
+    setup: |
+      memo = {}
+    answer: |
+      def fib(n):
+          if n < 2:
+              return n
+          if n in memo:
+              return memo[n]
+          memo[n] = fib(n - 1) + fib(n - 2)
+          return memo[n]
+    check: fib(0) == 0 and fib(1) == 1 and fib(10) == 55 and fib(80) == 23416728348467685 and memo[10] == 55
+    difficulty: medium
+    tags: [memo]
+    notes: Look in the memo before recursing and store before returning, so each n is computed once. O(n) instead of O(2^n).
+
+  - id: memo-to-cache
+    type: write
+    prompt: |-
+      Rewrite `climb` with `@cache` instead of the hand-made `memo` dict.
+      ```python
+      memo = {}
+
+      def climb(n):
+          if n <= 1:
+              return 1
+          if n not in memo:
+              memo[n] = climb(n - 1) + climb(n - 2)
+          return memo[n]
+      ```
+    answer: |
+      @cache
+      def climb(n):
+          if n <= 1:
+              return 1
+          return climb(n - 1) + climb(n - 2)
+    check: climb(0) == 1 and climb(1) == 1 and climb(2) == 2 and climb(5) == 8 and climb(70) == 308061521170129
+    requires: [cache]
+    forbids: [memo]
+    difficulty: medium
+    tags: [memo]
+    notes: '`@cache` keys on the arguments, so it fits a pure function of hashable arguments and replaces the memo bookkeeping.'
+
+  - id: p1
+    type: predict
+    prompt: How many entries does `memo` hold after `fib(10)`?
+    code: |
+      memo = {}
+
+
+      def fib(n):
+          if n < 2:
+              return n
+          if n in memo:
+              return memo[n]
+          memo[n] = fib(n - 1) + fib(n - 2)
+          return memo[n]
+
+
+      fib(10)
+      len(memo)
+    answer: "9"
+    notes: Only n from 2 to 10 reach the store line (0 and 1 return early), and each of them is stored once.
+
+  - id: p2
+    type: predict
+    prompt: What happens when the last line runs?
+    code: |
+      @cache
+      def total(xs):
+          return sum(xs)
+
+
+      total([1, 2, 3])
+    answer_kind: exception
+    answer: TypeError
+    notes: '`@cache` uses the arguments as dict keys, and a list is unhashable. Pass a tuple, or memoise on an index into the list instead.'
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `climb(n)` counts the ways up n steps (1 or 2 at a time), storing every answer in `memo` so large n return at once.
+    setup: |
+      memo = {}
+    template: |
+      def climb(n):
+          if n <= 1:
+              return 1
+          if {{n in memo}}:
+              return memo[n]
+          {{memo[n]}} = climb(n - 1) + climb(n - 2)
+          return memo[n]
+    check: climb(1) == 1 and climb(5) == 8 and climb(60) == 2504730781961 and memo[5] == 8

@@ -1,0 +1,90 @@
+id: py.recursion.path-copy
+title: Record a copy of the path
+topic: backtracking
+tags: [path-copy, gotcha]
+difficulty: medium
+notes: A search has one `path` list; appending it to `res` stores that same object, which later appends and pops keep changing. Record a snapshot (`path[:]`) instead.
+related: [py.recursion.choose-explore-undo]
+questions:
+  - id: path-alias
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      res, path = [], []
+      for x in [1, 2]:
+          path.append(x)
+          res.append(path)
+      res
+    answer: "[[1, 2], [1, 2]]"
+    difficulty: medium
+    tags: [path-copy, gotcha]
+    notes: '`res.append(path)` stores the same list object twice, so later changes show in every entry. Store a copy with `path[:]`.'
+
+  - id: path-copy
+    type: fix
+    prompt: |-
+      This should fill `res` with `[0, 0]`, `[0, 1]`, `[1, 0]` and `[1, 1]`, but
+      it ends up with four empty lists. Fix it.
+    symptom: '`res` gets the right number of entries, but every one of them is an empty list once the search finishes.'
+    setup: |
+      n = 2
+      res, path = [], []
+    buggy: |
+      def dfs():
+          if len(path) == n:
+              res.append(path)
+              return
+          for b in (0, 1):
+              path.append(b)
+              dfs()
+              path.pop()
+
+
+      dfs()
+    answer: |
+      def dfs():
+          if len(path) == n:
+              res.append(path[:])
+              return
+          for b in (0, 1):
+              path.append(b)
+              dfs()
+              path.pop()
+
+
+      dfs()
+    check: res == [[0, 0], [0, 1], [1, 0], [1, 1]] and path == []
+    difficulty: hard
+    tags: [path-copy, gotcha]
+    notes: There is only one `path` list. Without a copy every entry of `res` is that list, which is empty once the search is done.
+
+  - id: c1
+    type: choice
+    multi: true
+    prompt: '`path` is a backtracking path that later pops will change. Which lines record a snapshot of it in `res`? Pick all that work.'
+    setup: |
+      res, path = [], [1, 2]
+    options:
+      - code: res.append(path[:])
+        correct: true
+      - code: res.append(list(path))
+        correct: true
+      - code: res.append(path)
+        why: That stores the list object itself, so the later pops empty the entry in `res` too.
+      - code: res.extend(path)
+        why: '`extend` adds the numbers one by one, so `res` becomes `[1, 2]` instead of holding one path.'
+      - code: res += [path]
+        why: The list inside the brackets is still the same `path` object, so it shares every later change.
+    verify: {check: "res == [[1, 2]] and res[0] is not path"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `res` ends up holding every prefix of `nums`, shortest first, each as its own list.
+    setup: |
+      nums = [1, 2, 3]
+      res, path = [], []
+    template: |
+      for x in nums:
+          path.append(x)
+          res.append({{path[:]}})
+    check: res == [[1], [1, 2], [1, 2, 3]] and res[-1] is not path

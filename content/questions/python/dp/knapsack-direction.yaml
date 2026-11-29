@@ -1,0 +1,78 @@
+id: py.dp.knapsack-direction
+title: 0/1 knapsack walks capacity downward
+topic: dp
+tags: [knapsack]
+difficulty: hard
+notes: In a 1-D knapsack table, walking capacity from high to low means `dp[c - w]` still holds the value without the current item, so each item counts once; walking upward lets an item be reused (the unbounded version).
+questions:
+  - id: knapsack-reverse
+    type: fix
+    prompt: |-
+      Each item may be taken at most once, but this lets the same item count again.
+      Fix it.
+    symptom: The best value comes out too high whenever an item fits more than once, for example 10 instead of 5 for a single item of weight 2 and value 5 with capacity 4.
+    buggy: |
+      def knapsack(weights: list[int], values: list[int], cap: int) -> int:
+          dp = [0] * (cap + 1)
+          for w, v in zip(weights, values):
+              for c in range(w, cap + 1):
+                  dp[c] = max(dp[c], dp[c - w] + v)
+          return dp[-1]
+    answer: |
+      def knapsack(weights: list[int], values: list[int], cap: int) -> int:
+          dp = [0] * (cap + 1)
+          for w, v in zip(weights, values):
+              for c in range(cap, w - 1, -1):
+                  dp[c] = max(dp[c], dp[c - w] + v)
+          return dp[-1]
+    check: knapsack([1, 3, 4], [15, 20, 30], 4) == 35 and knapsack([2], [5], 4) == 5 and knapsack([2, 2], [3, 4], 4) == 7 and knapsack([5], [10], 4) == 0
+    difficulty: hard
+    notes: Going downward, dp[c - w] still holds the value from before this item, so each item is counted once. Upward is unbounded knapsack.
+
+  - id: forward-reuse
+    type: predict
+    prompt: One item weighs 2 and is worth 3. What is `dp` after this loop?
+    code: |
+      dp = [0] * 5
+      for c in range(2, 5):
+          dp[c] = max(dp[c], dp[c - 2] + 3)
+      dp
+    answer: "[0, 0, 3, 3, 6]"
+    difficulty: medium
+    notes: dp[4] reads dp[2], which this same item already filled, so the item is used twice.
+
+  - id: p1
+    type: predict
+    prompt: The same item (weight 2, worth 3), but the capacities now run downward. What is `dp` after this loop?
+    code: |
+      dp = [0] * 5
+      for c in range(4, 1, -1):
+          dp[c] = max(dp[c], dp[c - 2] + 3)
+      dp
+    answer: "[0, 0, 3, 3, 3]"
+    notes: When dp[4] is computed, dp[2] is still 0 (this item hasn't touched it yet), so the item counts once.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the range so each item is used at most once.
+    template: |
+      def knapsack(weights: list[int], values: list[int], cap: int) -> int:
+          dp = [0] * (cap + 1)
+          for w, v in zip(weights, values):
+              for c in range({{cap, w - 1, -1}}):
+                  dp[c] = max(dp[c], dp[c - w] + v)
+          return dp[-1]
+    check: knapsack([1, 3, 4], [15, 20, 30], 4) == 35 and knapsack([2], [5], 4) == 5 and knapsack([2, 2], [3, 4], 4) == 7 and knapsack([5], [10], 4) == 0 and knapsack([3], [4], 5) == 4
+
+  - id: c1
+    type: choice
+    prompt: In a 1-D table updated with `dp[c] = max(dp[c], dp[c - w] + v)` for each item, which order of capacities lets every item be used at most once?
+    options:
+      - text: From `cap` down to `w`
+        correct: true
+      - text: From `w` up to `cap`
+        why: Going up, `dp[c - w]` may already include this item, so it can be taken again (that is the unbounded version).
+      - text: Either order, since max() keeps the best value anyway
+        why: max() can't tell whether `dp[c - w]` already used this item; only the order of the loop decides that.
+      - text: From 0 up to `cap`
+        why: Capacities below `w` make `c - w` negative, which wraps to the end of the list, and going up still reuses the item.

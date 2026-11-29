@@ -1,0 +1,95 @@
+id: py.dp.rolling-variables
+title: Roll two variables instead of a table
+topic: dp
+tags: [rolling, space]
+difficulty: medium
+notes: When each step reads only the last one or two entries, two names replace the whole table (O(1) space); update them in one tuple assignment so both new values come from the old ones.
+related: [py.dp.bottom-up]
+questions:
+  - id: rob-rolling
+    type: write
+    prompt: Write `rob(nums)`, the largest sum of values with no two adjacent, in O(1) extra space with two rolling variables `prev, cur`.
+    answer: |
+      def rob(nums: list[int]) -> int:
+          prev, cur = 0, 0
+          for x in nums:
+              prev, cur = cur, max(cur, prev + x)
+          return cur
+    check: rob([2, 7, 9, 3, 1]) == 12 and rob([2, 1, 1, 2]) == 4 and rob([5]) == 5 and rob([]) == 0 and rob([1, 3, 1]) == 3
+    requires: [prev, cur]
+    forbids: [List, ListComp, dp]
+    difficulty: medium
+    notes: cur is the best so far and prev the best one step back; the tuple assignment updates both from the old values.
+
+  - id: fib-rolling
+    type: write
+    prompt: |-
+      Rewrite with two rolling variables `a, b` instead of the list (O(1) space).
+      ```python
+      def fib(n: int) -> int:
+          dp = [0] * (n + 2)
+          dp[1] = 1
+          for i in range(2, n + 1):
+              dp[i] = dp[i - 1] + dp[i - 2]
+          return dp[n]
+      ```
+    answer: |
+      def fib(n: int) -> int:
+          a, b = 0, 1
+          for _ in range(n):
+              a, b = b, a + b
+          return a
+    check: '[fib(n) for n in range(10)] == [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]'
+    forbids: [List, ListComp, dp]
+    difficulty: medium
+    notes: Each step reads only the last two values, so two names replace the table; the tuple assignment reads the old a before it changes.
+
+  - id: p1
+    type: predict
+    prompt: The tuple assignment was split into two lines. What does this evaluate to?
+    code: |
+      a, b = 0, 1
+      for _ in range(5):
+          a = b
+          b = a + b
+      (a, b)
+    answer: (16, 32)
+    notes: The second line already sees the new `a` (equal to `b`), so `b` just doubles each time instead of following Fibonacci.
+
+  - id: fx1
+    type: fix
+    symptom: It adds up every value as if neighbours could both be taken, so `rob([2, 7, 9, 3, 1])` returns 22 instead of 12.
+    buggy: |
+      def rob(nums: list[int]) -> int:
+          prev, cur = 0, 0
+          for x in nums:
+              prev = cur
+              cur = max(cur, prev + x)
+          return cur
+    answer: |
+      def rob(nums: list[int]) -> int:
+          prev, cur = 0, 0
+          for x in nums:
+              prev, cur = cur, max(cur, prev + x)
+          return cur
+    check: rob([2, 7, 9, 3, 1]) == 12 and rob([2, 1, 1, 2]) == 4 and rob([5]) == 5 and rob([]) == 0
+
+  - id: c1
+    type: choice
+    prompt: '`a, b` hold two neighbouring Fibonacci numbers. Which code moves them one step on, to the next neighbouring pair?'
+    setup: |
+      a, b = 3, 5
+    options:
+      - code: a, b = b, a + b
+        correct: true
+      - code: |
+          a = b
+          b = a + b
+        why: The second line reads the `a` that was just overwritten, so `b` becomes 10 instead of 8.
+      - code: |
+          b = a + b
+          a = b
+        why: '`a` copies the already-updated `b`, so both end up 8.'
+      - code: a, b = a + b, b
+        why: The sum goes into the wrong name, giving (8, 5) instead of (5, 8).
+    verify: {check: "(a, b) == (5, 8)"}
