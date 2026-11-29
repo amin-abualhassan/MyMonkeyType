@@ -1,0 +1,89 @@
+id: py.strings-patterns.palindromes
+title: Palindrome checks (reversed copy vs two pointers)
+topic: string
+tags: [string, palindrome, two-pointers]
+difficulty: medium
+notes: Comparing with s[::-1] is short but needs an O(n) copy; two pointers walking inward compare in O(1) extra space, and each inner skip loop must re-check l < r so the pointers never cross or run off the ends.
+related: [py.strings-basics.slicing, py.strings-basics.char-classes]
+questions:
+  - id: palindrome-slice
+    type: write
+    prompt: Check if `t` is a palindrome in one expression.
+    setup: |
+      t = "racecar"
+    answer: |
+      t == t[::-1]
+    expect: "True"
+    check: rerun(t="ab") is False and rerun(t="abba") is True
+    forbids: [For, While]
+    difficulty: easy
+    tags: [seed]
+    notes: Comparing with the reversed copy is O(n) time and O(n) extra space.
+
+  - id: palindrome-clean
+    type: write
+    prompt: 'Write `is_pal(s)`: true when `s` reads the same both ways once lower-cased with only letters and digits kept; build a cleaned copy and compare it with a slice.'
+    answer: |
+      def is_pal(s):
+          t = "".join(c for c in s.lower() if c.isalnum())
+          return t == t[::-1]
+    check: is_pal('Step on no pets!') and not is_pal('1aba2') and not is_pal('ab') and is_pal('')
+    requires: [Slice]
+    difficulty: medium
+    notes: Short and clear, but the cleaned copy costs O(n) extra space; two pointers avoid it.
+
+  - id: palindrome-two-pointers
+    type: write
+    prompt: 'Write `is_pal(s)` with two pointers and O(1) extra space: skip characters that are not letters or digits and compare the rest ignoring case.'
+    answer: |
+      def is_pal(s):
+          l, r = 0, len(s) - 1
+          while l < r:
+              while l < r and not s[l].isalnum():
+                  l += 1
+              while l < r and not s[r].isalnum():
+                  r -= 1
+              if s[l].lower() != s[r].lower():
+                  return False
+              l, r = l + 1, r - 1
+          return True
+    check: is_pal('Step on no pets!') and is_pal('.,') and is_pal('') and not is_pal('abca') and not is_pal('1a') and not is_pal('a1') and not is_pal('Ab, c.')
+    forbids: [Slice, join, reversed]
+    difficulty: hard
+    notes: Each inner loop also checks l < r, so the pointers never cross or run off the ends; O(n) time.
+
+  - id: t1
+    type: trace
+    prompt: What is `(l, r)` the second time execution reaches the marked line?
+    code: |
+      s = "a, b.A"
+      l, r = 0, len(s) - 1
+      while l < r:
+          while l < r and not s[l].isalnum():
+              l += 1
+          while l < r and not s[r].isalnum():
+              r -= 1
+          # @here
+          if s[l].lower() != s[r].lower():
+              break
+          l, r = l + 1, r - 1
+    ask: (l, r)
+    hit: 2
+    answer: (3, 3)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the two loop conditions so each pointer skips characters that are not letters or digits without ever passing the other one.
+    template: |
+      def is_pal(s):
+          l, r = 0, len(s) - 1
+          while l < r:
+              while {{l < r and not s[l].isalnum()}}:
+                  l += 1
+              while {{l < r and not s[r].isalnum()}}:
+                  r -= 1
+              if s[l].lower() != s[r].lower():
+                  return False
+              l, r = l + 1, r - 1
+          return True
+    check: is_pal("Step on no pets!") and is_pal(".,") and is_pal("!a") and is_pal("") and not is_pal("a1") and not is_pal("Ab, c.")

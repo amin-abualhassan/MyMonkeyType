@@ -1,0 +1,78 @@
+id: py.strings-building.build-new-strings
+title: Strings are immutable, so build new ones
+topic: string
+tags: [string, immutability, join]
+difficulty: easy
+notes: A string can't change in place, s[0] = ... raises, and each += in a loop may copy the whole string (O(n²) overall). Collect pieces in a list and join once, slice and concatenate to edit, and repeat with str * int.
+questions:
+  - id: parts-then-join
+    type: write
+    prompt: |-
+      Rewrite so the loop appends to a list `parts` and `res` comes from one `join` at the end.
+      ```python
+      res = ""
+      for w in words:
+          res += w.upper() + " "
+      res = res.rstrip()
+      ```
+    setup: |
+      words = ["go", "py", "rs"]
+    answer: |
+      parts = []
+      for w in words:
+          parts.append(w.upper())
+      res = " ".join(parts)
+    check: res == 'GO PY RS' and rerun(words=["a"]).res == "A"
+    requires: [append, join]
+    forbids: [AugAssign]
+    difficulty: medium
+    notes: Each += may copy the whole string (O(n^2) overall); appending to a list and joining once is O(n).
+
+  - id: repeat-row
+    type: write
+    prompt: 'Build `row`, row `i` of a star pyramid of height `n`: `n - i` spaces then `2 * i - 1` stars, with string multiplication.'
+    setup: |
+      n, i = 5, 3
+    answer: |
+      row = " " * (n - i) + "*" * (2 * i - 1)
+    check: row == '  *****' and rerun(n=4, i=1).row == "   *"
+    requires: [Mult]
+    difficulty: easy
+    notes: str * int repeats the string (0 or less gives ""); * binds tighter than +, but the counts still need parentheses.
+
+  - id: immutable-fix
+    type: fix
+    prompt: This should change the first letter of `s` to "J", but it raises. Fix it in one line.
+    symptom: It crashes with TypeError, 'str' object does not support item assignment.
+    setup: |
+      s = "Hello, World"
+    buggy: |
+      s[0] = "J"
+    answer: |
+      s = "J" + s[1:]
+    check: s == 'Jello, World'
+    difficulty: easy
+    notes: Strings can't be changed in place; build a new one from a slice (or edit list(s) and join it).
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      s = "ab"
+      t = s
+      s += "c"
+      t, s, "-" * 3 + "x" * 0
+    answer: ("ab", "abc", "---")
+    notes: += on a string builds a new string and rebinds `s`; `t` still names the old one. Repeating a string 0 times gives "".
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `censor` replaces every character of `s` that is in `bad` with "*".
+    template: |
+      def censor(s, bad):
+          chars = {{list(s)}}
+          for i, c in enumerate(chars):
+              if c in bad:
+                  chars[i] = "*"
+          return {{"".join(chars)}}
+    check: censor("hello", "lo") == "he***" and censor("abc", "") == "abc" and censor("", "x") == ""

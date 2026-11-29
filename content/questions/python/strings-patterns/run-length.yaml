@@ -1,0 +1,86 @@
+id: py.strings-patterns.run-length
+title: Run-length encoding and decoding
+topic: string
+tags: [string, rle, parsing]
+difficulty: medium
+notes: A run ends where the character changes or at the end of the string, so the loop must also flush the last run. Decoding builds a count of several digits with n = n * 10 + digit and resets it after each letter; collect pieces in a list and join once.
+questions:
+  - id: rle-encode
+    type: write
+    prompt: 'Write `encode(s)`: run-length encode `s` ("aaab" gives "3a1b") with a `for` loop over indices that tracks where the current run started, appending pieces and joining once.'
+    answer: |
+      def encode(s):
+          res = []
+          start = 0
+          for i in range(1, len(s) + 1):
+              if i == len(s) or s[i] != s[start]:
+                  res.append(f"{i - start}{s[start]}")
+                  start = i
+          return "".join(res)
+    check: encode('aaabccdddd') == '3a1b2c4d' and encode('') == '' and encode('z') == '1z' and encode('a' * 12 + 'b') == '12a1b'
+    requires: [For, append, join]
+    difficulty: hard
+    notes: A run ends at the end of the string or where the character changes; looping to len(s) inclusive flushes the last run.
+
+  - id: rle-decode
+    type: write
+    prompt: 'Write `decode(s)`, the inverse of run-length encoding: each count (maybe several digits) comes before its character, so "2a10b" gives "aa" plus ten "b".'
+    answer: |
+      def decode(s):
+          res = []
+          n = 0
+          for c in s:
+              if c.isdigit():
+                  n = n * 10 + int(c)
+              else:
+                  res.append(c * n)
+                  n = 0
+          return "".join(res)
+    check: decode('3a1b2c') == 'aaabcc' and decode('12x1y') == 'x' * 12 + 'y' and decode('') == ''
+    difficulty: medium
+    notes: Build a multi-digit count with n * 10 + digit and reset it after each letter.
+
+  - id: fx1
+    type: fix
+    prompt: '`encode` should run-length encode `s` ("aaab" gives "3a1b"). Fix it.'
+    symptom: The last run never shows up; encode("aaab") gives "3a" and encode("z") gives an empty string.
+    buggy: |
+      def encode(s):
+          res = []
+          start = 0
+          for i in range(1, len(s)):
+              if s[i] != s[start]:
+                  res.append(f"{i - start}{s[start]}")
+                  start = i
+          return "".join(res)
+    answer: |
+      def encode(s):
+          res = []
+          start = 0
+          for i in range(1, len(s) + 1):
+              if i == len(s) or s[i] != s[start]:
+                  res.append(f"{i - start}{s[start]}")
+                  start = i
+          return "".join(res)
+    tests: |
+      def test_encode():
+          case(encode, ("aaab",), "3a1b")
+          case(encode, ("z",), "1z")
+          case(encode, ("aabbb",), "2a3b")
+          case(encode, ("",), "")
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `decode` expands each count (maybe several digits) followed by its character.
+    template: |
+      def decode(s):
+          res = []
+          n = 0
+          for c in s:
+              if c.isdigit():
+                  n = {{n * 10 + int(c)}}
+              else:
+                  res.append({{c * n}})
+                  n = {{0}}
+          return "".join(res)
+    check: decode("3a1b") == "aaab" and decode("12x") == "x" * 12 and decode("2a2b") == "aabb" and decode("") == ""

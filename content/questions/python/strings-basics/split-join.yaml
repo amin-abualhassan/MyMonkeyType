@@ -1,0 +1,86 @@
+id: py.strings-basics.split-join
+title: split into a list, join back into a string
+topic: strings-builtin
+tags: [string, split, join]
+difficulty: easy
+notes: split() with no argument splits on runs of whitespace and drops empty pieces; sep.join(items) is a method of the separator and glues strings only, so convert numbers with map(str, ...) first.
+questions:
+  - id: reverse-words
+    type: write
+    prompt: Reverse the word order of "the sky is blue".
+    answer: |
+      " ".join("the sky is blue".split()[::-1])
+    expect: "'blue is sky the'"
+    difficulty: medium
+    tags: [seed]
+    notes: split() with no argument also drops extra spaces; [::-1] reverses the list of words, not the characters.
+
+  - id: sorted-letters
+    type: write
+    prompt: Sort the letters of "dcba", as a string.
+    answer: |
+      "".join(sorted("dcba"))
+    expect: "'abcd'"
+    forbids: [reversed, Slice]
+    difficulty: easy
+    tags: [seed]
+    notes: sorted() on a string gives a list of characters; join turns it back into a string. O(n log n).
+
+  - id: join-numbers
+    type: write
+    prompt: Join `nums` into one string with commas.
+    setup: |
+      nums = [1, 2, 3]
+    answer: |
+      ",".join(map(str, nums))
+    expect: "'1,2,3'"
+    check: rerun(nums=[10, 0]) == "10,0"
+    requires: [join]
+    difficulty: easy
+    tags: [seed]
+    notes: join only accepts strings, so convert the ints with map(str, ...) first.
+
+  - id: split-vs-space
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      line = " a  b "
+      line.split(), line.split(" ")
+    answer: (["a", "b"], ["", "a", "", "b", ""])
+    difficulty: hard
+    notes: split() splits on runs of whitespace and drops empty pieces; split(" ") gives an empty string for every extra space and at each end.
+
+  - id: c1
+    type: choice
+    prompt: 'Which expression turns `nums` into the string "4-0-7"?'
+    setup: |
+      nums = [4, 0, 7]
+    options:
+      - code: '"-".join(map(str, nums))'
+        correct: true
+      - code: '"-".join(nums)'
+        why: join only accepts strings, so the ints raise TypeError.
+      - code: nums.join("-")
+        why: join is a method of the separator string; a list has no join method (AttributeError).
+      - code: '"-".join(str(nums))'
+        why: str(nums) is one string, "[4, 0, 7]", so the dash goes between every one of its characters.
+      - code: str(nums).replace(", ", "-")
+        why: The str of a list keeps its brackets, so this gives "[4-0-7]".
+    verify: {expect: "'4-0-7'"}
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `reverse_each(line)` reverses every word of `line` but keeps the words in order, separated by single spaces.
+    answer: |
+      def reverse_each(line):
+          res = []
+          for w in line.split():
+              res.append(w[::-1])
+          return " ".join(res)
+    distractors:
+      - code: 'for w in line.split(" "):'
+        why: split(" ") keeps an empty string for every extra space, so doubled spaces come back in the result.
+      - code: return res.join(" ")
+        why: join is called on the separator string; a list has no join method.
+    indent: user
+    check: reverse_each("ab  cd ef") == "ba dc fe" and reverse_each(" go ") == "og" and reverse_each("") == ""

@@ -1,0 +1,74 @@
+id: py.strings-building.parsing
+title: Parsing text with split, re.split and translate
+topic: parsing
+tags: [string, split, regex]
+difficulty: medium
+notes: str.split takes one separator string matched as a whole; re.split with a character class and + splits on any run of several delimiters. str.maketrans plus translate maps (or deletes) characters one for one.
+preamble: |
+  import re
+questions:
+  - id: parse-pairs
+    type: write
+    prompt: Parse `cfg` into `d`, a dict from each key to its value as an int, with one dict comprehension.
+    setup: |
+      cfg = "a=1,b=2,c=30"
+    answer: |
+      d = {k: int(v) for k, v in (p.split("=") for p in cfg.split(","))}
+    check: "d == {'a': 1, 'b': 2, 'c': 30}"
+    requires: [DictComp]
+    forbids: [For]
+    difficulty: hard
+    notes: split(",") gives the pairs, split("=") gives key and value; the inner generator lets the comprehension unpack both.
+
+  - id: split-many-delims
+    type: write
+    prompt: Split `text` into words where any run of commas, semicolons and spaces separates them, with `re.split`.
+    setup: |
+      text = "a, b;;c d"
+    answer: |
+      re.split(r"[,; ]+", text)
+    expect: "['a', 'b', 'c', 'd']"
+    check: rerun(text="x;y,,z") == ["x", "y", "z"]
+    requires: [re.split]
+    difficulty: medium
+    notes: A character class matches any one delimiter and + merges a run of them, so no empty strings appear.
+
+  - id: maketrans
+    type: write
+    prompt: Complement `dna` by mapping "ACGT" to "TGCA", with `str.maketrans` and `translate`.
+    setup: |
+      dna = "GATTACA"
+    answer: |
+      dna.translate(str.maketrans("ACGT", "TGCA"))
+    expect: "'CTAATGT'"
+    requires: [maketrans, translate]
+    difficulty: medium
+    notes: maketrans pairs the two strings position by position; an optional third string lists characters to delete.
+
+  - id: c1
+    type: choice
+    prompt: Which call splits `text` into just the words, when any run of commas, semicolons and spaces separates them?
+    setup: |
+      text = "a, b;;c d"
+    options:
+      - code: 're.split(r"[,; ]+", text)'
+        correct: true
+      - code: 're.split(r"[,; ]", text)'
+        why: Without + every delimiter splits on its own, so a run like ", " leaves an empty string between its two characters.
+      - code: 'text.split(",; ")'
+        why: str.split matches its separator as one whole string, and ",; " never occurs in the text, so nothing is split.
+      - code: 're.split(r",; +", text)'
+        why: Without the brackets the pattern is the literal sequence comma, semicolon, spaces, which never occurs.
+    verify: {expect: "['a', 'b', 'c', 'd']"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `d` maps each key of `cfg` to its value as an int.
+    setup: |
+      cfg = "x=4,y=10,z=-2"
+    template: |
+      d = {}
+      for pair in {{cfg.split(",")}}:
+          k, v = {{pair.split("=")}}
+          d[k] = {{int(v)}}
+    check: "d == {'x': 4, 'y': 10, 'z': -2}"

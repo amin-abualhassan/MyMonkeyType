@@ -1,0 +1,101 @@
+id: py.strings-patterns.anagrams
+title: Anagram checks (sorted, Counter, 26 slots)
+topic: hashing
+tags: [string, anagram, counting]
+difficulty: easy
+notes: Two words are anagrams when every letter occurs the same number of times. sorted(a) == sorted(b) is O(n log n); Counter(a) == Counter(b) or one 26-slot list (+1 for a, -1 for b, all zero at the end) is O(n). A set forgets the counts.
+related: [py.strings-building.letter-counts, py.strings-building.string-keys]
+preamble: |
+  import re
+  from collections import Counter
+  from itertools import takewhile
+questions:
+  - id: anagram-sorted
+    type: write
+    prompt: Are `a` and `b` anagrams? One expression with `sorted`.
+    setup: |
+      a, b = "listen", "silent"
+    answer: |
+      sorted(a) == sorted(b)
+    expect: "True"
+    check: rerun(a="aab", b="abb") is False and rerun(a="ab", b="ba") is True
+    requires: [sorted]
+    difficulty: easy
+    notes: Sorting both is O(n log n); fine for short words, and the lengths are compared for free.
+
+  - id: anagram-get-to-counter
+    type: write
+    prompt: |-
+      Rewrite as one line with `Counter`.
+      ```python
+      ca, cb = {}, {}
+      for c in a:
+          ca[c] = ca.get(c, 0) + 1
+      for c in b:
+          cb[c] = cb.get(c, 0) + 1
+      same = ca == cb
+      ```
+    setup: |
+      a, b = "night", "thing"
+    answer: |
+      same = Counter(a) == Counter(b)
+    check: same is True and rerun(a="aab", b="abb").same is False
+    requires: [Counter]
+    forbids: [For, get]
+    difficulty: easy
+    notes: Counter builds the same counts in one pass and == compares them like dicts; O(n).
+
+  - id: anagram-26-slots
+    type: write
+    prompt: 'Write `is_anagram(a, b)` for lowercase words with one 26-slot list: +1 for each letter of `a`, -1 for each letter of `b`, then check every slot is zero.'
+    answer: |
+      def is_anagram(a, b):
+          count = [0] * 26
+          for c in a:
+              count[ord(c) - ord("a")] += 1
+          for c in b:
+              count[ord(c) - ord("a")] -= 1
+          return all(v == 0 for v in count)
+    check: is_anagram('anagram', 'nagaram') and not is_anagram('rat', 'car') and not is_anagram('ab', 'a') and not is_anagram('aab', 'abb') and is_anagram('', '')
+    forbids: [Counter, sorted]
+    difficulty: medium
+    notes: Any nonzero slot means some letter count differs, which also catches different lengths; O(n) time, O(1) space.
+
+  - id: sorted-returns-list
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      sorted("bca") == "abc", sorted("bca")
+    answer: (False, ["a", "b", "c"])
+    difficulty: easy
+    notes: sorted() always returns a list, so join it before comparing it with a string.
+
+  - id: c1
+    type: choice
+    prompt: Which expression tells whether `a` and `b` are anagrams of each other?
+    setup: |
+      a, b = "night", "thing"
+    options:
+      - code: Counter(a) == Counter(b)
+        correct: true
+      - code: set(a) == set(b)
+        why: A set drops repeated letters, so "aab" and "abb" look like anagrams.
+      - code: len(a) == len(b) and all(c in b for c in a)
+        why: Membership ignores how many times a letter occurs, so "aab" and "abb" still pass.
+      - code: sorted(a) == b
+        why: sorted returns a list, and a list never equals a string; both sides need sorting (or joining).
+    verify:
+      check: rerun(a="aab", b="aba") is True and rerun(a="aab", b="abb") is False
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      count = [0] * 26
+      for c in "ab":
+          count[ord(c) - ord("a")] += 1
+      for c in "bc":
+          count[ord(c) - ord("a")] -= 1
+      count[:3], any(count)
+    answer: ([1, 0, -1], True)
+    notes: The "b"s cancel out but "a" is left at +1 and "c" at -1; any nonzero slot means the words are not anagrams.

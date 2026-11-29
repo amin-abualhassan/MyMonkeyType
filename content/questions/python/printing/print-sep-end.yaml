@@ -1,0 +1,94 @@
+id: py.printing.print-sep-end
+title: print with sep, end and star unpacking
+topic: io
+tags: [print, output]
+difficulty: easy
+notes: print puts sep (one space by default) between its arguments and end (a newline by default) after the last one. print(*nums) passes each value as its own argument, so sep applies between them; a list passed whole prints with its brackets.
+questions:
+  - id: print-sep
+    type: write
+    prompt: Print `a`, `b` and `c` on one line separated by commas with no spaces, using `sep`.
+    setup: |
+      a, b, c = 1, 2, 3
+    answer: |
+      print(a, b, c, sep=",")
+    expect_stdout: |
+      1,2,3
+    requires: [sep=]
+    difficulty: easy
+    notes: sep goes between the arguments (default one space); end goes after the last one (default a newline).
+
+  - id: print-end
+    type: write
+    prompt: Print every number of `nums` on one line, each followed by a single space, using `end` in a loop.
+    setup: |
+      nums = [3, 1, 2]
+    answer: |
+      for x in nums:
+          print(x, end=" ")
+    expect_stdout: '3 1 2 '
+    requires: [end=, For]
+    difficulty: easy
+    notes: end replaces the newline print adds, so this output ends in a space and no newline.
+
+  - id: print-unpack
+    type: write
+    prompt: Print the values of `nums` on one line, separated by spaces, with one `print` call and no `join`.
+    setup: |
+      nums = [3, 1, 2]
+    answer: |
+      print(*nums)
+    expect_stdout: |
+      3 1 2
+    requires: [Starred]
+    forbids: [join, For]
+    difficulty: easy
+    notes: The star passes each value as its own argument, so print converts them and puts sep between them.
+
+  - id: print-join
+    type: write
+    prompt: |-
+      Rewrite as one `print` call that joins the numbers with commas.
+      ```python
+      for i, x in enumerate(nums):
+          print(x, end="," if i < len(nums) - 1 else "\n")
+      ```
+    setup: |
+      nums = [3, 1, 2]
+    answer: |
+      print(",".join(map(str, nums)))
+    expect_stdout: |
+      3,1,2
+    requires: [print, join]
+    forbids: [For, end=]
+    difficulty: medium
+    notes: join only takes strings, so convert the ints first; one call instead of a separator decision per item.
+
+  - id: p1
+    type: predict
+    prompt: What does this print?
+    code: |
+      print("a", "b", sep="-", end="!")
+      print("c")
+      print(1, 2, sep="")
+    answer_kind: stdout
+    answer: |
+      a-b!c
+      12
+    notes: end="!" replaces the newline, so the next print continues on the same line; sep="" glues the arguments together.
+
+  - id: c1
+    type: choice
+    prompt: 'Which line prints `3, 1, 2` (a comma and a space between the numbers, nothing after the last)?'
+    setup: |
+      nums = [3, 1, 2]
+    options:
+      - code: print(*nums, sep=", ")
+        correct: true
+      - code: print(nums, sep=", ")
+        why: The list is a single argument, so sep never applies and the brackets are printed.
+      - code: print(*nums, end=", ")
+        why: end goes once after the last value; the values are still separated by single spaces.
+      - code: print(", ".join(nums))
+        why: join only accepts strings, so the ints raise TypeError.
+    verify: {expect_stdout: "3, 1, 2\n"}

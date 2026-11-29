@@ -1,0 +1,85 @@
+id: py.printing.fstring-debug
+title: Debug output with f-strings (=, !r and format specs)
+topic: debugging
+tags: [f-string, repr, print]
+difficulty: medium
+notes: str is the text itself; repr is code that rebuilds the value, quotes included, so it shows stray spaces and tells "1" from 1. In an f-string, {x=} prints the expression, = and its repr; !r converts with repr; a spec such as :.2f comes after both.
+questions:
+  - id: fstring-debug
+    type: write
+    prompt: Print `x` together with its name for debugging, using the self-documenting f-string form.
+    setup: |
+      x = 42
+    answer: |
+      print(f"{x=}")
+    expect_stdout: |
+      x=42
+    requires: [JoinedStr]
+    difficulty: easy
+    notes: An = after the expression prints the expression's text, an equals sign and the value (Python 3.8+).
+
+  - id: fstring-debug-repr
+    type: predict
+    prompt: What does this f-string evaluate to?
+    code: |
+      name = "ada"
+      f"{name=}"
+    answer: '"name=''ada''"'
+    difficulty: hard
+    notes: The = form shows the value's repr, so a string keeps its quotes; the result holds single quotes, so Python writes it in double quotes.
+
+  - id: fstring-format
+    type: write
+    prompt: Print `ratio` rounded to two decimal places with an f-string format spec.
+    setup: |
+      ratio = 2 / 3
+    answer: |
+      print(f"{ratio:.2f}")
+    expect_stdout: |
+      0.67
+    requires: [JoinedStr]
+    forbids: [round]
+    difficulty: medium
+    notes: The spec after the colon, .2f, is fixed point with two decimals; it also pads, so 0.5 prints as 0.50.
+
+  - id: repr-vs-str
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      s = "1"
+      [str(s), repr(s)]
+    answer: '["1", "''1''"]'
+    difficulty: medium
+    notes: str is the text itself; repr is code that rebuilds the value, quotes included. Containers show their items with repr.
+
+  - id: repr-fstring
+    type: write
+    prompt: Print the repr of `s` (quotes visible, so the trailing space shows) using an f-string conversion.
+    setup: |
+      s = "hi "
+    answer: |
+      print(f"{s!r}")
+    expect_stdout: |
+      'hi '
+    requires: [JoinedStr]
+    forbids: [repr]
+    difficulty: medium
+    notes: The !r conversion calls repr, which exposes stray whitespace and tells "1" apart from 1.
+
+  - id: c1
+    type: choice
+    prompt: Which line prints `ratio=12.35`?
+    setup: |
+      ratio = 12.3456
+    options:
+      - code: print(f"{ratio=:.2f}")
+        correct: true
+      - code: print(f"{ratio:.2f=}")
+        why: The = belongs right after the expression, before the colon; here it lands in the format spec and raises ValueError.
+      - code: print(f"ratio={ratio:.2}")
+        why: .2 without f means two significant digits, so this prints ratio=1.2e+01.
+      - code: print(f"{ratio=}")
+        why: Without a format spec the = form prints the full value, ratio=12.3456.
+      - code: print("ratio=", round(ratio, 2))
+        why: print puts a space between its arguments, so this prints "ratio= 12.35".
+    verify: {expect_stdout: "ratio=12.35\n"}

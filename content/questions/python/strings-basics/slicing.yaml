@@ -1,0 +1,64 @@
+id: py.strings-basics.slicing
+title: Slicing with negative indexes and steps
+topic: slicing
+tags: [string, slicing]
+difficulty: easy
+notes: s[start:stop:step] stops before stop and clamps to the ends instead of raising; with a negative step it walks right to left, so the start is the larger index.
+questions:
+  - id: reverse
+    type: write
+    prompt: Reverse `s`.
+    setup: |
+      s = "Hello, World"
+    answer: |
+      s[::-1]
+    expect: "'dlroW ,olleH'"
+    check: rerun(s="ab c") == "c ba"
+    difficulty: easy
+    tags: [seed]
+    notes: A slice with step -1 walks backwards and builds a new string; O(n).
+
+  - id: first-last-chars
+    type: write
+    prompt: The first 3 chars and the last 2 chars of "leetcode", as a tuple.
+    answer: |
+      "leetcode"[:3], "leetcode"[-2:]
+    expect: ('lee', 'de')
+    difficulty: easy
+    tags: [seed]
+    notes: Slices clamp to the bounds, so "ab"[:3] is just "ab", with no error.
+
+  - id: slice-step
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      w = "abcdefg"
+      w[-1], w[5:1:-2], w[::-3]
+    answer: ("g", "fd", "gda")
+    difficulty: hard
+    notes: With a negative step the start is the larger index and the stop is still excluded; an omitted start means the last character.
+
+  - id: c1
+    type: choice
+    prompt: Which expression gives every second character of `s`, walking backwards from the last one?
+    setup: |
+      s = "abcdef"
+    options:
+      - code: s[::-2]
+        correct: true
+      - code: s[::2][::-1]
+        why: It picks the even positions first (a, c, e) and then reverses them, so it starts from "e", not from the last character.
+      - code: s[-1::2]
+        why: A positive step walks to the right, and there is nothing to the right of the last character, so only "f" comes out.
+      - code: s[:-2]
+        why: With a single colon -2 is the stop, so this drops the last two characters instead of stepping backwards.
+    verify: {expect: "'fdb'"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the slice so `tail` holds the last three characters of `word`, or the whole word when it is shorter.
+    setup: |
+      word = "interview"
+    template: |
+      tail = word[{{-3:}}]
+    check: tail == "iew" and rerun(word="ab").tail == "ab" and rerun(word="abcd").tail == "bcd"

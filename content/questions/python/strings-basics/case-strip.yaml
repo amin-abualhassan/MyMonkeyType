@@ -1,0 +1,60 @@
+id: py.strings-basics.case-strip
+title: Case and strip methods return new strings
+topic: strings-builtin
+tags: [string, immutability]
+difficulty: easy
+notes: lower, upper, title and strip build a new string and leave the original alone, so assign the result. strip with no argument removes any whitespace from the ends; with an argument it removes any of those characters, not a prefix or suffix.
+questions:
+  - id: case-methods
+    type: write
+    prompt: Give `w` in lower case, upper case and title case, as a tuple.
+    setup: |
+      w = "mIxEd cAsE"
+    answer: |
+      w.lower(), w.upper(), w.title()
+    expect: ('mixed case', 'MIXED CASE', 'Mixed Case')
+    difficulty: easy
+    notes: Strings are immutable, so each method returns a new string and `w` stays as it was.
+
+  - id: strip-sides
+    type: write
+    prompt: Strip whitespace from `raw` on both ends, then only on the left, then only on the right, as a tuple.
+    setup: |
+      raw = "  hi there  "
+    answer: |
+      raw.strip(), raw.lstrip(), raw.rstrip()
+    expect: ('hi there', 'hi there  ', '  hi there')
+    difficulty: easy
+    notes: With no argument they remove any whitespace (spaces, tabs, newlines); inner spaces stay.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      "xyhi-yx".strip("xy"), "www.site.com".strip("w.com")
+    answer: ("hi-", "site")
+    difficulty: medium
+    notes: The argument is a set of characters stripped from both ends until one isn't in the set, so ".com" and the "e" before it are not treated as a suffix.
+
+  - id: fx1
+    type: fix
+    prompt: '`clean` should give each name without surrounding whitespace and in lower case. Fix it.'
+    symptom: The spaces and newlines around each name are still there; clean([" Ann ", "BOB"]) gives [" ann ", "bob"].
+    buggy: |
+      def clean(names):
+          res = []
+          for name in names:
+              name.strip()
+              res.append(name.lower())
+          return res
+    answer: |
+      def clean(names):
+          res = []
+          for name in names:
+              name = name.strip()
+              res.append(name.lower())
+          return res
+    tests: |
+      def test_clean():
+          case(clean, ([" Ann ", "BOB\n", "\tcy"],), ["ann", "bob", "cy"])
+          case(clean, ([],), [])

@@ -1,0 +1,84 @@
+id: py.strings-building.letter-counts
+title: 26-slot letter counts
+topic: string
+tags: [string, counting, ord]
+difficulty: medium
+notes: ord(c) - ord("a") maps a..z to 0..25, so a list of 26 counters replaces a dict for lowercase words. Two such lists are equal exactly when every letter count is, and tuple(count) makes one usable as a dict key.
+questions:
+  - id: letter-indices
+    type: write
+    prompt: Turn each letter of "abc" into its 0–25 index, as a list.
+    answer: |
+      [ord(c) - ord("a") for c in "abc"]
+    expect: "[0, 1, 2]"
+    difficulty: easy
+    tags: [seed]
+    notes: ord(c) - ord("a") maps a..z to 0..25, the index behind every 26-slot count list.
+
+  - id: count-26
+    type: write
+    prompt: Build `count`, a 26-slot count list for "aab".
+    answer: |
+      count = [0] * 26
+      for c in "aab":
+          count[ord(c) - ord("a")] += 1
+    check: count[0] == 2 and count[1] == 1 and sum(count) == 3 and len(count) == 26
+    difficulty: medium
+    tags: [seed]
+    notes: A fixed list of 26 counters is O(1) space, compares with == and becomes a dict key with tuple(count).
+
+  - id: compare-count-lists
+    type: write
+    prompt: Using `counts`, list the words in `words` whose 26-slot count list equals that of `target`, in one comprehension.
+    setup: |
+      def counts(w):
+          res = [0] * 26
+          for c in w:
+              res[ord(c) - ord("a")] += 1
+          return res
+
+
+      target = "listen"
+      words = ["enlist", "google", "inlets", "banana"]
+    answer: |
+      [w for w in words if counts(w) == counts(target)]
+    expect: "['enlist', 'inlets']"
+    requires: [counts, ListComp]
+    difficulty: medium
+    notes: Lists compare slot by slot with ==, so two 26-slot lists match exactly when every letter count does.
+
+  - id: t1
+    type: trace
+    prompt: What is `count[:2]` the third time execution reaches the marked line?
+    code: |
+      count = [0] * 26
+      for c in "abba":
+          count[ord(c) - ord("a")] += 1
+          # @here
+    ask: count[:2]
+    hit: 3
+    answer: "[1, 2]"
+
+  - id: c1
+    type: choice
+    prompt: '`counts(w)` returns the 26-slot count list of a lowercase word. Which expression is true exactly when `a` and `b` use the same letters the same number of times?'
+    setup: |
+      def counts(w):
+          res = [0] * 26
+          for c in w:
+              res[ord(c) - ord("a")] += 1
+          return res
+
+
+      a, b = "aab", "aba"
+    options:
+      - code: counts(a) == counts(b)
+        correct: true
+      - code: counts(a) is counts(b)
+        why: '`is` asks whether both are the same list object; two lists built by separate calls never are, even with equal contents.'
+      - code: set(counts(a)) == set(counts(b))
+        why: A set of the counts forgets which letter has which count, so "aab" and "abb" look the same.
+      - code: sum(counts(a)) == sum(counts(b))
+        why: The counts add up to the word's length, so any two words of the same length match.
+    verify:
+      check: rerun(counts=counts, a="aab", b="aba") is True and rerun(counts=counts, a="aab", b="abb") is False

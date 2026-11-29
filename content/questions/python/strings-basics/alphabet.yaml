@@ -1,0 +1,71 @@
+id: py.strings-basics.alphabet
+title: ord, chr and string.ascii_lowercase
+topic: strings-builtin
+tags: [string, ord, chr]
+difficulty: easy
+notes: ord gives a character's code and chr turns a code back; the letters are consecutive, so ord(c) - ord("a") is a 0-25 index. string.ascii_lowercase is the alphabet a to z, in order.
+preamble: |
+  import string
+questions:
+  - id: index-to-letter
+    type: write
+    prompt: Turn index `3` back into its lowercase letter, with `chr`.
+    answer: |
+      chr(3 + ord("a"))
+    expect: "'d'"
+    requires: [chr]
+    difficulty: easy
+    tags: [seed]
+    notes: chr and ord are inverses; add the index to ord("a") and convert back.
+
+  - id: missing-letters
+    type: write
+    prompt: |-
+      Rewrite this loop as one `join` over `string.ascii_lowercase`.
+      ```python
+      missing = ""
+      for c in "abcdefghijklmnopqrstuvwxyz":
+          if c not in t:
+              missing += c
+      ```
+    setup: |
+      t = "the quick brown fox jumps over the dog"
+    answer: |
+      missing = "".join(c for c in string.ascii_lowercase if c not in t)
+    check: missing == 'alyz' and rerun(t="bcdefghijklmnopqrstuvwxy").missing == "az"
+    requires: [join, ascii_lowercase]
+    forbids: [For, AugAssign]
+    difficulty: medium
+    notes: string.ascii_lowercase is the alphabet a to z, already in order.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      shift = 3
+      "".join(chr((ord(c) - ord("a") + shift) % 26 + ord("a")) for c in "xyz")
+    answer: "'abc'"
+    notes: Turn the letter into a 0-25 index, shift it, wrap with % 26, then add ord("a") back before chr.
+
+  - id: t1
+    type: trace
+    prompt: What is `i` the second time execution reaches the marked line?
+    code: |
+      res = []
+      for c in "yzab":
+          i = (ord(c) - ord("a") + 2) % 26
+          # @here
+          res.append(chr(i + ord("a")))
+    ask: i
+    hit: 2
+    answer: "1"
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `idx` holds the 0-25 alphabet index of each letter of `word` and `back` rebuilds the word from those indexes.
+    setup: |
+      word = "cab"
+    template: |
+      idx = [{{ord(c) - ord("a")}} for c in word]
+      back = "".join({{chr(i + ord("a"))}} for i in idx)
+    check: idx == [2, 0, 1] and back == "cab" and rerun(word="zoo").idx == [25, 14, 14]

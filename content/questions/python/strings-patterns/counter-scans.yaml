@@ -1,0 +1,72 @@
+id: py.strings-patterns.counter-scans
+title: Character counts with Counter (first unique, window without repeats)
+topic: hashing
+tags: [string, counter, counting]
+difficulty: medium
+notes: A Counter gives 0 for a missing key without adding it. Count everything first and scan again in order to find the first character seen once; or keep the counts of a moving range of the string and shrink it from the left while a count goes above 1.
+preamble: |
+  import re
+  from collections import Counter
+  from itertools import takewhile
+questions:
+  - id: first-unique
+    type: write
+    prompt: 'Write `first_unique(s)`: the index of the first character that appears exactly once in `s`, or -1, in O(n) with `Counter`.'
+    answer: |
+      def first_unique(s):
+          count = Counter(s)
+          for i, c in enumerate(s):
+              if count[c] == 1:
+                  return i
+          return -1
+    check: first_unique('swiss') == 1 and first_unique('abcabd') == 2 and first_unique('xx') == -1 and first_unique('z') == 0
+    requires: [Counter]
+    difficulty: medium
+    notes: Two passes, count everything and then scan in order for the first count of 1; O(n) time.
+
+  - id: window-longest-unique
+    type: write
+    prompt: 'Write `longest_unique(s)`: the length of the longest substring with no repeated character, using a sliding window whose character counts live in a `Counter` and which shrinks from the left while the new character repeats.'
+    answer: |
+      def longest_unique(s):
+          count = Counter()
+          l = 0
+          res = 0
+          for r, c in enumerate(s):
+              count[c] += 1
+              while count[c] > 1:
+                  count[s[l]] -= 1
+                  l += 1
+              res = max(res, r - l + 1)
+          return res
+    check: longest_unique('abcdbef') == 5 and longest_unique('aaaa') == 1 and longest_unique('') == 0 and longest_unique('abba') == 2 and longest_unique('tmmzuxt') == 5
+    requires: [Counter, While]
+    difficulty: hard
+    notes: Grow on the right, shrink from the left while the window is invalid; each index enters and leaves once, so O(n).
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      count = Counter("aab")
+      count["z"], len(count), count.most_common(1)
+    answer: (0, 2, [("a", 2)])
+    notes: Reading a missing key of a Counter gives 0 and does not insert it, so the length stays 2; most_common(k) lists the k biggest counts as (item, count) pairs.
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `first_unique(s)` returns the index of the first character that occurs only once in `s`, or -1.
+    answer: |
+      def first_unique(s):
+          count = Counter(s)
+          for i, c in enumerate(s):
+              if count[c] == 1:
+                  return i
+          return -1
+    distractors:
+      - code: 'for i, c in enumerate(count):'
+        why: Enumerating the Counter numbers its distinct characters, not the positions in `s`, so a repeated letter earlier on shifts the index.
+      - code: 'if count[c] > 1:'
+        why: That finds the first character that repeats, not the first one seen once.
+    indent: user
+    check: first_unique("aabc") == 2 and first_unique("swiss") == 1 and first_unique("xx") == -1 and first_unique("") == -1
