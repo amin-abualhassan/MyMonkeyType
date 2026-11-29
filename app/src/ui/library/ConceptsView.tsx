@@ -124,7 +124,7 @@ export function ConceptsView({
   return (
     <div className="space-y-3" data-testid="concepts-view">
       <div
-        className="flex flex-wrap items-center gap-1.5"
+        className="mt-2 flex flex-wrap items-center gap-1.5"
         data-testid="concept-filters"
       >
         <span className="w-12 text-xs text-sub">type</span>
