@@ -5,6 +5,9 @@ tags: [heap, gotcha]
 difficulty: medium
 notes: heapq is a min-heap; push -x and negate on pop to get the largest first.
 snippets: [py.heapq.max-heap]
+preamble: |
+  import heapq
+  from itertools import count
 questions:
   - id: w1
     type: write
@@ -102,3 +105,16 @@ questions:
     ask: -h[0]
     hit: 3
     answer: "8"
+
+  - id: max-heap-negation
+    type: write
+    prompt: Build a max-heap `heap` from `nums` by negating the values, then pop the largest value into `largest` as a positive number.
+    setup: |
+      nums = [4, 9, 2, 7]
+    answer: |
+      heap = [-x for x in nums]
+      heapq.heapify(heap)
+      largest = -heapq.heappop(heap)
+    check: largest == 9 and sorted(heap) == [-7, -4, -2] and heap[0] == -7 and nums == [4, 9, 2, 7]
+    difficulty: medium
+    notes: heapq has no max-heap; store -x and negate again on the way out.
