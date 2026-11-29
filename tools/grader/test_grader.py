@@ -667,3 +667,17 @@ def test_tests_is_and_other_comparisons_show_values():
     v = grade(q, "def items():\n    return [1, 2]\n")
     assert "left side 3, right side [1, 2]" in v["reason"]
     assert grade(q, "def items():\n    return [3]\n")["ok"]
+
+
+def test_techniques_of_an_indented_body():
+    # a solution's body (solve from blank) sits under its signature
+    body = "        seen = set()\n        return len(seen) != len(nums)\n"
+    assert grader.technique_problem(body, [], ["len"])["kind"] == "forbidden"
+    assert grader.technique_problem(body, ["set"], []) is None
+    job = {
+        "source": SOURCE,
+        "editor": editor("        return a + b\n"),
+        "body": "        return a + b\n",
+        "forbids": ["BinOp"],
+    }
+    assert grade_solve(job)["kind"] == "forbidden"

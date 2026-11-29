@@ -69,3 +69,19 @@ Launch them in one message so they run in parallel.
   spot-check of drills: `node tools/run_python.mjs tools/drill_mutation_check.py`
   (changes answers slightly; every check must catch it).
 - `pnpm e2e:content` types every drill and every accepted alternative.
+
+### Question track (concept files)
+
+- Questions live in `content/questions/**/<concept>.yaml` (format:
+  `docs/QUESTION_FORMAT.md`; rules: `.claude/skills/add-question/SKILL.md`).
+  Brief each subagent with its folder, the snippets or topics to cover, the
+  per-type numbers to reach, and "follow the add-question skill".
+- Generators make drafts (`_`-prefixed files, invisible to the app and the
+  validator) the writers finish: `tools/problems_to_questions.py` (a concept
+  per problem: pattern, complexity, fill over the authored blanks, parsons,
+  graded by the problem's own tests). Writers rename a finished draft.
+- Each batch: `pnpm validate` (proves every question), the cross-check test
+  (`tests/questions-crosscheck.test.ts`), `tools/mutation_check_questions.py
+  --file …`, then `pnpm e2e:questions` after merging.
+- Count by type and topic when integrating (production types at least half
+  of all questions; every problem has a pattern question).

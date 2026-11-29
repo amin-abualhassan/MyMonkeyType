@@ -52,13 +52,23 @@ def mutant_answers(q: dict, per: int) -> list[dict]:
         for k in range(n - 1):
             swapped = list(std)
             swapped[k], swapped[k + 1] = swapped[k + 1], swapped[k]
-            out.append({"what": f"lines {k + 1} and {k + 2} swapped", "answer": {"lines": swapped}})
+            out.append(
+                {
+                    "what": f"lines {k + 1} and {k + 2} swapped",
+                    "answer": {"lines": swapped},
+                }
+            )
         out.append({"what": "last line dropped", "answer": {"lines": std[:-1]}})
         if q.get("indent") == "user":
             for k in range(n):
                 wrong = [dict(p) for p in std]
                 wrong[k]["indent"] = wrong[k]["indent"] + 1
-                out.append({"what": f"line {k + 1} indented once more", "answer": {"lines": wrong}})
+                out.append(
+                    {
+                        "what": f"line {k + 1} indented once more",
+                        "answer": {"lines": wrong},
+                    }
+                )
     # spread the picks over the list (the first mutants all hit the first line)
     if len(out) > per:
         step = len(out) / per
@@ -75,7 +85,9 @@ def main() -> int:
     vocab = load_vocab(content)
     result: dict[str, list[dict]] = {}
     for rel in list_concept_files(content):
-        concept, _ = parse_concept_file((content / rel).read_text(encoding="utf-8"), rel, vocab)
+        concept, _ = parse_concept_file(
+            (content / rel).read_text(encoding="utf-8"), rel, vocab
+        )
         if concept is None:
             continue
         for q in concept["questions"]:

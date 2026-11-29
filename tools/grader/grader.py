@@ -459,7 +459,8 @@ def techniques(code: str) -> set[str]:
     """Every AST node type, name, attribute (and dotted attribute chain),
     imported module or name, defined name and keyword argument (`key=`) in
     code."""
-    tree = ast.parse(code)
+    # a method body (solve from blank, a problem's solution) is indented
+    tree = ast.parse(textwrap.dedent(code))
     found: set[str] = set()
     for node in ast.walk(tree):
         found.add(type(node).__name__)

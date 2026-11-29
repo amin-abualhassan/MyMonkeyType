@@ -13,9 +13,6 @@ import {
 } from "./practice/run-actions.ts";
 import { useData } from "../data/store.ts";
 import { openMissBox, usePresets, usePresetStore, useUi } from "./app-state.ts";
-import { DRILL_PICKS } from "./practice/drill-actions.ts";
-import { useDrillPick } from "./practice/DrillQuickPicks.tsx";
-import { useDrillProgress } from "./practice/drill-progress.ts";
 import {
   QUESTION_PICKS,
   conceptQuery,
@@ -78,8 +75,6 @@ function PaletteBody() {
   const favs = useFavoriteThemes();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
-  const drillPick = useDrillPick();
-  const drillProgress = useDrillProgress();
   const questionTopics = useQuestionTopics();
   const concepts = useConcepts();
 
@@ -216,26 +211,10 @@ function PaletteBody() {
           void navigate(ROUTES.practice);
         },
       })),
-      // Phase 2.5: the drill quick picks, every drill set, note a miss
-      ...DRILL_PICKS.map((p) => ({
-        id: `drill-${p.id}`,
-        group: "drills",
-        label: `Drills: ${p.label}`,
-        run: () => {
-          if (drillPick(p.id)) void navigate(ROUTES.practice);
-        },
-      })),
-      ...drillProgress.sets.map((set) => ({
-        id: `drill-set-${set.id}`,
-        group: "drills",
-        label: `Drill set: ${set.title}`,
-        run: () => {
-          if (drillPick("drill-set", set.id)) void navigate(ROUTES.practice);
-        },
-      })),
+      // Phase 2.5: note a miss (the drill picks are retired: S6)
       {
         id: "note-miss",
-        group: "drills",
+        group: "practice",
         label: "Note a miss (what did you have to look up?)",
         run: () => openMissBox(null),
       },
@@ -411,8 +390,6 @@ function PaletteBody() {
     lastSession,
     look,
     favs,
-    drillPick,
-    drillProgress,
     questionTopics,
     concepts,
   ]);

@@ -147,3 +147,13 @@ Read `docs/CONTENT_FORMAT.md` "Drills" and the source sheet
     in this style - one 26-slot list, +1 for s and -1 for t."), its own tests
     (3+ asserts, a cross-check when easy). The validator also runs the
     canonical problem's tests against it.
+
+## Question track
+
+A new problem should also get a concept file with a pattern question, a
+complexity question and a production question (fill or parsons graded by
+the problem's own tests): run `tools/problems_to_questions.py` for a draft
+and finish it with the `add-question` skill. A new data structure or
+algorithm gets a "how it works" concept (`content/questions/<group>/…`).
+New re-solve variants can declare `requires` / `forbids` in their header so
+solve from blank checks the style.

@@ -30,7 +30,6 @@ import { useNow } from "../use-now.ts";
 import { WeakSymbolsPanel } from "../stats/WeakSymbolsPanel.tsx";
 import { SrPanel } from "../stats/SrPanel.tsx";
 import { QuestionsPanel } from "../stats/QuestionsPanel.tsx";
-import { DrillPanel } from "../stats/DrillPanel.tsx";
 import { ListCoveragePanel } from "../stats/ListCoveragePanel.tsx";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -342,8 +341,6 @@ export function StatsPage() {
       <SrPanel now={view.now} />
 
       <QuestionsPanel now={view.now} />
-
-      <DrillPanel now={view.now} />
 
       <ListCoveragePanel />
 

@@ -386,9 +386,9 @@ The prompt (replacing an earlier "check mode" idea), in short:
 | X0 baseline | done | see below |
 | X1 runner + grader | done | gate on 467c75e79 |
 | X2 schema + samples | done | gate on 66fa7a174 |
-| X3 answering UI | done | see below |
-| X4 concept cards | done | see below |
-| X5 solve + integration | done | see below |
+| X3 answering UI | done | gate on d8863f01d (with X4, X5) |
+| X4 concept cards | done | gate on d8863f01d |
+| X5 solve + integration | done | gate on d8863f01d |
 | X6 drills migration | pending | |
 | X7 content | pending | |
 | X8 acceptance | pending | |
@@ -436,3 +436,4 @@ The prompt (replacing an earlier "check mode" idea), in short:
 - Quick picks and palette (`ui/questions/QuestionQuickPicks.tsx`): Concept review, Questions by topic…, Predict the output, Fix the bug, Order the lines, Trace it, Name the pattern, Complexity, Misconceptions, Solve from blank (drawer row, palette group "questions", every topic, "Practise concept: …").
 - Library → Concepts (`ui/library/ConceptsView.tsx`, `?view=concepts`): filters by type, state, difficulty, misconception, topic, tag; questions by type, state, due, accuracy, last practised; a drawer with each question's right/answered and last result, and "practise this concept". Stats → Questions (`ui/stats/QuestionsPanel.tsx`, `practice/question-stats.ts`): accuracy and median time by type and by topic, concept states, 30-day true retention, a 14-day forecast, top misconceptions with their why. Today: a concepts row (due · learning · new · time, Concept review, Solve from blank). The setup drawer and a recipe's questions step edit the question source (`ui/questions/QuestionSourceSection.tsx`).
 - Tests: E2E `e2e/questions-integration.spec.ts` (5: solve from blank with a failing test then a pass, one attempt recorded on the card; quick picks for a type and Concept review, its due step passed over; palette picks; Library → Concepts with filters, the drawer's numbers and practise; Stats → Questions with the misconception and its why, Today's concepts row, Misconceptions). Phase 2 tests updated where S7 changed the recipes they pin (#253); `pnpm test` 1,714.
+- **Gate on d8863f01d** (X3–X5): `pnpm check` green (unit **1,714**, validate OK, E2E **344/344** in 12.6 min), `pnpm e2e:questions` 5/5; data guard: `data/` unchanged.

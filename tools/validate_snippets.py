@@ -103,6 +103,9 @@ HEADER_KEYS = {
     "blanks",
     "drill_type",
     "recall",
+    # question track S5: techniques a solution from blank must use / avoid
+    "requires",
+    "forbids",
 }
 ITEM_KEYS = {
     "id",
@@ -366,6 +369,9 @@ def check_header(values: dict, err, line) -> None:
         err(line("drill_type"), f"drill_type must be one of {DRILL_TYPES}")
     if "recall" in v and not isinstance(v["recall"], bool):
         err(line("recall"), "recall must be true or false")
+    for k in ("requires", "forbids"):
+        if k in v and not is_blank_list(v[k]):
+            err(line(k), f"{k} must be a non-empty list of text")
     if "items" in v:
         items = v["items"]
         if not (isinstance(items, list) and len(items) >= 1):
@@ -536,6 +542,13 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
                     items_line,
                     f"item '{item['id']}': drill fields are only for kind: drill",
                 )
+        if (header.get("requires") or header.get("forbids")) and header[
+            "kind"
+        ] != "problem":
+            err(
+                line("requires" if header.get("requires") else "forbids"),
+                "requires / forbids are for problems (solve from blank)",
+            )
         if "drill_type" in header:
             if header["kind"] != "problem" or header["drill_type"] != "resolve":
                 err(
@@ -846,6 +859,8 @@ def parse_snippet_file(raw: str, file: str, vocab: dict) -> Parsed:
             **drill,
             "alternatives": alternatives,
             "fileTitle": header["title"],
+            **({"requires": header["requires"]} if header.get("requires") else {}),
+            **({"forbids": header["forbids"]} if header.get("forbids") else {}),
         }
 
     file_blanks = header.get("blanks")
@@ -1073,6 +1088,25 @@ def has_crosscheck(text: str, parsed: Parsed) -> bool:
             ):
                 enough = True
     return brute and seeded and enough
+
+
+def technique_problems(rel: str, parsed: Parsed) -> list[Problem]:
+    """S5: a problem's `requires` / `forbids` hold for its own solution (the
+    grader's rule, so solve from blank can't ask for what the standard
+    answer doesn't do)."""
+    from grader import technique_problem  # tools/grader is on sys.path via questions.py
+
+    out: list[Problem] = []
+    for u in parsed.units:
+        req, forb = u.get("requires") or [], u.get("forbids") or []
+        if not req and not forb:
+            continue
+        v = technique_problem(u["target"], req, forb)
+        if v is not None:
+            out.append(
+                Problem(rel, u["startLine"], f"its own solution fails: {v['reason']}")
+            )
+    return out
 
 
 def prefill_problems(rel: str, parsed: Parsed) -> list[Problem]:
@@ -1534,6 +1568,7 @@ def main() -> int:
             jobs.append(("tests", path, rel))
         problems += prompt_problems(rel, parsed)
         problems += prefill_problems(rel, parsed)
+        problems += technique_problems(rel, parsed)
         for u in parsed.units:
             canonical = file_of.get(u["variantOf"] or "")
             if u["drillType"] == "resolve" and canonical and canonical != rel:

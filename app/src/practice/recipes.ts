@@ -275,6 +275,15 @@ export const SYNTAX_DRILLS_RECIPE: {
 };
 
 /**
+ * S7: retired recipe ids and what they became. "Syntax drills" (Phase 2.5)
+ * is Concept review now: a default recipe pointing at it and a run of it
+ * saved in user.json keep working.
+ */
+export const RECIPE_REDIRECTS: Readonly<Record<string, string>> = {
+  "syntax-drills": "concept-review",
+};
+
+/**
  * Question track (S7): "Concept review (15 min)": due concepts, new ones
  * (the learning flow, up to the day's new-concept budget), then one easy
  * problem solved from blank. Every step skips if empty. Listed with the

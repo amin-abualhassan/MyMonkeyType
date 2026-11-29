@@ -15,7 +15,6 @@ import { FilterSections } from "../components/FilterSections.tsx";
 import { chunkQuery, requestStart } from "../practice/run-actions.ts";
 import { useLineSelect } from "../components/LineSelect.ts";
 import { CardDrawer, dueLabel } from "../library/CardDrawer.tsx";
-import { DrillSetsView } from "../library/DrillSetsView.tsx";
 import { ConceptsView } from "../library/ConceptsView.tsx";
 import { useCards, useSrEvents } from "../practice/cards.ts";
 import { coverageQuery, useListCoverage } from "../stats/ListCoveragePanel.tsx";
@@ -140,8 +139,6 @@ export function LibraryPage() {
       settings: { ...u.settings, [CARD_COLUMNS_KEY]: !cardColumnsOn },
     }));
   const desc = search.get("dir") === "desc";
-  // Phase 2.5: the drill sets view (D4.3)
-  const drillView = search.get("view") === "sets";
   // question track (S7): the concepts view
   const conceptView = search.get("view") === "concepts";
   const previewId = search.get("sel");
@@ -282,15 +279,6 @@ export function LibraryPage() {
         </button>
         <button
           type="button"
-          data-testid="toggle-drill-sets"
-          aria-pressed={drillView}
-          className={`hover:text-text ${drillView ? "text-main" : ""}`}
-          onClick={() => setParam("view", drillView ? null : "sets")}
-        >
-          drill sets
-        </button>
-        <button
-          type="button"
           data-testid="toggle-card-columns"
           aria-pressed={cardColumnsOn}
           className={`hover:text-text ${cardColumnsOn ? "text-main" : ""}`}
@@ -349,13 +337,6 @@ export function LibraryPage() {
 
       {conceptView ? (
         <ConceptsView
-          onPractise={(q) => {
-            requestStart(q);
-            void navigate(`/?${q}`);
-          }}
-        />
-      ) : drillView ? (
-        <DrillSetsView
           onPractise={(q) => {
             requestStart(q);
             void navigate(`/?${q}`);
