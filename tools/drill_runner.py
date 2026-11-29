@@ -32,6 +32,7 @@ import json
 import re
 import sys
 import textwrap
+import types
 from pathlib import Path
 
 NOVALUE = object()
@@ -63,7 +64,11 @@ def same_value(a: object, b: object) -> bool:
 
 
 def fresh(preamble: str, setup: str) -> dict:
-    ns: dict = {"__name__": "__drill__"}
+    # a real, registered module: `@dataclass` (and anything else that looks
+    # its class's module up in sys.modules) works in drill code
+    mod = types.ModuleType("__drill__")
+    sys.modules["__drill__"] = mod
+    ns: dict = mod.__dict__
     with contextlib.redirect_stdout(io.StringIO()):
         exec(compile(preamble, "<preamble>", "exec"), ns)  # noqa: S102
         if setup:

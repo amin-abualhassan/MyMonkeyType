@@ -187,6 +187,29 @@ beforeAll(() => {
       "lc.add-two.resolve-bad",
     ),
   };
+  // @dataclass needs its module in sys.modules (a finding of the R3 writers)
+  files["drills/dataclass_item.py"] = drillFile(
+    "drill.dataclass-item",
+    [
+      {
+        header: [
+          "- id: point",
+          "  title: A dataclass",
+          "  drill_type: write",
+          "  prompt: Make an ordered dataclass `P` with an int `a`.",
+          '  check: "P(1) < P(2) and P(3).a == 3"',
+        ],
+        code: [
+          "# @item point",
+          "@dataclass(order=True)",
+          "class P:",
+          "    a: int",
+          "",
+        ],
+      },
+    ],
+    { preamble: ["from dataclasses import dataclass", "", ""] },
+  );
   for (const [name, [item]] of Object.entries(BROKEN)) {
     files[`drills/${name}.py`] = drillFile(`drill.${name.replace(/_/g, "-")}`, [
       item,
@@ -206,6 +229,11 @@ describe("validate_snippets.py, drills (D2.3)", () => {
       "validate: OK, 1 file(s), 5 practice unit(s)",
     );
     expect(r.status).toBe(0);
+  });
+
+  it("runs dataclasses in drill code", { timeout: 120_000 }, () => {
+    const r = validate("drills/dataclass_item.py");
+    expect(r.stdout + r.stderr).toContain("validate: OK, 1 file(s)");
   });
 
   it.each(Object.entries(BROKEN))(
