@@ -1,0 +1,87 @@
+id: py.collections.counter-math
+title: Counter arithmetic and comparison
+topic: collections
+tags: [counter, multiset]
+difficulty: medium
+notes: Counters combine like multisets. `+` adds counts, `-` keeps only the positive differences, `&` and `|` take the min and max, and `<=` (3.10+) asks whether every count fits; `subtract` is the one that keeps negatives.
+preamble: |
+  from collections import Counter, OrderedDict, defaultdict, deque, namedtuple
+questions:
+  - id: counter-arithmetic
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      c1 = Counter("aab")
+      c2 = Counter("abbc")
+      ((c1 + c2)["b"], (c1 & c2)["b"], (c1 | c2)["b"], (c1 - c2)["b"])
+    answer: (3, 1, 2, 0)
+    difficulty: hard
+    notes: "`+` adds counts, `&` keeps the min, `|` the max, and `-` drops counts that fall to 0 or below."
+
+  - id: missing-letters
+    type: write
+    prompt: |-
+      How many letters (repeats included) are missing to build `note` from
+      `letters`? One expression with Counters.
+    setup: |
+      note = "hello"
+      letters = "he"
+    answer: |
+      (Counter(note) - Counter(letters)).total()
+    expect: "3"
+    requires: [Counter]
+    difficulty: medium
+    notes: Counter subtraction keeps only the positive shortfalls; `total()` (3.10+) sums them.
+
+  - id: can-build
+    type: write
+    prompt: |-
+      For each word in `notes`, can it be built from the letters counted in `have`?
+      A list of booleans, one Counter comparison per word.
+    setup: |
+      notes = ["aab", "aabc", "abb"]
+      have = Counter("aabc")
+    answer: |
+      [Counter(w) <= have for w in notes]
+    expect: "[True, True, False]"
+    requires: [Counter]
+    difficulty: medium
+    notes: On Counters `<=` (3.10+) means every count fits; `==` would demand the exact same letters.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      c = Counter("ab")
+      c.subtract("bbc")
+      dict(c)
+    answer: "{'a': 1, 'b': -1, 'c': -1}"
+    notes: "`subtract` keeps zero and negative counts, unlike the `-` operator, which drops them."
+
+  - id: c1
+    type: choice
+    prompt: Which expression is True exactly when the word `w` can be spelled with the tiles in `tiles`, each tile used at most once?
+    setup: |
+      w = "noon"
+      tiles = "nonion"
+    options:
+      - code: Counter(w) <= Counter(tiles)
+        correct: true
+      - code: set(w) <= set(tiles)
+        why: Sets forget how many of each letter there are, so a word needing two n's passes with a single n tile.
+      - code: Counter(w) == Counter(tiles)
+        why: Equality demands exactly the same tiles; any spare tile left over makes it False.
+      - code: w in tiles
+        why: That looks for `w` as a substring, letters in order, not for a rearrangement of the tiles.
+    verify: {check: "rerun(w='noon', tiles='nod') is False and rerun(w='noon', tiles='nonion') is True and rerun(w='on', tiles='no') is True"}
+
+  - id: f1
+    type: fill
+    prompt: "`t` is `s` with some letters added and the order shuffled. Fill in the blanks so `added` lists the added letters, sorted, repeats included."
+    setup: |
+      s = "loop"
+      t = "oppolkka"
+    template: |
+      extra = {{Counter(t) - Counter(s)}}
+      added = sorted(extra.{{elements()}})
+    check: added == ["a", "k", "k", "p"]

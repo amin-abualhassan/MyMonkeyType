@@ -1,0 +1,103 @@
+id: py.bisect.count-and-contains
+title: Counting and membership in a sorted list
+topic: searching
+tags: [bisect, binary-search]
+difficulty: medium
+related: [py.bisect.left-vs-right]
+notes: Two insertion points bracket a range, so `bisect_right(a, hi) - bisect_left(a, lo)` counts the values in [lo, hi] in O(log n). A membership test must check the index before reading `a[i]`, because bisect can return `len(a)`.
+preamble: |
+  import sys
+  from bisect import bisect_left, bisect_right, insort
+  from collections.abc import Callable
+
+
+  def within(test: Callable[[], bool], steps: int = 100_000) -> bool:
+      # why: a mutated loop that never ends fails its check instead of hanging
+      left = steps
+
+      def tracer(frame, event, arg):
+          nonlocal left
+          left -= 1
+          if left < 0:
+              raise TimeoutError(f"no result within {steps} steps")
+          return tracer
+
+      old = sys.gettrace()
+      sys.settrace(tracer)
+      try:
+          return test()
+      finally:
+          sys.settrace(old)
+questions:
+  - id: count-value
+    type: write
+    prompt: Count how many times `x` appears in sorted `arr` in O(log n), in one expression.
+    setup: |
+      arr = [1, 2, 2, 2, 2, 3, 5]
+      x = 2
+    answer: |
+      bisect_right(arr, x) - bisect_left(arr, x)
+    expect: "4"
+    requires: [bisect_left, bisect_right]
+    forbids: [count]
+    difficulty: medium
+    notes: The run of x spans bisect_left to bisect_right; arr.count(x) would be O(n).
+
+  - id: count-range
+    type: write
+    prompt: Count the values `v` of sorted `arr` with `low <= v <= high` in one expression with bisect.
+    setup: |
+      arr = [1, 3, 4, 4, 6, 8, 9]
+      low, high = 4, 8
+    answer: |
+      bisect_right(arr, high) - bisect_left(arr, low)
+    expect: "4"
+    requires: [bisect_left, bisect_right]
+    difficulty: medium
+    notes: bisect_right on the upper end keeps values equal to high, bisect_left on the lower end keeps values equal to low.
+
+  - id: contains-fix
+    type: fix
+    prompt: |-
+      This should say whether `x` is in sorted `arr`, but it crashes when `x` is
+      bigger than every value. Fix it.
+    symptom: "For a value above everything in the list, and for any value on an empty list, it raises `IndexError: list index out of range` instead of returning False."
+    buggy: |
+      def contains(arr: list[int], x: int) -> bool:
+          i = bisect_left(arr, x)
+          return arr[i] == x
+    answer: |
+      def contains(arr: list[int], x: int) -> bool:
+          i = bisect_left(arr, x)
+          return i < len(arr) and arr[i] == x
+    check: contains([2, 4, 6], 4) and contains([2, 4, 6], 6) and not contains([2, 4, 6], 5) and not contains([2, 4, 6], 7) and not contains([2, 4, 6], 1) and not contains([], 3)
+    difficulty: medium
+    notes: bisect_left can return len(arr); check the index before reading arr[i].
+
+  - id: c1
+    type: choice
+    prompt: Which expression counts the values `v` of sorted `a` with `lo < v < hi`, both ends excluded?
+    setup: |
+      a = [2, 4, 4, 6, 8, 8, 9]
+      lo, hi = 4, 8
+    options:
+      - code: bisect_left(a, hi) - bisect_right(a, lo)
+        correct: true
+      - code: bisect_right(a, hi) - bisect_left(a, lo)
+        why: That keeps both ends, counting `lo <= v <= hi`.
+      - code: bisect_left(a, hi) - bisect_left(a, lo)
+        why: bisect_left on `lo` lands before the copies of `lo`, so they are still counted.
+      - code: bisect_right(a, hi) - bisect_right(a, lo)
+        why: bisect_right on `hi` lands after the copies of `hi`, so they are still counted.
+    verify: {expect: 1}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `found` says whether `x` is in sorted `arr`, in O(log n), without ever raising.
+    setup: |
+      arr = [3, 5, 9]
+      x = 9
+    template: |
+      i = bisect_left(arr, x)
+      found = {{i < len(arr)}} and arr[i] == x
+    check: found is True and rerun(arr=[3, 5, 9], x=10).found is False and rerun(arr=[3, 5, 9], x=4).found is False and rerun(arr=[], x=1).found is False

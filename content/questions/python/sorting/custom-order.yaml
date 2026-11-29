@@ -1,0 +1,71 @@
+id: py.sorting.custom-order
+title: "Custom order: __lt__ and cmp_to_key"
+topic: sorting
+tags: [sorting, comparator]
+difficulty: hard
+related: [py.sorting.key-functions]
+notes: When no key gives the order, define `__lt__` (sorted, min and heapq only ever use `<`) or wrap a two-argument comparator with `functools.cmp_to_key`; the comparator returns a negative number when a goes first, zero for a tie, positive otherwise.
+preamble: |
+  from functools import cmp_to_key
+  from operator import itemgetter
+questions:
+  - id: custom-lt
+    type: write
+    prompt: |-
+      Write class `Task(priority, name)` with a `__lt__` that orders by priority,
+      then name, so `sorted(tasks)` works.
+    answer: |
+      class Task:
+          def __init__(self, priority, name):
+              self.priority = priority
+              self.name = name
+
+          def __lt__(self, other):
+              return (self.priority, self.name) < (other.priority, other.name)
+    check: "[(t.priority, t.name) for t in sorted([Task(2, 'b'), Task(1, 'z'), Task(2, 'a')])] == [(1, 'z'), (2, 'a'), (2, 'b')] and not Task(1, 'a') < Task(1, 'a') and not Task(2, 'a') < Task(1, 'b')"
+    requires: [__lt__]
+    difficulty: hard
+    notes: sorted, min and heapq only need `<`; comparing tuples breaks the ties.
+
+  - id: largest-number
+    type: write
+    prompt: |-
+      Sort the numbers of `nums` as strings into `strs` with `cmp_to_key`, so
+      that `res`, their join, is the largest possible number.
+    setup: |
+      nums = [8, 81, 82, 7, 70]
+    answer: |
+      strs = sorted(map(str, nums), key=cmp_to_key(lambda a, b: int(b + a) - int(a + b)))
+      res = "".join(strs)
+    check: res == '88281770' and strs == ['8', '82', '81', '7', '70']
+    requires: [cmp_to_key]
+    difficulty: hard
+    notes: Put `a` first when `a + b` beats `b + a` as a number; a comparator returns a negative, zero or positive number.
+
+  - id: c1
+    type: choice
+    prompt: Which expression sorts `nums` from largest to smallest?
+    setup: |
+      nums = [3, 10, 7]
+    options:
+      - code: "sorted(nums, key=cmp_to_key(lambda a, b: b - a))"
+        correct: true
+      - code: "sorted(nums, key=cmp_to_key(lambda a, b: a - b))"
+        why: A negative result puts `a` first, so `a - b` puts the smaller number first, smallest to largest.
+      - code: "sorted(nums, key=cmp_to_key(lambda a, b: a > b))"
+        why: A comparator must return a negative number for "a first"; a bool is never negative, so every pair looks tied and the list stays as it was.
+      - code: "sorted(nums, key=lambda a, b: b - a)"
+        why: A key function takes one item; a two-argument comparator has to be wrapped with cmp_to_key, so this raises TypeError.
+    verify: {expect: "[10, 7, 3]"}
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      def by_last_digit(a, b):
+          return a % 10 - b % 10
+
+
+      sorted([25, 13, 42, 33], key=cmp_to_key(by_last_digit))
+    answer: "[42, 13, 33, 25]"
+    notes: The comparator orders by last digit only; 13 and 33 tie, and the stable sort keeps their input order.

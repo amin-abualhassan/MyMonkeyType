@@ -1,0 +1,114 @@
+id: py.collections.defaultdict-factory
+title: defaultdict and its factory
+topic: collections
+tags: [defaultdict]
+difficulty: easy
+notes: defaultdict(factory) calls the factory (`list`, `set`, `int`, a lambda) to make a missing key's value the first time the key is read, so grouping and counting need no existence checks. The factory must be a callable, not a value.
+preamble: |
+  from collections import Counter, OrderedDict, defaultdict, deque, namedtuple
+questions:
+  - id: group-by-length
+    type: write
+    prompt: Group `words` by length into `groups`, using a `defaultdict`.
+    setup: |
+      words = ["cat", "dog", "mouse"]
+    answer: |
+      groups = defaultdict(list)
+      for w in words:
+          groups[len(w)].append(w)
+    check: "groups == {3: ['cat', 'dog'], 5: ['mouse']} and type(groups) is defaultdict"
+    requires: [defaultdict]
+    difficulty: easy
+    tags: [seed]
+    notes: The factory is the callable `list`, not `[]`; a missing key starts as a new empty list.
+
+  - id: get-loop-to-defaultdict
+    type: write
+    prompt: |-
+      Rewrite the counting loop with a `defaultdict(int)`, so no `.get` is needed.
+      ```python
+      count = {}
+      for ch in s:
+          count[ch] = count.get(ch, 0) + 1
+      ```
+    setup: |
+      s = "banana"
+    answer: |
+      count = defaultdict(int)
+      for ch in s:
+          count[ch] += 1
+    check: "count == {'b': 1, 'a': 3, 'n': 2} and list(count) == ['b', 'a', 'n']"
+    requires: [defaultdict]
+    forbids: [get]
+    difficulty: easy
+    notes: "`int()` returns 0, so a missing key starts at 0 and `+= 1` just works."
+
+  - id: adjacency-sets
+    type: write
+    prompt: |-
+      Build an undirected adjacency map `adj` from `edges` with a `defaultdict` of
+      sets.
+    setup: |
+      edges = [(1, 2), (2, 1), (1, 3)]
+    answer: |
+      adj = defaultdict(set)
+      for u, v in edges:
+          adj[u].add(v)
+          adj[v].add(u)
+    check: "adj == {1: {2, 3}, 2: {1}, 3: {1}} and type(adj) is defaultdict"
+    requires: [defaultdict]
+    difficulty: medium
+    notes: Add both directions; the sets swallow the repeated edge.
+
+  - id: default-infinity
+    type: fix
+    prompt: |-
+      This should keep the smallest distance seen per node, starting from
+      infinity, but it raises `TypeError`. Fix it.
+    symptom: No distance is ever stored, because creating the dict already fails with `TypeError` (its first argument must be callable or None).
+    buggy: |
+      dist = defaultdict(float("inf"))
+      dist["a"] = min(dist["a"], 3)
+    answer: |
+      dist = defaultdict(lambda: float("inf"))
+      dist["a"] = min(dist["a"], 3)
+    check: "dist == {'a': 3} and dist['b'] == float('inf')"
+    difficulty: hard
+    notes: defaultdict needs a callable that makes the default, not the default value itself; wrap it in a lambda.
+
+  - id: c1
+    type: choice
+    prompt: Which line makes `groups` hand out a fresh empty list for any key it hasn't seen?
+    options:
+      - code: groups = defaultdict(list)
+        correct: true
+      - code: groups = defaultdict([])
+        why: defaultdict wants something it can call to make each default; a list object isn't callable, so this raises TypeError.
+      - code: groups = dict.fromkeys("xy", [])
+        why: Every listed key shares one and the same list, and any other key still raises KeyError.
+      - code: groups = {}
+        why: A plain dict raises KeyError the first time you read or append to a missing key.
+    verify: {check: "groups['x'] == [] and groups['x'] is not groups['y'] and groups['z'] == []"}
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      d = defaultdict(list)
+      d["a"].append(1)
+      d["b"]
+      "c" in d
+      (len(d), sorted(d))
+    answer: (2, ['a', 'b'])
+    notes: Reading `d["b"]` creates the key with an empty list; an `in` test never creates anything.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `groups` maps a key shared by anagrams to the list of those words.
+    setup: |
+      words = ["eat", "tea", "tan", "ate", "nat", "bat"]
+    template: |
+      groups = defaultdict({{list}})
+      for w in words:
+          groups[{{"".join(sorted(w))}}].append(w)
+    check: "type(groups) is defaultdict and sorted(groups.values()) == [['bat'], ['eat', 'tea', 'ate'], ['tan', 'nat']]"

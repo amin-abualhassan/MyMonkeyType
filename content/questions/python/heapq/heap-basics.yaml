@@ -1,0 +1,99 @@
+id: py.heapq.heap-basics
+title: "heapq basics: heapify, push, pop, peek"
+topic: heap
+tags: [heap]
+difficulty: easy
+related: [py.heapq.max-heap]
+notes: heapq keeps a plain list as a min-heap. `heap[0]` is always the smallest, push and pop are O(log n), and `heapify` builds a heap in place in O(n); no other slot has a fixed place.
+preamble: |
+  import heapq
+  from itertools import count
+questions:
+  - id: heapify-peek
+    type: write
+    prompt: Turn `nums` into a min-heap in place, then read its smallest value into `smallest` without removing it.
+    setup: |
+      nums = [5, 3, 8, 1, 9, 2]
+    answer: |
+      heapq.heapify(nums)
+      smallest = nums[0]
+    check: smallest == 1 and sorted(nums) == [1, 2, 3, 5, 8, 9] and all(nums[(i - 1) // 2] <= nums[i] for i in range(1, 6))
+    difficulty: easy
+    notes: heapify is O(n) and returns None; heap[0] is always the minimum, read in O(1).
+
+  - id: push-pop
+    type: write
+    prompt: Push 1 and then 4 onto the min-heap `heap`, then pop its smallest value into `x`.
+    setup: |
+      heap = [3, 6, 5]
+    answer: |
+      heapq.heappush(heap, 1)
+      heapq.heappush(heap, 4)
+      x = heapq.heappop(heap)
+    check: x == 1 and sorted(heap) == [3, 4, 5, 6] and heap[0] == 3
+    difficulty: easy
+    notes: heappush and heappop are O(log n) and keep the list a valid heap.
+
+  - id: last-slot
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      heap = []
+      for x in [4, 1, 7, 3]:
+          heapq.heappush(heap, x)
+      (heap[0], heap[-1])
+    answer: (1, 4)
+    difficulty: hard
+    notes: Pushing 3 sifts it above 4, so 4 ends in the last slot. Only heap[0] has a fixed place; heap[-1] is just the last leaf.
+
+  - id: push-loop-to-heapify
+    type: write
+    prompt: |-
+      Build the same heap in O(n) with `heapify`, leaving `nums` unchanged.
+      ```python
+      heap = []
+      for x in nums:
+          heapq.heappush(heap, x)
+      ```
+    setup: |
+      nums = [5, 8, 1, 6, 2]
+    answer: |
+      heap = nums[:]
+      heapq.heapify(heap)
+    check: sorted(heap) == [1, 2, 5, 6, 8] and nums == [5, 8, 1, 6, 2] and all(heap[(i - 1) // 2] <= heap[i] for i in range(1, 5))
+    requires: [heapify]
+    forbids: [heappush]
+    difficulty: medium
+    notes: n pushes cost O(n log n) while heapify is O(n); it works in place, so copy first.
+
+  - id: c1
+    type: choice
+    prompt: "`heap` is a valid min-heap. Which line reads its smallest value into `smallest` and leaves the heap as it was?"
+    setup: |
+      heap = [1, 4, 2, 9, 5, 3]
+    options:
+      - code: smallest = heap[0]
+        correct: true
+      - code: smallest = heap[-1]
+        why: The last slot is just the last leaf; only `heap[0]` has a fixed place in a heap.
+      - code: smallest = heapq.heappop(heap)
+        why: heappop does return the smallest, but it also removes it from the heap.
+      - code: smallest = heapq.heapify(heap)
+        why: heapify rearranges the list in place and returns None.
+    verify: {check: "smallest == 1 and heap == [1, 4, 2, 9, 5, 3]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `order` lists the values of `nums` smallest first, taken one at a time from a heap built in O(n), leaving `nums` unchanged.
+    setup: |
+      nums = [7, 2, 9, 4, 1]
+    template: |
+      heap = list(nums)
+      {{heapq.heapify(heap)}}
+      order = []
+      while heap:
+          order.append({{heapq.heappop(heap)}})
+    check: order == [1, 2, 4, 7, 9] and nums == [7, 2, 9, 4, 1]
+    blanks:
+      - {requires: [heapify]}
+      - {requires: [heappop]}

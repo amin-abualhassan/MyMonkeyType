@@ -1,0 +1,79 @@
+id: py.heapq.k-way-merge
+title: Merging k sorted lists with a heap
+topic: heap
+tags: [heap, merge]
+difficulty: hard
+related: [py.heapq.tuple-priority]
+notes: A k-way merge keeps one candidate per list in a heap of (value, list index, position) and replaces each popped value with the next one from its list, O(N log k). `heapq.merge(*lists)` does the same lazily and assumes every input is already sorted.
+preamble: |
+  import heapq
+  from itertools import count
+questions:
+  - id: merge-builtin
+    type: write
+    prompt: Merge the sorted lists in `lists` into one sorted list in one expression with `heapq.merge`.
+    setup: |
+      lists = [[2, 6], [1, 3, 9], [4]]
+    answer: |
+      list(heapq.merge(*lists))
+    expect: "[1, 2, 3, 4, 6, 9]"
+    requires: [merge]
+    difficulty: easy
+    notes: heapq.merge takes the lists as separate arguments and returns a lazy iterator.
+
+  - id: merge-k-sorted
+    type: write
+    prompt: Merge the sorted lists in `lists` into `res` with a heap of `(value, list index, position)` tuples, without `heapq.merge` or sorting.
+    setup: |
+      lists = [[1, 4, 7], [], [2, 5], [0, 3, 8, 9]]
+    answer: |
+      heap = [(lst[0], i, 0) for i, lst in enumerate(lists) if lst]
+      heapq.heapify(heap)
+      res = []
+      while heap:
+          val, i, j = heapq.heappop(heap)
+          res.append(val)
+          if j + 1 < len(lists[i]):
+              heapq.heappush(heap, (lists[i][j + 1], i, j + 1))
+    check: res == [0, 1, 2, 3, 4, 5, 7, 8, 9] and heap == [] and lists == [[1, 4, 7], [], [2, 5], [0, 3, 8, 9]]
+    requires: [heappop]
+    forbids: [merge, sorted, sort]
+    difficulty: hard
+    notes: O(N log k). The heap holds one candidate per list; skip empty lists, and the list index settles ties.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      list(heapq.merge([3, 1], [2, 5]))
+    answer: "[2, 3, 1, 5]"
+    notes: merge only ever compares the current head of each input, so an unsorted input comes out unsorted; it never sorts.
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `res` holds every value of the sorted lists in `lists`, in sorted order, using a heap.
+    setup: |
+      lists = [[1, 5], [2, 3, 8], [4]]
+    answer: |
+      heap = [(lst[0], i, 0) for i, lst in enumerate(lists) if lst]
+      heapq.heapify(heap)
+      res = []
+      while heap:
+          val, i, j = heapq.heappop(heap)
+          res.append(val)
+          if j + 1 < len(lists[i]):
+              heapq.heappush(heap, (lists[i][j + 1], i, j + 1))
+    distractors:
+      - code: "if j < len(lists[i]):"
+        why: "`j` is the position just taken; the next value, at `j + 1`, is the one that must exist."
+      - code: heapq.heappush(heap, (lists[i][j + 1], j + 1))
+        why: Without the list index the entry can't say which list to read next, and the unpacking into three names fails.
+    indent: user
+    check: res == [1, 2, 3, 4, 5, 8] and heap == []
+
+  - id: cx1
+    type: complexity
+    prompt: Time and extra space (besides the output list) of the heap merge, for k lists holding n values in total?
+    approach: Put the first value of each list in a heap of (value, list index, position) entries; pop the smallest, append it, and push the next value from the same list until the heap is empty.
+    time: O(n log k)
+    space: O(k)

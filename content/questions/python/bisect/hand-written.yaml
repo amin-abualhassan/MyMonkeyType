@@ -1,0 +1,128 @@
+id: py.bisect.hand-written
+title: Binary search by hand
+topic: searching
+tags: [binary-search]
+difficulty: hard
+related: [py.bisect.left-vs-right]
+notes: A first-true search keeps the half-open range [lo, hi) with `while lo < hi`, setting `hi = mid` when mid may be the answer and `lo = mid + 1` when it can't, so the range always shrinks and ends with lo == hi. An exact-match lookup uses the closed form `while lo <= hi` with `hi = mid - 1`.
+preamble: |
+  import sys
+  from bisect import bisect_left, bisect_right, insort
+  from collections.abc import Callable
+
+
+  def within(test: Callable[[], bool], steps: int = 100_000) -> bool:
+      # why: a mutated loop that never ends fails its check instead of hanging
+      left = steps
+
+      def tracer(frame, event, arg):
+          nonlocal left
+          left -= 1
+          if left < 0:
+              raise TimeoutError(f"no result within {steps} steps")
+          return tracer
+
+      old = sys.gettrace()
+      sys.settrace(tracer)
+      try:
+          return test()
+      finally:
+          sys.settrace(old)
+questions:
+  - id: lower-bound-loop
+    type: write
+    prompt: Write `lower_bound(nums, target)` by hand with `lo, hi, mid` on the half-open range, returning the first index with `nums[i] >= target`.
+    answer: |
+      def lower_bound(nums: list[int], target: int) -> int:
+          lo, hi = 0, len(nums)
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if nums[mid] < target:
+                  lo = mid + 1
+              else:
+                  hi = mid
+          return lo
+    check: "within(lambda: [lower_bound([1, 3, 3, 5], t) for t in range(7)] == [0, 0, 1, 1, 3, 3, 4] and lower_bound([], 2) == 0)"
+    forbids: [bisect_left, bisect_right, insort]
+    difficulty: medium
+    notes: hi = len(nums) and while lo < hi; when nums[mid] is big enough keep it with hi = mid, else lo = mid + 1. The answer can be len(nums).
+
+  - id: first-true
+    type: write
+    prompt: Write `first_true(lo, hi, ok)` returning the smallest `x` in `lo..hi` with `ok(x)` true, where `ok` flips from False to True once and `ok(hi)` is true.
+    answer: |
+      def first_true(lo: int, hi: int, ok: Callable[[int], bool]) -> int:
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if ok(mid):
+                  hi = mid
+              else:
+                  lo = mid + 1
+          return lo
+    check: "within(lambda: first_true(1, 10, lambda x: x >= 7) == 7 and first_true(1, 10, lambda x: True) == 1 and first_true(1, 10, lambda x: x >= 10) == 10 and first_true(0, 9, lambda x: x >= 2) == 2 and first_true(0, 100, lambda x: x * x >= 50) == 8 and first_true(5, 5, lambda x: True) == 5)"
+    difficulty: hard
+    notes: The skeleton behind minimum-capacity and minimum-speed problems; mid rounds down, so hi = mid and lo = mid + 1 always shrink the range.
+
+  - id: search-matrix
+    type: write
+    prompt: Write `search_matrix(matrix, target)` for a matrix sorted row by row (each row starts above the previous row's last value) with one binary search over the flat indices, mapping `mid` to its row and column.
+    setup: |
+      matrix = [[1, 4, 7, 9], [12, 15, 20, 23], [30, 31, 40, 45]]
+    answer: |
+      def search_matrix(matrix: list[list[int]], target: int) -> bool:
+          rows, cols = len(matrix), len(matrix[0])
+          lo, hi = 0, rows * cols - 1
+          while lo <= hi:
+              mid = (lo + hi) // 2
+              val = matrix[mid // cols][mid % cols]
+              if val == target:
+                  return True
+              if val < target:
+                  lo = mid + 1
+              else:
+                  hi = mid - 1
+          return False
+    check: "within(lambda: all(search_matrix(matrix, v) for row in matrix for v in row) and not any(search_matrix(matrix, v) for v in (0, 10, 21, 46)) and search_matrix([[5]], 5) and not search_matrix([[5]], 6) and search_matrix([[1], [3], [5]], 3) and not search_matrix([[1], [3], [5]], 4))"
+    requires: [While]
+    difficulty: hard
+    notes: Flat index i is row i // cols, column i % cols; O(log(rows * cols)).
+
+  - id: t1
+    type: trace
+    prompt: What is `(lo, hi, mid)` the third time execution reaches the marked line?
+    code: |
+      nums = [1, 3, 3, 5, 8, 9]
+      target = 5
+      lo, hi = 0, len(nums)
+      while lo < hi:
+          mid = (lo + hi) // 2
+          # @here
+          if nums[mid] < target:
+              lo = mid + 1
+          else:
+              hi = mid
+    ask: (lo, hi, mid)
+    hit: 3
+    answer: (2, 3, 2)
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `lo` ends as the first index of sorted `nums` whose value is at least `target` (`len(nums)` when there is none).
+    setup: |
+      nums = [2, 4, 4, 7, 9]
+      target = 4
+    answer: |
+      lo, hi = 0, len(nums)
+      while lo < hi:
+          mid = (lo + hi) // 2
+          if nums[mid] < target:
+              lo = mid + 1
+          else:
+              hi = mid
+    distractors:
+      - code: hi = mid - 1
+        why: "`mid` may be the answer itself; moving `hi` below it can skip past the first match."
+      - code: "while lo <= hi:"
+        why: In the half-open range lo == hi means nothing is left to search; going on loops forever or reads past the end.
+    indent: user
+    check: "lo == 1 and within(lambda: rerun(nums=[1, 3, 5, 7], target=5).lo == 2 and rerun(nums=[1, 2], target=9).lo == 2 and rerun(nums=[4], target=4).lo == 0)"

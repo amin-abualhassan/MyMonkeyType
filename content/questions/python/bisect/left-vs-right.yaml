@@ -1,0 +1,134 @@
+id: py.bisect.left-vs-right
+title: bisect_left vs bisect_right
+topic: searching
+tags: [bisect, binary-search]
+difficulty: easy
+notes: On a sorted list `bisect_left(a, x)` is the first index with `a[i] >= x` (so also the count of values below x) and `bisect_right(a, x)` the first with `a[i] > x`. They differ only across a run of values equal to x.
+preamble: |
+  import sys
+  from bisect import bisect_left, bisect_right, insort
+  from collections.abc import Callable
+
+
+  def within(test: Callable[[], bool], steps: int = 100_000) -> bool:
+      # why: a mutated loop that never ends fails its check instead of hanging
+      left = steps
+
+      def tracer(frame, event, arg):
+          nonlocal left
+          left -= 1
+          if left < 0:
+              raise TimeoutError(f"no result within {steps} steps")
+          return tracer
+
+      old = sys.gettrace()
+      sys.settrace(tracer)
+      try:
+          return test()
+      finally:
+          sys.settrace(old)
+questions:
+  - id: first-at-least
+    type: write
+    prompt: Find the index of the first value in sorted `arr` that is at least `x`, with one `bisect` call.
+    setup: |
+      arr = [1, 3, 5, 5, 5, 8]
+      x = 5
+    answer: |
+      bisect_left(arr, x)
+    expect: "2"
+    requires: [bisect_left]
+    difficulty: easy
+    notes: bisect_left is the leftmost insertion point, the first index with arr[i] >= x (len(arr) if there is none); O(log n).
+
+  - id: first-greater
+    type: write
+    prompt: Find the index of the first value in sorted `arr` that is greater than `x`, with one `bisect` call.
+    setup: |
+      arr = [2, 4, 4, 4, 7, 9]
+      x = 4
+    answer: |
+      bisect_right(arr, x)
+    expect: "4"
+    requires: [bisect_right]
+    difficulty: easy
+    notes: bisect_right (alias bisect) is the rightmost insertion point, just past every value equal to x.
+
+  - id: left-right-duplicates
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      arr = [10, 20, 20, 20, 30]
+      (bisect_left(arr, 20), bisect_right(arr, 20), bisect_left(arr, 25))
+    answer: (1, 4, 4)
+    difficulty: medium
+    notes: On a run of equal values left lands before the run and right after it; for a missing value both give the same index.
+
+  - id: last-at-most
+    type: write
+    prompt: Find the index of the last value in sorted `arr` that is at most `x` (-1 if there is none), with one `bisect` call.
+    setup: |
+      arr = [2, 5, 5, 8]
+      x = 5
+    answer: |
+      bisect_right(arr, x) - 1
+    expect: "2"
+    requires: [bisect_right]
+    difficulty: medium
+    notes: Everything before bisect_right is <= x, so the last such value sits one to the left (the floor lookup of time-keyed stores).
+
+  - id: linear-to-bisect
+    type: write
+    prompt: |-
+      Rewrite this scan in O(log n) with one `bisect` call.
+      ```python
+      i = 0
+      while i < len(arr) and arr[i] < x:
+          i += 1
+      ```
+    setup: |
+      arr = [1, 2, 4, 4, 7]
+      x = 4
+    answer: |
+      i = bisect_left(arr, x)
+    check: i == 2 and arr == [1, 2, 4, 4, 7]
+    requires: [bisect_left]
+    forbids: [While, For]
+    difficulty: easy
+    notes: The scan stops at the first value >= x, which is exactly bisect_left.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      (bisect_left([1, 2, 3], 0), bisect_right([1, 2, 3], 3), bisect_left([], 7))
+    answer: (0, 3, 0)
+    notes: An insertion point can be 0 or `len(a)`; it is never an error, even on an empty list.
+
+  - id: c1
+    type: choice
+    prompt: Which expression counts the values of sorted `a` that are strictly less than `x`?
+    setup: |
+      a = [1, 3, 3, 6, 9]
+      x = 3
+    options:
+      - code: bisect_left(a, x)
+        correct: true
+      - code: bisect_right(a, x)
+        why: bisect_right lands after the copies of x, so it counts the values equal to x too.
+      - code: bisect_left(a, x) - 1
+        why: Indexes start at 0, so the insertion point already equals the number of smaller values; minus one undercounts.
+      - code: a.index(x)
+        why: index only works when x is in the list (otherwise ValueError), and it scans in O(n).
+    verify: {check: "rerun(a=[1, 3, 3, 6, 9], x=3) == 1 and rerun(a=[1, 3, 3, 6, 9], x=4) == 3 and rerun(a=[], x=5) == 0"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so that `arr[lo_i:hi_i]` holds exactly the copies of `x` in sorted `arr` (empty when there are none).
+    setup: |
+      arr = [1, 4, 4, 4, 6]
+      x = 4
+    template: |
+      lo_i = {{bisect_left}}(arr, x)
+      hi_i = {{bisect_right}}(arr, x)
+    check: arr[lo_i:hi_i] == [4, 4, 4] and (lo_i, hi_i) == (1, 4) and rerun(arr=[1, 3], x=2).lo_i == 1

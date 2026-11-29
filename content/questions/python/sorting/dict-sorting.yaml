@@ -1,0 +1,69 @@
+id: py.sorting.dict-sorting
+title: Sorting a dict by key or by value
+topic: sorting
+tags: [sorting, dict]
+difficulty: easy
+related: [py.sorting.key-functions]
+notes: Sorting a dict sorts its keys. Sort `d.items()` for (key, value) pairs, pass `key=d.get` to order the keys by value, and wrap the result in `dict(...)` to keep the new order, since a dict remembers insertion order.
+preamble: |
+  from functools import cmp_to_key
+  from operator import itemgetter
+questions:
+  - id: keys-by-value-desc
+    type: write
+    prompt: List the keys of `d` sorted by value, largest first, without a lambda.
+    setup: |
+      d = {"a": 3, "b": 1, "c": 2}
+    answer: |
+      sorted(d, key=d.get, reverse=True)
+    expect: "['a', 'c', 'b']"
+    check: "d == {'a': 3, 'b': 1, 'c': 2}"
+    forbids: [Lambda]
+    difficulty: medium
+    tags: [seed]
+    notes: Iterating a dict gives its keys, and `d.get` maps a key to its value.
+
+  - id: dict-by-key
+    type: write
+    prompt: Set `res` to a new dict with the items of `d` in key order.
+    setup: |
+      d = {"c": 1, "a": 2, "b": 3}
+    answer: |
+      res = dict(sorted(d.items()))
+    check: list(res.items()) == [('a', 2), ('b', 3), ('c', 1)]
+    difficulty: easy
+    notes: Item tuples sort by key first, and a dict keeps insertion order, so `dict(...)` keeps the sorted order.
+
+  - id: w1
+    type: write
+    prompt: Set `res` to a new dict with the items of `d` ordered by value, smallest first, leaving `d` as it is.
+    setup: |
+      d = {"x": 3, "y": 1, "z": 2}
+    answer: |
+      res = dict(sorted(d.items(), key=lambda kv: kv[1]))
+    check: "type(res) is dict and list(res.items()) == [('y', 1), ('z', 2), ('x', 3)] and list(d.items()) == [('x', 3), ('y', 1), ('z', 2)]"
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      d = {"b": 2, "c": 1, "a": 3}
+      (sorted(d), sorted(d.values()), sorted(d.items())[0])
+    answer: (['a', 'b', 'c'], [1, 2, 3], ('a', 3))
+    notes: Sorting the dict itself sorts its keys; items sort by key first, so the first pair belongs to the smallest key.
+
+  - id: c1
+    type: choice
+    prompt: "`d` maps words to counts. Which expression gives the word with the highest count?"
+    setup: |
+      d = {"ant": 5, "bee": 9, "cat": 2}
+    options:
+      - code: max(d, key=d.get)
+        correct: true
+      - code: max(d)
+        why: Without a key, max compares the words themselves and returns the alphabetically last one.
+      - code: max(d.values())
+        why: That is the highest count itself, not the word it belongs to.
+      - code: max(d.items())[0]
+        why: Item pairs compare by word first, so this is again the alphabetically last word.
+    verify: {expect: "'bee'"}

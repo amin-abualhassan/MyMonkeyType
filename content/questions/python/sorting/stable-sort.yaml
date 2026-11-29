@@ -1,0 +1,66 @@
+id: py.sorting.stable-sort
+title: Stability and multi-pass sorts
+topic: sorting
+tags: [sorting, stable]
+difficulty: medium
+related: [py.sorting.descending]
+notes: Python's sort is stable, so items with equal keys keep their input order. Sorting by the secondary key and then by the primary equals one sort by (primary, secondary), which is how you mix directions when a field can't be negated.
+preamble: |
+  from functools import cmp_to_key
+  from operator import itemgetter
+questions:
+  - id: stable-ties
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      sorted(["dd", "b", "aa", "c"], key=len)
+    answer: '["b", "c", "dd", "aa"]'
+    difficulty: medium
+    notes: The sort is stable, so items with equal keys keep their input order; they are not sorted any further.
+
+  - id: passes-to-tuple-key
+    type: write
+    prompt: |-
+      Rewrite the two sorts as one in-place sort with a tuple key.
+      ```python
+      nums.sort()
+      nums.sort(key=lambda x: x % 10)
+      ```
+    setup: |
+      nums = [23, 11, 41, 3, 12]
+    answer: |
+      nums.sort(key=lambda x: (x % 10, x))
+    check: nums == [11, 41, 12, 3, 23]
+    requires: [sort, key=, Tuple]
+    forbids: [sorted]
+    difficulty: medium
+    notes: A stable sort by the secondary key, then by the primary, equals one sort by (primary, secondary).
+
+  - id: two-stable-passes
+    type: write
+    prompt: |-
+      Sort the (name, team) tuples in `rows` in place, teams in reverse
+      alphabetical order and names ascending within a team, using two stable
+      sorts.
+    setup: |
+      rows = [("cy", "red"), ("al", "blue"), ("bo", "red"), ("di", "blue")]
+    answer: |
+      rows.sort(key=lambda x: x[0])
+      rows.sort(key=lambda x: x[1], reverse=True)
+    check: rows == [('bo', 'red'), ('cy', 'red'), ('al', 'blue'), ('di', 'blue')]
+    difficulty: hard
+    notes: A string field can't be negated, so sort by the secondary key first, then stably by the primary with `reverse=True`.
+
+  - id: t1
+    type: trace
+    prompt: What is `[name for name, _ in rows]` the second time execution reaches the marked line?
+    code: |
+      from operator import itemgetter
+
+      rows = [("cy", 2), ("al", 1), ("bo", 2), ("di", 1)]
+      for field in (0, 1):
+          rows.sort(key=itemgetter(field))
+          # @here
+    ask: "[name for name, _ in rows]"
+    hit: 2
+    answer: "['al', 'di', 'bo', 'cy']"

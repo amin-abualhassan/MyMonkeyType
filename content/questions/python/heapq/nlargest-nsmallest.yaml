@@ -1,0 +1,72 @@
+id: py.heapq.nlargest-nsmallest
+title: nlargest and nsmallest with a key
+topic: heap
+tags: [heap, top-k]
+difficulty: medium
+related: [py.heapq.bounded-heap]
+notes: "`heapq.nlargest(k, items, key=...)` and `nsmallest` return the best k as a list, best first, in O(n log k). The key works as in sorted (ties keep their input order), and `[-1]` of the result is the k-th best."
+preamble: |
+  import heapq
+  from itertools import count
+questions:
+  - id: nlargest-key
+    type: write
+    prompt: Get the 2 longest words of `words`, longest first, with `heapq.nlargest` and a `key`.
+    setup: |
+      words = ["kiwi", "banana", "fig", "cherries", "apple"]
+    answer: |
+      heapq.nlargest(2, words, key=len)
+    expect: "['cherries', 'banana']"
+    requires: [nlargest, key=]
+    difficulty: medium
+    notes: O(n log k); the result is a list sorted best first, and the key works as in sorted.
+
+  - id: nsmallest-key
+    type: write
+    prompt: Get the 2 points of `points` closest to the origin, closest first, with `heapq.nsmallest` and a `key` on the squared distance.
+    setup: |
+      points = [(3, 1), (1, -1), (-2, 2), (0, 5), (-4, -3)]
+    answer: |
+      heapq.nsmallest(2, points, key=lambda p: p[0] ** 2 + p[1] ** 2)
+    expect: "[(1, -1), (-2, 2)]"
+    requires: [nsmallest, key=]
+    difficulty: medium
+    notes: The squared distance orders points like the distance and needs no sqrt.
+
+  - id: kth-largest
+    type: write
+    prompt: Find the `k`-th largest value of `nums` (duplicates count) in one expression with `heapq`.
+    setup: |
+      nums = [7, 3, 9, 3, 8, 1, 9]
+      k = 3
+    answer: |
+      heapq.nlargest(k, nums)[-1]
+    expect: "8"
+    requires: [heapq]
+    difficulty: medium
+    notes: nlargest returns the top k best first, so the last one is the k-th; O(n log k).
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      words = ["bb", "a", "ccc", "dd"]
+      (heapq.nlargest(2, words, key=len), heapq.nsmallest(3, words, key=len))
+    answer: (['ccc', 'bb'], ['a', 'bb', 'dd'])
+    notes: Like sorted with a key, ties keep their input order, so "bb" comes before "dd" in both.
+
+  - id: c1
+    type: choice
+    prompt: "`prices` maps item names to prices. Which expression gives the names of the 3 cheapest items, cheapest first?"
+    setup: |
+      prices = {"tea": 3, "jam": 5, "egg": 2, "oat": 4}
+    options:
+      - code: heapq.nsmallest(3, prices, key=prices.get)
+        correct: true
+      - code: heapq.nsmallest(3, prices)
+        why: Iterating a dict gives its keys, so without a key this compares the names alphabetically.
+      - code: heapq.nsmallest(3, prices.values())
+        why: That returns the three lowest prices themselves, not the names of the items.
+      - code: heapq.nlargest(3, prices, key=prices.get)[::-1]
+        why: nlargest picks the three most expensive items; reversing the list doesn't turn them into the cheapest.
+    verify: {expect: "['egg', 'tea', 'oat']"}
