@@ -1,5 +1,6 @@
 import { MissesEditor } from "../settings/MissesEditor.tsx";
 import { DrillOptionsEditor } from "../settings/DrillOptionsEditor.tsx";
+import { QuestionSettingsEditor } from "../settings/QuestionSettingsEditor.tsx";
 import { useState } from "react";
 import { useContent } from "../../content/store.ts";
 import { decodeSetup } from "../../content/setup-url.ts";
@@ -200,6 +201,13 @@ export function SettingsPage() {
       keywords:
         "spaced repetition srs fsrs review retention interval due new cards per day rating again hard good easy bury suspend",
       node: <SrSettingsEditor />,
+    },
+    {
+      id: "questions",
+      title: "questions",
+      keywords:
+        "questions concepts new per day auto advance next weight type easy hard threshold seconds solve from blank rating",
+      node: <QuestionSettingsEditor />,
     },
     {
       id: "drills",

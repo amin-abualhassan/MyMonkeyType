@@ -267,7 +267,8 @@ export function planQuestionSession(input: PlanInput): SessionItem[] {
     learn(c);
     newLeft--;
   }
-  const stateFiltered = !!src.states?.length;
+  // a state filter keeps the weakest reviews only when it asks for reviews
+  const stateFiltered = !!src.states?.length && !src.states.includes("review");
   if (!stateFiltered)
     for (const c of rest) if (count < input.size) review(c, "practice");
   return items;

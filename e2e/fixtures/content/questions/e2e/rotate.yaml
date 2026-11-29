@@ -1,0 +1,50 @@
+id: e2e.rotate
+title: Rotation (e2e)
+topic: array
+difficulty: easy
+notes: A concept with one question of each of five types, for the rotation test.
+questions:
+  - id: w1
+    type: write
+    prompt: Set `n` to the length of `xs`.
+    setup: |
+      xs = [1, 2, 3]
+    answer: |
+      n = len(xs)
+    expect: 3
+  - id: c1
+    type: choice
+    prompt: Which gives the last element of `xs`?
+    setup: |
+      xs = [1, 2, 3]
+    options:
+      - code: xs[-1]
+        correct: true
+      - code: xs[len(xs)]
+        why: Past the end; raises IndexError.
+      - code: xs[0]
+        why: That's the first element.
+    verify: {expect: 3}
+  - id: p1
+    type: predict
+    code: |
+      [1, 2, 3][1:]
+    answer: "[2, 3]"
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `ys` is `xs` reversed.
+    setup: |
+      xs = [1, 2, 3]
+    template: |
+      ys = xs[{{::-1}}]
+    check: ys == [3, 2, 1]
+  - id: t1
+    type: trace
+    code: |
+      total = 0
+      for x in [1, 2, 3]:
+          total += x
+          # @here
+    ask: total
+    hit: 2
+    answer: "3"

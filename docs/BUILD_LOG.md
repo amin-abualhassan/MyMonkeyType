@@ -387,7 +387,7 @@ The prompt (replacing an earlier "check mode" idea), in short:
 | X1 runner + grader | done | gate on 467c75e79 |
 | X2 schema + samples | done | gate on 66fa7a174 |
 | X3 answering UI | done | see below |
-| X4 concept cards | pending | |
+| X4 concept cards | done | see below |
 | X5 solve + integration | pending | |
 | X6 drills migration | pending | |
 | X7 content | pending | |
@@ -422,3 +422,8 @@ The prompt (replacing an earlier "check mode" idea), in short:
 - Practice integration: `pmode=questions` with the source in the URL (`qtopic`, `qtype`, `qstate`, `qtag`, `qdiff`, `qconcept`, `qid`, `qmis`, `qnonew`; `content/question-url.ts`), runs as one step like a stream.
 - Samples: `py.heapq.max-heap` gains `w2` (the snippet's own code, linked to `py.heapq.max-heap`) and `s1` (parsons whose pushes may come in any order).
 - Tests: E2E `e2e/questions-ui.spec.ts` (10, keyboard only): choice (wrong pick → its why, the retry not recorded), write (non-standard correct, "differs", Save my version, then the typing track completes on your version), fill (non-standard filler, Tab / Shift+Tab), fix (a different correct fix), parsons twice (moving with Alt+arrows, another valid order; your own indentation, a placed distractor fails with its why), predict with a hint recorded, trace with a reveal recorded, pattern and complexity by number keys and Shift+number, Type it recorded as practice. Unit: hints (5), data store question attempts (2: own file, duplicates, backups, merge / replace import).
+
+## X4 (done)
+
+- `practice/concepts.ts`: settings (`settings.questions`: new concepts a day, type weights, per-type fast/slow thresholds, auto-advance, solve thresholds), the S3 rating rule, solve-from-blank rating, replay input from question attempts and from drill attempts through the migration table, the replay (learning → review, reviews, events, determinism), `pickQuestion` (rotation), `shuffled` (a fresh option / line order on every show, never the authored one). `practice/question-session.ts`: the session plan, misconception concepts, concept "today". `ui/questions/concept-cards.ts`: memoised replay. Settings → questions (`ui/settings/QuestionSettingsEditor.tsx`). The content index carries `migration` (`content/questions/_migration.yaml`, links to unknown questions are problems). DECISIONS #248–#250.
+- Tests: unit `practice/concepts.test.ts` (19: every rating boundary per type and from settings, solve rating, learning flow both ways and without production questions, first review of the day, Type it never a review, events on `concept:<id>`, the same answers in any order give the same cards, recorded attempts and drill attempts as input, rotation over 200 seeds, relaxing, weights ≈ 2:1 over 6,000 picks, reshuffling, planning order and filters). E2E `e2e/questions-learning.spec.ts` (2, fixture concepts `e2e.learn` / `e2e.rotate`): a new concept's intro (notes + worked example), recognition, production, then in review; four reviews in a row never repeat a type or question of the last two. Found on the way: a `qstate=review` filter left out reviews that weren't due.

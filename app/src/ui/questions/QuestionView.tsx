@@ -686,6 +686,16 @@ export function QuestionView({
         <div data-testid="q-revealed" className="space-y-1">
           <p className="text-xs text-sub">the answer (revealed: rated Again)</p>
           <StandardAnswer q={q} />
+          {!first && (
+            <button
+              type="button"
+              data-testid="q-skip"
+              className="text-sm text-sub hover:text-text"
+              onClick={next}
+            >
+              move on without answering →
+            </button>
+          )}
         </div>
       )}
       {verdict && verdict.kind === "invalid" && status === "answering" && (
