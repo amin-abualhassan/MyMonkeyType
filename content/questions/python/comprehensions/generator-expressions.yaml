@@ -1,0 +1,72 @@
+id: py.comprehensions.generator-expressions
+title: Generator expressions are lazy and single-use
+topic: comprehension
+tags: [generator, gotcha]
+difficulty: medium
+notes: A generator expression makes its items on demand and can be read only once; pass it straight to sum, max or any, and build a list when you need the values twice.
+questions:
+  - id: generator-used-twice
+    type: fix
+    prompt: "`biggest` should be 9, but this raises ValueError. Fix it."
+    symptom: The total comes out right, but asking for the biggest square then fails with `ValueError` (max() of an empty sequence).
+    setup: |
+      nums = [1, 2, 3]
+    buggy: |
+      squares = (x * x for x in nums)
+      total = sum(squares)
+      biggest = max(squares)
+    answer: |
+      squares = [x * x for x in nums]
+      total = sum(squares)
+      biggest = max(squares)
+    check: total == 14 and biggest == 9 and nums == [1, 2, 3]
+    difficulty: hard
+    notes: The `sum` pass exhausts the generator, so `max` sees an empty one; a list can be read again.
+
+  - id: dot-product
+    type: write
+    prompt: |-
+      Rewrite as one line that sets `total` with `sum`, `zip` and a generator
+      expression.
+      ```python
+      total = 0
+      for i in range(len(a)):
+          total += a[i] * b[i]
+      ```
+    setup: |
+      a = [1, 2, 3]
+      b = [4, 5, 6]
+    answer: |
+      total = sum(x * y for x, y in zip(a, b))
+    check: total == 32 and a == [1, 2, 3] and b == [4, 5, 6]
+    requires: [sum, zip, GeneratorExp]
+    forbids: [For, range]
+    difficulty: medium
+    notes: Zip pairs the items without indexing; a generator passed straight to `sum` needs no extra brackets.
+
+  - id: p1
+    type: predict
+    code: |
+      gen = (x * 2 for x in range(3))
+      first = list(gen)
+      second = list(gen)
+      (first, second)
+    answer: ([0, 2, 4], [])
+
+  - id: c1
+    type: choice
+    prompt: "`squares` has already been summed once. Which expression still gives the largest square, 9?"
+    setup: |
+      nums = [1, 2, 3]
+      squares = (x * x for x in nums)
+      total = sum(squares)
+    options:
+      - code: max(x * x for x in nums)
+        correct: true
+      - code: max(squares)
+        why: sum used the generator up, so max sees nothing and raises ValueError.
+      - code: max(list(squares))
+        why: list() of a used-up generator is empty; copying it can't bring the values back.
+      - code: max(squares, default=0)
+        why: default hides the error, but the generator is still empty, so you get 0.
+    verify: {expect: 9}

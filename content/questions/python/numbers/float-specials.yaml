@@ -1,0 +1,48 @@
+id: py.numbers.float-specials
+title: Float infinity and rounding
+topic: math
+tags: [float, gotcha]
+difficulty: medium
+notes: float("inf") compares above every int, which makes it the natural start for a minimum or a distance table; round() sends an exact half to the even neighbour, so round(2.5) is 2.
+questions:
+  - id: inf-distances
+    type: write
+    prompt: Make `dist`, a list of `n` infinite distances, then set the distance of `src` to 0.
+    setup: |
+      n, src = 4, 2
+    answer: |
+      dist = [float("inf")] * n
+      dist[src] = 0
+    check: dist == [float('inf'), float('inf'), 0, float('inf')]
+    difficulty: easy
+    notes: Infinity is bigger than every int, so `min` and `<` work against it; `[x] * n` is safe here because floats are immutable.
+
+  - id: round-half-even
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      [round(0.5), round(1.5), round(2.5), round(3.5)]
+    answer: "[0, 2, 2, 4]"
+    difficulty: hard
+    notes: "`round` sends an exact half to the even neighbour (banker's rounding). For half-up on positive numbers use `int(x + 0.5)`."
+
+  - id: ps1
+    type: parsons
+    prompt: Order and indent the lines so `best` is the smallest value of `nums` that is greater than `t`, or -1 when there is none.
+    setup: |
+      nums = [7, 2, 9, 4]
+      t = 4
+    answer: |
+      best = float("inf")
+      for x in nums:
+          if x > t:
+              best = min(best, x)
+      if best == float("inf"):
+          best = -1
+    distractors:
+      - code: best = 0
+        why: 0 is below every candidate, so min never replaces it; the start must be bigger than anything.
+      - code: best = max(best, x)
+        why: Starting from infinity, max keeps infinity forever; you want the smaller of the two.
+    indent: user
+    check: best == 7 and rerun(nums=[1, 2], t=5).best == -1 and rerun(nums=[9, 6, 8], t=5).best == 6

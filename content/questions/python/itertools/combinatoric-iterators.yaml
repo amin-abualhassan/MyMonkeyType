@@ -1,0 +1,94 @@
+id: py.itertools.combinatoric-iterators
+title: combinations, permutations and product
+topic: combinatorics
+tags: [combinations, permutations, product]
+difficulty: medium
+notes: combinations(xs, k) picks k items by position in input order (n choose k), permutations also orders them (n!/(n-k)!), and product is nested loops, with repeat=k looping over the same input k times.
+preamble: |
+  from itertools import (
+      accumulate,
+      chain,
+      combinations,
+      count,
+      cycle,
+      groupby,
+      islice,
+      pairwise,
+      permutations,
+      product,
+      zip_longest,
+  )
+questions:
+  - id: pairs-combinations
+    type: write
+    prompt: List every unordered pair of distinct items from `items` with `combinations`.
+    setup: |
+      items = ["a", "b", "c"]
+    answer: |
+      list(combinations(items, 2))
+    expect: "[('a', 'b'), ('a', 'c'), ('b', 'c')]"
+    requires: [combinations]
+    difficulty: easy
+    notes: Input order is kept and no item pairs with itself; n choose 2 pairs.
+
+  - id: permutations-join
+    type: write
+    prompt: List every ordering of the letters of `s` as strings, with `permutations` and a list comprehension.
+    setup: |
+      s = "abc"
+    answer: |
+      ["".join(p) for p in permutations(s)]
+    expect: "['abc', 'acb', 'bac', 'bca', 'cab', 'cba']"
+    requires: [permutations, ListComp]
+    difficulty: medium
+    notes: Each permutation is a tuple of letters, so join it back into a string; n! orderings.
+
+  - id: combinations-vs-permutations
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      len(list(combinations(range(5), 3))), len(list(permutations(range(5), 3)))
+    answer: (10, 60)
+    difficulty: hard
+    notes: 5 choose 3 is 10 when order doesn't matter; 5 * 4 * 3 is 60 ordered picks.
+
+  - id: product-repeat
+    type: write
+    prompt: List every 3-character string of 0s and 1s, in order, with `product` and its `repeat` argument.
+    answer: |
+      ["".join(p) for p in product("01", repeat=3)]
+    expect: "['000', '001', '010', '011', '100', '101', '110', '111']"
+    requires: [product, repeat=]
+    difficulty: medium
+    notes: product with repeat=3 is three nested loops over the same input, the last one changing fastest.
+
+  - id: p1
+    type: predict
+    code: |
+      list(combinations("aab", 2))
+    answer: "[('a', 'a'), ('a', 'b'), ('a', 'b')]"
+
+  - id: c1
+    type: choice
+    prompt: Which expression lists every (row, col) cell of a grid with 2 rows and 3 columns, row by row?
+    options:
+      - code: list(product(range(2), range(3)))
+        correct: true
+      - code: list(combinations(range(3), 2))
+        why: combinations picks two different values in increasing order, so cells like (0, 0) and (1, 0) are missing.
+      - code: list(product(range(3), range(2)))
+        why: The first input is the outer, slower loop, so this walks 3 rows of 2 columns.
+      - code: list(zip(range(2), range(3)))
+        why: zip pairs by position, giving only (0, 0) and (1, 1).
+    verify: {expect: "[(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `subsets` lists every subset of `items`, from the empty one up to all of them.
+    setup: |
+      items = [1, 2, 3]
+    template: |
+      subsets = []
+      for k in range({{len(items) + 1}}):
+          subsets.extend({{combinations(items, k)}})
+    check: subsets == [(), (1,), (2,), (3,), (1, 2), (1, 3), (2, 3), (1, 2, 3)]

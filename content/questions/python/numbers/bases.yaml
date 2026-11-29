@@ -1,0 +1,61 @@
+id: py.numbers.bases
+title: Binary and other bases
+topic: math
+tags: [binary, hex]
+difficulty: easy
+notes: bin and hex add a 0b or 0x prefix, while format(n, "b") or f"{n:08b}" give bare, optionally zero-padded digits; int(s, base) parses them back and accepts the prefix.
+questions:
+  - id: bin-and-back
+    type: write
+    prompt: Turn `n` into a binary string `s` with `bin`, then turn `s` back into an int `back`.
+    setup: |
+      n = 5
+    answer: |
+      s = bin(n)
+      back = int(s, 2)
+    check: s == '0b101' and back == 5
+    requires: [bin]
+    difficulty: easy
+    tags: [seed]
+    notes: "`bin` adds a `0b` prefix, which `int(s, 2)` accepts; `int('101', 2)` parses bare digits too."
+
+  - id: base-format
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      (format(10, "b"), format(10, "08b"), hex(255), int("ff", 16))
+    answer: ("1010", "00001010", "0xff", 255)
+    difficulty: medium
+    notes: The format spec `b` gives binary without the `0b` prefix and `08b` pads it to 8 digits; `hex` keeps its `0x`, and `int(s, 16)` parses hex.
+
+  - id: p1
+    type: predict
+    code: |
+      (int("0b101", 2), int("101", 2), int("z", 36))
+    answer: (5, 5, 35)
+
+  - id: c1
+    type: choice
+    prompt: "`n` is 5. Which expression gives `'00000101'`?"
+    setup: |
+      n = 5
+    options:
+      - code: format(n, "08b")
+        correct: true
+      - code: bin(n).zfill(8)
+        why: bin keeps its 0b prefix, so the padding zeros land in front of it ('0000b101').
+      - code: format(n, "8b")
+        why: Without the leading 0 in the spec the padding is spaces, not zeros.
+      - code: bin(n)[2:]
+        why: That strips the prefix but doesn't pad, giving '101'.
+    verify: {expect: "'00000101'"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `bits` is `n` in binary without any prefix and `back` turns `bits` into the int again.
+    setup: |
+      n = 13
+    template: |
+      bits = {{format(n, "b")}}
+      back = {{int(bits, 2)}}
+    check: bits == "1101" and back == 13 and rerun(n=2).bits == "10"

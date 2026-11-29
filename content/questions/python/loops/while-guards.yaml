@@ -1,0 +1,95 @@
+id: py.loops.while-guards
+title: while loops with a bounds guard
+topic: control-flow
+tags: [while]
+difficulty: medium
+notes: Put the bounds test first in a while condition (`i < len(s) and s[i] ...`); `and` short-circuits, so the index is never read once it is out of range.
+questions:
+  - id: two-pointers-inward
+    type: write
+    prompt: Start pointers `l` and `r` at both ends of `t` and move them inward while the characters match.
+    setup: |
+      t = "racecar"
+    answer: |
+      l, r = 0, len(t) - 1
+      while l < r and t[l] == t[r]:
+          l += 1
+          r -= 1
+    check: l == r == 3
+    difficulty: medium
+    tags: [seed]
+    notes: Guard with l < r first; without it the pointers cross and run off the ends of a palindrome.
+
+  - id: while-guard
+    type: write
+    prompt: Write `skip_digits(s, i)` returning the index of the first non-digit of `s` at or after `i` (or `len(s)`), with a `while` loop guarded by the length.
+    answer: |
+      def skip_digits(s: str, i: int) -> int:
+          while i < len(s) and s[i].isdigit():
+              i += 1
+          return i
+    check: skip_digits('12+345', 0) == 2 and skip_digits('12+345', 2) == 2 and skip_digits('12+345', 3) == 6 and skip_digits('', 0) == 0 and skip_digits('a1', 0) == 0
+    requires: [While]
+    difficulty: medium
+    notes: Test the bound first; and short-circuits, so s[i] is never read once i == len(s).
+
+  - id: fx1
+    type: fix
+    symptom: '`skip_spaces("ab  ", 2)` raises IndexError instead of returning 4; it only works when a non-space follows the spaces.'
+    buggy: |
+      def skip_spaces(s, i):
+          while s[i] == " " and i < len(s):
+              i += 1
+          return i
+    answer: |
+      def skip_spaces(s, i):
+          while i < len(s) and s[i] == " ":
+              i += 1
+          return i
+    tests: |
+      def test_skip_spaces():
+          case(skip_spaces, ("a  b", 1), 3)
+          case(skip_spaces, ("a   b", 1), 4)
+          case(skip_spaces, ("ab  ", 2), 4)
+          case(skip_spaces, ("x ", 1), 2)
+          case(skip_spaces, ("ab", 2), 2)
+          case(skip_spaces, ("", 0), 0)
+
+  - id: t1
+    type: trace
+    prompt: What is `(l, r)` the second time execution reaches the marked line?
+    code: |
+      t = "abcxba"
+      l, r = 0, len(t) - 1
+      while l < r and t[l] == t[r]:
+          l += 1
+          r -= 1
+          # @here
+    ask: (l, r)
+    hit: 2
+    answer: (2, 3)
+
+  - id: c1
+    type: choice
+    prompt: "`s` is all digits and `i` starts at 0. Which loop leaves `i` at `len(s)` without an error?"
+    setup: |
+      s = "123"
+      i = 0
+    options:
+      - code: |
+          while i < len(s) and s[i].isdigit():
+              i += 1
+        correct: true
+      - code: |
+          while s[i].isdigit() and i < len(s):
+              i += 1
+        why: The character is read before the bound is tested, so at i == 3 s[i] raises IndexError.
+      - code: |
+          while i <= len(s) and s[i].isdigit():
+              i += 1
+        why: "`<=` lets i reach len(s), and then s[i] raises IndexError."
+      - code: |
+          while i < len(s) - 1 and s[i].isdigit():
+              i += 1
+        why: The bound is one short, so the loop stops at the last digit instead of after it.
+    verify: {check: i == 3}

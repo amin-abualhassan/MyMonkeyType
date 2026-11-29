@@ -1,0 +1,85 @@
+id: py.numbers.floor-division-modulo
+title: Floor division and modulo signs
+topic: math
+tags: [division, modulo]
+difficulty: medium
+notes: "`//` floors toward negative infinity and `%` takes the sign of the divisor, so `a == (a // b) * b + a % b` always holds; `int(a / b)` truncates toward zero the way C and Java divide."
+questions:
+  - id: floor-vs-trunc
+    type: write
+    prompt: Divide `a` by `b` two ways, floored (Python's way) and truncated toward zero (the C and Java way), as a tuple.
+    setup: |
+      a, b = -7, 2
+    answer: |
+      (a // b, int(a / b))
+    expect: (-4, -3)
+    difficulty: easy
+    tags: [seed]
+    notes: "`//` floors toward negative infinity, so -7 // 2 is -4; `int(a / b)` drops the fraction and gives -3."
+
+  - id: mod-negative
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      (-7 % 3, 7 % -3, (0 - 1) % 5)
+    answer: (2, -2, 4)
+    difficulty: hard
+    notes: "`a % b` takes the sign of `b`, so `a == a // b * b + a % b` holds and `(i - 1) % n` wraps an index backwards; C and Java give -1 for -7 % 3."
+
+  - id: divmod
+    type: write
+    prompt: |-
+      Rewrite with one built-in call that returns both values.
+      ```python
+      mins = total // 60
+      secs = total % 60
+      ```
+    setup: |
+      total = 135
+    answer: |
+      mins, secs = divmod(total, 60)
+    check: mins == 2 and secs == 15
+    requires: [divmod]
+    forbids: [FloorDiv, Mod]
+    difficulty: easy
+    notes: "`divmod(a, b)` returns `(a // b, a % b)` in one step, with the same floor rules for negatives."
+
+  - id: ceil-div
+    type: write
+    prompt: |-
+      Write `ceil_div(a, b)`, the ceiling of `a / b` for positive ints, using integer
+      math only (no floats, no `math.ceil`); `ceil_div(7, 2)` is 4.
+    answer: |
+      def ceil_div(a, b):
+          return (a + b - 1) // b
+    check: ceil_div(7, 2) == 4 and ceil_div(8, 2) == 4 and ceil_div(1, 5) == 1 and type(ceil_div(9, 4)) is int
+    forbids: [Div, ceil]
+    difficulty: easy
+    tags: [seed]
+    notes: Adding `b - 1` before flooring rounds any remainder up; `-(-a // b)` does the same by flooring a negative.
+
+  - id: c1
+    type: choice
+    prompt: In a circular list of length `n`, which expression steps index `i` one place to the left, so 0 wraps round to the last index?
+    setup: |
+      i, n = 0, 5
+    options:
+      - code: (i - 1) % n
+        correct: true
+      - code: abs(i - 1) % n
+        why: abs turns -1 into 1, so it steps right instead of wrapping to the end.
+      - code: (i - 1) // n
+        why: Floor division counts how many times you wrapped (-1), not where you land.
+      - code: i - 1 if i > 0 else 0
+        why: This stops at 0 instead of wrapping round to n - 1.
+    verify: {expect: 4}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `h`, `m` and `s` are the hours, minutes and seconds in `total` seconds, one built-in call per line.
+    setup: |
+      total = 3725
+    template: |
+      m, s = {{divmod(total, 60)}}
+      h, m = {{divmod(m, 60)}}
+    check: "(h, m, s) == (1, 2, 5) and (lambda r: (r.h, r.m, r.s))(rerun(total=86399)) == (23, 59, 59)"

@@ -1,0 +1,90 @@
+id: py.itertools.accumulate
+title: Running totals with accumulate
+topic: itertools
+tags: [accumulate, prefix-sum]
+difficulty: medium
+notes: accumulate yields one running result per input, sums by default or any two-argument function such as max; initial=0 adds a leading 0 so that sum(nums[i:j]) is prefix[j] - prefix[i].
+preamble: |
+  from itertools import (
+      accumulate,
+      chain,
+      combinations,
+      count,
+      cycle,
+      groupby,
+      islice,
+      pairwise,
+      permutations,
+      product,
+      zip_longest,
+  )
+questions:
+  - id: running-sum
+    type: write
+    prompt: List the running totals of `nums` with `accumulate`.
+    setup: |
+      nums = [3, 1, 4, 1]
+    answer: |
+      list(accumulate(nums))
+    expect: "[3, 4, 8, 9]"
+    requires: [accumulate]
+    difficulty: easy
+    notes: One pass, O(n); the output has as many values as the input.
+
+  - id: prefix-sums
+    type: write
+    prompt: Set `prefix` to the prefix sums of `nums` with a leading 0, using `accumulate` alone (no unpacking or concatenation).
+    setup: |
+      nums = [3, 1, 4, 1]
+    answer: |
+      prefix = list(accumulate(nums, initial=0))
+    check: prefix == [0, 3, 4, 8, 9] and nums == [3, 1, 4, 1]
+    requires: [accumulate, initial=]
+    forbids: [Starred, BinOp]
+    difficulty: medium
+    notes: "`initial=0` gives n + 1 entries, so `sum(nums[i:j])` is `prefix[j] - prefix[i]`."
+
+  - id: running-max
+    type: write
+    prompt: List the running maximum of `nums` with `accumulate`.
+    setup: |
+      nums = [3, 1, 5, 2, 7]
+    answer: |
+      list(accumulate(nums, max))
+    expect: "[3, 3, 5, 5, 7]"
+    requires: [accumulate]
+    difficulty: medium
+    notes: The optional second argument replaces addition with any two-argument function, such as `max`.
+
+  - id: p1
+    type: predict
+    code: |
+      list(accumulate([1, 2, 3, 4], lambda a, b: a * b))
+    answer: "[1, 2, 6, 24]"
+
+  - id: c1
+    type: choice
+    prompt: Which expression lists the running minimum of `nums`?
+    setup: |
+      nums = [5, 3, 4, 1, 2]
+    options:
+      - code: list(accumulate(nums, min))
+        correct: true
+      - code: list(accumulate(nums, min()))
+        why: The function must be passed, not called; min() with no arguments raises TypeError.
+      - code: "[min(nums[:i]) for i in range(len(nums))]"
+        why: nums[:0] is empty, so the first min raises ValueError; the slice must include index i.
+      - code: list(accumulate(sorted(nums)))
+        why: Sorting loses the original order, and accumulate without a function adds, giving sums.
+    verify: {expect: "[5, 3, 3, 1, 1]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `part` is the sum of `nums[i:j]`, read from the prefix sums in O(1).
+    setup: |
+      nums = [2, 7, 1, 8, 2, 8]
+      i, j = 1, 4
+    template: |
+      prefix = list(accumulate(nums, {{initial=0}}))
+      part = prefix[{{j}}] - prefix[{{i}}]
+    check: part == 16 and prefix == [0, 2, 9, 10, 18, 20, 28] and rerun(nums=[5, 1, 3], i=0, j=3).part == 9

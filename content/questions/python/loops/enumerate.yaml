@@ -1,0 +1,80 @@
+id: py.loops.enumerate
+title: enumerate for index and value
+topic: iteration
+tags: [enumerate]
+difficulty: easy
+notes: enumerate(xs) yields (index, value) pairs to unpack right in the for header; start=1 shifts only the count, never which items you get.
+questions:
+  - id: enumerate-pairs
+    type: write
+    prompt: Loop over `letters` getting the index `i` and the value `x` together, and print them.
+    setup: |
+      letters = ["x", "y"]
+    answer: |
+      for i, x in enumerate(letters):
+          print(f"{i} {x}")
+    expect_stdout: |
+      0 x
+      1 y
+    requires: [enumerate]
+    difficulty: easy
+    tags: [seed]
+    notes: enumerate yields (index, value) tuples, (0, 'x') then (1, 'y'); unpack them in the for.
+
+  - id: enumerate-start
+    type: write
+    prompt: |-
+      Rewrite this loop with `enumerate`, counting from 1.
+      ```python
+      for i in range(len(lines)):
+          print(f"{i + 1}: {lines[i]}")
+      ```
+    setup: |
+      lines = ["alpha", "beta", "gamma"]
+    answer: |
+      for i, line in enumerate(lines, start=1):
+          print(f"{i}: {line}")
+    expect_stdout: |
+      1: alpha
+      2: beta
+      3: gamma
+    requires: [enumerate]
+    forbids: [range, BinOp]
+    difficulty: easy
+    notes: enumerate(xs, start=1) shifts only the count; the items are the same.
+
+  - id: p1
+    type: predict
+    code: |
+      list(enumerate("ab", start=10))
+    answer: "[(10, 'a'), (11, 'b')]"
+
+  - id: c1
+    type: choice
+    prompt: "`s` is `\"abc\"`. Which expression gives `[(1, 'a'), (2, 'b'), (3, 'c')]`?"
+    setup: |
+      s = "abc"
+    options:
+      - code: list(enumerate(s, start=1))
+        correct: true
+      - code: list(enumerate(s))[1:]
+        why: Slicing drops the first pair instead of renumbering, so 'a' is lost.
+      - code: list(zip(range(len(s)), s))
+        why: range(len(s)) counts from 0, so every number comes out one too small.
+      - code: list(enumerate(s[1:], start=1))
+        why: start already shifts the count; slicing the string as well skips 'a'.
+    verify: {expect: "[(1, 'a'), (2, 'b'), (3, 'c')]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `pos` maps each word of `words` to its position, counting from 1.
+    setup: |
+      words = ["red", "green", "blue"]
+    template: |
+      pos = {}
+      for {{i, w}} in {{enumerate(words, start=1)}}:
+          pos[w] = i
+    check: "pos == {'red': 1, 'green': 2, 'blue': 3}"
+    blanks:
+      - {}
+      - {requires: [enumerate]}

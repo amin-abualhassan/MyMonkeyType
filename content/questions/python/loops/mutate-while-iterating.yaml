@@ -1,0 +1,71 @@
+id: py.loops.mutate-while-iterating
+title: Changing a collection while looping over it
+topic: iteration
+tags: [gotcha, mutability]
+difficulty: hard
+notes: Don't add or remove items of the collection you are looping over; a dict raises RuntimeError and a list silently skips items. Loop over a copy (list(d), xs[:]) or build a new one.
+questions:
+  - id: dict-delete-while-iterating
+    type: fix
+    prompt: |-
+      This should drop the keys whose count is 0, but it raises `RuntimeError`.
+      Fix it.
+    symptom: Right after the first zero-count key is deleted the loop stops with `RuntimeError` (dictionary changed size during iteration), leaving the other zero counts in place.
+    setup: |
+      counts = {"a": 2, "b": 0, "c": 1, "d": 0}
+    buggy: |
+      for k in counts:
+          if counts[k] == 0:
+              del counts[k]
+    answer: |
+      for k in list(counts):
+          if counts[k] == 0:
+              del counts[k]
+    check: "counts == {'a': 2, 'c': 1}"
+    difficulty: hard
+    notes: A dict can't change size while you iterate over it; loop over a snapshot with list(counts), or build a new dict.
+
+  - id: p1
+    type: predict
+    prompt: What is `nums` after this loop?
+    code: |
+      nums = [1, 2, 2, 3]
+      for x in nums:
+          if x == 2:
+              nums.remove(x)
+      nums
+    answer: "[1, 2, 3]"
+
+  - id: c1
+    type: choice
+    prompt: Which code removes every even number from `nums`, leaving `[5, 7]`?
+    setup: |
+      nums = [2, 4, 5, 6, 7]
+    options:
+      - code: |
+          for x in nums[:]:
+              if x % 2 == 0:
+                  nums.remove(x)
+        correct: true
+      - code: |
+          for x in nums:
+              if x % 2 == 0:
+                  nums.remove(x)
+        why: Each removal shifts the later items left, so the loop skips the item right after it and 4 survives.
+      - code: |
+          for i in range(len(nums)):
+              if nums[i] % 2 == 0:
+                  del nums[i]
+        why: range(len(nums)) is fixed at the start while the list shrinks, so items get skipped and the last indexes raise IndexError.
+    verify: {check: "nums == [5, 7]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so the loop deletes every key whose list is empty, without an error.
+    setup: |
+      groups = {"a": [1], "b": [], "c": [], "d": [2]}
+    template: |
+      for k in {{list(groups)}}:
+          if {{not groups[k]}}:
+              del groups[k]
+    check: "groups == {'a': [1], 'd': [2]}"
