@@ -1,0 +1,119 @@
+id: py.linked-lists.walk-with-cur
+title: Walk a list with `cur`
+topic: linked-list
+tags: [linked-list, traversal]
+difficulty: easy
+notes: Walk with a separate `cur` so `head` still marks the start; `while cur` runs once per node and
+  stops after the last one (its `next` is None), so an empty list needs no special case.
+preamble: |
+  class ListNode:
+      def __init__(self, val=0, next=None):
+          self.val = val
+          self.next = next
+
+
+  def _make(vals):
+      dummy = ListNode()
+      cur = dummy
+      for v in vals:
+          cur.next = ListNode(v)
+          cur = cur.next
+      return dummy.next
+
+
+  def _vals(head):
+      res = []
+      while head and len(res) <= 100:
+          res.append(head.val)
+          head = head.next
+      return res
+
+
+  def _cyclic(vals, pos):
+      nodes = [ListNode(v) for v in vals]
+      for a, b in zip(nodes, nodes[1:]):
+          a.next = b
+      nodes[-1].next = nodes[pos]
+      return nodes[0]
+questions:
+  - id: print-walk
+    type: write
+    prompt: Walk the list from `head` with `cur` and print each value, one per line.
+    setup: |
+      head = ListNode(1, ListNode(2, ListNode(3)))
+    answer: |
+      cur = head
+      while cur:
+          print(cur.val)
+          cur = cur.next
+    expect_stdout: |
+      1
+      2
+      3
+    requires: [While]
+    difficulty: easy
+    tags: [seed]
+    notes: "`while cur` stops after the last node, whose `next` is None; walking with `cur` keeps `head`
+      pointing at the start."
+
+  - id: count-nodes
+    type: write
+    prompt: Count the nodes of the list at `head` into `count`, walking with `cur`.
+    setup: |
+      head = ListNode(1, ListNode(2, ListNode(3)))
+    answer: |
+      count = 0
+      cur = head
+      while cur:
+          count += 1
+          cur = cur.next
+    check: count == 3 and _vals(head) == [1, 2, 3]
+    requires: [While]
+    difficulty: easy
+    tags: [seed]
+    notes: The same walk as printing, with a counter; O(n) time, O(1) space.
+
+  - id: to-list
+    type: write
+    prompt: |-
+      Write `to_list(head)` that returns the list's values as a Python list
+      (`[]` for an empty list).
+    answer: |
+      def to_list(head):
+          res = []
+          cur = head
+          while cur:
+              res.append(cur.val)
+              cur = cur.next
+          return res
+    check: to_list(_make([7, 8, 9])) == [7, 8, 9] and to_list(None) == [] and to_list(ListNode(4)) == [4]
+    difficulty: easy
+    notes: "`while cur` already handles `head is None`: the loop never runs and `res` stays empty."
+
+  - id: t1
+    type: trace
+    prompt: What is `total` the third time execution reaches the marked line?
+    code: |
+      head = ListNode(4, ListNode(7, ListNode(1, ListNode(9))))
+      total = 0
+      cur = head
+      while cur:
+          total += cur.val
+          # @here
+          cur = cur.next
+    ask: total
+    hit: 3
+    answer: "12"
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `largest` ends up as the biggest value in the list at `head`.
+    setup: |
+      head = ListNode(3, ListNode(5, ListNode(8)))
+    template: |
+      largest = head.val
+      cur = head
+      while {{cur}}:
+          largest = max(largest, cur.val)
+          cur = {{cur.next}}
+    check: largest == 8 and _vals(head) == [3, 5, 8] and rerun(head=_make([9, 2])).largest == 9

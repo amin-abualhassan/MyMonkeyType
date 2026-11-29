@@ -1,0 +1,119 @@
+id: py.stacks-queues.monotonic-stack
+title: Monotonic stack and deque
+topic: stack
+tags: [stack, monotonic-stack, monotonic-deque]
+difficulty: hard
+notes: Before pushing a new item, pop every item it makes useless (it can no longer be anyone's answer),
+  so the stack or deque stays sorted. Each index is pushed and popped once, O(n); strict `<` or `<=`
+  decides what happens to equal values.
+preamble: |
+  from collections import deque
+questions:
+  - id: next-greater
+    type: write
+    prompt: Fill `res` with the next strictly greater value to the right of each item of `nums` (or `-1`),
+      using a stack of indices.
+    setup: |
+      nums = [2, 1, 2, 5, 3, 4]
+    answer: |
+      res = [-1] * len(nums)
+      stack = []
+      for i, x in enumerate(nums):
+          while stack and nums[stack[-1]] < x:
+              res[stack.pop()] = x
+          stack.append(i)
+    check: res == [5, 2, 5, -1, 4, -1] and nums == [2, 1, 2, 5, 3, 4]
+    requires: [pop]
+    difficulty: hard
+    notes: The stack keeps the indices still waiting for a greater value; each index is pushed and popped
+      once, O(n).
+
+  - id: previous-smaller
+    type: write
+    prompt: For each item of `nums`, append to `res` the nearest earlier value that is strictly smaller
+      (or `-1`), keeping a stack of values.
+    setup: |
+      nums = [3, 7, 3, 8, 2]
+      res = []
+      stack = []
+    answer: |
+      for x in nums:
+          while stack and stack[-1] >= x:
+              stack.pop()
+          res.append(stack[-1] if stack else -1)
+          stack.append(x)
+    check: res == [-1, 3, -1, 3, -1] and nums == [3, 7, 3, 8, 2]
+    difficulty: medium
+    notes: Pop every value that is not smaller than x; what is left on top is the nearest smaller value
+      to the left.
+
+  - id: monotonic-state
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      stack = []
+      for x in [2, 2, 1, 3, 1]:
+          while stack and stack[-1] < x:
+              stack.pop()
+          stack.append(x)
+      stack
+    answer: "[3, 1]"
+    difficulty: medium
+    notes: Popping the smaller tops keeps the stack non-increasing; equal values stay because the test is
+      strict.
+
+  - id: sliding-window-max
+    type: write
+    prompt: Append to `res` the maximum of every window of `k` items of `nums`, using the deque `q` of indices
+      whose values strictly decrease from front to back.
+    setup: |
+      nums = [6, 1, 4, 2, 7, 3, 3]
+      k = 3
+      q = deque()
+      res = []
+    answer: |
+      for i, x in enumerate(nums):
+          while q and nums[q[-1]] <= x:
+              q.pop()
+          q.append(i)
+          if q[0] <= i - k:
+              q.popleft()
+          if i >= k - 1:
+              res.append(nums[q[0]])
+    check: res == [6, 4, 7, 7, 7] and list(q) == [4, 6] and nums == [6, 1, 4, 2, 7, 3, 3]
+    difficulty: hard
+    notes: The front is always the window maximum; drop it once its index falls out of the window. Each
+      index enters and leaves once, O(n).
+
+  - id: t1
+    type: trace
+    prompt: What is `stack` (a list of indices) the third time execution reaches the marked line?
+    code: |
+      nums = [2, 1, 2, 5, 3, 4]
+      res = [-1] * len(nums)
+      stack = []
+      for i, x in enumerate(nums):
+          while stack and nums[stack[-1]] < x:
+              res[stack.pop()] = x
+          stack.append(i)
+          # @here
+    ask: stack
+    hit: 3
+    answer: "[0, 2]"
+    notes: The second 2 pops the 1 (index 1) but not the first 2, since the test is strictly less than.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `res[i]` is how many days after day `i` the next strictly warmer day in
+      `temps` comes (0 if none does).
+    setup: |
+      temps = [30, 38, 31, 33, 32, 37, 36]
+    template: |
+      res = [0] * len(temps)
+      stack = []
+      for i, t in enumerate(temps):
+          while {{stack and temps[stack[-1]] < t}}:
+              j = stack.pop()
+              res[j] = {{i - j}}
+          stack.append(i)
+    check: res == [1, 0, 1, 2, 1, 0, 0] and rerun(temps=[5, 5, 6]).res == [2, 1, 0]

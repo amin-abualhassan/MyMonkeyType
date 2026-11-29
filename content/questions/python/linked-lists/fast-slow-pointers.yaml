@@ -1,0 +1,110 @@
+id: py.linked-lists.fast-slow-pointers
+title: Slow and fast pointers
+topic: linked-list
+tags: [linked-list, fast-slow-pointers]
+difficulty: hard
+notes: Move `fast` two steps for every step of `slow`. When `fast` runs out, `slow` is in the middle;
+  if `fast` ever lands on `slow` (the same node, `is`), the list loops. Test `fast` before `fast.next`.
+preamble: |
+  class ListNode:
+      def __init__(self, val=0, next=None):
+          self.val = val
+          self.next = next
+
+
+  def _make(vals):
+      dummy = ListNode()
+      cur = dummy
+      for v in vals:
+          cur.next = ListNode(v)
+          cur = cur.next
+      return dummy.next
+
+
+  def _vals(head):
+      res = []
+      while head and len(res) <= 100:
+          res.append(head.val)
+          head = head.next
+      return res
+
+
+  def _cyclic(vals, pos):
+      nodes = [ListNode(v) for v in vals]
+      for a, b in zip(nodes, nodes[1:]):
+          a.next = b
+      nodes[-1].next = nodes[pos]
+      return nodes[0]
+questions:
+  - id: middle
+    type: write
+    prompt: |-
+      Write `middle(head)` that returns the middle node using `slow` and `fast`
+      pointers (the second middle when the length is even).
+    answer: |
+      def middle(head):
+          slow = fast = head
+          while fast and fast.next:
+              slow = slow.next
+              fast = fast.next.next
+          return slow
+    check: middle(_make([1, 2, 3, 4, 5])).val == 3 and middle(_make([1, 2, 3, 4])).val == 3 and middle(_make([9])).val
+      == 9 and middle(_make([1, 2])).val == 2
+    requires: [slow, fast]
+    difficulty: medium
+    notes: "`fast` moves two steps per `slow` step, so `slow` is halfway when `fast` runs out; test `fast`
+      before `fast.next`."
+
+  - id: has-cycle
+    type: write
+    prompt: |-
+      Write `has_cycle(head)` that returns whether the list loops back on
+      itself, with `slow` and `fast` pointers and O(1) extra space.
+    answer: |
+      def has_cycle(head):
+          slow = fast = head
+          while fast and fast.next:
+              slow = slow.next
+              fast = fast.next.next
+              if slow is fast:
+                  return True
+          return False
+    check: has_cycle(None) is False and has_cycle(_make([1, 2])) is False and has_cycle(_make([1, 2, 3]))
+      is False and has_cycle(_cyclic([1, 2, 3, 4], 1)) is True and has_cycle(_cyclic([1], 0)) is True
+    requires: [slow, fast]
+    forbids: [set, Set]
+    difficulty: hard
+    notes: Inside a loop the fast pointer gains one node per step, so it must land on the slow one; compare
+      nodes with `is`.
+
+  - id: t1
+    type: trace
+    prompt: The loop below runs three times. What is `(slow.val, fast)` the third time execution reaches
+      the marked line?
+    code: |
+      head = ListNode(1, ListNode(2, ListNode(3, ListNode(4, ListNode(5, ListNode(6))))))
+      slow = fast = head
+      while fast and fast.next:
+          slow = slow.next
+          fast = fast.next.next
+          # @here
+    ask: (slow.val, fast)
+    hit: 3
+    answer: (4, None)
+    notes: With an even length `fast` steps off the end (onto None) and `slow` stops on the second middle.
+
+  - id: c1
+    type: choice
+    prompt: In `has_cycle`, why compare the pointers with `slow is fast` rather than `slow.val == fast.val`?
+    options:
+      - text: Different nodes can hold equal values, so comparing values can report a loop in a list that
+          has none.
+        correct: true
+      - text: "`==` is slower than `is` on numbers, so the loop would time out on long lists."
+        why: Speed isn't the issue; `==` gives the wrong answer when two separate nodes share a value.
+      - text: "`slow.val` raises once `slow` reaches the end of the list."
+        why: "`slow` never passes `fast`, and the loop stops when `fast` runs out, so `slow` is always a
+          real node there."
+      - text: "`is` also checks that both values have the same type."
+        why: "`is` asks whether both names refer to the same object (the same node); it says nothing about
+          types."

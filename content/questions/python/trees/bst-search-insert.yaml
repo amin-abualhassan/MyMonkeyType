@@ -1,0 +1,172 @@
+id: py.trees.bst-search-insert
+title: Binary search tree, search and insert
+topic: bst
+tags: [bst]
+difficulty: medium
+notes: In a BST everything left of a node is smaller and everything right is larger, so each comparison
+  discards a whole subtree; search and insert are O(h). Insert by assigning the result back
+  (`node.left = insert(node.left, val)`), which links the new leaf in.
+preamble: |
+  from collections import deque
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+
+
+  def build(vals):
+      if not vals or vals[0] is None:
+          return None
+      root = TreeNode(vals[0])
+      q = deque([root])
+      i = 1
+      while q and i < len(vals):
+          node = q.popleft()
+          if vals[i] is not None:
+              node.left = TreeNode(vals[i])
+              q.append(node.left)
+          i += 1
+          if i < len(vals) and vals[i] is not None:
+              node.right = TreeNode(vals[i])
+              q.append(node.right)
+          i += 1
+      return root
+
+
+  def shape(node):
+      if not node:
+          return None
+      return (node.val, shape(node.left), shape(node.right))
+questions:
+  - id: bst-search
+    type: write
+    prompt: Write `search(node, target)` returning the node that holds `target` in a binary search tree,
+      or None, iteratively by stepping left or right.
+    setup: |
+      root = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(6))
+    answer: |
+      def search(node, target):
+          while node and node.val != target:
+              node = node.left if target < node.val else node.right
+          return node
+    check: search(root, 3) is root.left.right and search(root, 6) is root.right and search(root, 4) is root
+      and search(root, 5) is None and search(None, 1) is None
+    requires: [While]
+    difficulty: easy
+    tags: [bst]
+    notes: Each step discards a whole subtree, so it is O(h) time and O(1) space.
+
+  - id: bst-insert
+    type: write
+    prompt: Write `insert(node, val)` that adds `val` (not yet in the tree) to a binary search tree recursively
+      and returns the root.
+    setup: |
+      root = TreeNode(4, TreeNode(2), TreeNode(6))
+    answer: |
+      def insert(node, val):
+          if not node:
+              return TreeNode(val)
+          if val < node.val:
+              node.left = insert(node.left, val)
+          else:
+              node.right = insert(node.right, val)
+          return node
+    check: insert(root, 5) is root and insert(root, 3) is root and insert(root, 1) is root and shape(root)
+      == (4, (2, (1, None, None), (3, None, None)), (6, (5, None, None), None)) and shape(insert(None, 7))
+      == (7, None, None)
+    forbids: [While]
+    difficulty: medium
+    tags: [bst]
+    notes: Assigning the result back (`node.left = insert(...)`) is what links the new leaf in; the empty
+      spot returns the new node.
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      def insert(node, val):
+          if not node:
+              return TreeNode(val)
+          if val < node.val:
+              node.left = insert(node.left, val)
+          else:
+              node.right = insert(node.right, val)
+          return node
+
+
+      root = None
+      for v in [5, 2, 8, 6, 1]:
+          root = insert(root, v)
+      [root.left.val, root.right.left.val, root.left.left.val]
+    answer: "[2, 6, 1]"
+    notes: 6 is larger than 5 but smaller than 8, so it lands left of 8; 1 goes left twice.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `search(node, target)` walks down the BST and returns the node holding
+      `target`, or None.
+    setup: |
+      root = TreeNode(4, TreeNode(2, TreeNode(1), TreeNode(3)), TreeNode(6))
+    template: |
+      def search(node, target):
+          while {{node and node.val != target}}:
+              node = node.left if {{target < node.val}} else node.right
+          return node
+    check: search(root, 3) is root.left.right and search(root, 1) is root.left.left and search(root, 6)
+      is root.right and search(root, 5) is None
+
+  - id: c1
+    type: choice
+    prompt: "`root` is a non-empty BST. Which code ends with the smallest value in it?"
+    setup: |
+      root = TreeNode(5, TreeNode(3, TreeNode(2), TreeNode(4)), TreeNode(8))
+    options:
+      - code: |
+          node = root
+          while node.left:
+              node = node.left
+          node.val
+        correct: true
+      - code: |
+          node = root
+          while node:
+              node = node.left
+          node.val
+        why: This walks off the bottom of the left spine, so `node` is None when the loop stops.
+      - code: root.left.val
+        why: The left child is smaller than the root, but smaller values can sit further down its left side.
+      - code: min(root.val, root.left.val, root.right.val)
+        why: It looks only at the top three nodes; the smallest value is at the bottom of the left spine.
+    verify: {expect: 2}
+
+  - id: fx1
+    type: fix
+    symptom: Inserting into a tree that already has a root changes nothing; the new value never shows up
+      in the tree.
+    setup: |
+      root = TreeNode(4, TreeNode(2), TreeNode(6))
+    buggy: |
+      def insert(node, val):
+          if not node:
+              return TreeNode(val)
+          if val < node.val:
+              insert(node.left, val)
+          else:
+              insert(node.right, val)
+          return node
+    answer: |
+      def insert(node, val):
+          if not node:
+              return TreeNode(val)
+          if val < node.val:
+              node.left = insert(node.left, val)
+          else:
+              node.right = insert(node.right, val)
+          return node
+    check: insert(root, 5) is root and insert(root, 1) is root and shape(root) == (4, (2, (1, None, None),
+      None), (6, (5, None, None), None))
+    notes: The new node is returned at the empty spot, but nothing stores it unless the parent assigns the
+      result to its child link.

@@ -1,0 +1,144 @@
+id: py.trees.bfs-level-order
+title: Breadth-first traversal with a deque
+topic: binary-tree
+tags: [binary-tree, bfs, queue]
+difficulty: medium
+notes: A deque with `popleft()` visits the nodes top down in O(1) per step. To group them by depth, fix
+  `len(q)` when a pass starts; the children queued during the pass wait for the next one.
+preamble: |
+  from collections import deque
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+
+
+  def build(vals):
+      if not vals or vals[0] is None:
+          return None
+      root = TreeNode(vals[0])
+      q = deque([root])
+      i = 1
+      while q and i < len(vals):
+          node = q.popleft()
+          if vals[i] is not None:
+              node.left = TreeNode(vals[i])
+              q.append(node.left)
+          i += 1
+          if i < len(vals) and vals[i] is not None:
+              node.right = TreeNode(vals[i])
+              q.append(node.right)
+          i += 1
+      return root
+
+
+  def shape(node):
+      if not node:
+          return None
+      return (node.val, shape(node.left), shape(node.right))
+questions:
+  - id: bfs-order
+    type: write
+    prompt: Write `bfs_order(root)` returning all values in breadth-first order as one flat list, using
+      a `deque`.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def bfs_order(root):
+          if not root:
+              return []
+          res = []
+          q = deque([root])
+          while q:
+              node = q.popleft()
+              res.append(node.val)
+              if node.left:
+                  q.append(node.left)
+              if node.right:
+                  q.append(node.right)
+          return res
+    check: bfs_order(root) == [1, 2, 3, 4, 5] and bfs_order(None) == [] and bfs_order(build([1, None, 2,
+      3])) == [1, 2, 3] and bfs_order(build([1, 2, 3, None, 4, 5])) == [1, 2, 3, 4, 5]
+    requires: [deque, popleft]
+    difficulty: medium
+    tags: [bfs]
+    notes: "`popleft()` makes the deque a FIFO queue in O(1); `list.pop(0)` would be O(n) per step."
+
+  - id: level-by-level
+    type: write
+    prompt: Write `level_order(root)` returning one list of values per depth, by draining exactly one level
+      of a `deque` per pass with `for _ in range(len(q))`.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def level_order(root):
+          if not root:
+              return []
+          res = []
+          q = deque([root])
+          while q:
+              level = []
+              for _ in range(len(q)):
+                  node = q.popleft()
+                  level.append(node.val)
+                  if node.left:
+                      q.append(node.left)
+                  if node.right:
+                      q.append(node.right)
+              res.append(level)
+          return res
+    check: level_order(root) == [[1], [2, 3], [4, 5]] and level_order(None) == [] and level_order(build([1,
+      None, 2, 3])) == [[1], [2], [3]]
+    requires: [deque, popleft, range]
+    difficulty: medium
+    tags: [bfs]
+    notes: "`range(len(q))` is fixed when the loop starts, so children added during the pass wait for the
+      next level."
+
+  - id: t1
+    type: trace
+    prompt: What is `[n.val for n in q]` the third time execution reaches the marked line?
+    code: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3, None, TreeNode(6)))
+      q = deque([root])
+      while q:
+          size = len(q)
+          # @here
+          for _ in range(size):
+              node = q.popleft()
+              if node.left:
+                  q.append(node.left)
+              if node.right:
+                  q.append(node.right)
+    ask: "[n.val for n in q]"
+    hit: 3
+    answer: "[4, 5, 6]"
+    notes: At the start of each pass the queue holds exactly one level.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `level_order(root)` returns one list of values per depth, top down.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    template: |
+      def level_order(root):
+          if not root:
+              return []
+          res = []
+          q = deque([root])
+          while q:
+              level = []
+              for _ in range({{len(q)}}):
+                  node = q.popleft()
+                  level.append(node.val)
+                  if node.left:
+                      q.append(node.left)
+                  if node.right:
+                      q.append(node.right)
+              res.append({{level}})
+          return res
+    check: level_order(root) == [[1], [2, 3], [4, 5]] and level_order(build([1, None, 2, 3])) == [[1], [2],
+      [3]]

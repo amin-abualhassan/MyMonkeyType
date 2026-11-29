@@ -1,0 +1,102 @@
+id: py.linked-lists.none-guards
+title: Test the node before reading `.next`
+topic: linked-list
+tags: [linked-list, none-check, gotcha]
+difficulty: medium
+notes: Reading `.val` or `.next` on None raises AttributeError. Test the node first, and let `and`
+  short-circuit so `head.next` is only read once `head` is known to exist.
+preamble: |
+  class ListNode:
+      def __init__(self, val=0, next=None):
+          self.val = val
+          self.next = next
+
+
+  def _make(vals):
+      dummy = ListNode()
+      cur = dummy
+      for v in vals:
+          cur.next = ListNode(v)
+          cur = cur.next
+      return dummy.next
+
+
+  def _vals(head):
+      res = []
+      while head and len(res) <= 100:
+          res.append(head.val)
+          head = head.next
+      return res
+
+
+  def _cyclic(vals, pos):
+      nodes = [ListNode(v) for v in vals]
+      for a, b in zip(nodes, nodes[1:]):
+          a.next = b
+      nodes[-1].next = nodes[pos]
+      return nodes[0]
+questions:
+  - id: guard-second
+    type: write
+    prompt: |-
+      Write `second(head)` that returns the second node's value, or `-1` when
+      the list has fewer than two nodes, in one `return`.
+    answer: |
+      def second(head):
+          return head.next.val if head and head.next else -1
+    check: second(None) == -1 and second(ListNode(5)) == -1 and second(_make([5, 6, 7])) == 6
+    difficulty: easy
+    notes: "`and` short-circuits, so `head.next` is only read once `head` is known to exist."
+
+  - id: none-guard-fix
+    type: fix
+    prompt: |-
+      `last_val` should return the last value, or `None` for an empty list, but
+      it crashes on `None`. Fix it with an early return.
+    symptom: Called with an empty list (`None`) it raises AttributeError instead of returning None.
+    buggy: |
+      def last_val(head):
+          cur = head
+          while cur.next:
+              cur = cur.next
+          return cur.val
+    answer: |
+      def last_val(head):
+          if not head:
+              return None
+          cur = head
+          while cur.next:
+              cur = cur.next
+          return cur.val
+    check: last_val(None) is None and last_val(_make([4, 5, 6])) == 6 and last_val(ListNode(9)) == 9
+    difficulty: medium
+    tags: [gotcha]
+    notes: "`while cur.next` reads `.next` before testing `cur`; guard the empty list first."
+
+  - id: p1
+    type: predict
+    prompt: What does the last line give? Type the value, or the name of the exception it raises.
+    code: |
+      head = ListNode(5)
+      head.next.val
+    answer_kind: exception
+    answer: AttributeError
+    notes: "`head.next` is None for a one-node list, and None has no `.val`."
+
+  - id: c1
+    type: choice
+    prompt: Which expression gives the second value of the list at `head`, or -1 when it has fewer than
+      two nodes, without ever raising?
+    setup: |
+      head = None
+    options:
+      - code: head.next.val if head and head.next else -1
+        correct: true
+      - code: head.next.val if head.next and head else -1
+        why: "`head.next` is read before `head` is tested, so an empty list raises AttributeError."
+      - code: head.next.val if head.next is not None else -1
+        why: It still reads `head.next` when `head` itself is None.
+      - code: head.next.val if head or head.next else -1
+        why: With `or`, a list of one node passes the test and then reads `.val` on None.
+    verify:
+      check: rerun(head=None) == -1 and rerun(head=ListNode(5)) == -1 and rerun(head=_make([5, 6])) == 6

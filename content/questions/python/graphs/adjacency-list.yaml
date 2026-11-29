@@ -1,0 +1,77 @@
+id: py.graphs.adjacency-list
+title: Adjacency list with defaultdict(list)
+topic: graph
+tags: [graph, build, defaultdict]
+difficulty: easy
+notes: "`defaultdict(list)` builds an adjacency list without key checks: one append per edge for a
+  directed graph, two (one each way) for an undirected one. Reading a missing key inserts it, so peek
+  with `x in adj` or `adj.get(x, [])`."
+preamble: |
+  import heapq
+  from collections import defaultdict, deque
+questions:
+  - id: adj-undirected
+    type: write
+    prompt: Build the undirected adjacency list `adj` from `edges` with `defaultdict(list)`.
+    setup: |
+      edges = [[0, 1], [1, 2], [2, 0], [2, 3]]
+    answer: |
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+          adj[v].append(u)
+    check: "isinstance(adj, defaultdict) and adj == {0: [1, 2], 1: [0, 2], 2: [1, 0, 3], 3: [2]}"
+    difficulty: easy
+    tags: [build]
+    notes: Two appends per edge, one each way. A node with no edges never gets a key, so loop over `range(n)`
+      when isolated nodes matter.
+
+  - id: defaultdict-read-inserts
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      adj = defaultdict(list)
+      adj[0].append(1)
+      for nei in adj[1]:
+          print(nei)
+      list(adj)
+    answer: "[0, 1]"
+    difficulty: medium
+    tags: [gotcha]
+    notes: Looking up a missing key inserts an empty list, so looping over a sink's neighbours adds it to
+      `adj`. Peek with `x in adj` or `adj.get(x, [])`.
+
+  - id: c1
+    type: choice
+    prompt: "`adj` is a `defaultdict(list)` and node 5 has no edges. Which expression gives node 5's
+      neighbours (an empty list) without adding 5 to `adj`?"
+    setup: |
+      adj = defaultdict(list)
+      adj[0].append(1)
+      adj[1].append(0)
+    options:
+      - code: adj.get(5, [])
+        correct: true
+      - code: adj[5]
+        why: Indexing a defaultdict with a missing key stores an empty list under it, so 5 is added.
+      - code: adj.setdefault(5, [])
+        why: setdefault stores the default under the key before returning it, so 5 is added.
+      - code: adj.get(5)
+        why: Without a default, get returns None, and looping over None raises TypeError.
+    verify:
+      expect: "[]"
+      check: 5 not in adj
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `adj` has a key for every node `0..n-1` (isolated ones too) and lists
+      each undirected edge both ways.
+    setup: |
+      n = 4
+      edges = [[0, 1], [1, 2]]
+    template: |
+      adj = {i: [] for i in range({{n}})}
+      for u, v in edges:
+          adj[u].append(v)
+          adj[{{v}}].append({{u}})
+    check: "adj == {0: [1], 1: [0, 2], 2: [1], 3: []}"
