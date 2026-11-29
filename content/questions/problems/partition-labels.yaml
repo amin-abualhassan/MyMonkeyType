@@ -1,0 +1,124 @@
+id: problem.partition-labels
+title: Partition Labels
+topic: string
+difficulty: medium
+notes: Record the last index of every letter. Stretch the current piece's end to the last index of each
+  letter you pass; when i reaches end, close the piece.
+snippets:
+- lc.partition-labels
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Cut a lowercase string into consecutive pieces so that all copies of any letter land in the
+    same piece, using the largest number of pieces this allows. Return the piece lengths from left to
+    right.
+  answer:
+  - greedy
+  - merge-intervals
+  distractors:
+  - pattern: dp-1d
+    why: A table over cut positions works but costs O(n²), while one left-to-right pass already knows
+      where each piece must end.
+  - pattern: backtracking
+    why: Trying cut positions is exponential, and the earliest legal cut is always right, so nothing
+      ever needs undoing.
+  - pattern: counting
+    why: How many times a letter appears doesn't say where its copies are; the last position of each
+      letter is what decides a cut.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length n over the 26 lowercase letters (not
+    counting the returned list)?
+  code: |
+    class Solution:
+        def partitionLabels(self, s: str) -> List[int]:
+            last = {ch: i for i, ch in enumerate(s)}
+            res = []
+            start = end = 0
+            for i, ch in enumerate(s):
+                end = max(end, last[ch])
+                if i == end:
+                    res.append(end - start + 1)
+                    start = i + 1
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the current piece is stretched to the last copy of every letter it
+    holds.
+  template: |
+    class Solution:
+        def partitionLabels(self, s: str) -> List[int]:
+            {{last = {ch: i for i, ch in enumerate(s)}}}
+            res = []
+            start = end = 0
+            for i, ch in enumerate(s):
+                {{end = max(end, last[ch])}}
+                if i == end:
+                    res.append(end - start + 1)
+                    start = i + 1
+            return res
+  tests: |
+    def brute_partition_labels(s):
+        cuts = [i for i in range(1, len(s)) if not set(s[:i]) & set(s[i:])]
+        bounds = [0, *cuts, len(s)]
+        return [b - a for a, b in zip(bounds, bounds[1:])]
+
+
+    def test_partition_labels():
+        s = Solution()
+        assert s.partitionLabels("abacdcfgf") == [3, 3, 3]
+        assert s.partitionLabels("xyzzyx") == [6]
+        assert s.partitionLabels("aabbcc") == [2, 2, 2]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.partitionLabels("q") == [1]
+        assert s.partitionLabels("qqqq") == [4]
+        assert s.partitionLabels("abc") == [1, 1, 1]
+        assert s.partitionLabels("abcax") == [4, 1]
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `partitionLabels` returns the piece lengths, using as many pieces as
+    possible.
+  answer: |
+    class Solution:
+        def partitionLabels(self, s: str) -> List[int]:
+            last = {ch: i for i, ch in enumerate(s)}
+            res = []
+            start = end = 0
+            for i, ch in enumerate(s):
+                end = max(end, last[ch])
+                if i == end:
+                    res.append(end - start + 1)
+                    start = i + 1
+            return res
+  distractors:
+  - code: end = last[ch]
+    why: It replaces the end with this letter's last copy, which can pull it back before an earlier
+      letter's last copy.
+  tests: |
+    def brute_partition_labels(s):
+        cuts = [i for i in range(1, len(s)) if not set(s[:i]) & set(s[i:])]
+        bounds = [0, *cuts, len(s)]
+        return [b - a for a, b in zip(bounds, bounds[1:])]
+
+
+    def test_partition_labels():
+        s = Solution()
+        assert s.partitionLabels("abacdcfgf") == [3, 3, 3]
+        assert s.partitionLabels("xyzzyx") == [6]
+        assert s.partitionLabels("aabbcc") == [2, 2, 2]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.partitionLabels("q") == [1]
+        assert s.partitionLabels("qqqq") == [4]
+        assert s.partitionLabels("abc") == [1, 1, 1]
+        assert s.partitionLabels("abcax") == [4, 1]

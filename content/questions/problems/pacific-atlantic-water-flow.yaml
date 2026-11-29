@@ -1,0 +1,172 @@
+id: problem.pacific-atlantic-water-flow
+title: Pacific Atlantic Water Flow
+topic: graph
+difficulty: medium
+notes: 'Search uphill from the oceans instead of downhill from every cell: one DFS per ocean from its
+  edge cells, stepping to neighbours at least as high, then intersect the two reached sets.'
+snippets:
+- lc.pacific-atlantic-water-flow
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A grid holds the heights of an island. The Pacific touches its top and left edges, the Atlantic
+    its bottom and right edges. Rain runs from a cell into any side neighbour that is no higher, and from
+    an edge cell into the ocean on that edge. List every [r, c] whose rain can reach both oceans, in any
+    order.
+  answer:
+  - dfs
+  - bfs
+  - multi-source-bfs
+  distractors:
+  - pattern: backtracking
+    why: A cell an ocean reaches never needs un-marking, so nothing is undone; each search marks cells
+      for good.
+  - pattern: union-find
+    why: Water only runs downhill, so "can reach" goes one way and can't be merged into undirected
+      groups.
+  - pattern: dp-2d
+    why: A cell depends on neighbours in every direction, and equal heights form cycles, so there is no
+      order to fill a table in.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a grid of m rows and n columns?
+  code: |
+    class Solution:
+        def pacificAtlantic(self, heights: List[List[int]]) -> List[List[int]]:
+            rows, cols = len(heights), len(heights[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            pac, atl = set(), set()
+
+            def dfs(r: int, c: int, seen: set) -> None:
+                seen.add((r, c))
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                        if heights[nr][nc] >= heights[r][c]:
+                            dfs(nr, nc, seen)
+
+            for r in range(rows):
+                dfs(r, 0, pac)
+                dfs(r, cols - 1, atl)
+            for c in range(cols):
+                dfs(0, c, pac)
+                dfs(rows - 1, c, atl)
+            return [[r, c] for r, c in pac & atl]
+  time: O(m·n)
+  space: O(m·n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so each ocean's search climbs from its edge cells to neighbours at least
+    as high, and the result keeps the cells both oceans reach.
+  template: |
+    class Solution:
+        def pacificAtlantic(self, heights: List[List[int]]) -> List[List[int]]:
+            rows, cols = len(heights), len(heights[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            pac, atl = set(), set()
+
+            def dfs(r: int, c: int, seen: set) -> None:
+                seen.add((r, c))
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                        {{if heights[nr][nc] >= heights[r][c]:}}
+                            dfs(nr, nc, seen)
+
+            for r in range(rows):
+                dfs(r, 0, pac)
+                dfs(r, cols - 1, atl)
+            for c in range(cols):
+                dfs(0, c, pac)
+                dfs(rows - 1, c, atl)
+            {{return [[r, c] for r, c in pac & atl]}}
+  tests: |
+    def brute_both_oceans(heights):
+        rows, cols = len(heights), len(heights[0])
+        res = []
+        for r in range(rows):
+            for c in range(cols):
+                seen = {(r, c)}
+                stack = [(r, c)]
+                pacific = atlantic = False
+                while stack:
+                    cr, cc = stack.pop()
+                    pacific = pacific or cr == 0 or cc == 0
+                    atlantic = atlantic or cr == rows - 1 or cc == cols - 1
+                    for nr, nc in ((cr + 1, cc), (cr - 1, cc), (cr, cc + 1), (cr, cc - 1)):
+                        if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                            if heights[nr][nc] <= heights[cr][cc]:
+                                seen.add((nr, nc))
+                                stack.append((nr, nc))
+                if pacific and atlantic:
+                    res.append([r, c])
+        return res
+
+
+    def test_spiral():
+        heights = [
+            [1, 2, 3],
+            [8, 9, 4],
+            [7, 6, 5],
+        ]
+        res = sorted(Solution().pacificAtlantic(heights))
+        assert res == [[0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]]
+
+
+    def test_small_grids():
+        s = Solution()
+        assert s.pacificAtlantic([[7]]) == [[0, 0]]
+        assert sorted(s.pacificAtlantic([[1, 2], [4, 3]])) == [[0, 1], [1, 0], [1, 1]]
+        assert sorted(s.pacificAtlantic([[5, 5, 5]])) == [[0, 0], [0, 1], [0, 2]]
+        flat = [[2, 2], [2, 2]]
+        assert sorted(s.pacificAtlantic(flat)) == [[0, 0], [0, 1], [1, 0], [1, 1]]
+
+
+    def test_basin_reaches_neither():
+        heights = [
+            [3, 3, 3, 3],
+            [3, 1, 1, 3],
+            [3, 3, 3, 3],
+        ]
+        res = sorted(Solution().pacificAtlantic(heights))
+        assert [1, 1] not in res and [1, 2] not in res
+        assert [0, 3] in res and [2, 0] in res and [1, 0] in res
+- id: order
+  type: parsons
+  prompt: Order the lines (and indent them) so `dfs(r, c, seen)` adds to `seen` every cell reachable
+    from (r, c) by stepping to side neighbours that are at least as high.
+  setup: |
+    heights = [
+        [1, 2, 2],
+        [5, 9, 3],
+        [4, 4, 3],
+    ]
+    rows, cols = len(heights), len(heights[0])
+    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+  answer: |
+    def dfs(r, c, seen):
+        seen.add((r, c))
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                if heights[nr][nc] >= heights[r][c]:
+                    dfs(nr, nc, seen)
+  distractors:
+  - code: "if heights[nr][nc] <= heights[r][c]:"
+    why: That follows the rain downhill; a search that starts at the ocean edge has to climb, the
+      reverse of the flow.
+  indent: user
+  tests: |
+    def test_climbs_from_a_low_corner():
+        seen = set()
+        dfs(2, 2, seen)
+        assert seen == {(2, 2), (1, 2), (2, 1), (1, 1), (2, 0), (1, 0)}
+
+
+    def test_reaches_everything_from_the_lowest_cell():
+        seen = set()
+        dfs(0, 0, seen)
+        assert len(seen) == 9

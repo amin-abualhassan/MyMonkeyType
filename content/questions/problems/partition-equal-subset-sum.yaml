@@ -1,0 +1,131 @@
+id: problem.partition-equal-subset-sum
+title: Partition Equal Subset Sum
+topic: dp
+difficulty: medium
+notes: An odd total is impossible; otherwise ask whether some subset reaches half the total (0/1 knapsack).
+  Sweep t downwards so each number is used at most once; sweeping upwards would let it be reused.
+snippets:
+- lc.partition-equal-subset-sum
+preamble: |
+  import random
+  from itertools import product
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Decide whether the positive numbers in nums can be split into two groups with the same total.
+    Every number goes into exactly one of the groups.
+  answer:
+  - knapsack
+  - dp-1d
+  - dp-2d
+  - memoization
+  distractors:
+  - pattern: greedy
+    why: Putting each number into the lighter group, even largest first, fails on cases like [3, 3, 2,
+      2, 2], where 3 + 3 and 2 + 2 + 2 balance.
+  - pattern: backtracking
+    why: Trying every split is exponential in n, while the reachable totals only go up to half the
+      sum, so a table over totals is far cheaper.
+  - pattern: prefix-sum
+    why: A running total only tests splits into a left part and a right part, but a group can take
+      numbers from anywhere.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n numbers, where k is the target (half their total)?
+  code: |
+    class Solution:
+        def canPartition(self, nums: List[int]) -> bool:
+            total = sum(nums)
+            if total % 2:
+                return False
+            target = total // 2
+            dp = [True] + [False] * target
+            for num in nums:
+                for t in range(target, num - 1, -1):
+                    dp[t] = dp[t] or dp[t - num]
+            return dp[target]
+  time: O(n·k)
+  space: O(k)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `dp[t]` ends up True exactly when some of the numbers, each used at
+    most once, add up to `t`.
+  template: |
+    class Solution:
+        def canPartition(self, nums: List[int]) -> bool:
+            total = sum(nums)
+            if total % 2:
+                return False
+            target = total // 2
+            dp = [True] + [False] * target
+            for num in nums:
+                {{for t in range(target, num - 1, -1):}}
+                    {{dp[t] = dp[t] or dp[t - num]}}
+            return dp[target]
+  tests: |
+    def brute_partition(nums):
+        total = sum(nums)
+        for pick in product((0, 1), repeat=len(nums)):
+            if 2 * sum(x for x, p in zip(nums, pick) if p) == total:
+                return True
+        return False
+
+
+    def test_examples():
+        s = Solution()
+        assert s.canPartition([3, 3, 2, 2, 2]) is True
+        assert s.canPartition([100, 1, 99]) is True
+        assert s.canPartition([2, 2, 3, 5]) is False
+        assert s.canPartition([1, 2, 4]) is False
+
+
+    def test_edges():
+        s = Solution()
+        assert s.canPartition([1]) is False
+        assert s.canPartition([4, 4]) is True
+        assert s.canPartition([6, 2]) is False
+        assert s.canPartition([1, 1, 1, 1]) is True
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `canPartition` says whether the numbers split into two groups with
+    equal totals.
+  answer: |
+    class Solution:
+        def canPartition(self, nums: List[int]) -> bool:
+            total = sum(nums)
+            if total % 2:
+                return False
+            target = total // 2
+            dp = [True] + [False] * target
+            for num in nums:
+                for t in range(target, num - 1, -1):
+                    dp[t] = dp[t] or dp[t - num]
+            return dp[target]
+  distractors:
+  - code: "for t in range(num, target + 1):"
+    why: Sweeping upwards lets `dp[t - num]` already include this number, so one number can be used
+      twice.
+  tests: |
+    def brute_partition(nums):
+        total = sum(nums)
+        for pick in product((0, 1), repeat=len(nums)):
+            if 2 * sum(x for x, p in zip(nums, pick) if p) == total:
+                return True
+        return False
+
+
+    def test_examples():
+        s = Solution()
+        assert s.canPartition([3, 3, 2, 2, 2]) is True
+        assert s.canPartition([100, 1, 99]) is True
+        assert s.canPartition([2, 2, 3, 5]) is False
+        assert s.canPartition([1, 2, 4]) is False
+
+
+    def test_edges():
+        s = Solution()
+        assert s.canPartition([1]) is False
+        assert s.canPartition([4, 4]) is True
+        assert s.canPartition([6, 2]) is False
+        assert s.canPartition([1, 1, 1, 1]) is True

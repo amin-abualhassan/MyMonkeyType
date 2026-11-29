@@ -1,0 +1,187 @@
+id: problem.min-stack
+title: Min Stack
+topic: stack
+difficulty: medium
+notes: Keep a second stack in lockstep that stores the minimum at each depth; popping both together brings
+  the previous minimum back for free.
+snippets:
+- lc.min-stack
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Build a last-in-first-out container class with push(val), pop(), top() and getMin(), where
+    getMin() reports the smallest value it currently holds. Every call must run in constant time; pop,
+    top and getMin are only called when it isn't empty.
+  answer:
+  - design
+  distractors:
+  - pattern: hashing
+    why: A dict of value counts knows what is present, but finding the smallest value left after a pop
+      still means scanning.
+  - pattern: simulation
+    why: Scanning all the values for the smallest on every getMin() call is O(n), not constant time.
+  - pattern: two-heaps
+    why: A heap gives the smallest value fast, but pop() removes the newest value, which can sit
+      anywhere in a heap, so removing it isn't constant time.
+- id: complexity
+  type: complexity
+  prompt: Time per operation, and total space, of this solution after n pushes?
+  code: |
+    class MinStack:
+        def __init__(self):
+            self.stack = []
+            self.mins = []
+
+        def push(self, val: int) -> None:
+            self.stack.append(val)
+            self.mins.append(min(val, self.mins[-1]) if self.mins else val)
+
+        def pop(self) -> None:
+            self.stack.pop()
+            self.mins.pop()
+
+        def top(self) -> int:
+            return self.stack[-1]
+
+        def getMin(self) -> int:
+            return self.mins[-1]
+  time: O(1)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so `getMin()` always returns the smallest value currently held, even after
+    pops.
+  template: |
+    class MinStack:
+        def __init__(self):
+            self.stack = []
+            self.mins = []
+
+        def push(self, val: int) -> None:
+            self.stack.append(val)
+            {{self.mins.append(min(val, self.mins[-1]) if self.mins else val)}}
+
+        def pop(self) -> None:
+            self.stack.pop()
+            self.mins.pop()
+
+        def top(self) -> int:
+            return self.stack[-1]
+
+        def getMin(self) -> int:
+            return self.mins[-1]
+  tests: |
+    def brute_min_stack(ops):
+        items, out = [], []
+        for op, val in ops:
+            if op == "push":
+                items.append(val)
+            elif op == "pop":
+                items.pop()
+            elif op == "top":
+                out.append(items[-1])
+            else:
+                out.append(min(items))
+        return out
+
+
+    def run(ops):
+        st = MinStack()
+        out = []
+        for op, val in ops:
+            if op == "push":
+                st.push(val)
+            elif op == "pop":
+                st.pop()
+            elif op == "top":
+                out.append(st.top())
+            else:
+                out.append(st.getMin())
+        return out
+
+
+    def test_min_follows_pushes_and_pops():
+        st = MinStack()
+        st.push(4)
+        st.push(-2)
+        st.push(9)
+        assert st.getMin() == -2
+        assert st.top() == 9
+        st.pop()
+        st.pop()
+        assert st.getMin() == 4
+        assert st.top() == 4
+
+
+    def test_duplicate_minimum():
+        st = MinStack()
+        for v in [3, 1, 1, 5]:
+            st.push(v)
+        st.pop()
+        st.pop()
+        assert st.getMin() == 1
+        st.pop()
+        assert st.getMin() == 3
+
+
+    def test_decreasing_then_drain():
+        st = MinStack()
+        for v in [5, 4, 3, 2, 1]:
+            st.push(v)
+        seen = []
+        for _ in range(5):
+            seen.append(st.getMin())
+            st.pop()
+        assert seen == [1, 2, 3, 4, 5]
+- id: order
+  type: parsons
+  prompt: The container is two lists, `stack` (the values) and `mins` (the smallest value at each
+    depth). Order the lines (and indent them) into `push(val)` and `pop()` so `get_min()` is always
+    right.
+  setup: |
+    stack = []
+    mins = []
+
+
+    def get_min():
+        return mins[-1]
+  answer: |
+    def push(val):
+        stack.append(val)
+        mins.append(min(val, mins[-1]) if mins else val)
+
+
+    def pop():
+        stack.pop()
+        mins.pop()
+  distractors:
+  - code: mins.append(min(val, mins[-1]))
+    why: On the first push `mins` is empty, so `mins[-1]` raises IndexError.
+  indent: user
+  tests: |
+    def test_lockstep():
+        stack.clear()
+        mins.clear()
+        for v in [4, -2, 9]:
+            push(v)
+        assert get_min() == -2
+        pop()
+        pop()
+        assert get_min() == 4
+        assert stack == [4]
+        assert mins == [4]
+
+
+    def test_duplicate_minimum():
+        stack.clear()
+        mins.clear()
+        for v in [3, 1, 1, 5]:
+            push(v)
+        pop()
+        pop()
+        assert get_min() == 1
+        pop()
+        assert get_min() == 3
+        assert stack == [3]

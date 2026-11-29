@@ -1,0 +1,161 @@
+id: problem.number-of-islands
+title: Number of Islands
+topic: graph
+difficulty: medium
+notes: Every unseen land cell starts a new island; flood it right away (here with a BFS) so none of its
+  cells is counted again. Mark a cell seen when you enqueue it.
+snippets:
+- lc.number-of-islands
+preamble: |
+  import random
+  from collections import deque
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A map is a grid of "1" (land) and "0" (water) characters. Land cells joined up, down, left or
+    right form one island; touching only at a corner does not count. Return how many islands the map has.
+  answer:
+  - bfs
+  - dfs
+  - union-find
+  distractors:
+  - pattern: multi-source-bfs
+    why: Spreading from every land cell at once merges all the floods into one, so the islands can't
+      be told apart and counted.
+  - pattern: shortest-path
+    why: No distance is asked for; each cell only needs to be reached once, in any order.
+  - pattern: backtracking
+    why: A flooded cell never needs to be un-visited; marking it once for good is what stops double
+      counting.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a grid of m rows and n columns?
+  code: |
+    class Solution:
+        def numIslands(self, grid: List[List[str]]) -> int:
+            rows, cols = len(grid), len(grid[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            seen = set()
+
+            def bfs(r: int, c: int) -> None:
+                q = deque([(r, c)])
+                seen.add((r, c))
+                while q:
+                    r, c = q.popleft()
+                    for dr, dc in dirs:
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                            if grid[nr][nc] == "1":
+                                seen.add((nr, nc))
+                                q.append((nr, nc))
+
+            res = 0
+            for r in range(rows):
+                for c in range(cols):
+                    if grid[r][c] == "1" and (r, c) not in seen:
+                        bfs(r, c)
+                        res += 1
+            return res
+  time: O(m·n)
+  space: O(m·n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `numIslands` floods each new island once and counts it.
+  template: |
+    class Solution:
+        def numIslands(self, grid: List[List[str]]) -> int:
+            rows, cols = len(grid), len(grid[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            seen = set()
+
+            def bfs(r: int, c: int) -> None:
+                q = deque([(r, c)])
+                seen.add((r, c))
+                while q:
+                    r, c = q.popleft()
+                    for dr, dc in dirs:
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                            if grid[nr][nc] == "1":
+                                {{seen.add((nr, nc))}}
+                                q.append((nr, nc))
+
+            res = 0
+            for r in range(rows):
+                for c in range(cols):
+                    {{if grid[r][c] == "1" and (r, c) not in seen:}}
+                        bfs(r, c)
+                        res += 1
+            return res
+  tests: |
+    def grid_of(*lines):
+        return [list(line) for line in lines]
+
+
+    def brute_islands(grid):
+        rows, cols = len(grid), len(grid[0])
+        label = {
+            (r, c): r * cols + c
+            for r in range(rows)
+            for c in range(cols)
+            if grid[r][c] == "1"
+        }
+        changed = True
+        while changed:
+            changed = False
+            for r, c in label:
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if (nr, nc) in label and label[(nr, nc)] < label[(r, c)]:
+                        label[(r, c)] = label[(nr, nc)]
+                        changed = True
+        return len(set(label.values()))
+
+
+    def test_counts_islands():
+        s = Solution()
+        assert s.numIslands(grid_of("10101", "11001", "00011", "10000")) == 4
+        assert s.numIslands(grid_of("111", "111")) == 1
+        spiral = grid_of("11111", "00001", "11101", "10001", "11111")
+        assert s.numIslands(spiral) == 1
+
+
+    def test_edges():
+        s = Solution()
+        assert s.numIslands(grid_of("0")) == 0
+        assert s.numIslands(grid_of("1")) == 1
+        assert s.numIslands(grid_of("000", "000")) == 0
+        assert s.numIslands(grid_of("10", "01")) == 2
+        assert s.numIslands(grid_of("1", "0", "1")) == 2
+
+
+    def test_grid_not_changed():
+        grid = grid_of("110", "011")
+        assert Solution().numIslands(grid) == 1
+        assert grid == grid_of("110", "011")
+- id: order
+  type: parsons
+  prompt: Order the lines (and indent them) so `seen` ends up holding every land cell joined to the
+    top-left one, and nothing else.
+  setup: |
+    from collections import deque
+
+    grid = [list("110"), list("010"), list("001")]
+    rows, cols = len(grid), len(grid[0])
+    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    q = deque([(0, 0)])
+    seen = {(0, 0)}
+  answer: |
+    while q:
+        r, c = q.popleft()
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                if grid[nr][nc] == "1":
+                    seen.add((nr, nc))
+                    q.append((nr, nc))
+  distractors:
+  - code: "if 0 <= nr <= rows and 0 <= nc <= cols and (nr, nc) not in seen:"
+    why: With `<=`, `nr` can reach `rows`, one past the last row, so `grid[nr]` raises IndexError.
+  indent: user
+  check: seen == {(0, 0), (0, 1), (1, 1)} and not q

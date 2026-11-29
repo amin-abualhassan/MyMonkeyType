@@ -1,0 +1,120 @@
+id: problem.meeting-rooms-ii
+title: Meeting Rooms II
+topic: interval
+difficulty: medium
+notes: Visit meetings by start time and keep a min-heap of end times, one per busy room. If the earliest
+  end is <= the new start, that room is reused (pop); push the new end either way. The heap size at the
+  end is the answer.
+snippets:
+- lc.meeting-rooms-ii
+preamble: |
+  import heapq
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Meetings are given as [start, end] times. What is the smallest number of rooms that lets every
+    meeting happen? A room freed at time t can host a meeting that starts at t.
+  answer:
+  - interval
+  - sweep-line
+  - greedy
+  - two-pointers
+  distractors:
+  - pattern: merge-intervals
+    why: Merging overlapping meetings into blocks loses how many of them run at the same moment, which
+      is the room count.
+  - pattern: binary-search-on-answer
+    why: Guessing a room count and testing it adds a log factor; the peak number of meetings running
+      at once answers directly.
+  - pattern: dp-1d
+    why: No answer is built from smaller answers; only the meetings still running when a new one starts
+      matter.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n meetings?
+  code: |
+    class Solution:
+        def minMeetingRooms(self, intervals: List[List[int]]) -> int:
+            intervals.sort()
+            heap = []
+            for start, end in intervals:
+                if heap and heap[0] <= start:
+                    heapq.heappop(heap)
+                heapq.heappush(heap, end)
+            return len(heap)
+  time: O(n log n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the heap holds one end time per busy room, and a room whose meeting has
+    ended is reused.
+  template: |
+    class Solution:
+        def minMeetingRooms(self, intervals: List[List[int]]) -> int:
+            intervals.sort()
+            heap = []
+            for start, end in intervals:
+                {{if heap and heap[0] <= start:}}
+                    heapq.heappop(heap)
+                {{heapq.heappush(heap, end)}}
+            return len(heap)
+  tests: |
+    def brute_rooms(intervals):
+        best = 0
+        for t, _ in intervals:
+            best = max(best, sum(1 for a, b in intervals if a <= t < b))
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.minMeetingRooms([[1, 5], [2, 6], [8, 9]]) == 2
+        assert s.minMeetingRooms([[3, 7], [1, 2], [4, 9], [5, 6]]) == 3
+        assert s.minMeetingRooms([[1, 10], [2, 3], [4, 5], [6, 7]]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.minMeetingRooms([]) == 0
+        assert s.minMeetingRooms([[4, 8]]) == 1
+        assert s.minMeetingRooms([[1, 3], [3, 5], [5, 7]]) == 1
+        assert s.minMeetingRooms([[2, 4], [2, 4], [2, 4]]) == 3
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `minMeetingRooms` returns how many rooms the meetings need.
+  answer: |
+    class Solution:
+        def minMeetingRooms(self, intervals: List[List[int]]) -> int:
+            intervals.sort()
+            heap = []
+            for start, end in intervals:
+                if heap and heap[0] <= start:
+                    heapq.heappop(heap)
+                heapq.heappush(heap, end)
+            return len(heap)
+  distractors:
+  - code: "if heap and heap[0] < start:"
+    why: A room freed at time t can host a meeting that starts at t; with `<` that case takes a new room.
+  tests: |
+    def brute_rooms(intervals):
+        best = 0
+        for t, _ in intervals:
+            best = max(best, sum(1 for a, b in intervals if a <= t < b))
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.minMeetingRooms([[1, 5], [2, 6], [8, 9]]) == 2
+        assert s.minMeetingRooms([[3, 7], [1, 2], [4, 9], [5, 6]]) == 3
+        assert s.minMeetingRooms([[1, 10], [2, 3], [4, 5], [6, 7]]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.minMeetingRooms([]) == 0
+        assert s.minMeetingRooms([[4, 8]]) == 1
+        assert s.minMeetingRooms([[1, 3], [3, 5], [5, 7]]) == 1
+        assert s.minMeetingRooms([[2, 4], [2, 4], [2, 4]]) == 3
