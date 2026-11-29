@@ -2,10 +2,13 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import { API_PATHS } from "../src/data/api-paths.ts";
 import { DataStore } from "./data-store.ts";
+import { MissesStore } from "./misses-store.ts";
 
 export type DataPluginOptions = {
   /** Folder holding history.jsonl, user.json and backups/. */
   dataDir: string;
+  /** content/ (Phase 2.5: the misses inbox lives in content/_inbox/) */
+  contentDir?: string;
 };
 
 /** Marker the start script checks, so it never mistakes another app on 4545 for us. */
@@ -63,6 +66,9 @@ function route(handlers: Partial<Record<string, Handler>>): Handler {
 /** Local API under /api/ (dev server only, §8). */
 export function dataPlugin(options: DataPluginOptions): Plugin {
   const store = new DataStore(options.dataDir);
+  const misses = options.contentDir
+    ? new MissesStore(options.contentDir)
+    : null;
   return {
     name: "mmt-data",
     configureServer(server) {
@@ -97,6 +103,27 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
           },
         }),
       );
+      if (misses) {
+        server.middlewares.use(
+          API_PATHS.misses,
+          route({
+            GET: (_req, res) => send(res, 200, { entries: misses.list() }),
+            POST: async (req, res) => {
+              const body = (await readBody(req)) as {
+                text?: unknown;
+                context?: unknown;
+              };
+              send(res, 201, { entry: misses.add(body.text, body.context) });
+            },
+            DELETE: (req, res) => {
+              const id = new URL(req.url ?? "", "http://x").searchParams.get(
+                "id",
+              );
+              send(res, misses.remove(id) ? 200 : 404, { id });
+            },
+          }),
+        );
+      }
       server.middlewares.use(
         API_PATHS.dataImport,
         route({

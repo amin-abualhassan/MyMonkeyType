@@ -13,6 +13,7 @@ export type AttemptExtras = Partial<
     | "drill"
     | "recipeRunId"
     | "blockIndex"
+    | "firstKeyMs"
   >
 >;
 
@@ -61,6 +62,9 @@ export function attemptRecord(
     hints: m.hints,
     timePerLine: m.timePerLine.map((t) => Math.round(t)),
     ...style,
+    // Phase 2.5: only when it happened (an ordinary attempt keeps its shape)
+    ...(r.revealed ? { revealed: true as const } : {}),
+    ...(r.alt > 0 ? { alt: r.alt } : {}),
     ...Object.fromEntries(
       Object.entries(phase2).filter(([, v]) => v !== undefined),
     ),

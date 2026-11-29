@@ -87,6 +87,9 @@ export function sprintItems(
       prompt: s.prompt,
       snippetId: s.id,
       snippet: { id: s.id, prefill: s.prefill, target: s.target, hash: s.hash },
+      ...(s.recall ? { recall: true } : {}),
+      ...(s.kind === "drill" ? { syntaxDrill: true } : {}),
+      ...(s.alternatives?.length ? { alternatives: s.alternatives } : {}),
     });
   }
   const source = own
@@ -193,6 +196,7 @@ export function StreamHost(p: Props) {
       size={p.setup.session.stream ?? DEFAULT_STREAM}
       settings={p.settings}
       fadeLevel={fadeLevel}
+      fadeAuto={mode === "sprint" && fade === "auto"}
       source={built.source}
       sourceLabel={built.sourceLabel}
       note={built.note}

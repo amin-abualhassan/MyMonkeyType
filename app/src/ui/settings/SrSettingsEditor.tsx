@@ -19,6 +19,7 @@ function save(s: SrSettings) {
 
 export function SrSettingsEditor() {
   const s = useSrSettings();
+  const d = s.drillThresholds;
   const practice = usePresets("practice");
   const field = (
     key: string,
@@ -183,6 +184,69 @@ export function SrSettingsEditor() {
         "% (no hints, few hesitations, your usual speed)",
         { min: 0, max: 100, step: 1 },
         (v) => ({ ...s, thresholds: { ...t, easyAccuracy: v / 100 } }),
+      )}
+      <p className="pt-2 text-xs text-sub" data-testid="sr-drill-rules">
+        syntax drills: their own new-card budget and rating rule (first match
+        wins)
+      </p>
+      {field(
+        "newDrillsPerDay",
+        "new drills per day",
+        s.newDrillsPerDay,
+        "(apart from new problems)",
+        { min: 0, max: 200, step: 1 },
+        (v) => ({ ...s, newDrillsPerDay: v }),
+      )}
+      {field(
+        "drillAgainFirstKey",
+        "again: first key after",
+        d.againFirstKeyMs / 1000,
+        "s (or a reveal, any hint)",
+        { min: 1, max: 600, step: 1 },
+        (v) => ({ ...s, drillThresholds: { ...d, againFirstKeyMs: v * 1000 } }),
+      )}
+      {field(
+        "drillAgainPause",
+        "…or a pause between keys over",
+        d.againHesitationMs / 1000,
+        "s",
+        { min: 1, max: 600, step: 1 },
+        (v) => ({
+          ...s,
+          drillThresholds: { ...d, againHesitationMs: v * 1000 },
+        }),
+      )}
+      {field(
+        "drillAgainAccuracy",
+        "…or accuracy under",
+        Math.round(d.againAccuracy * 100),
+        "%",
+        { min: 0, max: 100, step: 1 },
+        (v) => ({ ...s, drillThresholds: { ...d, againAccuracy: v / 100 } }),
+      )}
+      {field(
+        "drillHardAccuracy",
+        "hard: accuracy under",
+        Math.round(d.hardAccuracy * 100),
+        "%",
+        { min: 0, max: 100, step: 1 },
+        (v) => ({ ...s, drillThresholds: { ...d, hardAccuracy: v / 100 } }),
+      )}
+      {field(
+        "drillHardFirstKey",
+        "…or first key after",
+        d.hardFirstKeyMs / 1000,
+        "s",
+        { min: 0, max: 600, step: 0.5 },
+        (v) => ({ ...s, drillThresholds: { ...d, hardFirstKeyMs: v * 1000 } }),
+      )}
+      {field(
+        "drillEasyFirstKey",
+        "easy: 100%, first key within",
+        d.easyFirstKeyMs / 1000,
+        "s, at your usual drill speed",
+        { min: 0, max: 600, step: 0.5 },
+        (v) => ({ ...s, drillThresholds: { ...d, easyFirstKeyMs: v * 1000 } }),
       )}
     </div>
   );

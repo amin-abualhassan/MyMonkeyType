@@ -49,7 +49,10 @@ function withHeader(
   return out;
 }
 
+import { MALFORMED_DRILLS } from "./drills.ts";
+
 export const MALFORMED: MalformedCase[] = [
+  ...MALFORMED_DRILLS,
   {
     name: "no header",
     file: "algorithms/a.py",

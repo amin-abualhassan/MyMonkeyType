@@ -33,7 +33,9 @@ import { playClick, playError } from "../../theme/sounds.ts";
 import { useUi } from "../app-state.ts";
 import { ResultsView } from "./ResultsView.tsx";
 import { LiveStats } from "./LiveStats.tsx";
-import { usePracticeOptions } from "./selection.ts";
+import { useDrillOptions, usePracticeOptions } from "./selection.ts";
+import { PromptText } from "../components/PromptText.tsx";
+import { expectedBeforeTyping } from "../../practice/drill-options.ts";
 import { TypingView } from "./TypingView.tsx";
 import { AttemptCap } from "./AttemptCap.tsx";
 
@@ -112,6 +114,7 @@ export function AttemptView({
     [attempts, snippet.id],
   );
   const options = usePracticeOptions();
+  const drillOpts = useDrillOptions();
   const events = useSrEvents();
   const cards = useCards();
   const sr = useSrSettings();
@@ -126,6 +129,11 @@ export function AttemptView({
   // review fade (P2-5.1: lines 3 by default)
   const [auto] = useState(() => {
     if (s.fade !== "auto") return null;
+    // D2.5: drills and `recall: true` units are recalled from the first
+    // attempt (fade 3, prompt shown); the lines ladder means nothing for
+    // a one-line answer
+    if (snippet.recall)
+      return { style: "lines" as const, level: 3 as FadeLevel };
     const card = cards.card(snippet.id);
     if (card?.state === "review")
       return reviewFadeFor(sr, settings.seed + mine.length);
@@ -183,6 +191,8 @@ export function AttemptView({
     return null;
   }, [chunk, blanks, snippet]);
 
+  // a drill's setup is always shown (it is context, never typed)
+  const usePrefill = s.prefill || snippet.kind === "drill";
   const config = useMemo<SessionConfig>(
     () => ({
       snippet: {
@@ -191,10 +201,14 @@ export function AttemptView({
         target: snippet.target,
         hash: snippet.hash,
       },
-      behavior: settings.behavior,
+      // D2.1: drills are recalled with autocomplete off (LeetCode-style)
+      behavior:
+        snippet.kind === "drill" && settings.behavior.suggestions
+          ? { ...settings.behavior, suggestions: false }
+          : settings.behavior,
       editorPresetId: settings.editorPresetId,
       appearance: settings.appearance,
-      usePrefill: s.prefill,
+      usePrefill,
       fadeLevel,
       fadeSeed: settings.seed + retry,
       showShape: settings.showShape,
@@ -207,11 +221,17 @@ export function AttemptView({
       api,
       ...(layout ? { layout } : {}),
       ...(showLength !== undefined ? { cloze: { showLength } } : {}),
+      // D2.4: accepted alternatives, and either quote style
+      ...(snippet.alternatives?.length
+        ? { alternatives: snippet.alternatives }
+        : {}),
+      quoteSwap: drillOpts.eitherQuotes,
     }),
     [
       snippet,
       settings,
-      s.prefill,
+      usePrefill,
+      drillOpts.eitherQuotes,
       fadeLevel,
       retry,
       options.idleSec,
@@ -232,6 +252,10 @@ export function AttemptView({
     const record = attemptRecord(r, {
       sessionId,
       ...(recipeRunId ? { recipeRunId } : {}),
+      // D2.5: how long until the first key, for recall-first units
+      ...(snippet.recall && r.firstKeyMs !== null
+        ? { firstKeyMs: r.firstKeyMs }
+        : {}),
       ...(chunk
         ? {
             mode: "chunk" as const,
@@ -285,12 +309,19 @@ export function AttemptView({
   };
 
   const lines =
-    (s.prefill ? snippet.prefill.split("\n").length : 0) + snippet.typedLines;
+    (usePrefill ? snippet.prefill.split("\n").length : 0) +
+    Math.max(
+      snippet.typedLines,
+      ...(snippet.alternatives ?? []).map((a) => a.split("\n").length),
+    );
   const heightPx = Math.min(lines + 2, 18) * config.appearance.lineHeight + 24;
   const vscode = settings.display.layout === "vscode";
   const showStats = settings.display.liveStats;
   const showPrompt =
-    fadeLevel === 3 || (s.promptPanel && snippet.prompt !== null);
+    fadeLevel === 3 ||
+    snippet.recall === true ||
+    (s.promptPanel && snippet.prompt !== null);
+  const expected = expectedBeforeTyping(snippet, drillOpts);
 
   if (finished) {
     return (
@@ -358,12 +389,20 @@ export function AttemptView({
         </div>
       </div>
       {showPrompt && (
-        <p
+        <div
           data-testid="prompt-panel"
           className="mb-3 rounded-lg bg-sub-alt p-4 text-sm text-text"
         >
-          {snippet.prompt ?? snippet.title}
-        </p>
+          <PromptText text={snippet.prompt ?? snippet.title} />
+          {expected !== null && (
+            <p
+              className="mt-2 font-code text-xs text-sub"
+              data-testid="prompt-expected"
+            >
+              → {expected}
+            </p>
+          )}
+        </div>
       )}
       {s.notes === "before" && snippet.notes && (
         <p data-testid="notes-before" className="mb-3 text-sm text-sub">

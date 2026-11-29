@@ -9,8 +9,12 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import {
   DIFFICULTIES,
+  DRILL_ITEM_TYPES,
+  DRILL_TYPES,
   KINDS,
+  MAX_ALTERNATIVES,
   type ContentProblem,
+  type DrillType,
   type Snippet,
   type SnippetMeta,
   type Vocab,
@@ -21,7 +25,9 @@ export const TEXT_KEYS = new Set(["title", "prompt", "notes"]);
 
 const HEADER_KEY = /^([A-Za-z_][A-Za-z0-9_-]*):(?: (.*)|)$/;
 const MARKER =
-  /^\s*# @(type-start|type-end|prefill-start|prefill-end|tests|item)(?: +(\S.*?))?\s*$/;
+  /^\s*# @(type-start|type-end|prefill-start|prefill-end|tests|item|setup|answer|alt)(?: +(\S.*?))?\s*$/;
+/** markers inside a drill item: its setup, its answer, accepted alternatives */
+const SUB_MARKERS = new Set(["setup", "answer", "alt"]);
 const MARKER_LIKE = /^\s*#\s*@[A-Za-z]/;
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -51,6 +57,10 @@ const itemSchema = z.strictObject({
   notes: z.string().min(1).optional(),
   related: z.array(z.string().regex(ID)).optional(),
   blanks: z.array(z.string().min(1)).min(1).optional(),
+  drill_type: z.enum(DRILL_TYPES).optional(),
+  expect: z.string().min(1).optional(),
+  expect_stdout: z.string().min(1).optional(),
+  check: z.string().min(1).optional(),
 });
 
 const headerSchema = z.strictObject({
@@ -71,6 +81,8 @@ const headerSchema = z.strictObject({
   related: z.array(z.string().regex(ID)).optional(),
   items: z.array(itemSchema).min(1).optional(),
   blanks: z.array(z.string().min(1)).min(1).optional(),
+  drill_type: z.enum(DRILL_TYPES).optional(),
+  recall: z.boolean().optional(),
 });
 
 type Header = z.infer<typeof headerSchema>;
@@ -315,6 +327,45 @@ export function parseSnippetFile(
     if (header.prompt === undefined) err(1, "problems need a 'prompt'");
     if (header.leetcode === undefined) err(1, "problems need 'leetcode'");
   }
+  // ---- drills (Phase 2.5) ----
+  const itemsLine = lineOf.get("items") ?? 1;
+  const typeLine = lineOf.get("drill_type") ?? 1;
+  const isItemType = (t: DrillType) =>
+    (DRILL_ITEM_TYPES as readonly string[]).includes(t);
+  if (header.kind === "drill") {
+    if (!header.items) err(1, "drill files list their drills in 'items'");
+    if (header.drill_type !== undefined && !isItemType(header.drill_type)) {
+      err(typeLine, `drill_type '${header.drill_type}' is for problem variants`);
+    }
+    for (const item of header.items ?? []) {
+      const dt = item.drill_type ?? header.drill_type;
+      if (dt === undefined) err(itemsLine, `drill '${item.id}' needs a drill_type`);
+      else if (!isItemType(dt)) {
+        err(itemsLine, `drill '${item.id}': drill_type '${dt}' is for problem variants`);
+      }
+      if ((item.prompt ?? header.prompt) === undefined) {
+        err(itemsLine, `drill '${item.id}' needs a prompt`);
+      }
+      if (!item.expect && !item.expect_stdout && !item.check) {
+        err(itemsLine, `drill '${item.id}' needs expect, expect_stdout or check`);
+      }
+    }
+  } else {
+    for (const item of header.items ?? []) {
+      if (item.drill_type || item.expect || item.expect_stdout || item.check) {
+        err(itemsLine, `item '${item.id}': drill fields are only for kind: drill`);
+      }
+    }
+    if (header.drill_type !== undefined) {
+      if (header.kind !== "problem" || header.drill_type !== "resolve") {
+        err(typeLine, "drill_type outside drills/ can only be 'resolve' (a problem variant)");
+      } else if (header.variant_of === undefined) {
+        err(typeLine, "a resolve variant needs variant_of");
+      } else if (header.recall !== true) {
+        err(typeLine, "a resolve variant needs recall: true");
+      }
+    }
+  }
 
   // ---- markers ----
   const markers: Marker[] = [];
@@ -338,6 +389,13 @@ export function parseSnippetFile(
   for (const mk of markers) {
     if (mk.name === "item") {
       if (mk.arg === null) err(mk.index + 1, "'# @item' needs an item id");
+      continue;
+    }
+    if (SUB_MARKERS.has(mk.name)) {
+      if (mk.arg !== null) err(mk.index + 1, `'# @${mk.name}' takes no argument`);
+      if (header.kind !== "drill" || !header.items) {
+        err(mk.index + 1, `'# @${mk.name}' is only for items of drill files (kind: drill)`);
+      }
       continue;
     }
     if (mk.arg !== null) err(mk.index + 1, `'# @${mk.name}' takes no argument`);
@@ -395,6 +453,63 @@ export function parseSnippetFile(
   }
   if (errors.length) return { units: [], errors };
 
+  // ---- drill items: setup, answer, alternatives (line ranges [from, to)) ----
+  type Parts = {
+    setup: [number, number] | null;
+    answer: [number, number];
+    alts: { from: number; to: number; marker: number }[];
+  };
+  const itemParts: Parts[] = [];
+  if (header.items) {
+    const bounds = [...itemMarkers.map((mk) => mk.index), testsIndex];
+    const blankBetween = (a: number, b: number) =>
+      lines.slice(a, b).every((l) => l.trim() === "");
+    header.items.forEach((_, k) => {
+      const from = bounds[k]!;
+      const to = bounds[k + 1]!;
+      const subs = markers.filter(
+        (mk) => SUB_MARKERS.has(mk.name) && mk.index > from && mk.index < to,
+      );
+      let setupMk: Marker | null = null;
+      let answerMk: Marker | null = null;
+      const alts: Marker[] = [];
+      for (const mk of subs) {
+        if (mk.name === "setup") {
+          if (setupMk || answerMk || alts.length) {
+            err(mk.index + 1, "'# @setup' must come first in an item");
+          } else if (!blankBetween(from + 1, mk.index)) {
+            err(mk.index + 1, "'# @setup' must directly follow '# @item'");
+          } else setupMk = mk;
+        } else if (mk.name === "answer") {
+          if (answerMk) err(mk.index + 1, "duplicate '# @answer'");
+          else if (alts.length) err(mk.index + 1, "'# @answer' must come before '# @alt'");
+          else answerMk = mk;
+        } else alts.push(mk);
+      }
+      if (setupMk && !answerMk) {
+        err(setupMk.index + 1, "'# @setup' needs an '# @answer' marker after it");
+      }
+      if (answerMk && !setupMk && !blankBetween(from + 1, answerMk.index)) {
+        err(answerMk.index + 1, "code before '# @answer' needs a '# @setup' marker");
+      }
+      if (alts.length > MAX_ALTERNATIVES) {
+        err(alts[MAX_ALTERNATIVES]!.index + 1, `at most ${MAX_ALTERNATIVES} '# @alt' per item`);
+      }
+      const answerFrom = answerMk ? answerMk.index + 1 : from + 1;
+      const answerTo = alts[0]?.index ?? to;
+      itemParts.push({
+        setup: setupMk && answerMk ? [setupMk.index + 1, answerMk.index] : null,
+        answer: [answerFrom, answerTo],
+        alts: alts.map((mk, j) => ({
+          from: mk.index + 1,
+          to: alts[j + 1]?.index ?? to,
+          marker: mk.index,
+        })),
+      });
+    });
+  }
+  if (errors.length) return { units: [], errors };
+
   // ---- regions -> units ----
   const baseMeta = (h: Header | Item, fallback: SnippetMeta | null): SnippetMeta => ({
     title: h.title ?? fallback?.title ?? "",
@@ -415,6 +530,17 @@ export function parseSnippetFile(
   const fileMeta = baseMeta(header, null);
   const folder = parts.slice(0, -1).join("/");
 
+  type Drill = Pick<
+    Snippet,
+    "drillType" | "recall" | "expect" | "expectStdout" | "check"
+  >;
+  const fileDrill: Drill = {
+    drillType: header.drill_type ?? null,
+    recall: header.kind === "drill" || header.recall === true,
+    expect: null,
+    expectStdout: null,
+    check: null,
+  };
   const makeUnit = (
     meta: SnippetMeta,
     id: string,
@@ -422,6 +548,8 @@ export function parseSnippetFile(
     prefillLines: string[],
     typed: { lines: string[]; start: number },
     blankList: { list: string[]; line: number } | null,
+    drill: Drill = fileDrill,
+    alts: { lines: string[]; start: number; marker: number }[] = [],
   ): Snippet | null => {
     if (typed.lines.length === 0) {
       err(typed.start + 1, `typed region of '${id}' is empty`);
@@ -445,6 +573,29 @@ export function parseSnippetFile(
     const prefill = pre.join("\n");
     const target = tgt.join("\n");
     const blanks = (blankList?.list ?? []).filter((b) => wholeOccurrences(target, b).length > 0);
+    // accepted alternatives: never empty, never a repeat, never a prefix of
+    // another answer (that one would complete first and the other could
+    // never be typed)
+    const alternatives: string[] = [];
+    alts.forEach((alt, j) => {
+      if (alt.lines.length === 0) {
+        err(alt.marker + 1, `alternative ${j + 1} of '${id}' is empty`);
+        return;
+      }
+      const text = (dedent([prefillLines, alt.lines])[1] as string[]).join("\n");
+      const clash = [target, ...alternatives].find(
+        (o) => o.startsWith(text) || text.startsWith(o),
+      );
+      if (clash !== undefined) {
+        err(
+          alt.marker + 1,
+          clash === text
+            ? `alternative ${j + 1} of '${id}' repeats another answer`
+            : `alternative ${j + 1} of '${id}' and another answer are prefixes of each other`,
+        );
+      }
+      alternatives.push(text);
+    });
     return {
       ...meta,
       blanks,
@@ -461,6 +612,9 @@ export function parseSnippetFile(
       hasPrefill: prefill !== "",
       hash: hashSnippet(prefill, target),
       startLine: typed.start + 1,
+      ...drill,
+      alternatives,
+      fileTitle: header.title,
     };
   };
 
@@ -469,21 +623,34 @@ export function parseSnippetFile(
     : null;
   const units: Snippet[] = [];
   if (header.items) {
-    const bounds = [...itemMarkers.map((mk) => mk.index), testsIndex];
     header.items.forEach((item, k) => {
-      const typed = region(lines, bounds[k]! + 1, bounds[k + 1]!);
-      const [ded] = dedent([typed.lines]) as [string[]];
+      const parts = itemParts[k]!;
+      const typed = region(lines, parts.answer[0], parts.answer[1]);
+      const setup = parts.setup
+        ? region(lines, parts.setup[0], parts.setup[1])
+        : null;
+      if (parts.setup && setup!.lines.length === 0) {
+        err(parts.setup[0], `setup of '${header.id}.${item.id}' is empty`);
+      }
       const unit = makeUnit(
         baseMeta(item, fileMeta),
         `${header.id}.${item.id}`,
         item.id,
-        [],
-        { lines: ded, start: typed.start },
+        setup?.lines ?? [],
+        typed,
         item.blanks
           ? { list: item.blanks, line: lineOf.get("items") ?? 1 }
           : header.blanks
             ? { list: header.blanks, line: lineOf.get("blanks") ?? 1 }
             : null,
+        {
+          drillType: item.drill_type ?? header.drill_type ?? null,
+          recall: fileDrill.recall,
+          expect: item.expect ?? null,
+          expectStdout: item.expect_stdout ?? null,
+          check: item.check ?? null,
+        },
+        parts.alts.map((a) => ({ ...region(lines, a.from, a.to), marker: a.marker })),
       );
       if (unit) units.push(unit);
     });

@@ -45,6 +45,15 @@ export class UnderlayGhost {
     this.lineKeys = [];
   }
 
+  /**
+   * A different text mid-attempt (D2.4: another accepted answer, or a quote
+   * style the typing chose): old decorations go, every line is drawn again.
+   */
+  replaceText(text: string): void {
+    this.editor.getModel()!.deltaDecorations(this.lineDecorations.flat(), []);
+    this.setText(text);
+  }
+
   /** Applies the engine's runs; only lines whose runs changed are touched. */
   renderRuns(lines: readonly LineRuns[]): void {
     const changed: number[] = [];

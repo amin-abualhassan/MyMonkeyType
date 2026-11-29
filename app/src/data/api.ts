@@ -2,6 +2,7 @@
 import { API_PATHS } from "./api-paths.ts";
 import type { AttemptRecord, UserState } from "./schema.ts";
 import type { ImportMode } from "./transfer.ts";
+import type { MissEntry } from "./misses.ts";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -31,4 +32,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ mode, user, attempts }),
     }),
+  // Phase 2.5: "my misses" (content/_inbox/misses.md)
+  getMisses: () => fetchJson<{ entries: MissEntry[] }>(API_PATHS.misses),
+  addMiss: (text: string, context: string) =>
+    fetchJson<{ entry: MissEntry }>(API_PATHS.misses, {
+      method: "POST",
+      body: JSON.stringify({ text, context }),
+    }),
+  deleteMiss: (id: string) =>
+    fetchJson<{ id: string }>(
+      `${API_PATHS.misses}?id=${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    ),
 };

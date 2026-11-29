@@ -30,6 +30,8 @@ import { useUi } from "../app-state.ts";
 import { useContent } from "../../content/store.ts";
 import type { AttemptSettings } from "./AttemptView.tsx";
 import { TypingView } from "./TypingView.tsx";
+import { PromptText } from "../components/PromptText.tsx";
+import { useDrillOptions } from "./selection.ts";
 
 export type StreamItem = {
   key: string;
@@ -38,6 +40,11 @@ export type StreamItem = {
   snippetId: string;
   snippet: SessionSnippet;
   drill?: { text: string; source: string };
+  /** Phase 2.5: a recall-first unit (fade 3 under auto fade, prompt shown) */
+  recall?: boolean;
+  /** Phase 2.5: a syntax drill (setup always shown, suggestions off) */
+  syntaxDrill?: boolean;
+  alternatives?: string[];
 };
 
 type Props = {
@@ -46,6 +53,8 @@ type Props = {
   size: StreamSize;
   settings: AttemptSettings;
   fadeLevel: FadeLevel;
+  /** the setup's fade is "auto": recall-first items are recalled (fade 3, D4.2) */
+  fadeAuto?: boolean;
   /** where the items came from (a setup query or preset id), for comparisons */
   source: string;
   sourceLabel: string;
@@ -232,16 +241,22 @@ export function StreamView(p: Props) {
   const item = p.items[index % Math.max(1, p.items.length)];
   const next = p.items[(index + 1) % Math.max(1, p.items.length)];
   const s = p.settings.session;
+  const drillOpts = useDrillOptions();
 
+  // D4.2: a drill keeps its prompt, setup and recall-first fade in a sprint
+  const itemFade: FadeLevel = item?.recall && p.fadeAuto ? 3 : p.fadeLevel;
   const config = useMemo<SessionConfig | null>(() => {
     if (!item) return null;
     return {
       snippet: item.snippet,
-      behavior: p.settings.behavior,
+      behavior:
+        item.syntaxDrill && p.settings.behavior.suggestions
+          ? { ...p.settings.behavior, suggestions: false }
+          : p.settings.behavior,
       editorPresetId: p.settings.editorPresetId,
       appearance: p.settings.appearance,
-      usePrefill: s.prefill,
-      fadeLevel: p.fadeLevel,
+      usePrefill: s.prefill || item.syntaxDrill === true,
+      fadeLevel: itemFade,
       fadeSeed: p.settings.seed + index,
       showShape: p.settings.showShape,
       idleMs: 10_000,
@@ -252,16 +267,19 @@ export function StreamView(p: Props) {
         startTyping();
       },
       ...(p.settings.behavior.errorSound ? { onError: playError } : {}),
+      ...(item.alternatives?.length ? { alternatives: item.alternatives } : {}),
+      quoteSwap: drillOpts.eitherQuotes,
     };
   }, [
     item,
     p.settings,
     s.prefill,
     s.fadeStyle,
-    p.fadeLevel,
+    itemFade,
     p.mode,
     index,
     run,
+    drillOpts.eitherQuotes,
   ]);
 
   const onComplete = (r: AttemptResult) => {
@@ -272,6 +290,9 @@ export function StreamView(p: Props) {
       sprintId: streamId,
       ...(item.drill ? { drill: item.drill } : {}),
       ...(p.recipeRunId ? { recipeRunId: p.recipeRunId } : {}),
+      ...(item.recall && r.firstKeyMs !== null
+        ? { firstKeyMs: r.firstKeyMs }
+        : {}),
     });
     void addAttempt(record);
     const res: StreamItemResult = { title: item.title, record };
@@ -377,8 +398,9 @@ export function StreamView(p: Props) {
       .slice(0, 50)
       .map(
         (it) =>
-          (s.prefill ? it.snippet.prefill.split("\n").length : 0) +
-          it.snippet.target.split("\n").length,
+          (s.prefill || it.syntaxDrill
+            ? it.snippet.prefill.split("\n").length
+            : 0) + it.snippet.target.split("\n").length,
       ),
   );
   const heightPx =
@@ -405,13 +427,13 @@ export function StreamView(p: Props) {
       <h1 className="mb-2 text-xl text-text" data-testid="stream-title">
         {item.title}
       </h1>
-      {p.fadeLevel > 0 && item.prompt && (
-        <p
+      {(itemFade > 0 || item.recall) && item.prompt && (
+        <div
           className="mb-2 rounded-lg bg-sub-alt p-3 text-sm text-text"
           data-testid="stream-prompt"
         >
-          {item.prompt}
-        </p>
+          <PromptText text={item.prompt} />
+        </div>
       )}
       <TypingView
         config={config}

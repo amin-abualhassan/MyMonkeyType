@@ -33,7 +33,17 @@ From a terminal:
 - **Fade styles**: besides hiding whole lines, hide identifiers, keep only first letters, or hide whole blocks.
 - New quick picks (Daily, Symbol drill, Worst lines, Cloze review), palette commands for every mode and recipe, and Settings sections for fill in the blanks, sprints and symbol drills.
 
-Default shortcuts: `Esc` pause/close, `Alt+R` restart, `Alt+N` next, `Ctrl+;` hint, `Ctrl+Enter` submit (free mode), `Alt+P` setup, `Alt+S` star, `Alt+F` flag. All can be rebound in Settings.
+### Phase 2.5: Python syntax drills
+
+Short recall drills from your own drill sheet (`docs/sources/python-syntax-drills.md`) and far beyond it: one set per topic (strings, lists, grids, dicts, sets, `collections`, `heapq`, `bisect`, loops, comprehensions, sorting, numbers, bits, conditions, functions, classes, linked lists, trees, graphs, stacks, recursion, DP, `itertools`, printing, gotchas, complexity), each answer typed from memory.
+
+- **Four kinds of drill**: *write* the code for a task, *predict* what a piece of code evaluates to (type the value), *fix* buggy code, *translate* code into another style. Setups show locked above the answer; prompts show their code highlighted. Some drills accept several equivalent answers, and either quote style is always fine (Settings → drills).
+- **From memory**: a drill starts with the answer hidden (fade 3), autocomplete off. `Ctrl+'` reveals the answer (the attempt then counts as a miss). Wrong, stuck for more than 30 s, or peeked = Again; an item is **solid** after clean recalls on two different days, and a set is **done** when every item is solid.
+- **Syntax drills (15 min)**: one recipe that redoes this week's misses first, then your due drills, then new drills from the first unfinished set, then 1–2 easy problems from memory. Start it from Today, the setup drawer or the palette. Other quick picks: a drill set, mixed drill review, predict the output, fix the bug, re-solve from blank (75+ problems re-solved in named styles), drill sprint.
+- **Progress**: Library → drill sets (items, solid, done ✓, due, practise this set); Stats → drills (sets done, solid items over time, most-missed drills, time to the first key per set); filters for drill type, set and solid.
+- **My misses**: anything you had to look up, note it ("note a miss" on the results screen, the Today panel or the palette). It goes to `content/_inbox/misses.md`; tell Claude Code **`/process-misses`** and each miss becomes 1–3 drills in `content/drills/my-misses/`.
+
+Default shortcuts: `Esc` pause/close, `Alt+R` restart, `Alt+N` next, `Ctrl+;` hint, `Ctrl+'` reveal answer, `Ctrl+Enter` submit (free mode), `Alt+P` setup, `Alt+S` star, `Alt+F` flag. All can be rebound in Settings.
 
 ## Your data
 
@@ -43,7 +53,7 @@ Everything you do is saved in `data/`: `history.jsonl` (one line per attempt) an
 
 There are 325 practice units: 167 problems covering all of NeetCode 150, Blind 75 and Grind 75 (`content/_lists/` holds the lists as names and slugs; Library and Stats show your coverage of each), 38 algorithms (incl. Tarjan and Kosaraju SCC, bridges, A*, 0-1 BFS, Manacher, Z, LCA, Hierholzer), 26 patterns (incl. bitmask, digit, interval, tree and state-machine DP), 18 data structures, 52 Python idioms, 18 gotchas and 6 boilerplate units. Snippets are plain `.py` files under `content/` (one folder per category), each with a YAML comment header, region markers and its own tests. See `docs/CONTENT_FORMAT.md` and `docs/STYLE_GUIDE.md`, then run `pnpm validate`. New and edited files show up in the running app without a restart; a broken file is listed under "content problems".
 
-With Claude Code, the `add-snippet`, `content-batch` and `validate-content` skills (`.claude/skills/`) do this end to end, including the typing test (`pnpm e2e:content`) that types every snippet with real key presses in all three editor presets.
+With Claude Code, the `add-snippet`, `content-batch` and `validate-content` skills (`.claude/skills/`) do this end to end, including the typing test (`pnpm e2e:content`) that types every snippet with real key presses in all three editor presets. Drills live in `content/drills/` (one file per set; every item carries an automatic check, see "Drills" in `docs/CONTENT_FORMAT.md`); tell Claude Code `/process-misses` to turn your noted misses into drills.
 
 ## Develop
 

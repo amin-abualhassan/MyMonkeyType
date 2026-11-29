@@ -1,12 +1,12 @@
 # MyMonkeyType
 
-Personal, local-only trainer for typing and recalling Python code for coding interviews. Hard fork of Monkeytype (GPL-3.0): only its themes, fonts and sounds were kept. Spec of record: `docs/PLAN.md`. Build state: `docs/BUILD_LOG.md`. Decisions: `docs/DECISIONS.md`.
+Personal, local-only trainer for typing and recalling Python code for coding interviews. Hard fork of Monkeytype (GPL-3.0): only its themes, fonts and sounds were kept. Spec of record: `docs/PLAN.md` (Phase 2: `docs/PLAN_PHASE2.md`; Phase 2.5 drills: the build prompt summarised in `docs/BUILD_LOG.md`, source sheet `docs/sources/python-syntax-drills.md`). Build state: `docs/BUILD_LOG.md`. Decisions: `docs/DECISIONS.md`.
 
 ## Repo map
 
 - `app/`: React + Vite app (Vite root). `app/vite.config.ts`, Vite plugins in `app/plugins/` (data API, content index).
   - `src/engine/` pure typing logic (no React, no Monaco). `src/editor/` Monaco integration. `src/content/` snippet index + filters. `src/practice/`, `src/presets/`, `src/theme/`, `src/ui/`, `src/data/`, `src/assets/`.
-- `content/`: the snippets, one `.py` per snippet (format: `docs/CONTENT_FORMAT.md`, style: `docs/STYLE_GUIDE.md`, vocabulary: `content/_vocab.yaml`). Folder = category. `content/decks/*.yaml` = file-based practice presets.
+- `content/`: the snippets, one `.py` per snippet (format: `docs/CONTENT_FORMAT.md`, style: `docs/STYLE_GUIDE.md`, vocabulary: `content/_vocab.yaml`). Folder = category. `content/decks/*.yaml` = file-based practice presets. `content/drills/` = syntax drills (one file per set, every item checked by `tools/drill_runner.py`); `content/_inbox/misses.md` = "my misses" noted in the app.
 - `data/`: user data (`history.jsonl`, `user.json`, `backups/`). Tracked in git on purpose. Tests never write here.
 - `tools/`: `validate_snippets.py`, `run_python.mjs`, `blocked-words.ts`, `import_monkeytype_assets.ts`.
 - `e2e/`: Playwright tests + keystroke planner. `tests/`: repo-level unit tests (path guard).
@@ -24,6 +24,8 @@ Personal, local-only trainer for typing and recalling Python code for coding int
 - `pnpm e2e:screens` screenshots every page × both looks × three themes into `test-results/screens/` for review (fails on console errors)
 - `pnpm typecheck`, `pnpm lint` (ESLint + Prettier check), `pnpm format`
 - `pnpm check` = typecheck, lint, test, validate, e2e (stops at first failure)
+- `node tools/run_python.mjs tools/drill_mutation_check.py` mutation spot-check of 30 random drills (`--all` for every drill)
+- Tell Claude Code **`/process-misses`** to turn the user's noted misses (`content/_inbox/misses.md`) into drills in `content/drills/my-misses/`
 
 ## Rules
 

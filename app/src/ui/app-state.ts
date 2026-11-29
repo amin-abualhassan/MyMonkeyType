@@ -20,7 +20,7 @@ import {
   type PresetStore,
   type Preset,
 } from "../presets/presets.ts";
-import { bindingsFrom, type Bindings } from "./shortcuts.ts";
+import { allBindingsFrom, type AllBindings } from "./shortcuts.ts";
 
 type UiState = {
   /** quick-switched editor preset (null = the default) */
@@ -35,6 +35,8 @@ type UiState = {
   startRequest: { query: string; n: number } | null;
   drawerOpen: boolean;
   paletteOpen: boolean;
+  /** Phase 2.5 "note a miss" box: open with this context (a unit id, or "") */
+  missBox: { context: string } | null;
   run: RunState | null;
   /** attempts made in the current run, oldest first */
   runAttempts: AttemptRecord[];
@@ -49,6 +51,7 @@ export const useUi = create<UiState>(() => ({
   startRequest: null,
   drawerOpen: false,
   paletteOpen: false,
+  missBox: null,
   run: null,
   runAttempts: [],
   paused: false,
@@ -113,18 +116,25 @@ export function saveStore(next: PresetStore): void {
   });
 }
 
-export function useBindings(): Bindings {
+export function useBindings(): AllBindings {
   const settings = useData((s) => s.user.settings);
   return useMemo(
     () =>
-      bindingsFrom(settings["shortcuts"] as Record<string, string> | undefined),
+      allBindingsFrom(
+        settings["shortcuts"] as Record<string, string> | undefined,
+      ),
     [settings],
   );
 }
 
-export function saveBindings(bindings: Partial<Bindings>): void {
+export function saveBindings(bindings: Partial<AllBindings>): void {
   updateUser((u) => ({
     ...u,
     settings: { ...u.settings, shortcuts: bindings },
   }));
+}
+
+/** Phase 2.5: opens the "note a miss" box (non-blocking), with a context. */
+export function openMissBox(context: string | null): void {
+  useUi.setState({ missBox: { context: context ?? "" }, paletteOpen: false });
 }

@@ -37,6 +37,44 @@ export function bindingsFrom(
   return b;
 }
 
+/**
+ * Phase 2.5 additions (D2.5 "reveal answer"), kept apart from the §6.3
+ * table above so Phase 1's defaults stay exactly as specified.
+ */
+export const RECALL_ACTIONS = {
+  reveal: { label: "Reveal answer", key: "Ctrl+'" },
+} as const;
+export type RecallActionId = keyof typeof RECALL_ACTIONS;
+export type AnyActionId = ActionId | RecallActionId;
+export type AllBindings = Record<AnyActionId, string>;
+export const ALL_ACTION_IDS: AnyActionId[] = [
+  ...ACTION_IDS,
+  ...(Object.keys(RECALL_ACTIONS) as RecallActionId[]),
+];
+
+export function actionLabel(a: AnyActionId): string {
+  return a in RECALL_ACTIONS
+    ? RECALL_ACTIONS[a as RecallActionId].label
+    : ACTIONS[a as ActionId].label;
+}
+
+export function allDefaultBindings(): AllBindings {
+  return { ...defaultBindings(), reveal: RECALL_ACTIONS.reveal.key };
+}
+
+/** Every app shortcut, §6.3's and Phase 2.5's, with the user's overrides. */
+export function allBindingsFrom(
+  overrides: Partial<Record<string, string>> | undefined,
+): AllBindings {
+  const b: AllBindings = {
+    ...bindingsFrom(overrides),
+    reveal: RECALL_ACTIONS.reveal.key,
+  };
+  const v = overrides?.["reveal"];
+  if (typeof v === "string" && v) b.reveal = normalizeCombo(v);
+  return b;
+}
+
 const MOD_ORDER = ["Ctrl", "Alt", "Shift", "Meta"] as const;
 const KEY_ALIASES: Record<string, string> = {
   esc: "Escape",
@@ -108,6 +146,7 @@ export function comboFromEvent(
   if (letter) key = letter[1]!;
   else if (digit) key = digit[1]!;
   else if (e.code === "Semicolon") key = ";";
+  else if (e.code === "Quote") key = "'";
   const mods = [
     e.ctrlKey && "Ctrl",
     e.altKey && "Alt",
@@ -164,8 +203,8 @@ export type BindingCheck =
   { ok: true; combo: string } | { ok: false; reason: string };
 
 export function checkBinding(
-  bindings: Bindings,
-  action: ActionId,
+  bindings: Bindings | AllBindings,
+  action: AnyActionId,
   combo: string,
 ): BindingCheck {
   let c: string;
@@ -186,8 +225,9 @@ export function checkBinding(
       reason: `${c} would type a character: add Ctrl or Alt`,
     };
   }
-  const other = ACTION_IDS.find((a) => a !== action && bindings[a] === c);
+  const all = bindings as Partial<AllBindings>;
+  const other = ALL_ACTION_IDS.find((a) => a !== action && all[a] === c);
   if (other)
-    return { ok: false, reason: `${c} is already "${ACTIONS[other].label}"` };
+    return { ok: false, reason: `${c} is already "${actionLabel(other)}"` };
   return { ok: true, combo: c };
 }

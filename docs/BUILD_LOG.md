@@ -267,3 +267,42 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 ## Open issues (Phase 2)
 
 - none blocking. Known gap: "blanks never touch" allows two blanks separated by a single space.
+
+---
+
+# Phase 2.5: Python syntax drills (build prompt of 2026-11-29)
+
+- Source: the user's drill sheet, verbatim in `docs/sources/python-syntax-drills.md`. Branch `drills` from `main` = 9ef12086e.
+- `data/` backed up to `data/backups/pre-drills-20261129-104117/` before any drill code ran (history.jsonl sha256 d89b2bfd…, user.json fa82f6f3…, the same as the Phase 2 backup).
+- The user practises from `../MyMonkeyType-run` (8 attempts newer than the repo's `data/`): left at b85013132, its data backed up, never touched (DECISIONS #191). Long runs: `../MyMonkeyType-drillrun` (third checkout, own `node_modules`); short E2E specs in the main checkout on port 4547 (`MMT_E2E_PORT`).
+
+## Status
+
+| M | Status | Notes |
+|---|---|---|
+| R0 baseline | done | ad88f1514 |
+| R1 format + engine | code done, gate pending | see below |
+| R2 practice + misses | code done, gate pending | see below |
+| R3 drill library | pending | |
+| R4 re-solve variants | pending | |
+| R5 final | pending | |
+
+## R0
+
+- Baseline on unchanged `main` (9ef12086e) in `../MyMonkeyType-drillrun`: `pnpm check` green (typecheck, lint, unit 938/938, validate OK, E2E 304/304 in 10.3 min); `e2e:content` 1,476/1,476 (39.1 min, slower than Phase 2's 30 min because short specs ran alongside on port 4547).
+
+## R1 (in progress)
+
+- Format: `kind: drill`, `drill_type`, `recall`, per-item `expect` / `expect_stdout` / `check`, `# @setup` / `# @answer` / `# @alt` (both parsers, cross-checked; 15 malformed drill fixtures). Validator: per-item checks in `tools/drill_runner.py`, canonical tests for `resolve` variants.
+- Engine: `engine/alternatives.ts` (alternatives, either quote style); session: alternatives, adaptive quotes, reveal (Ctrl+'), time to first key.
+- Practice: recall-first fade 3, prompt with code (`ui/components/PromptText.tsx`), expected output, drill rating rule, first-clean-recall entry, new-drill budget, solid/done/redo (`practice/drills.ts`), Settings → drills, drill rules in Settings → spaced repetition.
+- Samples: 8 drills in `content/drills/27_gotchas.py` (2 write, 2 predict, 2 fix, 2 translate), 2 re-solve variants of Contains Duplicate.
+
+## R2 (code done)
+
+- Recipe **Syntax drills (15 min)** (`SYNTAX_DRILLS_RECIPE`, listed with the file recipes; the four built-ins stay as Phase 2's tests pin them): drills to redo (latest recall in 7 days rated Again), due drills, new drills from the first unfinished set (learning items first, then new ones within `srs.newDrillsPerDay`), 1–2 easy problems at fade 3; every step skip-if-empty. Daily's new cards and Today's counts leave drills out.
+- Quick picks as actions (drawer row, palette, Today): Syntax drills, Drill set…, Mixed drill review, Predict the output, Fix the bug, Re-solve from blank, Drill sprint. Palette also: every drill set, "Note a miss", "Reveal the answer".
+- Sprints carry each drill's prompt, setup, recall fade (auto → 3), alternatives and time to first key; fill in the blanks leaves drills out unless the filters ask for them.
+- Filters `dtype`, `dset`, `solid` (drawer, library, presets, URL). Library → drill sets (`?view=sets`); Stats → drills.
+- My misses: `/api/misses` (content folder of the server), the note-a-miss box (results, Today, palette, Settings → content with delete), `process-misses` skill; inbox seeded with only its header.
+- Tests: unit +11 (`drill-recipe.test.ts`: recipe steps, filters, cloze rule, mixed review, misses file) +5 (`prompt-parts.test.ts`); E2E `drills.spec.ts` (7) and `drills-practice.spec.ts` (8: drawer quick picks, drill sprint, cloze + filters, palette, drill sets view, stats panel, note a miss end to end, a Syntax drills recipe run on a seeded history to its summary). Skills: drill rules in `add-snippet` (13–19) and `content-batch`; `tools/drill_mutation_check.py`.

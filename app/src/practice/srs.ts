@@ -43,6 +43,22 @@ export type RatingThresholds = {
 
 export type ReviewFade = "2" | "3" | "random";
 
+/** Phase 2.5 drill rating rule (D2.5); every threshold configurable. */
+export type DrillThresholds = {
+  /** Again: time to the first key above this (ms) */
+  againFirstKeyMs: number;
+  /** Again: any single pause between keys above this (ms) */
+  againHesitationMs: number;
+  /** Again: accuracy below this */
+  againAccuracy: number;
+  /** Hard: accuracy below this */
+  hardAccuracy: number;
+  /** Hard: time to the first key above this (ms) */
+  hardFirstKeyMs: number;
+  /** Easy: 100% accuracy, first key below this (ms), and speed at your drill median */
+  easyFirstKeyMs: number;
+};
+
 export type SrSettings = {
   retention: number;
   maxIntervalDays: number;
@@ -55,6 +71,18 @@ export type SrSettings = {
   /** where new cards come from (P2-5.4) */
   newSource: "curriculum" | "weakest-topics" | "preset";
   newPresetId: string | null;
+  /** Phase 2.5: new drills a day (their own budget, apart from new problems) */
+  newDrillsPerDay: number;
+  drillThresholds: DrillThresholds;
+};
+
+export const DEFAULT_DRILL_THRESHOLDS: DrillThresholds = {
+  againFirstKeyMs: 30_000,
+  againHesitationMs: 30_000,
+  againAccuracy: 0.9,
+  hardAccuracy: 0.98,
+  hardFirstKeyMs: 10_000,
+  easyFirstKeyMs: 3_000,
 };
 
 export const DEFAULT_SR: SrSettings = {
@@ -73,6 +101,8 @@ export const DEFAULT_SR: SrSettings = {
   firstReviewOfDayOnly: true,
   newSource: "curriculum",
   newPresetId: null,
+  newDrillsPerDay: 8,
+  drillThresholds: DEFAULT_DRILL_THRESHOLDS,
 };
 
 const num = (v: unknown, lo: number, hi: number, d: number) =>
@@ -109,6 +139,23 @@ export function srSettings(settings: Record<string, unknown>): SrSettings {
       : d.newSource,
     newPresetId:
       typeof raw["newPresetId"] === "string" ? raw["newPresetId"] : null,
+    newDrillsPerDay: num(raw["newDrillsPerDay"], 0, 1000, d.newDrillsPerDay),
+    drillThresholds: drillThresholds(raw["drillThresholds"]),
+  };
+}
+
+function drillThresholds(v: unknown): DrillThresholds {
+  const t = (v ?? {}) as Record<string, unknown>;
+  const d = DEFAULT_DRILL_THRESHOLDS;
+  const ms = (k: keyof DrillThresholds) => num(t[k], 0, 3_600_000, d[k]);
+  const acc = (k: keyof DrillThresholds) => num(t[k], 0, 1, d[k]);
+  return {
+    againFirstKeyMs: ms("againFirstKeyMs"),
+    againHesitationMs: ms("againHesitationMs"),
+    againAccuracy: acc("againAccuracy"),
+    hardAccuracy: acc("hardAccuracy"),
+    hardFirstKeyMs: ms("hardFirstKeyMs"),
+    easyFirstKeyMs: ms("easyFirstKeyMs"),
   };
 }
 
@@ -154,7 +201,8 @@ export const RECALL_STYLE_SHARE = 0.3;
 type Rated = Pick<
   AttemptRecord,
   "completed" | "accuracy" | "hints" | "hesitations" | "effectiveChars" | "cpm"
->;
+> &
+  Partial<Pick<AttemptRecord, "revealed" | "firstKeyMs">>;
 type Kinded = Pick<AttemptRecord, "fadeLevel"> &
   Partial<
     Pick<
@@ -193,7 +241,12 @@ export function rateAttempt(
 ): Grade {
   const hints = a.hints.length;
   const hes = hesitationRate(a);
-  if (!a.completed || a.accuracy < t.againAccuracy || hints >= t.againHints)
+  if (
+    !a.completed ||
+    a.revealed ||
+    a.accuracy < t.againAccuracy ||
+    hints >= t.againHints
+  )
     return Rating.Again;
   if (
     a.accuracy < t.hardAccuracy ||
@@ -209,6 +262,61 @@ export function rateAttempt(
   )
     return Rating.Easy;
   return Rating.Good;
+}
+
+/**
+ * Phase 2.5 drill rating rule (D2.5), first match wins: Again for a reveal,
+ * any hint, a slow start or a long pause (stuck), or low accuracy; Hard for
+ * a slip or a hesitant start; Easy for a perfect, quick, fast recall.
+ */
+export function rateDrillAttempt(
+  a: Rated,
+  ctx: RatingContext,
+  t: DrillThresholds = DEFAULT_DRILL_THRESHOLDS,
+): Grade {
+  const firstKey = a.firstKeyMs ?? 0;
+  const longest = a.hesitations.reduce((m, h) => Math.max(m, h.ms), 0);
+  if (
+    !a.completed ||
+    a.revealed ||
+    a.hints.length > 0 ||
+    firstKey > t.againFirstKeyMs ||
+    longest > t.againHesitationMs ||
+    a.accuracy < t.againAccuracy
+  )
+    return Rating.Again;
+  if (a.accuracy < t.hardAccuracy || firstKey > t.hardFirstKeyMs)
+    return Rating.Hard;
+  if (
+    a.accuracy >= 1 &&
+    firstKey < t.easyFirstKeyMs &&
+    (ctx.medianCpm === null || a.cpm >= ctx.medianCpm)
+  )
+    return Rating.Easy;
+  return Rating.Good;
+}
+
+/** D2.5 / P2-2: clean = 98% or better, no hints. */
+export const CLEAN_RECALL_ACCURACY = 0.98;
+
+/** D2.5: a clean recall (98%+, no hints, no reveal, from memory) puts a recall-first unit in review. */
+export function isCleanRecall(
+  a: Pick<AttemptRecord, "completed" | "accuracy" | "hints" | "fadeLevel"> &
+    Partial<
+      Pick<
+        AttemptRecord,
+        "revealed" | "mode" | "chunk" | "fadeStyle" | "hiddenShare" | "cloze"
+      >
+    >,
+): boolean {
+  return (
+    a.completed &&
+    a.accuracy >= CLEAN_RECALL_ACCURACY &&
+    a.hints.length === 0 &&
+    !a.revealed &&
+    isRecallAttempt(a) &&
+    modeOf(a) !== "cloze"
+  );
 }
 
 function quantile(sorted: readonly number[], q: number): number | null {
@@ -330,6 +438,16 @@ export type CardBase = {
   /** buried until this time (ms) */
   buriedUntil: number | null;
   log: ReviewLogEntry[];
+  /** Phase 2.5: a syntax drill (its own new-card budget and rating rule) */
+  drill?: boolean;
+};
+
+/** What the replay needs to know about a unit beyond its attempts. */
+export type ReplayUnit = {
+  id: string;
+  kind: string;
+  /** recall-first (D2.5): enters review at its first clean recall */
+  recall?: boolean;
 };
 
 export type DerivedCard = CardBase & {
@@ -385,8 +503,13 @@ export function replayCard(
   ctx: RatingContext | ((a: Replayable) => RatingContext),
   mastery: MasteryOptions = DEFAULT_MASTERY,
   f = scheduler(settings),
+  unit: { recall?: boolean; drill?: boolean } = {},
 ): CardBase {
   const ctxFor = typeof ctx === "function" ? ctx : () => ctx;
+  const rate = (a: Replayable) =>
+    unit.drill
+      ? rateDrillAttempt(a, ctxFor(a), settings.drillThresholds)
+      : rateAttempt(a, ctxFor(a), settings.thresholds);
   const timeline: (
     | { t: number; kind: "attempt"; a: Replayable }
     | { t: number; kind: "event"; e: SrEvent }
@@ -416,7 +539,7 @@ export function replayCard(
   let log: ReviewLogEntry[] = [];
 
   const review = (a: Replayable, t: number) => {
-    const grade = rateAttempt(a, ctxFor(a), settings.thresholds);
+    const grade = rate(a);
     const r = f.next(card ?? createEmptyCard(new Date(t)), new Date(t), grade);
     card = r.card;
     reviewDay = localDay(t);
@@ -455,12 +578,14 @@ export function replayCard(
     if (phase === "learning") {
       // only a recall attempt that counts for mastery puts the card in review
       // (after a reset the ladder is still mastered: a chunk, a cloze or a
-      // copy-typed attempt must not bring it back; review finding)
-      if (
-        countsForMastery(a) &&
-        isRecallAttempt(a) &&
-        masteredLevel(ladder, mastery) >= 2
-      ) {
+      // copy-typed attempt must not bring it back; review finding). A
+      // recall-first unit (D2.5) skips the ladder: its first clean recall.
+      const enters = unit.recall
+        ? countsForMastery(a) && isCleanRecall(a)
+        : countsForMastery(a) &&
+          isRecallAttempt(a) &&
+          masteredLevel(ladder, mastery) >= 2;
+      if (enters) {
         // P2-5.1: the card enters FSRS, first review at the mastery moment
         phase = "review";
         masteredAt = a.finishedAt;
@@ -491,6 +616,7 @@ export function replayCard(
     suspended,
     buriedUntil,
     log,
+    ...(unit.drill ? { drill: true } : {}),
   };
 }
 
@@ -531,7 +657,7 @@ export function deriveCards(
   events: readonly SrEvent[],
   settings: SrSettings,
   now: number,
-  units: readonly { id: string; kind: string }[],
+  units: readonly ReplayUnit[],
   mastery: MasteryOptions = DEFAULT_MASTERY,
 ): Map<string, DerivedCard> {
   return cardsAt(
@@ -546,7 +672,7 @@ export function replayAll(
   history: readonly Replayable[],
   events: readonly SrEvent[],
   settings: SrSettings,
-  units: readonly { id: string; kind: string }[],
+  units: readonly ReplayUnit[],
   mastery: MasteryOptions = DEFAULT_MASTERY,
 ): Map<string, CardBase> {
   const kinds = new Map(units.map((u) => [u.id, u.kind]));
@@ -572,7 +698,13 @@ export function replayAll(
     const list = (byId.get(u.id) ?? []).sort((a, b) =>
       a.finishedAt.localeCompare(b.finishedAt),
     );
-    out.set(u.id, replayCard(u.id, list, events, settings, ctxOf, mastery, f));
+    out.set(
+      u.id,
+      replayCard(u.id, list, events, settings, ctxOf, mastery, f, {
+        recall: u.recall === true,
+        drill: u.kind === "drill",
+      }),
+    );
   }
   return out;
 }
@@ -610,7 +742,10 @@ export function learningReady(c: DerivedCard, now: number): boolean {
 export type Today = {
   due: string[];
   learning: string[];
+  /** new cards left today (drills have their own budget) */
   newLeft: number;
+  /** Phase 2.5: new drills left today (absent: the whole daily budget) */
+  newDrillsLeft?: number;
   reviewsLeft: number;
   /** next due time after now (ms), when nothing is due */
   nextDue: number | null;
@@ -623,9 +758,11 @@ export function today(
 ): Today {
   const day = localDay(now);
   const all = [...cards.values()];
-  const startedToday = all.filter(
+  const introducedToday = all.filter(
     (c) => c.introducedAt && localDay(Date.parse(c.introducedAt)) === day,
-  ).length;
+  );
+  const startedToday = introducedToday.filter((c) => !c.drill).length;
+  const drillsToday = introducedToday.length - startedToday;
   const reviewedToday = all.reduce(
     (n, c) =>
       n +
@@ -650,6 +787,7 @@ export function today(
     due,
     learning: all.filter((c) => learningReady(c, now)).map((c) => c.id),
     newLeft: Math.max(0, s.newPerDay - startedToday),
+    newDrillsLeft: Math.max(0, s.newDrillsPerDay - drillsToday),
     reviewsLeft,
     nextDue: later.length ? Math.min(...later) : null,
   };

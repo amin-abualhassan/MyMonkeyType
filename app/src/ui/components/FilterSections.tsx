@@ -359,6 +359,31 @@ export function FilterSections({
           onChange={(v) => setF("struggling", v)}
         />
       </Section>
+      {(opts.drillSets.length > 0 || opts.drillTypes.length > 0) && (
+        <Section title="drills" testId="filters-drills">
+          <ChipGroup
+            label="drill type"
+            testId="drillTypes"
+            options={opts.drillTypes}
+            value={f.drillTypes}
+            onChange={(v) => setF("drillTypes", v)}
+          />
+          <ChipGroup
+            label="drill set"
+            testId="drillSets"
+            options={opts.drillSets}
+            labels={opts.drillSetTitles}
+            value={f.drillSets}
+            onChange={(v) => setF("drillSets", v)}
+          />
+          <YesNoSelect
+            label="solid (clean on 2 days)"
+            testId="solid"
+            value={f.solid}
+            onChange={(v) => setF("solid", v)}
+          />
+        </Section>
+      )}
       <Section title="spaced repetition" testId="filters-sr">
         <ChipGroup
           label="card state"
