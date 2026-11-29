@@ -1,0 +1,134 @@
+id: problem.target-sum
+title: Target Sum
+topic: dp
+difficulty: medium
+notes: 'If P is the plus group, P - (total - P) = target, so P = (total + target) / 2: count subsets with
+  that sum (0/1 knapsack, sweeping downwards). No answer when the goal is odd or |target| > total. A zero
+  doubles the count (+0 and -0).'
+snippets:
+- lc.target-sum
+preamble: |
+  import random
+  from itertools import product
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Write a plus or a minus sign in front of every number in nums (none of them negative) and add
+    everything up. Count the sign choices whose result is exactly target.
+  answer:
+  - knapsack
+  - dp-1d
+  - dp-2d
+  - memoization
+  distractors:
+  - pattern: greedy
+    why: Picking each sign by whatever gets closer to target misses most combinations; every valid choice
+      counts, not one best one.
+  - pattern: backtracking
+    why: Trying every sign assignment is correct but takes 2ⁿ time; many choices reach the same partial
+      sum and could share one count.
+  - pattern: prefix-sum
+    why: Running totals answer questions about contiguous ranges; here every number gets a sign, and the
+      count is over choices.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n numbers whose sum is k?
+  code: |
+    class Solution:
+        def findTargetSumWays(self, nums: List[int], target: int) -> int:
+            total = sum(nums)
+            if abs(target) > total or (total + target) % 2:
+                return 0
+            goal = (total + target) // 2
+            dp = [1] + [0] * goal
+            for num in nums:
+                for t in range(goal, num - 1, -1):
+                    dp[t] += dp[t - num]
+            return dp[goal]
+  time: O(n·k)
+  space: O(k)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def findTargetSumWays(self, nums: List[int], target: int) -> int:
+            total = sum(nums)
+            {{if abs(target) > total or (total + target) % 2:}}
+                return 0
+            goal = (total + target) // 2
+            dp = [1] + [0] * goal
+            for num in nums:
+                for t in range(goal, num - 1, -1):
+                    {{dp[t] += dp[t - num]}}
+            return dp[goal]
+  tests: |
+    def brute_ways(nums, target):
+        ways = 0
+        for signs in product((1, -1), repeat=len(nums)):
+            if sum(s * x for s, x in zip(signs, nums)) == target:
+                ways += 1
+        return ways
+
+
+    def test_examples():
+        s = Solution()
+        assert s.findTargetSumWays([2, 2, 2], 2) == 3
+        assert s.findTargetSumWays([1, 2, 3, 4], 0) == 2
+        assert s.findTargetSumWays([0, 0, 1], 1) == 4
+        assert s.findTargetSumWays([3], -3) == 1
+
+
+    def test_impossible_and_edges():
+        s = Solution()
+        assert s.findTargetSumWays([0], 0) == 2
+        assert s.findTargetSumWays([3], 2) == 0
+        assert s.findTargetSumWays([1, 2], 5) == 0
+        assert s.findTargetSumWays([1, 2], -5) == 0
+        assert s.findTargetSumWays([1, 1, 1], 2) == 0
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def findTargetSumWays(self, nums: List[int], target: int) -> int:
+            total = sum(nums)
+            if abs(target) > total or (total + target) % 2:
+                return 0
+            goal = (total + target) // 2
+            dp = [1] + [0] * goal
+            for num in nums:
+                for t in range(goal, num - 1, -1):
+                    dp[t] += dp[t - num]
+            return dp[goal]
+  distractors:
+  - code: 'for t in range(num, goal + 1):'
+    why: Sweeping upwards reads dp[t - num] after this round already updated it, so one number gets used
+      twice; sweep from goal down.
+  - code: dp = [0] * (goal + 1)
+    why: dp[0] must start at 1 (choosing nothing reaches sum 0); with all zeros every count stays 0.
+  tests: |
+    def brute_ways(nums, target):
+        ways = 0
+        for signs in product((1, -1), repeat=len(nums)):
+            if sum(s * x for s, x in zip(signs, nums)) == target:
+                ways += 1
+        return ways
+
+
+    def test_examples():
+        s = Solution()
+        assert s.findTargetSumWays([2, 2, 2], 2) == 3
+        assert s.findTargetSumWays([1, 2, 3, 4], 0) == 2
+        assert s.findTargetSumWays([0, 0, 1], 1) == 4
+        assert s.findTargetSumWays([3], -3) == 1
+
+
+    def test_impossible_and_edges():
+        s = Solution()
+        assert s.findTargetSumWays([0], 0) == 2
+        assert s.findTargetSumWays([3], 2) == 0
+        assert s.findTargetSumWays([1, 2], 5) == 0
+        assert s.findTargetSumWays([1, 2], -5) == 0
+        assert s.findTargetSumWays([1, 1, 1], 2) == 0

@@ -1,0 +1,151 @@
+id: problem.set-matrix-zeroes
+title: Set Matrix Zeroes
+topic: array
+difficulty: medium
+notes: Use the first row and first column as markers for the rest of the grid. Record beforehand whether
+  they held a zero themselves and clear them last, or their markers wipe out everything.
+snippets:
+- lc.set-matrix-zeroes
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Wherever a cell of an m x n grid holds 0, its entire row and entire column must become 0. Modify
+    the grid you are given (no copy), using only constant extra memory.
+  answer:
+  - in-place
+  distractors:
+  - pattern: hashing
+    why: Sets of the zero rows and columns are the easy version, but they cost O(m + n) extra memory,
+      which the constant-memory rule forbids.
+  - pattern: two-pointers
+    why: No pair of indices closes in on anything; every cell is scanned row by row.
+  - pattern: simulation
+    why: Zeroing a row and column the moment a 0 is found creates new zeros that then wipe out rows and
+      columns that should stay.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for an m x n grid?
+  code: |
+    class Solution:
+        def setZeroes(self, matrix: List[List[int]]) -> None:
+            rows, cols = len(matrix), len(matrix[0])
+            first_row_zero = any(matrix[0][c] == 0 for c in range(cols))
+            first_col_zero = any(matrix[r][0] == 0 for r in range(rows))
+            for r in range(1, rows):
+                for c in range(1, cols):
+                    if matrix[r][c] == 0:
+                        matrix[r][0] = 0
+                        matrix[0][c] = 0
+            for r in range(1, rows):
+                for c in range(1, cols):
+                    if matrix[r][0] == 0 or matrix[0][c] == 0:
+                        matrix[r][c] = 0
+            if first_row_zero:
+                for c in range(cols):
+                    matrix[0][c] = 0
+            if first_col_zero:
+                for r in range(rows):
+                    matrix[r][0] = 0
+  time: O(m·n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def setZeroes(self, matrix: List[List[int]]) -> None:
+            rows, cols = len(matrix), len(matrix[0])
+            first_row_zero = any(matrix[0][c] == 0 for c in range(cols))
+            first_col_zero = any(matrix[r][0] == 0 for r in range(rows))
+            for r in range(1, rows):
+                for c in range(1, cols):
+                    if matrix[r][c] == 0:
+                        matrix[r][0] = 0
+                        matrix[0][c] = 0
+            for r in range(1, rows):
+                for c in range(1, cols):
+                    {{if matrix[r][0] == 0 or matrix[0][c] == 0:}}
+                        matrix[r][c] = 0
+            if first_row_zero:
+                for c in range(cols):
+                    matrix[0][c] = 0
+            if first_col_zero:
+                for r in range(rows):
+                    matrix[r][0] = 0
+  tests: |
+    def zeroed(grid):
+        m = [row[:] for row in grid]
+        assert Solution().setZeroes(m) is None
+        return m
+
+
+    def brute_set_zeroes(grid):
+        zero_rows = {r for r, row in enumerate(grid) for v in row if v == 0}
+        zero_cols = {c for row in grid for c, v in enumerate(row) if v == 0}
+        return [
+            [0 if r in zero_rows or c in zero_cols else v for c, v in enumerate(row)]
+            for r, row in enumerate(grid)
+        ]
+
+
+    def test_set_zeroes():
+        assert zeroed([[1, 2], [3, 4]]) == [[1, 2], [3, 4]]
+        assert zeroed([[5, 0, 7], [1, 2, 3], [4, 6, 8]]) == [
+            [0, 0, 0],
+            [1, 0, 3],
+            [4, 0, 8],
+        ]
+        assert zeroed([[1, 2, 3], [4, 5, 6], [7, 8, 0]]) == [
+            [1, 2, 0],
+            [4, 5, 0],
+            [0, 0, 0],
+        ]
+
+
+    def test_first_row_and_column():
+        assert zeroed([[0, 2], [3, 4]]) == [[0, 0], [0, 4]]
+        assert zeroed([[1, 2, 3], [0, 5, 6]]) == [[0, 2, 3], [0, 0, 0]]
+        assert zeroed([[1, 0, 3], [4, 5, 6]]) == [[0, 0, 0], [4, 0, 6]]
+        assert zeroed([[0]]) == [[0]]
+        assert zeroed([[-3]]) == [[-3]]
+        assert zeroed([[1], [0], [2]]) == [[0], [0], [0]]
+- id: order
+  type: parsons
+  prompt: Order the lines of `mark(matrix)`, which records every 0 outside the first row and column by
+    setting the first cell of its row and the first cell of its column to 0.
+  answer: |
+    def mark(matrix):
+        for r in range(1, len(matrix)):
+            for c in range(1, len(matrix[0])):
+                if matrix[r][c] == 0:
+                    matrix[r][0] = 0
+                    matrix[0][c] = 0
+  distractors:
+  - code: matrix[0][r] = 0
+    why: The column marker for cell (r, c) sits at matrix[0][c]; indexing it with r marks the wrong column.
+  - code: 'for c in range(len(matrix[0])):'
+    why: Column 0 holds the row markers; reading it as data turns a 0 there into a stray mark at matrix[0][0].
+  indent: user
+  tests: |
+    def test_one_zero():
+        m = [[1, 1, 1], [1, 0, 1], [1, 1, 1]]
+        mark(m)
+        assert m == [[1, 0, 1], [0, 0, 1], [1, 1, 1]]
+
+
+    def test_non_square():
+        m = [[5, 6, 7, 8], [1, 2, 3, 0], [4, 0, 9, 9]]
+        mark(m)
+        assert m == [[5, 0, 7, 0], [0, 2, 3, 0], [0, 0, 9, 9]]
+
+
+    def test_first_row_and_column_are_not_read():
+        m = [[0, 1, 1], [1, 1, 1], [1, 1, 1]]
+        mark(m)
+        assert m == [[0, 1, 1], [1, 1, 1], [1, 1, 1]]
+        m = [[1, 1], [0, 1]]
+        mark(m)
+        assert m == [[1, 1], [0, 1]]

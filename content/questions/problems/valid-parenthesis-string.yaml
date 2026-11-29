@@ -1,0 +1,147 @@
+id: problem.valid-parenthesis-string
+title: Valid Parenthesis String
+topic: string
+difficulty: medium
+notes: Track the range of possible open counts, [min_open, max_open]; a star widens it both ways. Fail
+  when even max_open drops below 0, clamp min_open at 0, and accept when min_open is 0 at the end.
+snippets:
+- lc.valid-parenthesis-string
+preamble: |
+  import random
+  from itertools import product
+questions:
+- id: pattern
+  type: pattern
+  prompt: s is made of '(', ')' and '*'. Every '*' may stand for '(', for ')', or for nothing at all.
+    Decide whether some choice for the stars turns s into a balanced parentheses string.
+  answer:
+  - greedy
+  distractors:
+  - pattern: dp-1d
+    why: A table of every reachable open count per position works but costs O(n²); only the lowest and
+      highest counts matter, so O(1) state is enough.
+  - pattern: backtracking
+    why: Trying all three meanings of every star is exponential in the number of stars.
+  - pattern: two-pointers
+    why: Pairing characters from the two ends fails on "()()", where the matching pairs sit side by side
+      instead of mirrored.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length n?
+  code: |
+    class Solution:
+        def checkValidString(self, s: str) -> bool:
+            min_open = max_open = 0
+            for ch in s:
+                if ch == "(":
+                    min_open += 1
+                    max_open += 1
+                elif ch == ")":
+                    min_open -= 1
+                    max_open -= 1
+                else:
+                    min_open -= 1
+                    max_open += 1
+                if max_open < 0:
+                    return False
+                min_open = max(min_open, 0)
+            return min_open == 0
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def checkValidString(self, s: str) -> bool:
+            min_open = max_open = 0
+            for ch in s:
+                if ch == "(":
+                    min_open += 1
+                    max_open += 1
+                elif ch == ")":
+                    min_open -= 1
+                    max_open -= 1
+                else:
+                    min_open -= 1
+                    max_open += 1
+                {{if max_open < 0:}}
+                    return False
+                {{min_open = max(min_open, 0)}}
+            return min_open == 0
+  tests: |
+    def balanced(s):
+        depth = 0
+        for ch in s:
+            depth += 1 if ch == "(" else -1
+            if depth < 0:
+                return False
+        return depth == 0
+
+
+    def brute_check(s):
+        stars = s.count("*")
+        for choice in product(["(", ")", ""], repeat=stars):
+            it = iter(choice)
+            if balanced("".join(next(it) if ch == "*" else ch for ch in s)):
+                return True
+        return False
+
+
+    def test_check_valid_string():
+        s = Solution()
+        assert s.checkValidString("(*))")
+        assert s.checkValidString("((*)")
+        assert not s.checkValidString("(()")
+        assert not s.checkValidString("*)(")
+        assert s.checkValidString("*)(*")
+
+
+    def test_edges():
+        s = Solution()
+        assert s.checkValidString("")
+        assert s.checkValidString("*")
+        assert not s.checkValidString(")*")
+        assert not s.checkValidString("(")
+        assert s.checkValidString("(*(*")
+        assert not s.checkValidString("**(")
+- id: order
+  type: parsons
+  prompt: Order the lines so `check_valid(s)` says whether some reading of the stars (each one '(', ')'
+    or nothing) balances `s`, keeping only the lowest and highest possible count of open parentheses.
+  answer: |
+    def check_valid(s):
+        lo = hi = 0
+        for ch in s:
+            lo = lo + 1 if ch == "(" else lo - 1
+            hi = hi - 1 if ch == ")" else hi + 1
+            if hi < 0:
+                return False
+            lo = max(lo, 0)
+        return lo == 0
+  distractors:
+  - code: return hi == 0
+    why: hi reads every star as '(', so "(*" would fail even though its star can be nothing; it's the
+      lowest count that must reach 0.
+  - code: 'if lo < 0:'
+    why: lo dips below 0 whenever stars are read as ')', which is only one choice; only hi < 0 means every
+      choice has too many closers.
+  indent: user
+  tests: |
+    def test_balanced():
+        case(check_valid, ("",), True)
+        case(check_valid, ("()",), True)
+        case(check_valid, ("(*)",), True)
+        case(check_valid, ("(*))",), True)
+        case(check_valid, ("*)",), True)
+        case(check_valid, ("(*",), True)
+        case(check_valid, ("(*()",), True)
+
+
+    def test_unbalanced():
+        case(check_valid, (")(",), False)
+        case(check_valid, ("(",), False)
+        case(check_valid, ("(((**",), False)
+        case(check_valid, ("**((",), False)
+        case(check_valid, ("())",), False)
+        case(check_valid, ("*))",), False)

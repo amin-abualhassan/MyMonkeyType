@@ -1,0 +1,150 @@
+id: problem.spiral-matrix
+title: Spiral Matrix
+topic: array
+difficulty: medium
+notes: Keep four bounds and shrink one after each side. Re-check top <= bottom and left <= right before
+  the bottom and left passes, or a lone row or column is read twice.
+snippets:
+- lc.spiral-matrix
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Walk an m x n grid from its top-left cell: right along the top edge, down the right edge, left
+    along the bottom, up the left side, then keep circling inward. Return the values in the order they
+    are visited.'
+  answer:
+  - simulation
+  distractors:
+  - pattern: greedy
+    why: There is no choice to optimise; the route is fixed by the rules of the walk.
+  - pattern: bfs
+    why: Spreading out from a start cell visits cells in rings of distance around it, not along the edges
+      in a spiral.
+  - pattern: dp-1d
+    why: Nothing is built from smaller answers; each value is just read once in a fixed order.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for an m x n grid, not counting the output list?
+  code: |
+    class Solution:
+        def spiralOrder(self, matrix: List[List[int]]) -> List[int]:
+            res = []
+            top, bottom = 0, len(matrix) - 1
+            left, right = 0, len(matrix[0]) - 1
+            while top <= bottom and left <= right:
+                for c in range(left, right + 1):
+                    res.append(matrix[top][c])
+                top += 1
+                for r in range(top, bottom + 1):
+                    res.append(matrix[r][right])
+                right -= 1
+                if top <= bottom:
+                    for c in range(right, left - 1, -1):
+                        res.append(matrix[bottom][c])
+                    bottom -= 1
+                if left <= right:
+                    for r in range(bottom, top - 1, -1):
+                        res.append(matrix[r][left])
+                    left += 1
+            return res
+  time: O(m·n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def spiralOrder(self, matrix: List[List[int]]) -> List[int]:
+            res = []
+            top, bottom = 0, len(matrix) - 1
+            left, right = 0, len(matrix[0]) - 1
+            while top <= bottom and left <= right:
+                for c in range(left, right + 1):
+                    res.append(matrix[top][c])
+                top += 1
+                for r in range(top, bottom + 1):
+                    res.append(matrix[r][right])
+                right -= 1
+                {{if top <= bottom:}}
+                    for c in range(right, left - 1, -1):
+                        res.append(matrix[bottom][c])
+                    bottom -= 1
+                {{if left <= right:}}
+                    for r in range(bottom, top - 1, -1):
+                        res.append(matrix[r][left])
+                    left += 1
+            return res
+  tests: |
+    def brute_spiral(grid):
+        rows, cols = len(grid), len(grid[0])
+        dirs = [(0, 1), (1, 0), (0, -1), (-1, 0)]
+        seen = set()
+        res = []
+        r = c = d = 0
+        for _ in range(rows * cols):
+            res.append(grid[r][c])
+            seen.add((r, c))
+            nr, nc = r + dirs[d][0], c + dirs[d][1]
+            if not (0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen):
+                d = (d + 1) % 4
+                nr, nc = r + dirs[d][0], c + dirs[d][1]
+            r, c = nr, nc
+        return res
+
+
+    def test_spiral():
+        s = Solution()
+        assert s.spiralOrder([[4, 5], [7, 6]]) == [4, 5, 6, 7]
+        grid = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]
+        assert s.spiralOrder(grid) == [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]
+
+
+    def test_thin_shapes():
+        s = Solution()
+        assert s.spiralOrder([[9]]) == [9]
+        assert s.spiralOrder([[1, 2, 3]]) == [1, 2, 3]
+        assert s.spiralOrder([[1], [2], [3]]) == [1, 2, 3]
+        assert s.spiralOrder([[1, 2], [3, 4], [5, 6]]) == [1, 2, 4, 6, 5, 3]
+        assert s.spiralOrder([[1, 2, 3], [4, 5, 6]]) == [1, 2, 3, 6, 5, 4]
+- id: order
+  type: parsons
+  prompt: Order the lines of `lap(matrix, top, bottom, left, right)`, which returns the border of the
+    sub-grid with rows `top..bottom` and columns `left..right`, clockwise from its top-left cell, each
+    cell once (a lone row or column too).
+  answer: |
+    def lap(matrix, top, bottom, left, right):
+        res = [matrix[top][c] for c in range(left, right + 1)]
+        res += [matrix[r][right] for r in range(top + 1, bottom + 1)]
+        if top < bottom:
+            res += [matrix[bottom][c] for c in range(right - 1, left - 1, -1)]
+        if left < right:
+            res += [matrix[r][left] for r in range(bottom - 1, top, -1)]
+        return res
+  distractors:
+  - code: 'if top <= bottom:'
+    why: With a single row left, top equals bottom, and the bottom pass reads that same row again backwards.
+  - code: res += [matrix[r][left] for r in range(bottom, top - 1, -1)]
+    why: Going from bottom all the way to top repeats the two left corners, which the other edges already
+      took.
+  indent: user
+  tests: |
+    def test_whole_grid():
+        m = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]
+        case(lap, (m, 0, 2, 0, 3), [1, 2, 3, 4, 8, 12, 11, 10, 9, 5])
+        case(lap, ([[1, 2], [3, 4], [5, 6]], 0, 2, 0, 1), [1, 2, 4, 6, 5, 3])
+        case(lap, ([[1, 2, 3], [4, 5, 6]], 0, 1, 0, 2), [1, 2, 3, 6, 5, 4])
+
+
+    def test_inner_ring():
+        m = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]
+        case(lap, (m, 1, 2, 1, 2), [6, 7, 11, 10])
+
+
+    def test_lone_row_column_and_cell():
+        m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+        case(lap, (m, 1, 1, 0, 2), [4, 5, 6])
+        case(lap, (m, 0, 2, 1, 1), [2, 5, 8])
+        case(lap, (m, 1, 1, 1, 1), [5])

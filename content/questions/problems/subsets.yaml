@@ -1,0 +1,139 @@
+id: problem.subsets
+title: Subsets
+topic: backtracking
+difficulty: medium
+notes: 'Record the path at every call, not only at the leaves, then try each later element: append, recurse
+  with i + 1, pop. Store a copy (path[:]) because path keeps changing.'
+snippets:
+- lc.subsets
+preamble: |
+  import random
+  from itertools import combinations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: The values in nums are all different. List every subset of nums, from the empty one up to nums
+    itself, each exactly once. Neither the order of the subsets nor the order of the values inside one
+    matters.
+  answer:
+  - backtracking
+  - bit-manip
+  distractors:
+  - pattern: dp-1d
+    why: Nothing is being optimised and every subset has to be listed, so there is no table of best answers
+      to fill; the work is the 2ⁿ outputs themselves.
+  - pattern: greedy
+    why: Committing to one choice per step produces a single subset; the task is to list all of them.
+  - pattern: sliding-window
+    why: A subset can skip any values, so its members are not a contiguous stretch to slide over.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n distinct numbers (not counting the output)?
+  code: |
+    class Solution:
+        def subsets(self, nums: List[int]) -> List[List[int]]:
+            res = []
+            path = []
+
+            def backtrack(start: int) -> None:
+                res.append(path[:])
+                for i in range(start, len(nums)):
+                    path.append(nums[i])
+                    backtrack(i + 1)
+                    path.pop()
+
+            backtrack(0)
+            return res
+  time: O(n·2ⁿ)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def subsets(self, nums: List[int]) -> List[List[int]]:
+            res = []
+            path = []
+
+            def backtrack(start: int) -> None:
+                {{res.append(path[:])}}
+                for i in range(start, len(nums)):
+                    path.append(nums[i])
+                    {{backtrack(i + 1)}}
+                    path.pop()
+
+            backtrack(0)
+            return res
+  tests: |
+    def normalise(groups):
+        return sorted(sorted(g) for g in groups)
+
+
+    def brute_subsets(nums):
+        return [list(c) for size in range(len(nums) + 1) for c in combinations(nums, size)]
+
+
+    def test_subsets():
+        s = Solution()
+        assert normalise(s.subsets([3, 1, 2])) == normalise(
+            [[], [1], [2], [3], [1, 2], [1, 3], [2, 3], [1, 2, 3]]
+        )
+        assert normalise(s.subsets([-4, 0])) == [[], [-4], [-4, 0], [0]]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.subsets([]) == [[]]
+        assert s.subsets([9]) == [[], [9]]
+        res = s.subsets([5, 6, 7, 8, 9])
+        assert len(res) == 32
+        assert len({tuple(sorted(g)) for g in res}) == 32
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def subsets(self, nums: List[int]) -> List[List[int]]:
+            res = []
+            path = []
+
+            def backtrack(start: int) -> None:
+                res.append(path[:])
+                for i in range(start, len(nums)):
+                    path.append(nums[i])
+                    backtrack(i + 1)
+                    path.pop()
+
+            backtrack(0)
+            return res
+  distractors:
+  - code: res.append(path)
+    why: This stores the same list object every time; after all the pops every entry of res is empty.
+  - code: backtrack(start + 1)
+    why: Continuing from start + 1 instead of i + 1 lets a later call pick values already passed, so subsets
+      repeat.
+  tests: |
+    def normalise(groups):
+        return sorted(sorted(g) for g in groups)
+
+
+    def brute_subsets(nums):
+        return [list(c) for size in range(len(nums) + 1) for c in combinations(nums, size)]
+
+
+    def test_subsets():
+        s = Solution()
+        assert normalise(s.subsets([3, 1, 2])) == normalise(
+            [[], [1], [2], [3], [1, 2], [1, 3], [2, 3], [1, 2, 3]]
+        )
+        assert normalise(s.subsets([-4, 0])) == [[], [-4], [-4, 0], [0]]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.subsets([]) == [[]]
+        assert s.subsets([9]) == [[], [9]]
+        res = s.subsets([5, 6, 7, 8, 9])
+        assert len(res) == 32
+        assert len({tuple(sorted(g)) for g in res}) == 32

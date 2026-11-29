@@ -1,0 +1,163 @@
+id: problem.valid-parentheses
+title: Valid Parentheses
+topic: string
+difficulty: easy
+notes: 'Push openers; on a closer the stack must be non-empty and its top must be the matching opener.
+  The trap is the end: leftover openers mean invalid, so return `not stack`.'
+snippets:
+- lc.valid-parentheses
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'A string holds only the six characters ( ) [ ] { }. Decide whether it is well formed: every
+    closer matches the kind of the most recent unclosed opener, and nothing is left open at the end.'
+  answer:
+  - simulation
+  distractors:
+  - pattern: counting
+    why: Counting openers and closers of each kind can't tell "([)]" from "([])"; the kinds must close
+      in the reverse order they opened.
+  - pattern: two-pointers
+    why: Matching the first character with the last fails on "()[]", where the pairs sit side by side
+      instead of mirrored.
+  - pattern: hashing
+    why: A dict maps each closer to its opener, but on its own it can't remember which openers are still
+      waiting, and in what order.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length n?
+  code: |
+    class Solution:
+        def isValid(self, s: str) -> bool:
+            pairs = {")": "(", "]": "[", "}": "{"}
+            stack = []
+            for ch in s:
+                if ch in pairs:
+                    if not stack or stack[-1] != pairs[ch]:
+                        return False
+                    stack.pop()
+                else:
+                    stack.append(ch)
+            return not stack
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def isValid(self, s: str) -> bool:
+            pairs = {")": "(", "]": "[", "}": "{"}
+            stack = []
+            for ch in s:
+                if ch in pairs:
+                    {{if not stack or stack[-1] != pairs[ch]:}}
+                        return False
+                    stack.pop()
+                else:
+                    stack.append(ch)
+            {{return not stack}}
+  tests: |
+    def brute_is_valid(s):
+        prev = None
+        while prev != s:
+            prev = s
+            s = s.replace("()", "").replace("[]", "").replace("{}", "")
+        return s == ""
+
+
+    def random_brackets(rng):
+        out, closers = [], []
+        for _ in range(rng.randint(0, 8)):
+            if closers and rng.random() < 0.5:
+                out.append(closers.pop())
+            else:
+                opener, closer = rng.choice(["()", "[]", "{}"])
+                out.append(opener)
+                closers.append(closer)
+        out.extend(reversed(closers))
+        if out and rng.random() < 0.5:
+            out[rng.randrange(len(out))] = rng.choice("()[]{}")
+        return "".join(out)
+
+
+    def test_valid():
+        s = Solution()
+        assert s.isValid("[]")
+        assert s.isValid("{[()()]}")
+        assert s.isValid("[](){}")
+        assert s.isValid("")
+
+
+    def test_invalid():
+        s = Solution()
+        assert not s.isValid("[}")
+        assert not s.isValid("{(})")
+        assert not s.isValid("((")
+        assert not s.isValid("]")
+        assert not s.isValid("())")
+        assert not s.isValid("{")
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def isValid(self, s: str) -> bool:
+            pairs = {")": "(", "]": "[", "}": "{"}
+            stack = []
+            for ch in s:
+                if ch in pairs:
+                    if not stack or stack[-1] != pairs[ch]:
+                        return False
+                    stack.pop()
+                else:
+                    stack.append(ch)
+            return not stack
+  distractors:
+  - code: return True
+    why: Leftover openers, as in "((", mean something was never closed, so the end must check that nothing
+      is still waiting.
+  - code: 'if stack[-1] != pairs[ch]:'
+    why: Without checking for an empty stack first, a string that starts with a closer raises IndexError.
+  tests: |
+    def brute_is_valid(s):
+        prev = None
+        while prev != s:
+            prev = s
+            s = s.replace("()", "").replace("[]", "").replace("{}", "")
+        return s == ""
+
+
+    def random_brackets(rng):
+        out, closers = [], []
+        for _ in range(rng.randint(0, 8)):
+            if closers and rng.random() < 0.5:
+                out.append(closers.pop())
+            else:
+                opener, closer = rng.choice(["()", "[]", "{}"])
+                out.append(opener)
+                closers.append(closer)
+        out.extend(reversed(closers))
+        if out and rng.random() < 0.5:
+            out[rng.randrange(len(out))] = rng.choice("()[]{}")
+        return "".join(out)
+
+
+    def test_valid():
+        s = Solution()
+        assert s.isValid("[]")
+        assert s.isValid("{[()()]}")
+        assert s.isValid("[](){}")
+        assert s.isValid("")
+
+
+    def test_invalid():
+        s = Solution()
+        assert not s.isValid("[}")
+        assert not s.isValid("{(})")
+        assert not s.isValid("((")
+        assert not s.isValid("]")
+        assert not s.isValid("())")
+        assert not s.isValid("{")
