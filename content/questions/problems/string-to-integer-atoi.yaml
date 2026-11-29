@@ -1,0 +1,137 @@
+id: problem.string-to-integer-atoi
+title: String to Integer (atoi)
+topic: string
+difficulty: medium
+notes: Read in strict order (spaces, one sign, digits) with a single index and stop at the first character
+  that doesn't fit. Python ints don't overflow, so clamp once at the end.
+snippets:
+- lc.string-to-integer-atoi
+preamble: |
+  import random
+  import re
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Convert text to a 32-bit signed integer the way C''s atoi does: skip leading spaces, accept
+    one optional ''+'' or ''-'', then read digits up to the first character that isn''t one. No digits
+    means 0, and a value outside the 32-bit range is clamped to the nearest end of it.'
+  answer:
+  - simulation
+  distractors:
+  - pattern: sliding-window
+    why: There is no run of characters to optimise; the text is read once, left to right, and reading
+      stops at the first misfit.
+  - pattern: two-pointers
+    why: Only one index moves, forward; nothing closes in from the other end.
+  - pattern: dp-1d
+    why: No answer is built from smaller subproblems; each character is handled once by fixed rules.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length n?
+  code: |
+    class Solution:
+        def myAtoi(self, s: str) -> int:
+            i, n = 0, len(s)
+            while i < n and s[i] == " ":
+                i += 1
+            sign = 1
+            if i < n and s[i] in "+-":
+                if s[i] == "-":
+                    sign = -1
+                i += 1
+            res = 0
+            while i < n and s[i].isdigit():
+                res = res * 10 + int(s[i])
+                i += 1
+            return max(-(2**31), min(2**31 - 1, sign * res))
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def myAtoi(self, s: str) -> int:
+            i, n = 0, len(s)
+            while i < n and s[i] == " ":
+                i += 1
+            sign = 1
+            if i < n and s[i] in "+-":
+                if s[i] == "-":
+                    sign = -1
+                i += 1
+            res = 0
+            while i < n and s[i].isdigit():
+                {{res = res * 10 + int(s[i])}}
+                i += 1
+            {{return max(-(2**31), min(2**31 - 1, sign * res))}}
+  tests: |
+    def brute_atoi(s):
+        m = re.match(r" *([+-]?[0-9]+)", s)
+        if not m:
+            return 0
+        return max(-(2**31), min(2**31 - 1, int(m.group(1))))
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.myAtoi("   -0042xyz") == -42
+        assert sol.myAtoi("+7") == 7
+        assert sol.myAtoi("12 34") == 12
+        assert sol.myAtoi("3.9") == 3
+
+
+    def test_no_digits():
+        sol = Solution()
+        assert sol.myAtoi("") == 0
+        assert sol.myAtoi("   ") == 0
+        assert sol.myAtoi("x12") == 0
+        assert sol.myAtoi("-+5") == 0
+        assert sol.myAtoi(" - 5") == 0
+        assert sol.myAtoi("-") == 0
+
+
+    def test_clamping():
+        sol = Solution()
+        assert sol.myAtoi("2147483647") == 2147483647
+        assert sol.myAtoi(" 2147483648") == 2147483647
+        assert sol.myAtoi("-2147483648") == -2147483648
+        assert sol.myAtoi("-2147483649") == -2147483648
+        assert sol.myAtoi("-99999999999999") == -2147483648
+- id: order
+  type: parsons
+  prompt: '`s[i:]` is where the digits should begin and `sign` is 1 or -1. Order the lines of `read_digits(s,
+    i, sign)`, which reads digits up to the first character that isn''t one and returns the signed value
+    clamped to the 32-bit signed range.'
+  answer: |
+    def read_digits(s, i, sign):
+        res = 0
+        while i < len(s) and s[i].isdigit():
+            res = res * 10 + int(s[i])
+            i += 1
+        return max(-(2**31), min(2**31 - 1, sign * res))
+  distractors:
+  - code: 'while i < len(s) and s[i] != " ":'
+    why: The digits end at the first character that isn't a digit, not at the next space, so "4x" would
+      crash on int("x").
+  - code: return sign * min(res, 2**31 - 1)
+    why: The negative end is one further out (-2**31 fits), so clamping before applying the sign turns
+      it into -2**31 + 1.
+  indent: user
+  tests: |
+    def test_reads_digits():
+        case(read_digits, ("42", 0, 1), 42)
+        case(read_digits, ("-042x7", 1, -1), -42)
+        case(read_digits, ("12 3", 0, 1), 12)
+
+
+    def test_no_digits():
+        case(read_digits, ("+abc", 1, 1), 0)
+        case(read_digits, ("", 0, 1), 0)
+
+
+    def test_clamps():
+        case(read_digits, ("2147483647", 0, 1), 2147483647)
+        case(read_digits, ("2147483648", 0, 1), 2**31 - 1)
+        case(read_digits, ("2147483648", 0, -1), -(2**31))
+        case(read_digits, ("99999999999", 0, -1), -(2**31))

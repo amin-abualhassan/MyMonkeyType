@@ -1,0 +1,187 @@
+id: problem.subtree-of-another-tree
+title: Subtree of Another Tree
+topic: binary-tree
+difficulty: easy
+notes: Run a same-tree check at every node of root. A match must cover all of that node's descendants,
+  so a subtree that only starts like subRoot is not enough.
+snippets:
+- lc.subtree-of-another-tree
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+questions:
+- id: pattern
+  type: pattern
+  prompt: Two binary trees, root and subRoot. Does root contain a node whose whole subtree, down to every
+    leaf, is identical in shape and values to subRoot?
+  answer:
+  - dfs
+  - recursion
+  distractors:
+  - pattern: backtracking
+    why: Nothing is chosen and undone; each node of root is compared with subRoot and the search simply
+      moves on.
+  - pattern: union-find
+    why: There are no groups to merge; the question is whether the shape and values below one node match
+      exactly.
+  - pattern: level-order
+    why: Grouping nodes by depth adds nothing; each candidate still needs a full node-by-node comparison
+      with subRoot.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, where root has m nodes and height h and subRoot has n nodes?
+  code: |
+    class Solution:
+        def isSubtree(self, root: Optional[TreeNode], subRoot: Optional[TreeNode]) -> bool:
+            def same(p: Optional[TreeNode], q: Optional[TreeNode]) -> bool:
+                if not p and not q:
+                    return True
+                if not p or not q or p.val != q.val:
+                    return False
+                return same(p.left, q.left) and same(p.right, q.right)
+
+            if not subRoot:
+                return True
+            if not root:
+                return False
+            if same(root, subRoot):
+                return True
+            return self.isSubtree(root.left, subRoot) or self.isSubtree(root.right, subRoot)
+  time: O(m·n)
+  space: O(h)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def isSubtree(self, root: Optional[TreeNode], subRoot: Optional[TreeNode]) -> bool:
+            def same(p: Optional[TreeNode], q: Optional[TreeNode]) -> bool:
+                if not p and not q:
+                    return True
+                if not p or not q or p.val != q.val:
+                    return False
+                return same(p.left, q.left) and same(p.right, q.right)
+
+            if not subRoot:
+                return True
+            if not root:
+                return False
+            {{if same(root, subRoot):}}
+                return True
+            return self.isSubtree(root.left, subRoot) or self.isSubtree(root.right, subRoot)
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def shape(node):
+        if not node:
+            return None
+        return (node.val, shape(node.left), shape(node.right))
+
+
+    def from_shape(t):
+        if t is None:
+            return None
+        return TreeNode(t[0], from_shape(t[1]), from_shape(t[2]))
+
+
+    def nodes_of(root):
+        out = []
+        stack = [root] if root else []
+        while stack:
+            node = stack.pop()
+            out.append(node)
+            stack.extend(c for c in (node.left, node.right) if c)
+        return out
+
+
+    def brute_subtree(root, sub):
+        target = shape(sub)
+        return any(shape(node) == target for node in nodes_of(root))
+
+
+    def test_subtree():
+        s = Solution()
+        root = build([7, 2, 9, 1, 3, None, None, None, None, None, 8])
+        assert s.isSubtree(root, TreeNode(3, None, TreeNode(8))) is True
+        assert s.isSubtree(root, TreeNode(9)) is True
+        assert s.isSubtree(root, root) is True
+
+
+    def test_partial_match_is_not_enough():
+        s = Solution()
+        root = build([7, 2, 9, 1, 3, None, None, None, None, None, 8])
+        assert s.isSubtree(root, TreeNode(2, TreeNode(1), TreeNode(3))) is False
+        assert s.isSubtree(TreeNode(4, TreeNode(5)), TreeNode(4)) is False
+        assert s.isSubtree(TreeNode(4, TreeNode(5)), TreeNode(5)) is True
+
+
+    def test_duplicates_and_empty():
+        s = Solution()
+        chain = TreeNode(1, TreeNode(1, TreeNode(1, TreeNode(1))))
+        assert s.isSubtree(chain, TreeNode(1, TreeNode(1))) is True
+        assert s.isSubtree(chain, TreeNode(1, None, TreeNode(1))) is False
+        assert s.isSubtree(None, TreeNode(1)) is False
+- id: order
+  type: parsons
+  prompt: '`same(p, q)` (given) says whether two trees are identical. Order the lines so `is_subtree(root,
+    sub)` says whether some node of `root` has a subtree identical to `sub`; an empty `sub` always counts.'
+  setup: |
+    def same(p, q):
+        if not p and not q:
+            return True
+        if not p or not q or p.val != q.val:
+            return False
+        return same(p.left, q.left) and same(p.right, q.right)
+  answer: |
+    def is_subtree(root, sub):
+        if not sub:
+            return True
+        if not root:
+            return False
+        if same(root, sub):
+            return True
+        return is_subtree(root.left, sub) or is_subtree(root.right, sub)
+  distractors:
+  - code: return is_subtree(root.left, sub) and is_subtree(root.right, sub)
+    why: sub only has to appear on one side; requiring both sides rejects most real matches.
+  - code: 'if root.val == sub.val:'
+    why: Equal root values don't mean the whole subtree matches; the rest of the shape and values must
+      match too.
+  indent: user
+  tests: |
+    def test_found():
+        big = TreeNode(3, TreeNode(4, TreeNode(1), TreeNode(2)), TreeNode(5))
+        case(is_subtree, (big, TreeNode(4, TreeNode(1), TreeNode(2))), True)
+        case(is_subtree, (big, TreeNode(5)), True)
+        deep = TreeNode(1, None, TreeNode(2, None, TreeNode(3)))
+        case(is_subtree, (deep, TreeNode(3)), True)
+
+
+    def test_whole_subtree_must_match():
+        big = TreeNode(3, TreeNode(4, TreeNode(1), TreeNode(2)), TreeNode(5))
+        case(is_subtree, (big, TreeNode(4, TreeNode(1))), False)
+        case(is_subtree, (TreeNode(1, TreeNode(2)), TreeNode(1)), False)
+
+
+    def test_empty():
+        case(is_subtree, (None, None), True)
+        case(is_subtree, (TreeNode(0), None), True)
+        case(is_subtree, (None, TreeNode(0)), False)

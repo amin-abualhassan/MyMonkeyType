@@ -1,0 +1,104 @@
+id: problem.reverse-bits
+title: Reverse Bits
+topic: bit
+difficulty: easy
+notes: 'Run exactly 32 rounds: shift res left, append n''s lowest bit, shift n right. Stopping as soon
+  as n is 0 would lose the trailing zeros.'
+snippets:
+- lc.reverse-bits
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Read a number as an unsigned 32-bit value and mirror its bits: bit 0 swaps with bit 31, bit
+    1 with bit 30, and so on. Return the resulting value.'
+  answer:
+  - bit-manip
+  distractors:
+  - pattern: hashing
+    why: There is nothing to look up; each output bit comes straight from one input bit, so shifting and
+      masking needs no table.
+  - pattern: counting
+    why: Counting the set bits throws away their positions, and the positions are exactly what gets mirrored.
+  - pattern: greedy
+    why: There is no choice to make at any step; every bit's destination is fixed in advance.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a 32-bit input?
+  code: |
+    class Solution:
+        def reverseBits(self, n: int) -> int:
+            res = 0
+            for _ in range(32):
+                res = (res << 1) | (n & 1)
+                n >>= 1
+            return res
+  time: O(1)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def reverseBits(self, n: int) -> int:
+            res = 0
+            for _ in range(32):
+                {{res = (res << 1) | (n & 1)}}
+                n >>= 1
+            return res
+  tests: |
+    def brute_reverse_bits(n):
+        return int(format(n, "032b")[::-1], 2)
+
+
+    def test_reverse_bits():
+        s = Solution()
+        assert s.reverseBits(0) == 0
+        assert s.reverseBits(1) == 2**31
+        assert s.reverseBits(2**31) == 1
+        assert s.reverseBits(0b110) == 0b011 << 29
+
+
+    def test_all_ones_and_palindromes():
+        s = Solution()
+        assert s.reverseBits(2**32 - 1) == 2**32 - 1
+        assert s.reverseBits(0x80000001) == 0x80000001
+        assert s.reverseBits(0x0000FFFF) == 0xFFFF0000
+        assert s.reverseBits(s.reverseBits(123456789)) == 123456789
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def reverseBits(self, n: int) -> int:
+            res = 0
+            for _ in range(32):
+                res = (res << 1) | (n & 1)
+                n >>= 1
+            return res
+  distractors:
+  - code: 'while n:'
+    why: Stopping once n has no set bits left skips the trailing zeros, so 1 would come back as 1 instead
+      of 2**31.
+  - code: n <<= 1
+    why: Shifting n left never brings its higher bits down to bit 0, so every round reads the same bit.
+  tests: |
+    def brute_reverse_bits(n):
+        return int(format(n, "032b")[::-1], 2)
+
+
+    def test_reverse_bits():
+        s = Solution()
+        assert s.reverseBits(0) == 0
+        assert s.reverseBits(1) == 2**31
+        assert s.reverseBits(2**31) == 1
+        assert s.reverseBits(0b110) == 0b011 << 29
+
+
+    def test_all_ones_and_palindromes():
+        s = Solution()
+        assert s.reverseBits(2**32 - 1) == 2**32 - 1
+        assert s.reverseBits(0x80000001) == 0x80000001
+        assert s.reverseBits(0x0000FFFF) == 0xFFFF0000
+        assert s.reverseBits(s.reverseBits(123456789)) == 123456789

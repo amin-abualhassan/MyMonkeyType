@@ -1,0 +1,117 @@
+id: problem.valid-palindrome
+title: Valid Palindrome
+topic: string
+difficulty: easy
+notes: Walk inward from both ends, stepping past characters that aren't letters or digits, and compare
+  the lowercased characters. No cleaned copy of the string is needed.
+snippets:
+- lc.valid-palindrome
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Ignoring upper/lower case and skipping every character that is not a letter or a digit, does
+    a phrase read the same forwards and backwards? A phrase with no letters or digits at all counts as
+    a palindrome.
+  answer:
+  - two-pointers
+  distractors:
+  - pattern: sliding-window
+    why: No contiguous range grows or shrinks here; the character at each end is compared with its mirror
+      while both ends move inward.
+  - pattern: binary-search
+    why: There is no sorted order to halve; every mirrored pair of characters has to be compared.
+  - pattern: hashing
+    why: Counting characters in a dict ignores their order, so "ab" and "ba" would look the same.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length n?
+  code: |
+    class Solution:
+        def isPalindrome(self, s: str) -> bool:
+            l, r = 0, len(s) - 1
+            while l < r:
+                if not s[l].isalnum():
+                    l += 1
+                elif not s[r].isalnum():
+                    r -= 1
+                elif s[l].lower() != s[r].lower():
+                    return False
+                else:
+                    l += 1
+                    r -= 1
+            return True
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def isPalindrome(self, s: str) -> bool:
+            l, r = 0, len(s) - 1
+            while l < r:
+                if not s[l].isalnum():
+                    l += 1
+                elif not s[r].isalnum():
+                    r -= 1
+                {{elif s[l].lower() != s[r].lower():}}
+                    return False
+                else:
+                    l += 1
+                    r -= 1
+            return True
+  tests: |
+    def brute_is_palindrome(s):
+        cleaned = [ch.lower() for ch in s if ch.isalnum()]
+        return cleaned == cleaned[::-1]
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.isPalindrome("Never odd or even") is True
+        assert sol.isPalindrome("No 'x' in Nixon!") is True
+        assert sol.isPalindrome("Step on no cats") is False
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.isPalindrome("") is True
+        assert sol.isPalindrome(" ,.!") is True
+        assert sol.isPalindrome("Ab") is False
+        assert sol.isPalindrome("1b1") is True
+        assert sol.isPalindrome("a1") is False
+        assert sol.isPalindrome(".a,") is True
+- id: order
+  type: parsons
+  prompt: Order the lines so `is_palindrome(s)` says whether `s` reads the same both ways, ignoring case
+    (every character counts here, nothing is skipped).
+  answer: |
+    def is_palindrome(s):
+        l, r = 0, len(s) - 1
+        while l < r:
+            if s[l].lower() != s[r].lower():
+                return False
+            l += 1
+            r -= 1
+        return True
+  distractors:
+  - code: l, r = 0, len(s)
+    why: r would start one past the last character, so s[r] raises IndexError.
+  - code: r += 1
+    why: Both ends must move toward the middle; r += 1 walks off the end of the string.
+  indent: user
+  tests: |
+    def test_palindromes():
+        case(is_palindrome, ("Racecar",), True)
+        case(is_palindrome, ("abba",), True)
+        case(is_palindrome, ("a",), True)
+        case(is_palindrome, ("",), True)
+
+
+    def test_not_palindromes():
+        case(is_palindrome, ("abca",), False)
+        case(is_palindrome, ("ab",), False)
+        case(is_palindrome, ("abcab",), False)
+        case(is_palindrome, ("xabcbay",), False)

@@ -1,0 +1,117 @@
+id: problem.valid-anagram
+title: Valid Anagram
+topic: string
+difficulty: easy
+notes: Different lengths can never match. Count the first string, then count down with the second; a count
+  dropping below zero is a letter the first one lacks.
+snippets:
+- lc.valid-anagram
+preamble: |
+  import random
+  from collections import Counter
+questions:
+- id: pattern
+  type: pattern
+  prompt: Decide whether two strings are made of exactly the same letters, each used the same number of
+    times, only possibly in a different order.
+  answer:
+  - counting
+  - hashing
+  distractors:
+  - pattern: two-pointers
+    why: Comparing from both ends checks whether a string reads the same backwards, not whether two strings
+      use the same letters in any order.
+  - pattern: sliding-window
+    why: There is no run of letters to slide over; the two strings are compared as wholes, so one tally
+      each is enough.
+  - pattern: top-k
+    why: Nothing needs ranking; every letter's count has to match, not just the most frequent ones.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for strings of length n over a fixed alphabet (lowercase letters)?
+  code: |
+    class Solution:
+        def isAnagram(self, s: str, t: str) -> bool:
+            if len(s) != len(t):
+                return False
+            count = Counter(s)
+            for ch in t:
+                count[ch] -= 1
+                if count[ch] < 0:
+                    return False
+            return True
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def isAnagram(self, s: str, t: str) -> bool:
+            if len(s) != len(t):
+                return False
+            count = Counter(s)
+            for ch in t:
+                count[ch] -= 1
+                {{if count[ch] < 0:}}
+                    return False
+            return True
+  tests: |
+    def brute_is_anagram(s, t):
+        return sorted(s) == sorted(t)
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.isAnagram("listen", "silent") is True
+        assert sol.isAnagram("dusty", "study") is True
+        assert sol.isAnagram("hello", "hallo") is False
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.isAnagram("", "") is True
+        assert sol.isAnagram("a", "ab") is False
+        assert sol.isAnagram("ab", "a") is False
+        assert sol.isAnagram("aab", "abb") is False
+        assert sol.isAnagram("x", "x") is True
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def isAnagram(self, s: str, t: str) -> bool:
+            if len(s) != len(t):
+                return False
+            count = Counter(s)
+            for ch in t:
+                count[ch] -= 1
+                if count[ch] < 0:
+                    return False
+            return True
+  distractors:
+  - code: count[ch] += 1
+    why: Adding the second string's letters only grows the counts; count down, so a letter the first string
+      lacks goes below zero.
+  - code: 'if count[ch] > 0:'
+    why: After counting down, a positive count only means letters are still left over; a mismatch shows
+      up as a count below zero.
+  tests: |
+    def brute_is_anagram(s, t):
+        return sorted(s) == sorted(t)
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.isAnagram("listen", "silent") is True
+        assert sol.isAnagram("dusty", "study") is True
+        assert sol.isAnagram("hello", "hallo") is False
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.isAnagram("", "") is True
+        assert sol.isAnagram("a", "ab") is False
+        assert sol.isAnagram("ab", "a") is False
+        assert sol.isAnagram("aab", "abb") is False
+        assert sol.isAnagram("x", "x") is True

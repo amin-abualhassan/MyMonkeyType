@@ -1,0 +1,166 @@
+id: problem.time-based-key-value-store
+title: Time Based Key Value Store
+topic: design
+difficulty: medium
+notes: Because set timestamps arrive in increasing order, each key's list of (timestamp, value) pairs
+  is already sorted; get binary searches it for the last pair with timestamp <= the query, remembering
+  the best candidate as it goes.
+snippets:
+- lc.time-based-key-value-store
+preamble: |
+  import random
+  from collections import defaultdict
+questions:
+- id: pattern
+  type: pattern
+  prompt: Build a versioned store with set(key, value, timestamp) and get(key, timestamp). get returns
+    the value set for that key at the latest timestamp not after the one asked for, or "" if there is
+    none. Timestamps passed to set only ever increase.
+  answer:
+  - binary-search
+  - design
+  distractors:
+  - pattern: binary-search-on-answer
+    why: There is no numeric range of candidate answers to test; the search runs directly over a key's
+      stored, already ordered timestamps.
+  - pattern: two-pointers
+    why: Each get is one lookup in one ordered list; there is no pair of positions moving toward each
+      other.
+  - pattern: sliding-window
+    why: A get asks about a single moment, not a contiguous run of entries, so there is no window to maintain.
+- id: complexity
+  type: complexity
+  prompt: Time and extra space of one get call, for a key that has n stored pairs?
+  code: |
+    def get(self, key: str, timestamp: int) -> str:
+        values = self.store.get(key, [])
+        res = ""
+        lo, hi = 0, len(values) - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if values[mid][0] <= timestamp:
+                res = values[mid][1]
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        return res
+  time: O(log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class TimeMap:
+        def __init__(self):
+            self.store = defaultdict(list)
+
+        def set(self, key: str, value: str, timestamp: int) -> None:
+            self.store[key].append((timestamp, value))
+
+        def get(self, key: str, timestamp: int) -> str:
+            values = self.store.get(key, [])
+            res = ""
+            lo, hi = 0, len(values) - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                {{if values[mid][0] <= timestamp:}}
+                    {{res = values[mid][1]}}
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return res
+  tests: |
+    def brute_time_map(ops):
+        entries, out = [], []
+        for op, key, value, ts in ops:
+            if op == "set":
+                entries.append((key, value, ts))
+            else:
+                best_ts, best = -1, ""
+                for k, v, t in entries:
+                    if k == key and best_ts < t <= ts:
+                        best_ts, best = t, v
+                out.append(best)
+        return out
+
+
+    def run(ops):
+        tm = TimeMap()
+        out = []
+        for op, key, value, ts in ops:
+            if op == "set":
+                tm.set(key, value, ts)
+            else:
+                out.append(tm.get(key, ts))
+        return out
+
+
+    def test_versions():
+        tm = TimeMap()
+        tm.set("color", "red", 3)
+        tm.set("color", "blue", 7)
+        tm.set("size", "L", 8)
+        tm.set("color", "green", 10)
+        assert tm.get("color", 2) == ""
+        assert tm.get("color", 3) == "red"
+        assert tm.get("color", 6) == "red"
+        assert tm.get("color", 7) == "blue"
+        assert tm.get("color", 9) == "blue"
+        assert tm.get("color", 50) == "green"
+        assert tm.get("size", 7) == ""
+        assert tm.get("size", 8) == "L"
+
+
+    def test_unknown_key_and_single_entry():
+        tm = TimeMap()
+        assert tm.get("missing", 5) == ""
+        tm.set("k", "v", 1)
+        assert tm.get("k", 1) == "v"
+        assert tm.get("k", 0) == ""
+        assert tm.get("other", 1) == ""
+- id: write
+  type: write
+  prompt: '`values` is a list of (timestamp, value) pairs in increasing timestamp order. Write `latest(values,
+    timestamp)` returning the value of the last pair whose timestamp is at most `timestamp`, or "" if
+    there is none, in O(log n) without scanning the pairs.'
+  answer: |
+    def latest(values, timestamp):
+        res = ""
+        lo, hi = 0, len(values) - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if values[mid][0] <= timestamp:
+                res = values[mid][1]
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        return res
+  tests: |
+    class Probe(list):
+        reads = 0
+
+        def __getitem__(self, i):
+            Probe.reads += 1
+            return super().__getitem__(i)
+
+
+    def test_latest():
+        pairs = [(1, "a"), (4, "b"), (9, "c")]
+        case(latest, (pairs, 0), "")
+        case(latest, (pairs, 1), "a")
+        case(latest, (pairs, 3), "a")
+        case(latest, (pairs, 4), "b")
+        case(latest, (pairs, 8), "b")
+        case(latest, (pairs, 9), "c")
+        case(latest, (pairs, 100), "c")
+        case(latest, ([], 5), "")
+        case(latest, ([(2, "x"), (3, "y")], 2), "x")
+
+
+    def test_few_reads():
+        values = Probe((t, str(t)) for t in range(0, 3000, 3))
+        Probe.reads = 0
+        assert latest(values, 1501) == "1500"
+        assert Probe.reads <= 30
+  forbids:
+  - For

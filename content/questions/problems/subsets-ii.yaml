@@ -1,0 +1,131 @@
+id: problem.subsets-ii
+title: Subsets II
+topic: backtracking
+difficulty: medium
+notes: 'Sort first, then skip nums[i] when i > start and it equals nums[i - 1]: a repeated value may go
+  deeper into the path, but never twice as the choice at the same level.'
+snippets:
+- lc.subsets-ii
+preamble: |
+  import random
+  from itertools import combinations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: nums may hold the same value more than once. List every distinct subset, the empty one included;
+    two subsets holding the same values the same number of times count as one and must appear only once.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: bit-manip
+    why: Running through every bitmask builds each repeated subset once per copy of the value, so it needs
+      a set to drop duplicates and still does all the wasted work.
+  - pattern: dp-1d
+    why: Nothing is being optimised and every subset has to be listed, so there is no table of best answers
+      to fill.
+  - pattern: greedy
+    why: Committing to one choice per step produces a single subset; the task is to list all distinct
+      ones.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n numbers (not counting the output)?
+  code: |
+    class Solution:
+        def subsetsWithDup(self, nums: List[int]) -> List[List[int]]:
+            nums.sort()
+            res = []
+            path = []
+
+            def backtrack(start: int) -> None:
+                res.append(path[:])
+                for i in range(start, len(nums)):
+                    if i > start and nums[i] == nums[i - 1]:
+                        continue
+                    path.append(nums[i])
+                    backtrack(i + 1)
+                    path.pop()
+
+            backtrack(0)
+            return res
+  time: O(n·2ⁿ)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def subsetsWithDup(self, nums: List[int]) -> List[List[int]]:
+            nums.sort()
+            res = []
+            path = []
+
+            def backtrack(start: int) -> None:
+                res.append(path[:])
+                for i in range(start, len(nums)):
+                    {{if i > start and nums[i] == nums[i - 1]:}}
+                        continue
+                    path.append(nums[i])
+                    backtrack(i + 1)
+                    path.pop()
+
+            backtrack(0)
+            return res
+  tests: |
+    def normalise(groups):
+        return sorted(tuple(sorted(g)) for g in groups)
+
+
+    def brute_subsets_with_dup(nums):
+        found = set()
+        for size in range(len(nums) + 1):
+            for combo in combinations(sorted(nums), size):
+                found.add(combo)
+        return sorted(found)
+
+
+    def test_subsets_with_dup():
+        s = Solution()
+        assert normalise(s.subsetsWithDup([2, 1, 2])) == [
+            (),
+            (1,),
+            (1, 2),
+            (1, 2, 2),
+            (2,),
+            (2, 2),
+        ]
+        assert normalise(s.subsetsWithDup([5, 3])) == [(), (3,), (3, 5), (5,)]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.subsetsWithDup([]) == [[]]
+        assert normalise(s.subsetsWithDup([7, 7, 7])) == [(), (7,), (7, 7), (7, 7, 7)]
+        assert len(s.subsetsWithDup([0, 0, 1, 1])) == 9
+- id: order
+  type: parsons
+  prompt: '`nums` is sorted. Order the lines so `level_choices(nums, start)` returns the indexes that
+    one level of the duplicate-free subset search branches on: from `start` on, each distinct value once.'
+  answer: |
+    def level_choices(nums, start):
+        res = []
+        for i in range(start, len(nums)):
+            if i > start and nums[i] == nums[i - 1]:
+                continue
+            res.append(i)
+        return res
+  distractors:
+  - code: 'if nums[i] == nums[i - 1]:'
+    why: Without i > start the first choice at a level is skipped too, so a path like [2, 2] is never
+      built.
+  - code: 'if i > 0 and nums[i] == nums[i - 1]:'
+    why: This also compares against the value chosen one level up, so a repeated value can never go deeper
+      into the path.
+  indent: user
+  tests: |
+    def test_level_choices():
+        case(level_choices, ([1, 2, 2, 3], 0), [0, 1, 3])
+        case(level_choices, ([1, 2, 2, 3], 2), [2, 3])
+        case(level_choices, ([2, 2, 2], 1), [1])
+        case(level_choices, ([1, 1, 2, 2], 1), [1, 2])
+        case(level_choices, ([5], 1), [])

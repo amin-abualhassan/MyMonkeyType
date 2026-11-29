@@ -1,0 +1,143 @@
+id: problem.word-search
+title: Word Search
+topic: backtracking
+difficulty: medium
+notes: Overwrite the cell with a marker before exploring its neighbours and put the letter back afterwards,
+  so a path never reuses a cell and the board ends unchanged. Check i == len(word) before the bounds check.
+snippets:
+- lc.word-search
+preamble: |
+  import random
+  from itertools import permutations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A grid of letters and a word. Decide whether the word can be spelled along a path that steps
+    up, down, left or right from cell to cell and never visits the same cell twice.
+  answer:
+  - backtracking
+  - dfs
+  distractors:
+  - pattern: dp-1d
+    why: A path can't reuse a cell, so what is still possible depends on every cell used so far, not on
+      a small state you could tabulate.
+  - pattern: greedy
+    why: Following the first neighbour that matches can run into a dead end while another neighbour would
+      have spelled the word.
+  - pattern: bfs
+    why: Expanding level by level mixes many partial paths together and can't keep track of which cells
+      each one has used.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this pre-check, for an m x n board of lowercase letters?
+  approach: Before any searching, return False if the word has more letters than the board has cells;
+    otherwise count the board's letters and the word's letters with two Counters and return False if the
+    word needs more of some letter than the board holds.
+  time: O(m·n)
+  space: O(1)
+  notes: The search itself costs up to O(m·n·3^L) time for a word of length L (after the first step each
+    cell has at most 3 unused directions) and O(L) space for the recursion.
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def exist(self, board: List[List[str]], word: str) -> bool:
+            rows, cols = len(board), len(board[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+            def dfs(r: int, c: int, i: int) -> bool:
+                if i == len(word):
+                    return True
+                if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+                    return False
+                {{board[r][c] = "#"}}
+                found = any({{dfs(r + dr, c + dc, i + 1)}} for dr, dc in dirs)
+                {{board[r][c] = word[i]}}
+                return found
+
+            for r in range(rows):
+                for c in range(cols):
+                    if dfs(r, c, 0):
+                        return True
+            return False
+  tests: |
+    def grid(*lines):
+        return [list(line) for line in lines]
+
+
+    def brute_exist(board, word):
+        cells = [(r, c) for r in range(len(board)) for c in range(len(board[0]))]
+        for path in permutations(cells, len(word)):
+            if any(board[r][c] != ch for (r, c), ch in zip(path, word)):
+                continue
+            steps = zip(path, path[1:])
+            if all(abs(r1 - r2) + abs(c1 - c2) == 1 for (r1, c1), (r2, c2) in steps):
+                return True
+        return False
+
+
+    def test_exist():
+        board = grid("cats", "aone", "rtdx")
+        s = Solution()
+        assert s.exist(board, "cart")
+        assert s.exist(board, "tone")
+        assert s.exist(board, "send")
+        assert not s.exist(board, "cast")
+        assert not s.exist(board, "cac")
+        assert board == grid("cats", "aone", "rtdx")
+
+
+    def test_edges():
+        s = Solution()
+        assert s.exist(grid("q"), "q")
+        assert not s.exist(grid("q"), "qq")
+        assert not s.exist(grid("ab"), "aba")
+        assert s.exist(grid("ab", "ba"), "abab")
+        assert not s.exist(grid("ab"), "abc")
+- id: order
+  type: parsons
+  prompt: '`board`, `word`, `rows`, `cols` and `dirs` are set. Order the lines of `dfs(r, c, i)` so it
+    says whether `word[i:]` can be spelled starting at cell (r, c) without reusing a cell, leaving the
+    board as it was.'
+  setup: |
+    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    board, word, rows, cols = [["a"]], "a", 1, 1
+  answer: |
+    def dfs(r, c, i):
+        if i == len(word):
+            return True
+        if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+            return False
+        board[r][c] = "#"
+        found = any(dfs(r + dr, c + dc, i + 1) for dr, dc in dirs)
+        board[r][c] = word[i]
+        return found
+  distractors:
+  - code: found = all(dfs(r + dr, c + dc, i + 1) for dr, dc in dirs)
+    why: The rest of the word only has to continue from one neighbour, not from all four.
+  - code: 'if i == len(word) - 1:'
+    why: Stopping one letter early accepts a path whose last cell was never compared with the last letter.
+  indent: user
+  tests: |
+    def spell(lines, w):
+        global board, word, rows, cols
+        board, word = [list(line) for line in lines], w
+        rows, cols = len(board), len(board[0])
+        found = any(dfs(r, c, 0) for r in range(rows) for c in range(cols))
+        return found, ["".join(row) for row in board]
+
+
+    def test_found():
+        assert spell(["cat", "xog"], "cat") == (True, ["cat", "xog"])
+        assert spell(["cat", "xog"], "aog") == (True, ["cat", "xog"])
+        assert spell(["cat", "xog"], "gtac") == (True, ["cat", "xog"])
+        assert spell(["cat", "xog"], "cxo") == (True, ["cat", "xog"])
+
+
+    def test_not_found():
+        assert spell(["cat", "xog"], "aca") == (False, ["cat", "xog"])
+        assert spell(["cat", "xog"], "cag") == (False, ["cat", "xog"])
+        assert spell(["cat", "xog"], "caz") == (False, ["cat", "xog"])
+        assert spell(["cat", "xog"], "gotac") == (False, ["cat", "xog"])

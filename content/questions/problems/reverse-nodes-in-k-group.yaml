@@ -1,0 +1,189 @@
+id: problem.reverse-nodes-in-k-group
+title: Reverse Nodes in k-Group
+topic: linked-list
+difficulty: hard
+notes: Find the k-th node first and stop if the block is short. Reverse the block with prev starting at
+  the node after it, so the old head ends up linked to the rest; that old head is the next group_prev.
+snippets:
+- lc.reverse-nodes-in-k-group
+preamble: |
+  from typing import Optional
+
+
+  class ListNode:
+      def __init__(self, val=0, next=None):
+          self.val = val
+          self.next = next
+questions:
+- id: pattern
+  type: pattern
+  prompt: Walk a linked list in consecutive blocks of k nodes and reverse the order of the nodes inside
+    every full block. A shorter block left at the end stays as it is. Relink the nodes themselves (do
+    not just swap values) and return the head.
+  answer:
+  - in-place
+  distractors:
+  - pattern: fast-slow-pointers
+    why: Walkers at two speeds find a middle or a cycle; the block ends here are found by counting k steps,
+      not by speed.
+  - pattern: recursion
+    why: Recursing once per block works too, but the call stack grows to n/k frames where a loop that
+      relinks needs O(1) space.
+  - pattern: hashing
+    why: Storing the nodes in a dict or list by position makes reversing easy but costs O(n) extra space
+      for something relinking does in place.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n nodes?
+  code: |
+    class Solution:
+        def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+            dummy = ListNode(0, head)
+            group_prev = dummy
+            while True:
+                kth = group_prev
+                for _ in range(k):
+                    kth = kth.next
+                    if not kth:
+                        return dummy.next
+                group_next = kth.next
+                prev, cur = group_next, group_prev.next
+                while cur is not group_next:
+                    nxt = cur.next
+                    cur.next = prev
+                    prev = cur
+                    cur = nxt
+                first = group_prev.next
+                group_prev.next = kth
+                group_prev = first
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def reverseKGroup(self, head: Optional[ListNode], k: int) -> Optional[ListNode]:
+            dummy = ListNode(0, head)
+            group_prev = dummy
+            while True:
+                kth = group_prev
+                for _ in range(k):
+                    kth = kth.next
+                    if not kth:
+                        return dummy.next
+                group_next = kth.next
+                {{prev, cur = group_next, group_prev.next}}
+                while cur is not group_next:
+                    nxt = cur.next
+                    cur.next = prev
+                    prev = cur
+                    cur = nxt
+                first = group_prev.next
+                {{group_prev.next = kth}}
+                {{group_prev = first}}
+  tests: |
+    def build(values):
+        dummy = cur = ListNode()
+        for v in values:
+            cur.next = ListNode(v)
+            cur = cur.next
+        return dummy.next
+
+
+    def to_list(head):
+        out = []
+        while head:
+            out.append(head.val)
+            head = head.next
+        return out
+
+
+    def run(values, k):
+        return to_list(Solution().reverseKGroup(build(values), k))
+
+
+    def test_groups():
+        assert run([1, 2, 3, 4, 5, 6, 7], 3) == [3, 2, 1, 6, 5, 4, 7]
+        assert run([10, 20, 30, 40], 2) == [20, 10, 40, 30]
+        assert run([4, 8, 15, 16, 23, 42], 3) == [15, 8, 4, 42, 23, 16]
+
+
+    def test_edges():
+        assert run([], 2) == []
+        assert run([9], 1) == [9]
+        assert run([1, 2, 3], 1) == [1, 2, 3]
+        assert run([1, 2, 3], 3) == [3, 2, 1]
+        assert run([1, 2, 3], 4) == [1, 2, 3]
+
+
+    def test_relinks_nodes():
+        head = build([7, 8, 9])
+        second = head.next
+        res = Solution().reverseKGroup(head, 2)
+        assert res is second
+        assert res.next is head
+        assert head.next.val == 9
+- id: order
+  type: parsons
+  prompt: Order the lines of `reverse_block(head, stop)`, which reverses the nodes from `head` up to (not
+    including) `stop`, leaves the old head linked to `stop`, and returns the new first node.
+  answer: |
+    def reverse_block(head, stop):
+        prev, cur = stop, head
+        while cur is not stop:
+            nxt = cur.next
+            cur.next = prev
+            prev = cur
+            cur = nxt
+        return prev
+  distractors:
+  - code: prev, cur = None, head
+    why: Starting prev at None cuts the reversed block off from the rest of the list; the old head has
+      to end up pointing at stop.
+  - code: 'while cur:'
+    why: Running to the end of the list reverses everything after the block too, not just the nodes before
+      stop.
+  indent: user
+  tests: |
+    def build(values):
+        dummy = cur = ListNode()
+        for v in values:
+            cur.next = ListNode(v)
+            cur = cur.next
+        return dummy.next
+
+
+    def to_list(head):
+        out = []
+        while head:
+            out.append(head.val)
+            head = head.next
+        return out
+
+
+    def nth(head, i):
+        for _ in range(i):
+            head = head.next
+        return head
+
+
+    def test_block_in_the_middle_of_a_list():
+        head = build([1, 2, 3, 4, 5])
+        stop = nth(head, 3)
+        res = reverse_block(head, stop)
+        assert to_list(res) == [3, 2, 1, 4, 5]
+        assert head.next is stop
+
+
+    def test_whole_list():
+        head = build([6, 7, 8])
+        assert to_list(reverse_block(head, None)) == [8, 7, 6]
+        assert head.next is None
+
+
+    def test_one_node_and_empty_block():
+        head = build([4, 9])
+        assert to_list(reverse_block(head, head.next)) == [4, 9]
+        stop = build([5])
+        assert reverse_block(stop, stop) is stop
