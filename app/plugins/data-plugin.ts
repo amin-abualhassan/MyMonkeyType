@@ -9,6 +9,8 @@ export type DataPluginOptions = {
   dataDir: string;
   /** content/ (Phase 2.5: the misses inbox lives in content/_inbox/) */
   contentDir?: string;
+  /** extra fields for /api/health (the grader's workers) */
+  health?: () => Record<string, unknown>;
 };
 
 /** Marker the start script checks, so it never mistakes another app on 4545 for us. */
@@ -80,6 +82,7 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
               ok: true,
               app: HEALTH_APP_ID,
               dataDir: options.dataDir,
+              ...(options.health ? options.health() : {}),
             }),
         }),
       );

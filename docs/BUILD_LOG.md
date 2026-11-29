@@ -366,3 +366,41 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
   - `e2e:content:extended`: 2,686/2,687 in 37.7 min. The one failure was real, in the test helper: `drill.stacks-queues.guard-short-circuit`'s answer `[]` has no token that may be a gap on its own, so gap mode had nothing to type. The helper now blanks the first line with code then, as cloze does (6b3ce393e); the only unit affected.
 - **`pnpm check` on 6b3ce393e** (the merged head's code, on mains power): typecheck, lint, unit 1,677, validate OK, E2E 322/322 in 10.1 min. The three tests above on that head: 15/15 (all presets, strict, gap mode, cloze, fade styles). Every run's data guard: `data/` unchanged.
 - Merged into `main` and pushed.
+
+---
+
+# Question track (build prompt of 2026-11-29)
+
+The prompt (replacing an earlier "check mode" idea), in short:
+
+- **Two tracks** sharing spaced repetition, recipes, stats and Today: the typing track (unchanged, graded by text) and a new **question track**, graded by running real Python or by a verified answer key. The drills move there.
+- **S1 execution**: a pool of 2 warm Python workers (`tools/grader/runner.py`) supervised by the dev server; JSON lines; fresh globals per job; stdout/stderr capped at 64 KB; 3 s timeout → kill, respawn, the other worker keeps serving; crash recovery; health in `/api/health`; p95 < 250 ms warm. **One grader** (`tools/grader/grader.py`) used by the runner and the validator. `POST /api/answer {questionId, answer}`: the server looks the question up; the client never sends grading specs. Rules: `expect` (last expression → single-name assignment → one printed line; equality plus type), `expect_stdout`, `check`, `tests` (first failing assertion with inputs, expected vs got), `requires` / `forbids`; one clear reason per failure.
+- **S2 content**: `content/questions/<topic>/<concept>.yaml`, one concept per file with several questions; strict schema in TS (zod) and Python, cross-checked; `docs/QUESTION_FORMAT.md`. Nine types: write, predict, choice, fill, fix, parsons, trace, pattern, complexity (validator proofs per type; `breakit` reserved). Feedback (S2.3): verdict and reason, standard answer, "your version differs" + Save my version (also accepted by the typing track), the picked option's why and the concept's notes, Next / Try again (first submission decides), Type it, optional auto-advance. Hints (S2.4): `Ctrl+;` type-specific hint, `Ctrl+'` reveal; either rates Again.
+- **S3**: the card is the concept (extends `deriveCards`, pure and deterministic); learning = notes + worked example → a recognition question → a production question (both right on first submission → review); review picks a question avoiding the last 2 types/questions, type weights (production 2×), reshuffled options; ratings Again / Hard / Good / Easy by per-type time thresholds; attempts record track, ids, type, answer (4 KB), verdict, times, hints, matchedStandard, wrong option.
+- **S4** keyboard-first answering UI per type. **S5** solve from blank (tests on the server; recall attempt on the snippet's card; quick pick, recipe mode `solve`, Interview mode = solve from blank, 25 min). **S6** migrate every drill into concepts (`_migration.yaml` carries history), retire drills from the typing track, `process-misses` writes question files. **S7** recipe modes `questions` / `solve`, Concept review recipe, Daily questions step, Syntax drills → Concept review, quick picks per type, Misconceptions, Library → Concepts, Stats → Questions, filters, Today counts. **S8** content: ≥220 concepts, ≥950 questions (per-type minimums, production ≥50%, a pattern question per problem), mutation spot-check of 50. **S9** tests (pytest grader, runner, proofs, schema cross-check, `e2e:questions`, UI E2E, migration fixture, screens). **S10** milestones X0–X8; X8 = full gates, independent review, real-Chrome check, `data/` untouched, :4545 serving `main` with the user's real data (merging `MyMonkeyType-run`'s history), merge, report.
+
+## Status
+
+| M | Status | Notes |
+|---|---|---|
+| X0 baseline | done | see below |
+| X1 runner + grader | done | see below |
+| X2 schema + samples | in progress | parsers written (TS + Python), validator proves questions |
+| X3 answering UI | pending | |
+| X4 concept cards | pending | |
+| X5 solve + integration | pending | |
+| X6 drills migration | pending | |
+| X7 content | pending | |
+| X8 acceptance | pending | |
+
+## X0 (done)
+
+- Branch `questions` from `main` = 2b581c66c. No `check-mode` leftovers anywhere (branches, stashes, commits, files): nothing to keep or discard (DECISIONS #232).
+- `data/` backed up to `data/backups/pre-questions-20261129-220055/` (history.jsonl sha256 d89b2bfd…, user.json fa82f6f3…, unchanged since the Phase 2 backup). The live copy the user practises from (`../MyMonkeyType-run`, served on :4545: history a147c9ec…, 42 attempts, 11 of them drills from tonight) backed up to `…/run-checkout/` and the scratchpad; not touched.
+- Baseline on unchanged `main` in `../MyMonkeyType-drillrun`: `pnpm check` green (typecheck, lint, unit, validate, E2E **322/322** in 10.0 min); content suites: see the X0 baseline lines below when they finish.
+
+## X1 (done)
+
+- `tools/grader/grader.py` (the one grader: S1.3 rules, the nine types' grading and proofs, solve from blank, the drill checks moved from `drill_runner.py`), `tools/grader/mutants.py`, `tools/grader/runner.py` (warm worker), `tools/grader/prove_file.py` (validator proofs per concept file); `app/plugins/python-path.ts`, `app/plugins/grader-pool.ts` (2 workers, timeouts, crash recovery, health), `app/plugins/grader-plugin.ts` (`POST /api/answer`, `POST /api/solve`), `/api/health` → `grader`. The content plugin keeps the full index on the server and serves the client a public one (no grading specs).
+- Tests: pytest `tools/grader/test_grader.py` (59: every S1.3 rule, each type's grading and proof, trace instrumentation, parsons assembly, fill substitution, requires/forbids, exceptions, output caps, state put back between jobs, solve splicing, drill checks), run inside `pnpm test` by `tools/grader/grader.test.ts`; `app/plugins/grader-pool.test.ts` (8: fresh namespaces, timeout → kill → respawn while the other worker serves, crash recovery, raw fd writes can't break the protocol, 24 concurrent jobs, p95 < 250 ms warm, no Python → a clear error); E2E `e2e/grader-api.spec.ts` (5: health with 2 warm workers, solve passes/fails with the failing test named, a re-solve variant runs its canonical tests, an infinite loop times out while the next answer is served, unknown ids refused).
+- Validator switched to the shared grader: `validate: OK, 396 file(s), 832 practice unit(s)` and `cross-checks: 230 of 249` exactly as before, plus a `questions:` line.

@@ -7,4 +7,8 @@ export const API_PATHS = {
   dataImport: "/api/import",
   /** Phase 2.5: "my misses" (GET list, POST {text, context}, DELETE ?id=) */
   misses: "/api/misses",
+  /** question track: POST {questionId, answer} -> the grader's verdict */
+  answer: "/api/answer",
+  /** solve from blank: POST {snippetId, body} -> the tests' verdict */
+  solve: "/api/solve",
 } as const;

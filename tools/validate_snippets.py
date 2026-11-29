@@ -3,6 +3,7 @@
 usage:
   python tools/validate_snippets.py [files...]        validate all (or just these) files
   python tools/validate_snippets.py --dump [files...] print parsed units as JSON
+  python tools/validate_snippets.py --dump-questions  print parsed concept files as JSON
   options: --content-dir DIR  (default: content/)
 
 The header/region parsing mirrors app/src/content/parser.ts rule for rule;
@@ -189,6 +190,18 @@ def ensure_module(module: str, pip_name: str):
 
 
 yaml = ensure_module("yaml", "pyyaml")
+
+# question track (S2): concept files under content/questions/, proved by the
+# shared grader (tools/grader/grader.py) in a process per file
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from questions import (  # noqa: E402
+    cross_check_concepts,
+    list_concept_files,
+    parse_concept_file,
+)
+
+PROVE_FILE = Path(__file__).resolve().parent / "grader" / "prove_file.py"
+PROVE_TIMEOUT_S = float(os.environ.get("MMT_PROVE_TIMEOUT", "120"))
 
 
 @dataclass
@@ -1344,6 +1357,12 @@ def load_vocab(content_dir: Path) -> dict:
     keys = ("kind", "topics", "patterns", "structures", "sources")
     vocab = {k: [x for x in (raw.get(k) or []) if isinstance(x, str)] for k in keys}
     vocab["categories"] = raw.get("categories") or {}
+    conf = raw.get("confusable") or {}
+    vocab["confusable"] = {
+        k: [x for x in v if isinstance(x, str)]
+        for k, v in (conf.items() if isinstance(conf, dict) else [])
+        if isinstance(v, list)
+    }
     return vocab
 
 
@@ -1369,22 +1388,80 @@ def parse_all(content_dir: Path, vocab: dict) -> dict[str, tuple[Parsed, str, by
     return result
 
 
-def select(content_dir: Path, args_files: list[str], all_files: list[str]) -> list[str]:
+def select(
+    content_dir: Path,
+    args_files: list[str],
+    all_files: list[str],
+    concept_files: list[str] | None = None,
+) -> list[str]:
     if not args_files:
-        return all_files
+        return all_files + (concept_files or [])
     chosen = []
     for f in args_files:
         rel = Path(f).resolve().relative_to(content_dir.resolve()).as_posix()
-        if rel not in all_files:
-            raise SystemExit(f"not a snippet file under {content_dir}: {f}")
+        if rel not in all_files and rel not in (concept_files or []):
+            raise SystemExit(f"not a snippet or concept file under {content_dir}: {f}")
         chosen.append(rel)
     return chosen
+
+
+def parse_concepts(
+    content_dir: Path, vocab: dict
+) -> dict[str, tuple[dict | None, list]]:
+    """Every concept file: rel -> (concept or None, [(line, message)])."""
+    out = {}
+    for rel in list_concept_files(content_dir):
+        text = (content_dir / rel).read_text(encoding="utf-8")
+        out[rel] = parse_concept_file(text, rel, vocab)
+    return out
+
+
+def run_proofs(rel: str, concept: dict) -> list[Problem]:
+    """S2.2: every question of a concept proved (tools/grader/prove_file.py)."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        spec = Path(tmp) / "concept.json"
+        spec.write_text(json.dumps(concept), encoding="utf-8")
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-X", "utf8", str(PROVE_FILE), str(spec)],
+                capture_output=True,
+                check=False,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=PROVE_TIMEOUT_S,
+                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUTF8": "1"},
+                cwd=tmp,
+            )
+        except subprocess.TimeoutExpired:
+            return [Problem(rel, 1, f"proofs timed out after {PROVE_TIMEOUT_S}s")]
+    out: list[Problem] = []
+    for ln in proc.stdout.splitlines():
+        try:
+            rec = json.loads(ln)
+        except json.JSONDecodeError:
+            continue
+        qid = rec["id"].rsplit(".", 1)[-1]
+        out.append(
+            Problem(rel, rec.get("line") or 1, f"question '{qid}': {rec['message']}")
+        )
+    if proc.returncode not in (0, 1) or (proc.returncode == 1 and not out):
+        detail = (proc.stdout + proc.stderr).strip().splitlines()[-12:]
+        out.append(Problem(rel, 1, "proofs failed:\n      " + "\n      ".join(detail)))
+    return out
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="*")
     ap.add_argument("--dump", action="store_true", help="print parsed units as JSON")
+    ap.add_argument(
+        "--dump-questions",
+        action="store_true",
+        help="print parsed concept files as JSON",
+    )
     ap.add_argument("--content-dir", default=str(DEFAULT_CONTENT))
     ap.add_argument(
         "--crosschecks",
@@ -1398,8 +1475,22 @@ def main() -> int:
 
     content_dir = Path(args.content_dir)
     vocab = load_vocab(content_dir)
+    if args.dump_questions:
+        dump = {
+            rel: {
+                "concept": concept,
+                "errorLines": sorted({line for line, _ in errors}),
+                "errors": [m for _, m in errors],
+            }
+            for rel, (concept, errors) in parse_concepts(content_dir, vocab).items()
+        }
+        sys.stdout.write(json.dumps(dump, ensure_ascii=False))
+        return 0
     parsed_all = parse_all(content_dir, vocab)
-    chosen = select(content_dir, args.files, list(parsed_all))
+    concepts_all = parse_concepts(content_dir, vocab)
+    chosen_all = select(content_dir, args.files, list(parsed_all), list(concepts_all))
+    chosen = [rel for rel in chosen_all if rel in parsed_all]
+    chosen_concepts = [rel for rel in chosen_all if rel in concepts_all]
 
     if args.dump:
         dump = {
@@ -1448,7 +1539,25 @@ def main() -> int:
             if u["drillType"] == "resolve" and canonical and canonical != rel:
                 jobs.append(("canonical", path, rel, content_dir / canonical))
 
+    # question track: parse errors, repo-wide links, then a proof job per file
+    snippet_ids = {u["id"] for p, _, _ in parsed_all.values() for u in p.units} | {
+        u["fileId"] for p, _, _ in parsed_all.values() for u in p.units
+    }
+    good = [c for c, _ in concepts_all.values() if c is not None]
+    for f, line, message in cross_check_concepts(good, snippet_ids):
+        if f in chosen_concepts:
+            problems.append(Problem(f, line, message))
+    question_count = 0
+    for rel in chosen_concepts:
+        concept, errors = concepts_all[rel]
+        problems += [Problem(rel, line, message) for line, message in errors]
+        if concept is not None:
+            question_count += len(concept["questions"])
+            jobs.append(("questions", rel, concept))
+
     def run_job(job: tuple) -> list[Problem]:
+        if job[0] == "questions":
+            return run_proofs(job[1], job[2])
         if job[0] == "drills":
             return run_drill_checks(job[1], job[2])
         if job[0] == "canonical":
@@ -1480,6 +1589,7 @@ def main() -> int:
     crosscheck_line = (
         f"cross-checks: {len(checked)} of {len(problem_files)} problem file(s)"
     )
+    questions_line = f"questions: {len(chosen_concepts)} concept file(s), {question_count} question(s) proved"
     if problems:
         by_file: dict[str, list[Problem]] = {}
         for p in problems:
@@ -1493,9 +1603,11 @@ def main() -> int:
             f"({len(chosen)} file(s), {unit_count} unit(s) checked)"
         )
         print(crosscheck_line)
+        print(questions_line)
         return 1
     print(f"validate: OK, {len(chosen)} file(s), {unit_count} practice unit(s)")
     print(crosscheck_line)
+    print(questions_line)
     return 0
 
 
