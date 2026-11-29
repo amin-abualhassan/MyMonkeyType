@@ -33,7 +33,7 @@ type Scored = Pick<
   | "contentHash"
   | "finishedAt"
 > &
-  Partial<Pick<AttemptRecord, "mode" | "chunk">>;
+  Partial<Pick<AttemptRecord, "mode" | "chunk" | "alt">>;
 
 const median = (xs: number[]) => {
   if (xs.length === 0) return 0;
@@ -75,7 +75,11 @@ export function attemptLineScores(
   return out;
 }
 
-/** Per target line: how much it struggled, weighted towards recent attempts (current text only). */
+/**
+ * Per target line: how much it struggled, weighted towards recent attempts
+ * (current text only). An attempt typed as an accepted alternative is left
+ * out: its lines are the alternative's, not the target's (review finding).
+ */
 export function lineScores(
   snippet: { target: string; prefill: string; hash: string },
   attempts: readonly Scored[],
@@ -86,7 +90,11 @@ export function lineScores(
   const total = lines.map(() => 0);
   let weights = 0;
   for (const a of attempts) {
-    if (a.contentHash !== snippet.hash || modeOf(a) === "symbol-drill")
+    if (
+      a.contentHash !== snippet.hash ||
+      modeOf(a) === "symbol-drill" ||
+      (a.alt ?? 0) > 0
+    )
       continue;
     const age = Math.max(0, opts.now - Date.parse(a.finishedAt)) / DAY;
     const w = Math.pow(0.5, age / half);

@@ -233,6 +233,10 @@ test("note a miss: from the results, saved to the inbox, listed and deleted in S
   const s = snippet("drill.gotchas.floor-negative");
   await page.goto(`/?snippet=${s.id}&preset=leetcode`);
   await typeCurrent(page);
+  // the notes show their `code` as code, not as backticks (real-Chrome check)
+  const notes = page.getByTestId("result-notes");
+  await expect(notes.locator("code").first()).toHaveText("//");
+  expect(await notes.textContent()).not.toContain("`");
   await page.getByTestId("btn-note-miss").click();
   const box = page.getByTestId("miss-box");
   await expect(box).toBeVisible();
@@ -305,6 +309,37 @@ test("note a miss during a drill sprint: the box keeps the keys, the context is 
   await page.keyboard.press("Escape");
   await expect(box).toHaveCount(0);
   expect((await app()).doc).toBe(before.doc);
+});
+
+test("recall timing: keys that type nothing don't stop the first-key clock; time in another window rates Again", async ({
+  page,
+}) => {
+  // review findings: an arrow key stopped the clock to the first key, and a
+  // lookup in another window mid-drill left no trace in the rating
+  const s = snippet("drill.gotchas.floor-negative");
+  await page.goto(`/?snippet=${s.id}&preset=leetcode`);
+  await waitForSession(page);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("End");
+  await page.waitForTimeout(1_200);
+  // 45 s in another window, on a clock moved forward (no real wait)
+  await page.evaluate(() => {
+    const real = performance.now.bind(performance);
+    let skew = 0;
+    performance.now = () => real() + skew;
+    window.dispatchEvent(new Event("blur"));
+    skew += 45_000;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await typeCurrent(page);
+  const a = (await attempts(page)).at(-1)!;
+  expect(a.snippetId).toBe(s.id);
+  expect(a.firstKeyMs).toBeGreaterThanOrEqual(1_000);
+  expect(a.firstKeyMs).toBeLessThan(45_000);
+  expect(a.awayMs).toBeGreaterThanOrEqual(45_000);
+  await expect(page.getByTestId("result-away")).toContainText(
+    "45 s in another window",
+  );
 });
 
 test("Syntax drills recipe on a seeded history: redo, new drills, easy problems", async ({

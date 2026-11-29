@@ -20,6 +20,7 @@ import {
   type EngineProfile,
   type Evaluation,
 } from "./evaluate.ts";
+import type { LockedLayout } from "./locked.ts";
 import { indentOf, isBlank, offsetToPos } from "./text.ts";
 import { lexPython } from "./tokens.ts";
 
@@ -46,6 +47,22 @@ export function quoteSwaps(target: string): QuoteSwap[] {
     out.push({ open, close });
   }
   return out;
+}
+
+/**
+ * The swappable literals of each gap of a layout, gap-relative. The literals
+ * are found in the whole text (setup and locked text included), so a gap
+ * that starts or ends inside a string (a blank `x", "y` in `print("x", "y")`)
+ * never mistakes a closing and an opening quote for one literal; only
+ * literals wholly inside a gap may change quotes.
+ */
+export function gapQuoteSwaps(layout: LockedLayout): QuoteSwap[][] {
+  const all = quoteSwaps(layout.text);
+  return layout.gaps.map((g) =>
+    all
+      .filter((s) => s.open >= g.start && s.close < g.end)
+      .map((s) => ({ open: s.open - g.start, close: s.close - g.start })),
+  );
 }
 
 const other = (q: string) => (q === '"' ? "'" : '"');
@@ -106,17 +123,35 @@ export function evaluateAlternatives(
   );
   const evaluations = adapted.map((t) => evaluate(doc, cursor, t, profile));
   const possible = evaluations.map((e) => e.status !== "off-track");
-  let active = evaluations.findIndex((e) => e.status === "complete");
-  if (active < 0) active = possible.indexOf(true);
-  if (active < 0) {
-    if (opts.prefer !== undefined && opts.prefer < targets.length)
-      active = opts.prefer;
-    else {
-      active = 0;
-      evaluations.forEach((e, k) => {
-        if (e.progressIndex > evaluations[active]!.progressIndex) active = k;
-      });
-    }
-  }
+  const active = pickAlternative(
+    evaluations.map((e) => ({
+      status: e.status,
+      progress: e.progressIndex,
+    })),
+    opts.prefer,
+  );
   return { active, evaluations, targets: adapted, possible };
+}
+
+/**
+ * Which accepted answer is in use (the session and `evaluateAlternatives`
+ * share it): the first complete one, else the first on track; when none
+ * fits, `prefer` (the one in use before the mistake), else the one that got
+ * furthest.
+ */
+export function pickAlternative(
+  results: readonly { status: Evaluation["status"]; progress: number }[],
+  prefer?: number,
+): number {
+  const complete = results.findIndex((r) => r.status === "complete");
+  if (complete >= 0) return complete;
+  const on = results.findIndex((r) => r.status !== "off-track");
+  if (on >= 0) return on;
+  if (prefer !== undefined && prefer >= 0 && prefer < results.length)
+    return prefer;
+  let best = 0;
+  results.forEach((r, k) => {
+    if (r.progress > results[best]!.progress) best = k;
+  });
+  return best;
 }

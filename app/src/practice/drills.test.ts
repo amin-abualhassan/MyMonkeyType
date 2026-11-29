@@ -11,12 +11,15 @@ import {
   toRedo,
 } from "./drills.ts";
 import {
+  AWAY_LOOKUP_MS,
+  causalRatingContexts,
   DEFAULT_DRILL_THRESHOLDS,
   DEFAULT_SR,
   deriveCards,
   isCleanRecall,
   rateAttempt,
   rateDrillAttempt,
+  ratingContexts,
   srSettings,
   today,
   type RatingContext,
@@ -129,6 +132,24 @@ describe("drill rating rule (D2.5), first match wins", () => {
     expect(srSettings({}).drillThresholds).toEqual(t);
   });
 
+  it("time away from the window is a pause: over 30 s is Again (review finding)", () => {
+    // a lookup in another window mid-drill used to leave no hesitation behind
+    expect(rate({ firstKeyMs: 500, awayMs: AWAY_LOOKUP_MS + 1 })).toBe(
+      Rating.Again,
+    );
+    expect(rate({ firstKeyMs: 500, awayMs: t.againHesitationMs })).toBe(
+      Rating.Easy,
+    );
+    // under the ordinary rule too (recall-first problems)
+    const plain = { hesitationP25: null, hesitationP75: null, medianCpm: null };
+    expect(
+      rateAttempt(attempt("x", T0, { awayMs: AWAY_LOOKUP_MS + 1 }), plain),
+    ).toBe(Rating.Again);
+    expect(rateAttempt(attempt("x", T0, { awayMs: 5_000 }), plain)).not.toBe(
+      Rating.Again,
+    );
+  });
+
   it("a revealed answer is Again under the ordinary rule too", () => {
     expect(
       rateAttempt(attempt("x", T0, { revealed: true }), {
@@ -152,6 +173,42 @@ describe("clean recall", () => {
     ).toBe(false);
     expect(isCleanRecall(attempt("x", T0, { fadeLevel: 0 }))).toBe(false);
     expect(isCleanRecall(attempt("x", T0, { completed: false }))).toBe(false);
+  });
+
+  it("more than 30 s in another window is looking it up, not a clean recall", () => {
+    expect(
+      isCleanRecall(attempt("x", T0, { awayMs: AWAY_LOOKUP_MS + 1 })),
+    ).toBe(false);
+    expect(isCleanRecall(attempt("x", T0, { awayMs: AWAY_LOOKUP_MS }))).toBe(
+      true,
+    );
+  });
+});
+
+describe("your median for drills (review finding)", () => {
+  // three fast copies (fade 0) and a revealed one must not set the bar
+  const kindOf = () => "drill";
+  const history = [
+    attempt("a", T0, { cpm: 100 }),
+    attempt("b", T0 + 1, { cpm: 120 }),
+    attempt("c", T0 + 2, { cpm: 140 }),
+    attempt("d", T0 + 3, { cpm: 900, fadeLevel: 0 }),
+    attempt("e", T0 + 4, { cpm: 900, fadeLevel: 0 }),
+    attempt("f", T0 + 5, { cpm: 900, fadeLevel: 0 }),
+    attempt("g", T0 + 6, { cpm: 900, revealed: true }),
+  ];
+
+  it("counts recall attempts only, never a revealed one", () => {
+    expect(ratingContexts(history, kindOf)("x").medianCpm).toBe(120);
+    const next = attempt("z", T0 + 7, { id: "next" });
+    expect(
+      causalRatingContexts([...history, next], kindOf).get("next")!.medianCpm,
+    ).toBe(120);
+  });
+
+  it("other kinds keep every whole attempt", () => {
+    const other = () => "pattern";
+    expect(ratingContexts(history, other)("x").medianCpm).toBe(900);
   });
 });
 

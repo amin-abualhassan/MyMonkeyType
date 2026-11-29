@@ -13,7 +13,8 @@
  */
 import {
   adaptQuotes,
-  quoteSwaps,
+  gapQuoteSwaps,
+  pickAlternative,
   type QuoteSwap,
 } from "../engine/alternatives.ts";
 import type { Cursor, Evaluation } from "../engine/evaluate.ts";
@@ -159,8 +160,10 @@ export type AttemptResult = {
   hiddenShare: number;
   /** per gap, when the layout has locked text between or after gaps */
   gaps: GapResult[] | null;
-  /** D2.5: ms from the snippet being shown to the first key (only while the editor had focus) */
+  /** D2.5: ms from the snippet being shown to the first typed character (only while the editor had focus) */
   firstKeyMs: number | null;
+  /** D2.5: the longest single stretch away from the window during the attempt (0 = never left) */
+  awayMs: number;
   /** D2.5: the whole answer was revealed (Ctrl+') */
   revealed: boolean;
   /** D2.4: which accepted answer was typed (0 = the canonical one) */
@@ -264,6 +267,11 @@ export class TypingSession {
   /** D2.5: time to the first key, counted only while the editor has focus */
   private focusedMs = 0;
   private focusSince: number | null = null;
+  /** the last key down (the first key that types stamps firstKeyMs with it) */
+  private lastKeyAt: number | null = null;
+  /** window blurred since (review finding: time spent in another window) */
+  private awaySince: number | null = null;
+  private awayMaxMs = 0;
   private firstKeyMs: number | null = null;
   private revealedAll = false;
   private pending: PendingChange | null = null;
@@ -415,9 +423,9 @@ export class TypingSession {
       layout,
       textLines,
       gapTargets,
-      swaps: gapTargets.map((t) =>
-        this.config.quoteSwap ? quoteSwaps(t) : [],
-      ),
+      swaps: this.config.quoteSwap
+        ? gapQuoteSwaps(layout)
+        : layout.gaps.map(() => []),
       hiddenCols,
       share: this.computeShare(layout, textLines, hiddenCols),
     };
@@ -855,14 +863,11 @@ export class TypingSession {
   private evaluateAll(text: string, ranges: readonly DocRange[]): Evaluated {
     if (this.alts.length === 1) return this.evaluateAlt(0, text, ranges);
     const all = this.alts.map((_, a) => this.evaluateAlt(a, text, ranges));
-    const status = (e: Evaluated) =>
-      combineGaps(this.alts[e.alt]!.layout, e.states, -1).status;
-    const statuses = all.map(status);
-    const complete = statuses.indexOf("complete");
-    if (complete >= 0) return all[complete]!;
-    const on = statuses.indexOf("on-track");
-    if (on >= 0) return all[on]!;
-    return all[this.prev?.alt ?? 0]!;
+    const pick = pickAlternative(
+      all.map((e) => combineGaps(this.alts[e.alt]!.layout, e.states, -1)),
+      this.prev?.alt ?? 0,
+    );
+    return all[pick]!;
   }
 
   /** A key: the caret stops blinking until the keys stop for IDLE_BLINK_MS. */
@@ -939,7 +944,11 @@ export class TypingSession {
       ed.onDidChangeCursorSelection(() => {
         if (this.pending || this.reverting || this.result) return;
         const was = this.prev.states.map((st) => st.complete);
-        if (this.lockedMode && !this.moving && this.keepCaretInGap()) {
+        if (
+          (this.lockedMode || this.layout.gaps[0]!.start > 0) &&
+          !this.moving &&
+          this.keepCaretInGap()
+        ) {
           this.afterCaretMove(was);
           return;
         }
@@ -971,13 +980,18 @@ export class TypingSession {
       }),
     );
     const onWindowBlur = () => {
-      this.metrics.blur(performance.now());
-      this.pauseFirstKeyClock();
+      const now = performance.now();
+      this.metrics.blur(now);
+      this.pauseFirstKeyClock(now);
+      if (!this.result) this.awaySince ??= now;
     };
+    const onWindowFocus = () => this.endAway(performance.now());
     window.addEventListener("blur", onWindowBlur);
-    this.disposables.push(() =>
-      window.removeEventListener("blur", onWindowBlur),
-    );
+    window.addEventListener("focus", onWindowFocus);
+    this.disposables.push(() => {
+      window.removeEventListener("blur", onWindowBlur);
+      window.removeEventListener("focus", onWindowFocus);
+    });
 
     // no pasting or dropping text in: count the attempt instead
     const block = (e: Event) => {
@@ -1014,7 +1028,6 @@ export class TypingSession {
     }
   }
 
-  /** Locked text can't hold the caret: put it back in the gap it was in. */
   /** Every key: hesitation and timing metrics, and the first key starts the attempt. */
   private recordKeyDown(key: string): void {
     const k = this.currentGap();
@@ -1024,15 +1037,30 @@ export class TypingSession {
     const now = performance.now();
     this.metrics.key(now, at.line, at.col);
     this.markActive();
+    this.endAway(now);
+    this.lastKeyAt = now;
     if (this.status === "ready") {
       this.status = "typing";
       this.startedAt = Date.now();
     }
-    if (this.firstKeyMs === null) {
-      this.pauseFirstKeyClock(now);
-      this.firstKeyMs = Math.round(this.focusedMs);
-    }
     if (key === "Backspace") this.metrics.backspace();
+  }
+
+  /**
+   * D2.5 (review finding): the first key that types stops the clock to the
+   * first key; an arrow key, Escape or a shortcut does not.
+   */
+  private stampFirstKey(fallback: number): void {
+    if (this.firstKeyMs !== null) return;
+    this.pauseFirstKeyClock(this.lastKeyAt ?? fallback);
+    this.firstKeyMs = Math.round(this.focusedMs);
+  }
+
+  /** Back in the window: the stretch away counts if it is the longest. */
+  private endAway(now: number): void {
+    if (this.awaySince === null) return;
+    this.awayMaxMs = Math.max(this.awayMaxMs, now - this.awaySince);
+    this.awaySince = null;
   }
 
   /** D2.5: the time to the first key only counts while the editor has focus. */
@@ -1076,6 +1104,7 @@ export class TypingSession {
     return true;
   }
 
+  /** Locked text can't hold the caret: put it back in the gap it was in. */
   private keepCaretInGap(): boolean {
     const sel = this.editor.getSelection();
     if (!sel || !sel.isEmpty()) return false;
@@ -1086,7 +1115,9 @@ export class TypingSession {
       return false;
     }
     const r = this.prev.ranges[this.activeGap] ?? this.prev.ranges[0]!;
-    this.moveCaret(at < r.start ? r.start : r.end);
+    // a click in the setup or prefill above a whole snippet (content gate
+    // finding: the keys after it were dropped) goes where typing goes on
+    this.moveCaret(this.lockedMode && at < r.start ? r.start : r.end);
     return true;
   }
 
@@ -1164,6 +1195,7 @@ export class TypingSession {
     this.pendingChanges = [];
     if (!change || this.result) return;
     const t0 = performance.now();
+    if (!change.undoRedo) this.stampFirstKey(t0);
     // keep tokens up to the cursor so the next Enter applies the indent rules
     forceTokenization(this.model, this.editor.getPosition()?.lineNumber ?? 1);
     let text = this.model.getValue();
@@ -1565,6 +1597,7 @@ export class TypingSession {
           })
         : null,
       firstKeyMs: this.firstKeyMs,
+      awayMs: Math.round(this.awayMaxMs),
       revealed: this.revealedAll,
       alt: this.prev.alt,
     };

@@ -28,13 +28,13 @@ import {
   masteredLevel,
   type MasteryLevel,
 } from "../../practice/mastery.ts";
-import { attemptRecord } from "../../practice/record.ts";
+import { attemptRecord, recallTiming } from "../../practice/record.ts";
 import { playClick, playError } from "../../theme/sounds.ts";
 import { useUi } from "../app-state.ts";
 import { ResultsView } from "./ResultsView.tsx";
 import { LiveStats } from "./LiveStats.tsx";
 import { useDrillOptions, usePracticeOptions } from "./selection.ts";
-import { PromptText } from "../components/PromptText.tsx";
+import { InlineText, PromptText } from "../components/PromptText.tsx";
 import { expectedBeforeTyping } from "../../practice/drill-options.ts";
 import { TypingView } from "./TypingView.tsx";
 import { AttemptCap } from "./AttemptCap.tsx";
@@ -252,10 +252,8 @@ export function AttemptView({
     const record = attemptRecord(r, {
       sessionId,
       ...(recipeRunId ? { recipeRunId } : {}),
-      // D2.5: how long until the first key, for recall-first units
-      ...(snippet.recall && r.firstKeyMs !== null
-        ? { firstKeyMs: r.firstKeyMs }
-        : {}),
+      // D2.5: how long until the first key (and away), for recall-first units
+      ...recallTiming(r, snippet.recall),
       ...(chunk
         ? {
             mode: "chunk" as const,
@@ -406,7 +404,7 @@ export function AttemptView({
       )}
       {s.notes === "before" && snippet.notes && (
         <p data-testid="notes-before" className="mb-3 text-sm text-sub">
-          note: {snippet.notes}
+          note: <InlineText text={snippet.notes} />
         </p>
       )}
       {vscode ? null : (

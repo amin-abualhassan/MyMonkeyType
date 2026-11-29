@@ -150,4 +150,15 @@ describe("worst lines (P2-2)", () => {
       lineScores(SNIPPET, [drill], { now: NOW }).every((s) => s === 0),
     ).toBe(true);
   });
+
+  it("ignores attempts typed as an accepted alternative (their lines differ)", () => {
+    const typedAlt = attempt({ errors: [err(4)], alt: 1 });
+    expect(
+      lineScores(SNIPPET, [typedAlt], { now: NOW }).every((s) => s === 0),
+    ).toBe(true);
+    const canonical = attempt({ errors: [err(4)] });
+    expect(lineScores(SNIPPET, [canonical, typedAlt], { now: NOW })[4]).toBe(
+      lineScores(SNIPPET, [canonical], { now: NOW })[4],
+    );
+  });
 });

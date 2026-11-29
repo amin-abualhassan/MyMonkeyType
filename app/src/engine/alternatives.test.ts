@@ -11,6 +11,8 @@ import { buildIndex } from "../content/indexer.ts";
 import {
   adaptQuotes,
   evaluateAlternatives,
+  gapQuoteSwaps,
+  pickAlternative,
   quoteSwaps,
   type QuoteSwap,
 } from "./alternatives.ts";
@@ -18,8 +20,10 @@ import { DEFAULT_PROFILE } from "./evaluate.ts";
 import {
   combineGaps,
   evaluateGapIn,
+  gapTarget,
   initialDoc,
   prefillLayout,
+  type LockedLayout,
 } from "./locked.ts";
 
 const at = (doc: string) => cursorAtEnd(doc);
@@ -160,12 +164,7 @@ describe("alternatives on a locked layout (a drill's setup above its answer)", (
       const states = [evaluateGapIn(l, 0, doc, ranges, doc.length)];
       return combineGaps(l, states, 0);
     });
-    const rank = (s: string) =>
-      s === "complete" ? 0 : s === "on-track" ? 1 : 2;
-    let best = 0;
-    results.forEach((r, k) => {
-      if (rank(r.status) < rank(results[best]!.status)) best = k;
-    });
+    const best = pickAlternative(results, 0);
     return { best, status: results[best]!.status };
   }
 
@@ -180,6 +179,72 @@ describe("alternatives on a locked layout (a drill's setup above its answer)", (
   it("a key no alternative accepts is off track", () => {
     expect(pick("x").status).toBe("off-track");
     expect(pick(`"".x`).status).toBe("off-track");
+  });
+});
+
+describe("pickAlternative (the session's rule)", () => {
+  const r = (status: "complete" | "on-track" | "off-track", progress = 0) => ({
+    status,
+    progress,
+  });
+
+  it("the first complete answer, else the first on track", () => {
+    expect(pickAlternative([r("on-track"), r("complete")], 0)).toBe(1);
+    expect(
+      pickAlternative([r("off-track"), r("on-track"), r("on-track")]),
+    ).toBe(1);
+  });
+
+  it("none fits: the one in use stays, else the one that got furthest", () => {
+    const off = [r("off-track", 3), r("off-track", 9), r("off-track", 5)];
+    expect(pickAlternative(off, 2)).toBe(2);
+    expect(pickAlternative(off)).toBe(1);
+    expect(pickAlternative(off, 7)).toBe(1);
+  });
+});
+
+describe("gapQuoteSwaps: literals are found in the whole text", () => {
+  // review finding: a blank that starts and ends inside two strings lexed on
+  // its own reads `", "` as one literal, and `x', 'y` then completed it
+  const text = 'print("x", "y")';
+  const layout = (start: number, end: number): LockedLayout => ({
+    text,
+    gaps: [{ start, end }],
+    originLine: 0,
+  });
+
+  it("a gap splitting two literals has nothing to swap", () => {
+    const l = layout(7, 13);
+    expect(gapTarget(l, 0)).toBe('x", "y');
+    expect(gapQuoteSwaps(l)).toEqual([[]]);
+    const typed = "x', 'y";
+    const target = adaptQuotes(gapTarget(l, 0), gapQuoteSwaps(l)[0]!, typed);
+    const doc = `print("${typed}")`;
+    const ranges = [{ start: 7, end: 13 }];
+    const st = evaluateGapIn(l, 0, doc, ranges, 13, DEFAULT_PROFILE, target);
+    expect(st.complete).toBe(false);
+    expect(st.evaluation.status).toBe("off-track");
+  });
+
+  it("literals wholly inside a gap still swap, gap-relative", () => {
+    const l = layout(6, 14);
+    expect(gapQuoteSwaps(l)).toEqual([
+      [
+        { open: 0, close: 2 },
+        { open: 5, close: 7 },
+      ],
+    ]);
+    const typed = `'x', 'y'`;
+    const target = adaptQuotes(gapTarget(l, 0), gapQuoteSwaps(l)[0]!, typed);
+    expect(target).toBe(typed);
+  });
+
+  it("matches quoteSwaps for a whole-snippet gap", () => {
+    const whole = prefillLayout('s = "a b"', `s.split(" ")`, true);
+    const g = whole.gaps[0]!;
+    expect(gapQuoteSwaps(whole)[0]).toEqual(
+      quoteSwaps(whole.text.slice(g.start, g.end)),
+    );
   });
 });
 

@@ -4,12 +4,17 @@ import { useLineSelect } from "../components/LineSelect.ts";
 import type { AttemptRecord } from "../../data/schema.ts";
 import type { MasteryLevel } from "../../practice/mastery.ts";
 import { fmt } from "../../practice/record.ts";
+import { AWAY_LOOKUP_MS } from "../../practice/srs.ts";
 import { comparison } from "../../practice/stats.ts";
 import { Sparkline } from "../components/Sparkline.tsx";
 import { normalize } from "../../engine/text.ts";
 import { HeatmapCode } from "./HeatmapCode.tsx";
 import { openMissBox } from "../app-state.ts";
-import { CodeBlock, PromptText } from "../components/PromptText.tsx";
+import {
+  CodeBlock,
+  InlineText,
+  PromptText,
+} from "../components/PromptText.tsx";
 import { expectedText } from "../../practice/drill-options.ts";
 
 /**
@@ -259,6 +264,12 @@ export function ResultsView(p: Props) {
             answer revealed: rated Again, not a clean recall
           </p>
         )}
+        {(a.awayMs ?? 0) > AWAY_LOOKUP_MS && (
+          <p className="text-error" data-testid="result-away">
+            {Math.round((a.awayMs ?? 0) / 1000)} s in another window: rated
+            Again, not a clean recall
+          </p>
+        )}
         {(p.snippet.alternatives?.length ?? 0) > 0 && (
           <section data-testid="result-forms" className="space-y-1">
             <p className="text-sub">
@@ -305,7 +316,7 @@ export function ResultsView(p: Props) {
         {p.snippet.notes && (
           <p data-testid="result-notes">
             <span className="text-sub">note </span>
-            {p.snippet.notes}
+            <InlineText text={p.snippet.notes} />
           </p>
         )}
         {p.related.length > 0 && (

@@ -80,6 +80,23 @@ test("a drill starts from memory: fade 3, prompt with code, setup locked", async
   expect(a.alt).toBeUndefined();
 });
 
+test("a click in the setup puts the caret back where the answer goes", async ({
+  page,
+}) => {
+  // content gate finding: with a tall setup, a click landed in the locked
+  // setup and every key after it was dropped
+  const s = snippet("drill.strings-building.compare-count-lists");
+  await openUnit(page, s.id, "&fade=0");
+  await page
+    .locator(".mmt-overlay .monaco-editor .view-line", {
+      hasText: "def counts(w):",
+    })
+    .click();
+  const info = await typeSnippet(page, planAnswer(s, s.target, "leetcode"));
+  expect(info.complete).toBe(true);
+  expect(info.errors).toBe(0);
+});
+
 test("an accepted alternative completes the drill and is shown as typed", async ({
   page,
 }) => {

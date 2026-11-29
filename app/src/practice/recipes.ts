@@ -744,12 +744,23 @@ export function moveStep<T>(list: readonly T[], from: number, to: number): T[] {
 // ---- estimates -----------------------------------------------------------------------
 
 /** Average active time of a whole attempt (default 45 s). */
-export function averageAttemptMs(history: readonly AttemptRecord[]): number {
-  // whole snippets in an ordinary session (a sprint item is far shorter)
+export function averageAttemptMs(
+  history: readonly AttemptRecord[],
+  snippets: readonly Pick<IndexedSnippet, "id" | "kind">[] = [],
+): number {
+  // whole snippets in an ordinary session (a sprint item is far shorter);
+  // drills are a line or two and their steps have their own estimate, so
+  // they would only drag the average down (found in the real-Chrome check)
+  const drills = new Set(
+    snippets.filter((s) => s.kind === "drill").map((s) => s.id),
+  );
   const whole = history
     .filter(
       (a) =>
-        a.completed && isWholeAttempt(a) && (a.mode ?? "normal") === "normal",
+        a.completed &&
+        isWholeAttempt(a) &&
+        (a.mode ?? "normal") === "normal" &&
+        !drills.has(a.snippetId),
     )
     .slice(-200);
   if (whole.length === 0) return 45_000;

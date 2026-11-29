@@ -14,8 +14,21 @@ export type AttemptExtras = Partial<
     | "recipeRunId"
     | "blockIndex"
     | "firstKeyMs"
+    | "awayMs"
   >
 >;
+
+/** D2.5: what a recall-first unit records about its timing (nothing for other units). */
+export function recallTiming(
+  r: Pick<AttemptResult, "firstKeyMs" | "awayMs">,
+  recall: boolean | undefined,
+): Pick<AttemptExtras, "firstKeyMs" | "awayMs"> {
+  if (!recall) return {};
+  return {
+    ...(r.firstKeyMs !== null ? { firstKeyMs: r.firstKeyMs } : {}),
+    ...(r.awayMs > 0 ? { awayMs: r.awayMs } : {}),
+  };
+}
 
 export function attemptRecord(
   r: AttemptResult,

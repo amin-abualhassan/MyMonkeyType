@@ -72,7 +72,7 @@ export function TodayPanel() {
     return {
       now: ctx.now,
       t,
-      est: estimateMs(daily.data, ctx, averageAttemptMs(history)),
+      est: estimateMs(daily.data, ctx, averageAttemptMs(history, ctx.snippets)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- context reads the same data
   }, [cards, sr, history, daily]);

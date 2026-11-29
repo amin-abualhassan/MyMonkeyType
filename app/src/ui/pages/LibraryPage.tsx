@@ -20,6 +20,7 @@ import { useCards, useSrEvents } from "../practice/cards.ts";
 import { coverageQuery, useListCoverage } from "../stats/ListCoveragePanel.tsx";
 import type { DerivedCard } from "../../practice/srs.ts";
 import { useFilterEnv, useStatsById } from "../practice/selection.ts";
+import { InlineText } from "../components/PromptText.tsx";
 
 type Col =
   | "title"
@@ -643,7 +644,7 @@ function Preview({
       )}
       {s.notes && (
         <p className="text-xs text-sub" data-testid="preview-notes">
-          note: {s.notes}
+          note: <InlineText text={s.notes} />
         </p>
       )}
       <p className="font-code text-xs text-sub" data-testid="preview-stats">

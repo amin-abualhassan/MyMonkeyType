@@ -85,6 +85,12 @@ export const DEFAULT_DRILL_THRESHOLDS: DrillThresholds = {
   easyFirstKeyMs: 3_000,
 };
 
+/**
+ * More time than this away from the window during a recall (review finding)
+ * counts as looking it up: rated Again by either rule, never a clean recall.
+ */
+export const AWAY_LOOKUP_MS = 30_000;
+
 export const DEFAULT_SR: SrSettings = {
   retention: 0.9,
   maxIntervalDays: 180,
@@ -202,7 +208,7 @@ type Rated = Pick<
   AttemptRecord,
   "completed" | "accuracy" | "hints" | "hesitations" | "effectiveChars" | "cpm"
 > &
-  Partial<Pick<AttemptRecord, "revealed" | "firstKeyMs">>;
+  Partial<Pick<AttemptRecord, "revealed" | "firstKeyMs" | "awayMs">>;
 type Kinded = Pick<AttemptRecord, "fadeLevel"> &
   Partial<
     Pick<
@@ -244,6 +250,7 @@ export function rateAttempt(
   if (
     !a.completed ||
     a.revealed ||
+    (a.awayMs ?? 0) > AWAY_LOOKUP_MS ||
     a.accuracy < t.againAccuracy ||
     hints >= t.againHints
   )
@@ -275,7 +282,12 @@ export function rateDrillAttempt(
   t: DrillThresholds = DEFAULT_DRILL_THRESHOLDS,
 ): Grade {
   const firstKey = a.firstKeyMs ?? 0;
-  const longest = a.hesitations.reduce((m, h) => Math.max(m, h.ms), 0);
+  // time away from the window is a pause too (review finding: hesitations
+  // skip it, so a lookup in another window went unseen)
+  const longest = a.hesitations.reduce(
+    (m, h) => Math.max(m, h.ms),
+    a.awayMs ?? 0,
+  );
   if (
     !a.completed ||
     a.revealed ||
@@ -305,7 +317,13 @@ export function isCleanRecall(
     Partial<
       Pick<
         AttemptRecord,
-        "revealed" | "mode" | "chunk" | "fadeStyle" | "hiddenShare" | "cloze"
+        | "revealed"
+        | "awayMs"
+        | "mode"
+        | "chunk"
+        | "fadeStyle"
+        | "hiddenShare"
+        | "cloze"
       >
     >,
 ): boolean {
@@ -314,6 +332,7 @@ export function isCleanRecall(
     a.accuracy >= CLEAN_RECALL_ACCURACY &&
     a.hints.length === 0 &&
     !a.revealed &&
+    (a.awayMs ?? 0) <= AWAY_LOOKUP_MS &&
     isRecallAttempt(a) &&
     modeOf(a) !== "cloze"
   );
@@ -341,6 +360,7 @@ export function ratingContexts(
   const byKind = new Map<string, number[]>();
   for (const a of whole) {
     const k = kindOf(a.snippetId) ?? "?";
+    if (!countsForMedian(a, k)) continue;
     const list = byKind.get(k) ?? [];
     list.push(a.cpm);
     byKind.set(k, list);
@@ -361,6 +381,18 @@ export function ratingContexts(
     hesitationP75: p75,
     medianCpm: medians.get(kindOf(id) ?? "?") ?? null,
   });
+}
+
+/**
+ * D2.5 (review finding): "your median for drills" is your speed recalling
+ * them; copying one at fade 0 or typing it after a reveal is faster and
+ * would make Easy harder to earn.
+ */
+function countsForMedian(
+  a: Kinded & Partial<Pick<AttemptRecord, "revealed">>,
+  kind: string,
+): boolean {
+  return kind !== "drill" || (isRecallAttempt(a) && !a.revealed);
 }
 
 /** Inserts x into an ascending array (binary search). */
@@ -401,8 +433,10 @@ export function causalRatingContexts(
     });
     if (a.completed && isWholeAttempt(a)) {
       insertSorted(hes, hesitationRate(a));
-      insertSorted(cpms, a.cpm);
-      cpmByKind.set(kind, cpms);
+      if (countsForMedian(a, kind)) {
+        insertSorted(cpms, a.cpm);
+        cpmByKind.set(kind, cpms);
+      }
     }
   }
   return out;

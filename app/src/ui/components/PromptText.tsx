@@ -8,7 +8,7 @@ import { pythonTokenizerReady, tokenizePython } from "../../editor/theme.ts";
 import { monacoTheme, tokenStyle } from "../../theme/monaco-theme.ts";
 import { DEFAULT_PALETTE, getPalette } from "../../theme/palette.ts";
 import { useEffectiveAppearance } from "../appearance.ts";
-import { promptParts } from "./prompt-parts.ts";
+import { inlineSpans, promptParts } from "./prompt-parts.ts";
 
 type Token = { text: string; type: string; style: React.CSSProperties };
 
@@ -75,6 +75,25 @@ function InlineCode({ code }: { code: string }) {
         </span>
       ))}
     </code>
+  );
+}
+
+/**
+ * One line of text with its `inline code` shown as code (a unit's notes,
+ * which sit inside a sentence of their own: no paragraphs or blocks).
+ */
+export function InlineText({ text }: { text: string }) {
+  const spans = useMemo(() => inlineSpans(text), [text]);
+  return (
+    <>
+      {spans.map((s, j) =>
+        s.code ? (
+          <InlineCode key={j} code={s.text} />
+        ) : (
+          <Fragment key={j}>{s.text}</Fragment>
+        ),
+      )}
+    </>
   );
 }
 

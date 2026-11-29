@@ -19,7 +19,7 @@ import type {
   SessionSnippet,
 } from "../../editor/session.ts";
 import type { FadeLevel } from "../../engine/fade.ts";
-import { attemptRecord, fmt } from "../../practice/record.ts";
+import { attemptRecord, fmt, recallTiming } from "../../practice/record.ts";
 import {
   previousStreams,
   streamSummary,
@@ -290,9 +290,7 @@ export function StreamView(p: Props) {
       sprintId: streamId,
       ...(item.drill ? { drill: item.drill } : {}),
       ...(p.recipeRunId ? { recipeRunId: p.recipeRunId } : {}),
-      ...(item.recall && r.firstKeyMs !== null
-        ? { firstKeyMs: r.firstKeyMs }
-        : {}),
+      ...recallTiming(r, item.recall),
     });
     void addAttempt(record);
     const res: StreamItemResult = { title: item.title, record };
