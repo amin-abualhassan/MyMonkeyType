@@ -295,6 +295,28 @@ beforeAll(() => {
           "depth(400)",
         ],
       },
+      {
+        // a check that calls a function which updates a global, then reads
+        // it (drill.functions.global-fix): it runs in the item's namespace
+        header: [
+          "- id: counter",
+          "  title: A global counter",
+          "  drill_type: write",
+          "  prompt: Add to the global `total` and return it.",
+          "  check: add(5) == 5 and add(2) == 7 and total == 7",
+        ],
+        code: [
+          "# @item counter",
+          "total = 0",
+          "",
+          "",
+          "def add(x):",
+          "    global total",
+          "    total += x",
+          "    return total",
+          "",
+        ],
+      },
     ],
     { preamble: ["import sys", "", ""] },
   );
@@ -320,7 +342,7 @@ describe("validate_snippets.py, drills (D2.3)", () => {
   });
 
   it(
-    "puts the recursion limit back after each item",
+    "puts the recursion limit back after each item; checks see the item's globals",
     { timeout: 120_000 },
     () => {
       // review finding: a low limit set by one item broke the next one

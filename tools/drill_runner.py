@@ -148,19 +148,26 @@ def judge(
         found.append(f"printed {out!r}, expected {stdout!r}")
     check = item.get("check")
     if check is not None:
-        # a shallow copy: the check sees the same objects (identity tests
-        # hold) and `rerun` stays out of the drill's own namespace
-        env = dict(ns)
+        # evaluated in the drill's own namespace (a function the check calls
+        # may update a global the check then reads: drill.functions.global-fix);
+        # `rerun` is lent to it for the check only
+        missing = object()
+        before = ns.get("rerun", missing)
         if rerun is not None:
-            env["rerun"] = rerun
+            ns["rerun"] = rerun
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                ok = eval(compile(check, "<check>", "eval"), env)
+                ok = eval(compile(check, "<check>", "eval"), ns)
         except Exception as ex:  # noqa: BLE001 (any failure of the check)
             found.append(f"check raised {type(ex).__name__}: {ex}")
         else:
             if not ok:
                 found.append(f"check is false: {check}")
+        finally:
+            if before is missing:
+                ns.pop("rerun", None)
+            else:
+                ns["rerun"] = before
     return found
 
 
