@@ -132,6 +132,16 @@ export function yDomain(
   return [lo, hi];
 }
 
+/**
+ * The top of a count axis from 0: an even whole number, at least 2, so the
+ * three ticks (0, half, top) are all whole (screens review: a series of
+ * zeros read "0, 0, 0").
+ */
+export function countAxisMax(ys: readonly number[]): number {
+  const peak = Math.ceil(Math.max(0, ...ys));
+  return Math.max(2, peak + (peak % 2));
+}
+
 const W = 520;
 const H = 160;
 const PAD = { l: 40, r: 12, t: 12, b: 22 };

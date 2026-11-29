@@ -13,7 +13,13 @@ import {
 } from "../../practice/drills.ts";
 import { useCards } from "../practice/cards.ts";
 import { useDrillProgress } from "../practice/drill-progress.ts";
-import { ChartCard, DataTable, LineChart, RankBars } from "./charts.tsx";
+import {
+  ChartCard,
+  countAxisMax,
+  DataTable,
+  LineChart,
+  RankBars,
+} from "./charts.tsx";
 
 const secs = (ms: number | null) =>
   ms === null ? "–" : `${(ms / 1000).toFixed(1)} s`;
@@ -70,6 +76,7 @@ export function DrillPanel({ now }: { now: number }) {
           format={(y) => String(Math.round(y))}
           label="solid drill items"
           min={0}
+          max={countAxisMax(view.series.map((p) => p.solid))}
         />
       </ChartCard>
       <section className="min-w-0 space-y-3 rounded-lg bg-sub-alt/40 p-4">

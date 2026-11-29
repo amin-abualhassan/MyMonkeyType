@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { yDomain } from "./charts.tsx";
+import { countAxisMax, yDomain } from "./charts.tsx";
 
 describe("yDomain", () => {
   it("uses the data's range, or the fixed bounds", () => {
@@ -15,5 +15,19 @@ describe("yDomain", () => {
     const [alo, ahi] = yDomain([1, 1], undefined, 1);
     expect(ahi).toBe(1);
     expect(alo).toBeLessThan(1);
+  });
+});
+
+describe("countAxisMax", () => {
+  it("an even whole top, at least 2, so every tick is whole", () => {
+    expect(countAxisMax([0, 0, 0])).toBe(2);
+    expect(countAxisMax([])).toBe(2);
+    expect(countAxisMax([1, 3])).toBe(4);
+    expect(countAxisMax([0, 6])).toBe(6);
+    for (const ys of [[0], [5], [7, 2], [12]]) {
+      const top = countAxisMax(ys);
+      expect(Number.isInteger(top / 2)).toBe(true);
+      expect(top).toBeGreaterThanOrEqual(Math.max(...ys));
+    }
   });
 });
