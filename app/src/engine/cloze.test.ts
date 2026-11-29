@@ -159,6 +159,24 @@ describe("cloze blanks", () => {
     );
   });
 
+  it("a bare literal with no candidate still gets a blank (its line)", () => {
+    for (const target of ["11", "[]", "None", "  -4"]) {
+      const b = clozeBlanks({
+        target,
+        strategies: [...CLOZE_STRATEGY_NAMES],
+        density: "medium",
+        seed: 3,
+        api,
+      });
+      expect(
+        b.gaps.map((g) => ({ start: g.start, end: g.end })),
+        target,
+      ).toEqual([
+        { start: target.length - target.trim().length, end: target.length },
+      ]);
+    }
+  });
+
   it("blanks never touch or overlap, and every snippet gets at least one", () => {
     for (const s of snippets) {
       const b = clozeBlanks({
