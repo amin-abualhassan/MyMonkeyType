@@ -7,7 +7,8 @@ import { create } from "zustand";
 import { useContent } from "../content/store.ts";
 import type { AttemptRecord } from "../data/schema.ts";
 import { updateUser, useData } from "../data/store.ts";
-import type { RunState } from "../practice/session-runner.ts";
+import { currentSnippet, type RunState } from "../practice/session-runner.ts";
+import { activeSession } from "./practice/active-session.ts";
 import {
   allPresets,
   defaultPresetId,
@@ -134,7 +135,17 @@ export function saveBindings(bindings: Partial<AllBindings>): void {
   }));
 }
 
-/** Phase 2.5: opens the "note a miss" box (non-blocking), with a context. */
+/**
+ * Phase 2.5: opens the "note a miss" box (non-blocking). The context is the
+ * given unit, else the one in the editor (a sprint's current item), else
+ * the run's current snippet.
+ */
 export function openMissBox(context: string | null): void {
-  useUi.setState({ missBox: { context: context ?? "" }, paletteOpen: false });
+  const run = useUi.getState().run;
+  const current = run ? currentSnippet(run) : null;
+  const ctx =
+    context ??
+    activeSession()?.snippetId ??
+    (current && !current.startsWith("stream:") ? current : "");
+  useUi.setState({ missBox: { context: ctx }, paletteOpen: false });
 }

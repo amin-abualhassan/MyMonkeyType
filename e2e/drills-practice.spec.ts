@@ -269,6 +269,44 @@ test("note a miss: from the results, saved to the inbox, listed and deleted in S
   ).not.toContain("how floor division rounds negatives");
 });
 
+test("note a miss during a drill sprint: the box keeps the keys, the context is the item", async ({
+  page,
+}) => {
+  // found in real Chrome: the editor took the focus back (the text went into
+  // the drill) and the context was the stream, not the item on screen
+  const d = await openSetup(page, "");
+  await d.locator('[data-quick="drill-sprint"]').click();
+  await waitForSession(page);
+  const app = () =>
+    page.evaluate(() => {
+      const s = (
+        window as unknown as {
+          __mmt: { session: { snippetId: string; docText: string } };
+        }
+      ).__mmt.session;
+      return { id: s.snippetId, doc: s.docText };
+    });
+  const before = await app();
+  expect(before.id.startsWith("drill.")).toBe(true);
+
+  await page.keyboard.press("Control+Shift+P");
+  await page.getByTestId("palette-input").fill("Note a miss");
+  await page.keyboard.press("Enter");
+  const box = page.getByTestId("miss-box");
+  await expect(box).toBeVisible();
+  await expect(box.getByTestId("miss-context")).toHaveValue(before.id);
+  await expect(box.getByTestId("miss-text")).toBeFocused();
+  // typed without clicking the box: every key lands in it, none in the drill
+  await page.keyboard.type("zip stops at the shortest");
+  await expect(box.getByTestId("miss-text")).toHaveValue(
+    "zip stops at the shortest",
+  );
+  expect((await app()).doc).toBe(before.doc);
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  expect((await app()).doc).toBe(before.doc);
+});
+
 test("Syntax drills recipe on a seeded history: redo, new drills, easy problems", async ({
   page,
   request,

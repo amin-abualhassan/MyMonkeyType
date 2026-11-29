@@ -13,7 +13,6 @@ import {
 } from "./practice/run-actions.ts";
 import { useData } from "../data/store.ts";
 import { openMissBox, usePresets, usePresetStore, useUi } from "./app-state.ts";
-import { currentSnippet } from "../practice/session-runner.ts";
 import { DRILL_PICKS } from "./practice/drill-actions.ts";
 import { useDrillPick } from "./practice/DrillQuickPicks.tsx";
 import { useDrillProgress } from "./practice/drill-progress.ts";
@@ -74,10 +73,6 @@ function PaletteBody() {
   const [cursor, setCursor] = useState(0);
   const drillPick = useDrillPick();
   const drillProgress = useDrillProgress();
-  const currentSnippetId = () => {
-    const run = useUi.getState().run;
-    return run ? currentSnippet(run) : null;
-  };
 
   const close = () => useUi.setState({ paletteOpen: false });
   const commands = useMemo<Command[]>(() => {
@@ -207,7 +202,7 @@ function PaletteBody() {
         id: "note-miss",
         group: "drills",
         label: "Note a miss (what did you have to look up?)",
-        run: () => openMissBox(currentSnippetId()),
+        run: () => openMissBox(null),
       },
       {
         id: "reveal-answer",

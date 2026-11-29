@@ -521,6 +521,11 @@ export class TypingSession {
     return this.lockedMode ? this.textLines.join("\n") : this.gapTargets[0]!;
   }
 
+  /** The unit being typed (a sprint item's own id, not the sprint's). */
+  get snippetId(): string {
+    return this.config.snippet.id;
+  }
+
   /** D2.4: which accepted answer the typing follows (0 = canonical). */
   get altIndex(): number {
     return this.prev.alt;

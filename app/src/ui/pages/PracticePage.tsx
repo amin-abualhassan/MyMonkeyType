@@ -241,7 +241,10 @@ export function PracticePage() {
   // in the same commit that removes it, so a key typed right after isn't
   // lost; once more a frame later in case the overlay's focus trap ran last
   const paletteOpen = useUi((s) => s.paletteOpen);
-  const overlay = paused || drawerOpen || paletteOpen;
+  // the note-a-miss box holds its own focus while open (real-Chrome finding:
+  // opened from the palette, its text went back into the editor)
+  const missBoxOpen = useUi((s) => s.missBox !== null);
+  const overlay = paused || drawerOpen || paletteOpen || missBoxOpen;
   useLayoutEffect(() => {
     if (overlay) return;
     activeSession()?.focus();
