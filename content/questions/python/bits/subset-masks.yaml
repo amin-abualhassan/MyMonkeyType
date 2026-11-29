@@ -1,0 +1,46 @@
+id: py.bits.subset-masks
+title: Subsets as bitmasks
+topic: bitmask
+tags: [bit, subsets]
+difficulty: hard
+notes: "The integers 0 to 2**n - 1 are the 2**n subsets of n items (bit i stands for item i); `(sub - 1) & mask` steps through the submasks of a mask from the largest down."
+questions:
+  - id: subsets-by-mask
+    type: write
+    prompt: List every subset of `nums` as `res`, counting `mask` from 0 up to `2**n - 1` and taking the items whose bit is set (bit 0 is the first item).
+    setup: |
+      nums = ["a", "b", "c"]
+      n = len(nums)
+    answer: |
+      res = []
+      for mask in range(1 << n):
+          res.append([nums[i] for i in range(n) if mask & (1 << i)])
+    check: res == [[], ['a'], ['b'], ['a', 'b'], ['c'], ['a', 'c'], ['b', 'c'], ['a', 'b', 'c']]
+    difficulty: hard
+    notes: 2**n masks, each read in O(n), so O(n * 2**n); mask k picks the items at its set bits.
+
+  - id: submasks
+    type: predict
+    prompt: What does `res` hold after this loop?
+    code: |
+      mask, res = 0b1010, []
+      sub = mask
+      while sub:
+          res.append(sub)
+          sub = (sub - 1) & mask
+      res
+    answer: "[10, 8, 2]"
+    difficulty: hard
+    notes: "`(sub - 1) & mask` jumps to the next smaller submask, so this visits every non-empty submask in decreasing order (add 0 for the empty one); O(3**n) over all masks."
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `sums[mask]` is the total of the items of `nums` that subset `mask` picks, for every subset.
+    setup: |
+      nums = [3, 5, 10]
+      n = len(nums)
+    template: |
+      sums = []
+      for mask in range({{1 << n}}):
+          sums.append(sum(nums[i] for i in range(n) if {{mask & (1 << i)}}))
+    check: sums == [0, 3, 5, 8, 10, 13, 15, 18]

@@ -1,0 +1,49 @@
+id: py.conditions.conditional-expression
+title: Conditional expressions
+topic: control-flow
+tags: [ternary]
+difficulty: easy
+notes: "`a if cond else b` is an expression, so it fits in a return, an assignment or a comprehension; only the chosen branch is evaluated, which makes `stack[-1] if stack else -1` safe."
+questions:
+  - id: parity
+    type: write
+    prompt: |-
+      Write `parity(n)` that returns `'even'` or `'odd'` in one line;
+      `parity(7)` is `'odd'`.
+    answer: |
+      def parity(n):
+          return "even" if n % 2 == 0 else "odd"
+    check: parity(7) == 'odd' and parity(10) == 'even' and parity(0) == 'even' and parity(-3) == 'odd'
+    difficulty: easy
+    tags: [seed]
+    notes: "`a if cond else b` is an expression, so it fits in a return or an assignment; `n % 2` is 0 or 1 even for a negative n."
+
+  - id: peek
+    type: write
+    prompt: |-
+      Write `peek(stack)` that returns the top of `stack`, or `-1` if it's empty,
+      in one line, without changing `stack`.
+    answer: |
+      def peek(stack):
+          return stack[-1] if stack else -1
+    check: peek([]) == -1 and peek([8]) == 8 and peek(s := [1, 3, 5]) == 5 and s == [1, 3, 5]
+    difficulty: easy
+    tags: [seed]
+    notes: Test the list's truthiness before indexing; `stack[-1]` on an empty list raises IndexError.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `sign(n)` returns `"neg"`, `"zero"` or `"pos"` with a single return of two conditional expressions.
+    template: |
+      def sign(n):
+          return "neg" if {{n < 0}} else {{"zero" if n == 0 else "pos"}}
+    check: sign(-4) == "neg" and sign(0) == "zero" and sign(7) == "pos"
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      x = 2
+      "big" if x > 3 else "mid" if x > 1 else "small"
+    answer: "'mid'"
+    notes: A chained conditional reads left to right like if / elif / else.

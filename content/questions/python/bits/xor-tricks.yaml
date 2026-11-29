@@ -1,0 +1,72 @@
+id: py.bits.xor-tricks
+title: XOR cancels pairs
+topic: bit
+tags: [bit, xor]
+difficulty: medium
+notes: "`a ^ a == 0`, `a ^ 0 == a` and XOR is order-free, so XOR-ing a whole list cancels every pair and leaves what is unpaired; the same facts swap two variables in place."
+preamble: |
+  from functools import reduce
+  from operator import xor
+questions:
+  - id: xor-single
+    type: write
+    prompt: Every number in `nums` appears twice except one; find it as `res` with XOR, in O(1) extra space.
+    setup: |
+      nums = [4, 1, 2, 1, 2]
+    answer: |
+      res = 0
+      for x in nums:
+          res ^= x
+    check: res == 4
+    requires: [BitXor]
+    difficulty: medium
+    notes: "`a ^ a == 0`, `a ^ 0 == a` and XOR is order-free, so the pairs cancel and the single one is left; O(n) time."
+
+  - id: xor-swap
+    type: write
+    prompt: Swap `a` and `b` with three XOR assignments (no temp variable, no tuple).
+    setup: |
+      a, b = 6, 9
+    answer: |
+      a ^= b
+      b ^= a
+      a ^= b
+    check: a == 9 and b == 6
+    requires: [BitXor]
+    forbids: [Tuple]
+    difficulty: medium
+    notes: A classic trick; real code writes `a, b = b, a`. On a list it zeroes `arr[i]` when `i == j`.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      (5 ^ 5, 5 ^ 0, 3 ^ 5 ^ 3, 6 ^ 3)
+    answer: (0, 5, 5, 5)
+
+  - id: c1
+    type: choice
+    prompt: Every number in `nums` appears twice except one. Which expression gives that one? (`reduce` and `operator.xor` are imported.)
+    setup: |
+      nums = [4, 1, 2, 1, 2]
+    options:
+      - code: reduce(xor, nums)
+        correct: true
+      - code: reduce(xor, set(nums))
+        why: The set drops the duplicates before XOR, so nothing cancels and you get 4 ^ 1 ^ 2 = 7.
+      - code: reduce(xor, nums, 1)
+        why: The start value must be 0 (XOR's identity); starting from 1 flips the lowest bit of the answer.
+      - code: sum(set(nums)) - sum(nums)
+        why: That is minus the sum of the duplicated numbers; the formula needs `2 * sum(set(nums))`.
+    verify: {expect: "4"}
+
+  - id: f1
+    type: fill
+    prompt: "`nums` holds every number from 0 to `len(nums)` except one. Fill in the blank so `res` ends up as the missing number, with XOR and no extra space."
+    setup: |
+      nums = [3, 0, 1]
+    template: |
+      res = len(nums)
+      for i, x in enumerate(nums):
+          res ^= {{i ^ x}}
+    check: res == 2 and rerun(nums=[0]).res == 1 and rerun(nums=[1, 0, 3]).res == 2

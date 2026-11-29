@@ -1,0 +1,123 @@
+id: py.classes.stack-designs
+title: Designs built on a list stack
+topic: design
+tags: [oop, stack, design]
+difficulty: medium
+notes: "A list's end is a stack's top, so push and pop are O(1); storing extra state per entry (the minimum so far) or pairing two stacks (inbox and outbox for a queue) gets other O(1) designs out of it."
+questions:
+  - id: stack-class
+    type: write
+    prompt: |-
+      Class `Stack` with `push`, `pop`, `top` and `empty`, storing the items in
+      a list `self.items`.
+    answer: |
+      class Stack:
+          def __init__(self):
+              self.items = []
+
+          def push(self, x):
+              self.items.append(x)
+
+          def pop(self):
+              return self.items.pop()
+
+          def top(self):
+              return self.items[-1]
+
+          def empty(self):
+              return not self.items
+    check: (s := Stack()).empty() is True and s.push(1) is None and s.push(2) is None and s.top() == 2 and s.empty() is False and s.pop() == 2 and s.top() == 1 and s.pop() == 1 and s.empty() is True
+    difficulty: easy
+    tags: [seed]
+    notes: The end of the list is the top, so push and pop are O(1); `not self.items` is the emptiness test.
+
+  - id: min-stack
+    type: write
+    prompt: |-
+      Write `MinStack` with `push(val)`, `pop()`, `top()` and `get_min()`, all
+      O(1): `self.stack` holds `(val, low)` pairs, `low` being the minimum so
+      far.
+    answer: |
+      class MinStack:
+          def __init__(self):
+              self.stack = []
+
+          def push(self, val):
+              low = min(val, self.stack[-1][1]) if self.stack else val
+              self.stack.append((val, low))
+
+          def pop(self):
+              self.stack.pop()
+
+          def top(self):
+              return self.stack[-1][0]
+
+          def get_min(self):
+              return self.stack[-1][1]
+    check: (s := MinStack()).push(5) is None and s.push(2) is None and s.push(7) is None and s.get_min() == 2 and s.top() == 7 and s.pop() is None and s.pop() is None and s.get_min() == 5 and s.top() == 5 and s.push(-1) is None and s.get_min() == -1 and s.top() == -1
+    difficulty: hard
+    notes: Each entry remembers the minimum below it, so popping restores the old minimum for free.
+
+  - id: queue-two-stacks
+    type: write
+    prompt: |-
+      Write `MyQueue` (first in, first out) from two lists used as stacks,
+      `inbox` and `outbox`, with `push`, `pop`, `peek` and `empty`. `peek`
+      refills `outbox` from `inbox` only when `outbox` is empty; `pop` reuses
+      `peek`.
+    answer: |
+      class MyQueue:
+          def __init__(self):
+              self.inbox = []
+              self.outbox = []
+
+          def push(self, x):
+              self.inbox.append(x)
+
+          def pop(self):
+              self.peek()
+              return self.outbox.pop()
+
+          def peek(self):
+              if not self.outbox:
+                  while self.inbox:
+                      self.outbox.append(self.inbox.pop())
+              return self.outbox[-1]
+
+          def empty(self):
+              return not self.inbox and not self.outbox
+    check: (q := MyQueue()).empty() and q.push(1) is None and q.push(2) is None and q.peek() == 1 and q.pop() == 1 and q.push(3) is None and q.pop() == 2 and not q.empty() and q.pop() == 3 and q.empty()
+    difficulty: hard
+    notes: Each item moves from inbox to outbox once, so every operation is amortised O(1).
+
+  - id: t1
+    type: trace
+    prompt: The loop pushes onto a min-stack of `(val, low)` pairs. What is `stack[-1]` the third time execution reaches the marked line?
+    code: |
+      stack = []
+      for val in [5, 2, 7, 1]:
+          low = min(val, stack[-1][1]) if stack else val
+          stack.append((val, low))
+          # @here
+    ask: stack[-1]
+    hit: 3
+    answer: (7, 2)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `peek` returns the oldest item, moving items from `inbox` to `outbox` only when `outbox` has run empty.
+    template: |
+      class MyQueue:
+          def __init__(self):
+              self.inbox = []
+              self.outbox = []
+
+          def push(self, x):
+              self.inbox.append(x)
+
+          def peek(self):
+              if {{not self.outbox}}:
+                  while self.inbox:
+                      self.outbox.append({{self.inbox.pop()}})
+              return self.outbox[-1]
+    check: (q := MyQueue()).push(1) is None and q.push(2) is None and q.peek() == 1 and q.push(3) is None and q.peek() == 1 and q.outbox == [2, 1] and q.inbox == [3]

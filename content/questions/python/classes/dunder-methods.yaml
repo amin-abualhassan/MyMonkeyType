@@ -1,0 +1,89 @@
+id: py.classes.dunder-methods
+title: __repr__ and __lt__
+topic: oop
+tags: [oop, heap]
+difficulty: medium
+notes: "Python calls special methods for you: `repr()`, the REPL and printed lists use `__repr__`; `<`, `sorted` and `heapq` use `__lt__`, and without it comparing two objects raises TypeError."
+preamble: |
+  import heapq
+  from dataclasses import dataclass
+questions:
+  - id: repr
+    type: write
+    prompt: |-
+      Write `Point` with `__init__(self, x, y)` and a `__repr__` that returns an
+      f-string like `Point(1, 2)`.
+    answer: |
+      class Point:
+          def __init__(self, x, y):
+              self.x = x
+              self.y = y
+
+          def __repr__(self):
+              return f"Point({self.x}, {self.y})"
+    check: repr(Point(1, 2)) == 'Point(1, 2)' and str([Point(0, -3)]) == '[Point(0, -3)]' and Point(4, 5).x == 4 and Point(4, 5).y == 5
+    requires: [JoinedStr]
+    difficulty: medium
+    notes: "`print` and the REPL fall back to `__repr__`, and lists always show their items' `__repr__`: worth it for debugging nodes."
+
+  - id: lt-for-heap
+    type: write
+    prompt: |-
+      Write `Task` with `__init__(self, priority, name)` and a `__lt__` that
+      compares by `priority`, so `heapq` pops the lowest priority first.
+    answer: |
+      class Task:
+          def __init__(self, priority, name):
+              self.priority = priority
+              self.name = name
+
+          def __lt__(self, other):
+              return self.priority < other.priority
+    check: (h := [Task(3, 'c'), Task(1, 'a'), Task(2, 'b')]) and heapq.heapify(h) is None and [heapq.heappop(h).name for _ in range(3)] == ['a', 'b', 'c'] and not Task(1, 'x') < Task(1, 'y') and Task(1, 'x') < Task(2, 'y')
+    difficulty: medium
+    notes: heapq only ever uses `<`; without `__lt__`, comparing two Task objects raises TypeError.
+
+  - id: p1
+    type: predict
+    prompt: What happens when this runs? If it raises, type the exception's name.
+    code: |
+      class Task:
+          def __init__(self, priority):
+              self.priority = priority
+
+
+      Task(1) < Task(2)
+    answer_kind: exception
+    answer: TypeError
+    notes: A plain class defines no ordering, so `<` between two instances has nothing to call.
+
+  - id: c1
+    type: choice
+    prompt: "`Job` has no `__lt__`. Which code pops the jobs by priority, ties in the order they were added, without ever comparing two `Job` objects?"
+    setup: |
+      class Job:
+          def __init__(self, name):
+              self.name = name
+
+
+      jobs = [(2, Job("b")), (1, Job("a")), (2, Job("c"))]
+      heap = []
+    options:
+      - code: |
+          for i, (p, job) in enumerate(jobs):
+              heapq.heappush(heap, (p, i, job))
+          [heapq.heappop(heap)[2].name for _ in range(len(jobs))]
+        correct: true
+      - code: |
+          for p, job in jobs:
+              heapq.heappush(heap, (p, job))
+          [heapq.heappop(heap)[1].name for _ in range(len(jobs))]
+        why: Two entries share priority 2, so heapq goes on to compare their Jobs, which raises TypeError.
+      - code: |
+          for i, (p, job) in enumerate(jobs):
+              heapq.heappush(heap, (p, job, i))
+          [heapq.heappop(heap)[1].name for _ in range(len(jobs))]
+        why: The tiebreak must come before the object; on equal priorities the tuples compare their second items, the Jobs.
+      - code: "[job.name for p, job in sorted(jobs)]"
+        why: Sorting the pairs also compares the Jobs whenever two priorities are equal, so it raises TypeError too.
+    verify: {expect: "['a', 'b', 'c']"}
