@@ -6,6 +6,10 @@
  * Phase 2 (docs/PLAN_PHASE2.md Q7) adds the Today panel, a recipe's
  * interstitial, the recipe editor, fill in the blanks, a sprint, a symbol
  * drill, a card's detail drawer and the weak-symbols panel.
+ *
+ * Phase 2.5 adds a fix drill (code in its prompt, setup locked), a predict
+ * drill and its results, the note-a-miss box, Library → drill sets and the
+ * Stats drill panel.
  */
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -176,6 +180,45 @@ for (const { look, themes } of LOOKS) {
       await page.waitForTimeout(400);
       await weak.screenshot({
         path: path.join(OUT, `${name("weak-symbols")}.png`),
+      });
+
+      // ---- Phase 2.5: drills ----
+      // a fix drill: the prompt's buggy code, the setup locked above
+      await page.goto(
+        "/?snippet=drill.gotchas.remove-while-iterating&preset=leetcode&mode=strict",
+      );
+      await waitForSession(page);
+      await expect(page.getByTestId("prompt-code")).toBeVisible();
+      await page.keyboard.type("nums = [x", { delay: 20 });
+      await shoot(page, name("drill-fix"));
+      // a predict drill, then its results
+      await page.goto(
+        "/?snippet=drill.gotchas.floor-negative&preset=leetcode&mode=strict",
+      );
+      await waitForSession(page);
+      await shoot(page, name("drill-predict"));
+      await perform(
+        page,
+        planGaps(await sessionGapSpecs(page), PLANNER_PRESETS.leetcode)[0]!,
+      );
+      await expect(page.getByTestId("attempt-result")).toBeVisible();
+      await shoot(page, name("drill-results"));
+      // note a miss (the box over the results)
+      await page.getByTestId("btn-note-miss").click();
+      await page.getByTestId("miss-text").fill("how // rounds negatives");
+      await shoot(page, name("miss-box"));
+      await page.keyboard.press("Escape");
+      // Library → drill sets, Stats → drills
+      await page.goto("/library?view=sets");
+      await expect(page.getByTestId("drill-sets")).toBeVisible();
+      await shoot(page, name("drill-sets"));
+      await page.goto("/stats");
+      const drills = page.getByTestId("stats-drills");
+      await expect(drills).toBeVisible();
+      await drills.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+      await drills.screenshot({
+        path: path.join(OUT, `${name("stats-drills")}.png`),
       });
 
       expect(errors, errors.join("\n")).toEqual([]);
