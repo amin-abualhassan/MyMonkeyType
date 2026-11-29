@@ -1,0 +1,75 @@
+id: py.comprehensions.nested-for-clauses
+title: Several for clauses in one comprehension
+topic: comprehension
+tags: [nested]
+difficulty: medium
+notes: The for clauses of a comprehension nest left to right, in the same order as the loops written out, so a later clause can use an earlier loop variable.
+questions:
+  - id: flatten
+    type: write
+    prompt: Flatten `matrix` into one list with a nested list comprehension.
+    setup: |
+      matrix = [[1, 2], [3, 4], [5, 6]]
+    answer: |
+      [x for row in matrix for x in row]
+    expect: "[1, 2, 3, 4, 5, 6]"
+    requires: [ListComp]
+    difficulty: medium
+    notes: The `for` clauses go in the same order as nested loops, outer list first, then each row.
+
+  - id: for-clause-order
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      [(i, j) for i in range(3) for j in range(i)]
+    answer: "[(1, 0), (2, 0), (2, 1)]"
+    difficulty: hard
+    notes: The first `for` is the outer loop, so the inner `range(i)` can use `i`; `i = 0` adds nothing.
+
+  - id: c1
+    type: choice
+    prompt: Which comprehension flattens `grid` row by row?
+    setup: |
+      grid = [[1, 2], [3, 4]]
+    options:
+      - code: "[x for row in grid for x in row]"
+        correct: true
+      - code: "[x for x in row for row in grid]"
+        why: The clauses run left to right, so `row` is used before the loop that defines it (NameError).
+      - code: "[[x for x in row] for row in grid]"
+        why: The inner comprehension builds one list per row, a copy of the grid rather than a flat list.
+      - code: "[row[i] for i in range(2) for row in grid]"
+        why: The outer clause walks the columns, so this reads the grid column by column.
+    verify: {expect: "[1, 2, 3, 4]"}
+
+  - id: t1
+    type: trace
+    prompt: These loops do what `[(i, j) for i in range(4) for j in range(i)]` does. What is `(i, j)` the fourth time execution reaches the marked line?
+    code: |
+      pairs = []
+      for i in range(4):
+          for j in range(i):
+              # @here
+              pairs.append((i, j))
+    ask: (i, j)
+    hit: 4
+    answer: (3, 0)
+
+  - id: ps1
+    type: parsons
+    prompt: "Write `[(r, c) for r in range(rows) for c in range(cols) if r != c]` as plain loops: order and indent the lines so `cells` comes out the same."
+    setup: |
+      rows, cols = 2, 3
+    answer: |
+      cells = []
+      for r in range(rows):
+          for c in range(cols):
+              if r != c:
+                  cells.append((r, c))
+    distractors:
+      - code: cells.append((c, r))
+        why: The comprehension's expression is (r, c); swapping it changes every pair.
+      - code: "for c in range(r):"
+        why: The comprehension's inner clause runs over range(cols), not over the values below r.
+    indent: user
+    check: cells == [(0, 1), (0, 2), (1, 0), (1, 2)]

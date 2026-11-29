@@ -1,0 +1,64 @@
+id: py.comprehensions.set-dict-comps
+title: Set and dict comprehensions
+topic: comprehension
+tags: [set, dict]
+difficulty: easy
+notes: "`{expr for ...}` builds a set and `{k: v for ...}` a dict; a repeated key keeps only its last value, and bare `{}` is an empty dict, not a set."
+questions:
+  - id: first-letters
+    type: write
+    prompt: Set `firsts` to the set of first letters of `words`, with a set comprehension.
+    setup: |
+      words = ["apple", "avocado", "banana"]
+    answer: |
+      firsts = {w[0] for w in words}
+    check: firsts == {'a', 'b'} and isinstance(firsts, set)
+    requires: [SetComp]
+    difficulty: easy
+    tags: [seed]
+    notes: Braces around one expression make a set; empty braces make a dict, not a set.
+
+  - id: invert-dict
+    type: write
+    prompt: Swap the keys and values of `d` with a dict comprehension.
+    setup: |
+      d = {"a": 1, "b": 2, "c": 3}
+    answer: |
+      {v: k for k, v in d.items()}
+    expect: "{1: 'a', 2: 'b', 3: 'c'}"
+    requires: [DictComp]
+    difficulty: easy
+    notes: Unpack `k, v` from `d.items()`; with duplicate values the last key wins.
+
+  - id: p1
+    type: predict
+    code: |
+      {w: len(w) for w in ["hi", "yes", "hi"]}
+    answer: "{'hi': 2, 'yes': 3}"
+
+  - id: c1
+    type: choice
+    prompt: Which expression maps each word of `words` to its length?
+    setup: |
+      words = ["hi", "yes"]
+    options:
+      - code: "{w: len(w) for w in words}"
+        correct: true
+      - code: "{len(w) for w in words}"
+        why: One expression in braces builds a set, here of the lengths alone.
+      - code: "{len(w): w for w in words}"
+        why: Key and value are swapped, so the lengths become the keys.
+      - code: "[{w: len(w)} for w in words]"
+        why: The braces sit inside a list comprehension, so you get a list of one-item dicts.
+    verify: {expect: "{'hi': 2, 'yes': 3}"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `passed` keeps only the people of `scores` with a score of 50 or more.
+    setup: |
+      scores = {"ann": 72, "bob": 41, "cy": 50}
+    template: |
+      passed = {
+          name: score for name, score in {{scores.items()}} if {{score >= 50}}
+      }
+    check: "passed == {'ann': 72, 'cy': 50} and scores == {'ann': 72, 'bob': 41, 'cy': 50}"

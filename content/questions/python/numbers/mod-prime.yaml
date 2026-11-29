@@ -1,0 +1,69 @@
+id: py.numbers.mod-prime
+title: Answers modulo 10**9 + 7
+topic: number-theory
+tags: [modulo]
+difficulty: medium
+notes: Write the modulus as the int 10**9 + 7 (1e9 is a float) and reduce after every multiply or add to keep numbers small; pow(base, exp, mod) does fast modular exponentiation in O(log exp).
+preamble: |
+  import math
+questions:
+  - id: pow-mod
+    type: write
+    prompt: 3 to the power 200, modulo `MOD`, with fast modular exponentiation in one call.
+    setup: |
+      MOD = 10**9 + 7
+    answer: |
+      pow(3, 200, MOD)
+    expect: "136318165"
+    requires: [pow]
+    forbids: [Pow, Mod]
+    difficulty: easy
+    notes: Three-argument `pow` reduces as it squares, O(log e) with small numbers; `3**200 % MOD` is exact too (ints never overflow) but builds a 317-bit number.
+
+  - id: mod-every-step
+    type: fix
+    prompt: |-
+      This should keep the product of `nums` modulo one billion and seven as an
+      exact int, but `res` comes out a float (and wrong). Fix it.
+    symptom: "`res` ends up a float whose value differs from the exact product modulo 1,000,000,007: the low digits are lost."
+    setup: |
+      nums = [123456789, 987654321, 555555555]
+    buggy: |
+      MOD = 1e9 + 7
+      res = 1
+      for x in nums:
+          res = res * x % MOD
+    answer: |
+      MOD = 10**9 + 7
+      res = 1
+      for x in nums:
+          res = res * x % MOD
+    check: type(MOD) is int and type(res) is int and res == math.prod(nums) % 1_000_000_007
+    difficulty: medium
+    notes: "`1e9` is a float, so everything mixed with it turns float and loses digits past 2**53. Python ints never overflow; reduce at each step when the task asks for the answer modulo 10**9 + 7, which also keeps the numbers small."
+
+  - id: c1
+    type: choice
+    prompt: Which line sets `MOD` to one billion and seven as an exact int?
+    options:
+      - code: MOD = 10**9 + 7
+        correct: true
+      - code: MOD = 1e9 + 7
+        why: 1e9 is a float literal, so MOD becomes the float 1000000007.0.
+      - code: MOD = 10 ^ 9 + 7
+        why: "`^` is bitwise XOR, not a power, and `+` binds first, so this is 10 ^ 16, which is 26."
+      - code: MOD = 10e9 + 7
+        why: 10e9 means 10 times 10**9, and it is a float as well.
+    verify: {check: "type(MOD) is int and MOD == 1_000_000_007"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `pw[i]` holds 2 to the power `i` modulo `MOD`, keeping every entry small.
+    setup: |
+      MOD = 10**9 + 7
+      n = 100
+    template: |
+      pw = [1] * (n + 1)
+      for i in range(1, n + 1):
+          pw[i] = {{pw[i - 1] * 2 % MOD}}
+    check: pw[n] == pow(2, n, MOD) and max(pw) < MOD and pw[:4] == [1, 2, 4, 8]

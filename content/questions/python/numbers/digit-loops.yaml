@@ -1,0 +1,97 @@
+id: py.numbers.digit-loops
+title: Peeling digits with % 10 and // 10
+topic: math
+tags: [digits]
+difficulty: medium
+notes: "`n % 10` is the last digit and `n // 10` drops it; loop `while n` to visit every digit, and work on abs(n), since in Python -123 % 10 is 7."
+questions:
+  - id: last-digit
+    type: write
+    prompt: The last digit of `n` and `n` without its last digit, as a tuple, with integer arithmetic.
+    setup: |
+      n = 1234
+    answer: |
+      (n % 10, n // 10)
+    expect: (4, 123)
+    forbids: [str]
+    difficulty: easy
+    tags: [seed]
+    notes: "`n % 10` is the last digit and `n // 10` drops it, the two halves of every digit loop."
+
+  - id: digit-sum
+    type: write
+    prompt: Add up the digits of `n` into `total` with a loop that peels off the last digit (no `str`).
+    setup: |
+      n = 9045
+    answer: |
+      total = 0
+      while n:
+          total += n % 10
+          n //= 10
+    check: total == 18
+    forbids: [str]
+    difficulty: medium
+    notes: O(number of digits). `n % 10` is the last digit and `n //= 10` drops it; take `abs(n)` first for negatives.
+
+  - id: reverse-int
+    type: write
+    prompt: |-
+      Write `reverse_int(x)` that reverses the digits of `x` with integer math,
+      keeping the sign: `reverse_int(-123)` is -321 and `reverse_int(1200)` is 21.
+    answer: |
+      def reverse_int(x):
+          res, rest = 0, abs(x)
+          while rest:
+              res = res * 10 + rest % 10
+              rest //= 10
+          return -res if x < 0 else res
+    check: reverse_int(-123) == -321 and reverse_int(1200) == 21 and reverse_int(7) == 7 and reverse_int(0) == 0 and reverse_int(-50) == -5
+    forbids: [str]
+    difficulty: hard
+    notes: Work on `abs(x)`, since in Python -123 % 10 is 7, not -3. Each step does `res * 10 + last digit`; O(digits).
+
+  - id: p1
+    type: predict
+    code: |
+      (-123 % 10, -123 // 10)
+    answer: (7, -13)
+
+  - id: t1
+    type: trace
+    prompt: What is `(n, total)` the second time execution reaches the marked line?
+    code: |
+      n = 9045
+      total = 0
+      while n:
+          total += n % 10
+          n //= 10
+          # @here
+    ask: (n, total)
+    hit: 2
+    answer: (90, 9)
+
+  - id: fx1
+    type: fix
+    symptom: "`count_digits(-42)` never returns (it loops forever), and `count_digits(0)` says 0 digits instead of 1."
+    buggy: |
+      def count_digits(n):
+          count = 0
+          while n:
+              count += 1
+              n //= 10
+          return count
+    answer: |
+      def count_digits(n):
+          n = abs(n)
+          count = 1
+          while n >= 10:
+              count += 1
+              n //= 10
+          return count
+    tests: |
+      def test_count_digits():
+          case(count_digits, (12345,), 5)
+          case(count_digits, (0,), 1)
+          case(count_digits, (9,), 1)
+          case(count_digits, (10,), 2)
+          case(count_digits, (-42,), 2)

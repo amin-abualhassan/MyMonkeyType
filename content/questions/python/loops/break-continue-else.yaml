@@ -1,0 +1,94 @@
+id: py.loops.break-continue-else
+title: break, continue and the loop else
+topic: control-flow
+tags: [break, for-else]
+difficulty: medium
+notes: continue jumps to the next item and break leaves the loop at once; a loop's else runs only when the loop ended without a break, which replaces a found-flag.
+questions:
+  - id: break-continue
+    type: write
+    prompt: Add up the positive values of `nums` that come before the first 0 into `total`, using `continue` to skip negatives and `break` at the 0.
+    setup: |
+      nums = [4, -2, 5, -1, 3, 0, 7, 8]
+    answer: |
+      total = 0
+      for x in nums:
+          if x < 0:
+              continue
+          if x == 0:
+              break
+          total += x
+    check: total == 12 and nums == [4, -2, 5, -1, 3, 0, 7, 8]
+    requires: [Continue, Break]
+    difficulty: medium
+    notes: continue jumps to the next item, break leaves the loop; the values after the 0 are never read.
+
+  - id: for-else
+    type: write
+    prompt: Collect in `primes` each `n` of `nums` with no divisor `d` in `2..n-1`, using `break` and an `else` on the inner `for`.
+    setup: |
+      nums = [2, 4, 9, 11, 15, 17]
+    answer: |
+      primes = []
+      for n in nums:
+          for d in range(2, n):
+              if n % d == 0:
+                  break
+          else:
+              primes.append(n)
+    check: primes == [2, 11, 17] and nums == [2, 4, 9, 11, 15, 17]
+    requires: [Break]
+    difficulty: hard
+    notes: A loop's else runs only when the loop finished without break; it pairs with the for, not the if.
+
+  - id: t1
+    type: trace
+    prompt: What is `x` the second time execution reaches the marked line?
+    code: |
+      total = 0
+      for x in [3, -1, 4, -1, 5, 0, 9]:
+          if x < 0:
+              continue
+          if x == 0:
+              break
+          total += x
+          # @here
+    ask: x
+    hit: 2
+    answer: "4"
+
+  - id: p1
+    type: predict
+    prompt: What does this print?
+    code: |
+      for n in [3, 5, 7]:
+          if n % 2 == 0:
+              print("found", n)
+              break
+      else:
+          print("none")
+      print("done")
+    answer_kind: stdout
+    answer: |
+      none
+      done
+
+  - id: ps1
+    type: parsons
+    prompt: Order and indent the lines so `first` is the index of the first negative number in `nums`, or -1 when there is none, without a flag variable.
+    setup: |
+      nums = [4, 7, -2, 5, -8]
+    answer: |
+      for i, x in enumerate(nums):
+          if x < 0:
+              first = i
+              break
+      else:
+          first = -1
+    distractors:
+      - code: continue
+        why: continue keeps looping, so the loop always ends without a break and the else overwrites `first` with -1.
+      - code: first = x
+        why: That stores the negative number itself, not its position.
+    indent: user
+    check: first == 2 and rerun(nums=[1, 2]).first == -1 and rerun(nums=[]).first == -1

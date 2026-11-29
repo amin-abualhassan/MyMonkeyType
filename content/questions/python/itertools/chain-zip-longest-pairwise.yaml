@@ -1,0 +1,97 @@
+id: py.itertools.chain-zip-longest-pairwise
+title: chain, zip_longest and pairwise
+topic: itertools
+tags: [chain, zip_longest, pairwise]
+difficulty: medium
+notes: chain joins iterables end to end (from_iterable flattens one level), zip_longest pairs them side by side and pads the short ones with fillvalue, and pairwise gives the overlapping neighbour pairs of one.
+preamble: |
+  from itertools import (
+      accumulate,
+      chain,
+      combinations,
+      count,
+      cycle,
+      groupby,
+      islice,
+      pairwise,
+      permutations,
+      product,
+      zip_longest,
+  )
+questions:
+  - id: chain-flatten
+    type: write
+    prompt: |-
+      Rewrite with `chain.from_iterable`.
+      ```python
+      flat = [x for sub in lists for x in sub]
+      ```
+    setup: |
+      lists = [[1, 2], [3], [], [4, 5]]
+    answer: |
+      flat = list(chain.from_iterable(lists))
+    check: flat == [1, 2, 3, 4, 5]
+    requires: [chain.from_iterable]
+    forbids: [ListComp]
+    difficulty: easy
+    notes: It flattens one level lazily and, unlike `chain(*lists)`, never unpacks the outer list.
+
+  - id: zip-longest-fill
+    type: write
+    prompt: Pair up `a` and `b` item by item, padding the shorter one with 0, with `zip_longest`.
+    setup: |
+      a = [1, 2, 3]
+      b = [10, 20]
+    answer: |
+      list(zip_longest(a, b, fillvalue=0))
+    expect: "[(1, 10), (2, 20), (3, 0)]"
+    requires: [zip_longest]
+    difficulty: medium
+    notes: zip stops at the shortest input; zip_longest pads with `fillvalue` (default None).
+
+  - id: pairwise-diffs
+    type: write
+    prompt: List the difference between each item of `nums` and the one before it, with `pairwise`.
+    setup: |
+      nums = [1, 4, 9, 16]
+    answer: |
+      [b - a for a, b in pairwise(nums)]
+    expect: "[3, 5, 7]"
+    requires: [pairwise]
+    difficulty: medium
+    notes: pairwise (Python 3.10+) yields overlapping neighbour pairs, like `zip(nums, nums[1:])`.
+
+  - id: p1
+    type: predict
+    code: |
+      list(zip_longest("ab", [1, 2, 3]))
+    answer: "[('a', 1), ('b', 2), (None, 3)]"
+
+  - id: c1
+    type: choice
+    multi: true
+    prompt: "`nums` is `[1, 2, 3, 4]`. Pick every expression that gives `[(1, 2), (2, 3), (3, 4)]`."
+    setup: |
+      nums = [1, 2, 3, 4]
+    options:
+      - code: list(pairwise(nums))
+        correct: true
+      - code: list(zip(nums, nums[1:]))
+        correct: true
+      - code: list(zip(nums[::2], nums[1::2]))
+        why: Stepping by 2 makes pairs that don't overlap, (1, 2) and (3, 4) only.
+      - code: list(combinations(nums, 2))
+        why: combinations pairs every two items, not only neighbours.
+      - code: list(zip_longest(nums, nums[1:]))
+        why: zip_longest pads the shorter input, so the last item also pairs with None.
+    verify: {expect: "[(1, 2), (2, 3), (3, 4)]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `merged` takes items from `a` and `b` in turn, then whatever is left of the longer one.
+    setup: |
+      a = [1, 2, 3, 4]
+      b = ["x", "y"]
+    template: |
+      merged = [x for x in {{chain.from_iterable}}({{zip_longest(a, b)}}) if x is not None]
+    check: merged == [1, "x", 2, "y", 3, 4] and rerun(a=[1], b=["x", "y", "z"]).merged == [1, "x", "y", "z"]

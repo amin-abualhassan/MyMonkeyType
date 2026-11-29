@@ -1,0 +1,79 @@
+id: py.comprehensions.list-comp
+title: "List comprehensions: filter or conditional expression"
+topic: comprehension
+tags: [list-comprehension]
+difficulty: easy
+notes: "`[expr for x in xs if cond]` keeps only the items that pass; `[a if cond else b for x in xs]` maps every item, so a conditional with an else goes before the for."
+questions:
+  - id: squares
+    type: write
+    prompt: Build the list of squares of `nums` with a list comprehension.
+    setup: |
+      nums = [1, 2, 3]
+    answer: |
+      [x * x for x in nums]
+    expect: "[1, 4, 9]"
+    requires: [ListComp]
+    difficulty: easy
+    tags: [seed]
+    notes: The expression comes first, then the `for`; `x * x` and `x**2` both work.
+
+  - id: evens
+    type: write
+    prompt: List the even numbers in `range(10)` with a list comprehension and an `if` filter.
+    answer: |
+      [x for x in range(10) if x % 2 == 0]
+    expect: "[0, 2, 4, 6, 8]"
+    requires: [ListComp]
+    difficulty: easy
+    tags: [seed]
+    notes: A trailing `if` keeps only the items that pass it.
+
+  - id: negatives-to-zero
+    type: fix
+    prompt: |-
+      This should replace each negative number in `nums` with 0, but it is a
+      SyntaxError. Fix it.
+    symptom: Python refuses to run the line at all (SyntaxError), so `res` is never built.
+    setup: |
+      nums = [3, -1, 0, -5, 2]
+    buggy: |
+      res = [x for x in nums if x >= 0 else 0]
+    answer: |
+      res = [x if x >= 0 else 0 for x in nums]
+    check: res == [3, 0, 0, 0, 2] and nums == [3, -1, 0, -5, 2] and rerun(nums=[0.5, -2.5]).res == [0.5, 0]
+    difficulty: medium
+    notes: With an `else` it is a conditional expression and goes before the `for`; a trailing `if` can only filter.
+
+  - id: p1
+    type: predict
+    code: |
+      [x if x % 2 else -x for x in range(5)]
+    answer: "[0, 1, -2, 3, -4]"
+
+  - id: c1
+    type: choice
+    prompt: Which comprehension caps every value of `nums` at 10, so bigger values become 10 and the rest stay?
+    setup: |
+      nums = [4, 12, 10, 15]
+    options:
+      - code: "[x if x <= 10 else 10 for x in nums]"
+        correct: true
+      - code: "[x for x in nums if x <= 10]"
+        why: A trailing if filters, so the big values are dropped instead of capped.
+      - code: "[10 if x <= 10 else x for x in nums]"
+        why: The branches are swapped; the small values become 10 and the big ones stay.
+      - code: "[max(x, 10) for x in nums]"
+        why: max raises every value to at least 10; capping needs min.
+    verify: {expect: "[4, 10, 10, 10]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank with a conditional expression so `labels` says "even" or "odd" for each number of `nums`.
+    setup: |
+      nums = [3, 8, 0, 5]
+    template: |
+      labels = [{{"even" if x % 2 == 0 else "odd"}} for x in nums]
+    check: labels == ["odd", "even", "even", "odd"]
+    blanks:
+      - {requires: [IfExp]}

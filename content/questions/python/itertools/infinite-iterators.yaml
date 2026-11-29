@@ -1,0 +1,84 @@
+id: py.itertools.infinite-iterators
+title: islice, count and cycle
+topic: itertools
+tags: [islice, count, cycle]
+difficulty: easy
+notes: count() and cycle() never end, so cap them with islice, next or a break; islice also takes the first n items of any iterator, which can't be sliced with [:n].
+preamble: |
+  from itertools import (
+      accumulate,
+      chain,
+      combinations,
+      count,
+      cycle,
+      groupby,
+      islice,
+      pairwise,
+      permutations,
+      product,
+      zip_longest,
+  )
+questions:
+  - id: islice-first
+    type: write
+    prompt: Take the first 5 values of the generator `gen` as a list, with `islice`.
+    setup: |
+      gen = (x * x for x in range(100))
+    answer: |
+      list(islice(gen, 5))
+    expect: "[0, 1, 4, 9, 16]"
+    requires: [islice]
+    difficulty: easy
+    notes: Generators can't be sliced with `[:5]`; islice takes only what it needs.
+
+  - id: count-next
+    type: write
+    prompt: Find the smallest non-negative integer missing from `seen`, with `next` over `count`.
+    setup: |
+      seen = {0, 1, 2, 4}
+    answer: |
+      next(i for i in count() if i not in seen)
+    expect: "3"
+    requires: [next, count]
+    difficulty: medium
+    notes: count() counts up forever; `next` on a generator returns the first match and stops.
+
+  - id: cycle-islice
+    type: write
+    prompt: List the first 7 values of `colors` repeated forever, with `cycle` and `islice`.
+    setup: |
+      colors = ["red", "green", "blue"]
+    answer: |
+      list(islice(cycle(colors), 7))
+    expect: "['red', 'green', 'blue', 'red', 'green', 'blue', 'red']"
+    requires: [cycle, islice]
+    difficulty: easy
+    notes: cycle never ends, so always cap it with islice (or a break).
+
+  - id: c1
+    type: choice
+    prompt: Which expression takes the first 3 values of the generator `gen`?
+    setup: |
+      gen = (x * 10 for x in range(6))
+    options:
+      - code: list(islice(gen, 3))
+        correct: true
+      - code: gen[:3]
+        why: Generators don't support indexing or slicing, so this raises TypeError.
+      - code: list(islice(gen, 1, 3))
+        why: With two numbers islice takes start and stop, so it skips the first value and returns two.
+      - code: list(islice(gen, 3, None))
+        why: That skips the first 3 values and takes everything after them.
+    verify: {expect: "[0, 10, 20]"}
+
+  - id: t1
+    type: trace
+    prompt: What is `c` the fifth time execution reaches the marked line?
+    code: |
+      colors = cycle(["r", "g", "b"])
+      for step in range(5):
+          c = next(colors)
+          # @here
+    ask: c
+    hit: 5
+    answer: "'g'"
