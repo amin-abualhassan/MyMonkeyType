@@ -1,0 +1,75 @@
+id: py.stacks-queues.list-as-stack
+title: A list as a stack
+topic: stack
+tags: [stack]
+difficulty: easy
+notes: A Python list is a stack; `append` pushes, `pop()` removes the top and `[-1]` peeks, all O(1) at
+  the end. Storing extra state with each item (like the minimum so far) keeps it readable at the top,
+  even after pops.
+preamble: |
+  from collections import deque
+questions:
+  - id: stack-basics
+    type: write
+    prompt: With a list `stack`, push 1 and 2, store the top in `top` without removing it, pop twice into
+      `a` and `b`, then check that it is empty.
+    answer: |
+      stack = []
+      stack.append(1)
+      stack.append(2)
+      top = stack[-1]
+      a = stack.pop()
+      b = stack.pop()
+      not stack
+    expect: "True"
+    check: top == 2 and a == 2 and b == 1
+    requires: [append, pop]
+    difficulty: easy
+    tags: [seed]
+    notes: A list is a stack; append, pop and [-1] all work at the end in O(1), and an empty list is falsy.
+
+  - id: min-stack-push
+    type: write
+    prompt: Push each value of `nums` onto `stack` as a pair `(value, minimum so far)`, reading the minimum
+      from the pair on top.
+    setup: |
+      nums = [5, 6, 2, 4]
+      stack = []
+    answer: |
+      for x in nums:
+          stack.append((x, min(x, stack[-1][1]) if stack else x))
+    check: stack == [(5, 5), (6, 5), (2, 2), (4, 2)]
+    difficulty: medium
+    notes: Storing the minimum with each item keeps reading the current minimum O(1), even after pops.
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      stack = []
+      for x in [4, 7, 1]:
+          stack.append(x)
+      a = stack.pop()
+      stack.append(9)
+      [a, stack.pop(), stack[-1]]
+    answer: "[1, 9, 7]"
+    notes: Last in, first out; the list's items are evaluated left to right, so `stack[-1]` is read after
+      the 9 is popped.
+
+  - id: c1
+    type: choice
+    prompt: Which expression reads the top of `stack` without removing it?
+    setup: |
+      stack = [3, 8, 5]
+    options:
+      - code: stack[-1]
+        correct: true
+      - code: stack.pop()
+        why: pop returns the top but also removes it from the stack.
+      - code: stack[0]
+        why: Index 0 is the bottom of the stack, the first item pushed.
+      - code: stack.peek()
+        why: Lists have no peek method, so this raises AttributeError.
+    verify:
+      expect: 5
+      check: stack == [3, 8, 5]

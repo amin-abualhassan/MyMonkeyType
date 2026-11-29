@@ -1,0 +1,154 @@
+id: py.trees.iterative-traversals
+title: Depth-first traversal with an explicit stack
+topic: binary-tree
+tags: [binary-tree, traversal, stack]
+difficulty: hard
+notes: A list used as a stack replaces the call stack. Preorder pops a node, visits it, and pushes the
+  right child before the left; inorder pushes the whole left spine, pops and visits one node, then moves
+  to its right child, looping while `cur or stack`.
+preamble: |
+  from collections import deque
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+
+
+  def build(vals):
+      if not vals or vals[0] is None:
+          return None
+      root = TreeNode(vals[0])
+      q = deque([root])
+      i = 1
+      while q and i < len(vals):
+          node = q.popleft()
+          if vals[i] is not None:
+              node.left = TreeNode(vals[i])
+              q.append(node.left)
+          i += 1
+          if i < len(vals) and vals[i] is not None:
+              node.right = TreeNode(vals[i])
+              q.append(node.right)
+          i += 1
+      return root
+
+
+  def shape(node):
+      if not node:
+          return None
+      return (node.val, shape(node.left), shape(node.right))
+questions:
+  - id: preorder-iterative
+    type: write
+    prompt: |-
+      Rewrite `preorder` iteratively with an explicit stack.
+      ```python
+      def preorder(node):
+          if not node:
+              return []
+          return [node.val] + preorder(node.left) + preorder(node.right)
+      ```
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def preorder(root):
+          if not root:
+              return []
+          res = []
+          stack = [root]
+          while stack:
+              node = stack.pop()
+              res.append(node.val)
+              if node.right:
+                  stack.append(node.right)
+              if node.left:
+                  stack.append(node.left)
+          return res
+    check: preorder(root) == [1, 2, 4, 5, 3] and preorder(None) == [] and preorder(build([1, None, 2, 3]))
+      == [1, 2, 3]
+    requires: [While, pop]
+    difficulty: medium
+    tags: [traversal]
+    notes: Push the right child before the left so the left one is popped first. O(n) time, O(h) stack.
+
+  - id: inorder-iterative
+    type: write
+    prompt: |-
+      Rewrite `inorder` iteratively with a stack and a `cur` pointer.
+      ```python
+      def inorder(node):
+          if not node:
+              return []
+          return inorder(node.left) + [node.val] + inorder(node.right)
+      ```
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def inorder(root):
+          res = []
+          stack = []
+          cur = root
+          while cur or stack:
+              while cur:
+                  stack.append(cur)
+                  cur = cur.left
+              cur = stack.pop()
+              res.append(cur.val)
+              cur = cur.right
+          return res
+    check: inorder(root) == [4, 2, 5, 1, 3] and inorder(None) == [] and inorder(build([1, None, 2, 3]))
+      == [1, 3, 2]
+    requires: [While, pop]
+    difficulty: hard
+    tags: [traversal]
+    notes: Push the whole left spine, pop and visit one node, then move to its right child. Loop while `cur
+      or stack`.
+
+  - id: t1
+    type: trace
+    prompt: What is `[n.val for n in stack]` the second time execution reaches the marked line?
+    code: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+      res = []
+      stack = [root]
+      while stack:
+          node = stack.pop()
+          res.append(node.val)
+          if node.right:
+              stack.append(node.right)
+          if node.left:
+              stack.append(node.left)
+          # @here
+    ask: "[n.val for n in stack]"
+    hit: 2
+    answer: "[3, 5, 4]"
+    notes: The right child waits under the left one, so 3 stays at the bottom until the whole left subtree
+      is done.
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `res` ends up holding the tree's values in inorder (left, node, right).
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+      res = []
+      stack = []
+      cur = root
+    answer: |
+      while cur or stack:
+          while cur:
+              stack.append(cur)
+              cur = cur.left
+          cur = stack.pop()
+          res.append(cur.val)
+          cur = cur.right
+    distractors:
+      - code: "while cur and stack:"
+        why: The stack starts empty, so this loop never runs; it must go on while either one still has work.
+      - code: cur = stack[-1]
+        why: Peeking leaves the node on the stack, so it gets visited again and again.
+    indent: user
+    check: res == [4, 2, 5, 1, 3] and rerun(res=[], stack=[], cur=build([1, None, 2, 3])).res == [1, 3,
+      2]

@@ -1,0 +1,71 @@
+id: py.stacks-queues.deque-ends
+title: "deque: O(1) at both ends"
+topic: queue
+tags: [queue, deque]
+difficulty: easy
+notes: "`collections.deque` adds and removes at both ends in O(1), so `append` plus `popleft()` is a
+  FIFO queue (a list is O(n) at the front). To work one level at a time, fix `len(q)` before the pass."
+preamble: |
+  from collections import deque
+questions:
+  - id: deque-both-ends
+    type: write
+    prompt: Push `1` onto the front of `q` and `4` onto the back, then pop and return the back item.
+    setup: |
+      q = deque([2, 3])
+    answer: |
+      q.appendleft(1)
+      q.append(4)
+      q.pop()
+    expect: "4"
+    check: list(q) == [1, 2, 3]
+    difficulty: easy
+    notes: A deque adds and removes at both ends in O(1); a list is O(n) at the front.
+
+  - id: level-snapshot
+    type: write
+    prompt: Move exactly the nodes now in `q` (one level) into the list `level`, queueing each node's children
+      as you go.
+    setup: |
+      q = deque([1, 2])
+      children = {1: [3, 4], 2: [5]}
+    answer: |
+      level = []
+      for _ in range(len(q)):
+          node = q.popleft()
+          level.append(node)
+          q.extend(children[node])
+    check: level == [1, 2] and list(q) == [3, 4, 5]
+    requires: [popleft]
+    difficulty: medium
+    notes: "`range(len(q))` is computed once, so the children queued during the loop wait for the next level."
+
+  - id: c1
+    type: choice
+    prompt: "`q` is a FIFO queue kept in a deque (4 arrived first). Which expression removes and returns
+      the item that has waited longest?"
+    setup: |
+      q = deque([4, 7, 9])
+    options:
+      - code: q.popleft()
+        correct: true
+      - code: q.pop()
+        why: pop() takes from the right end, the item that arrived last.
+      - code: q[0]
+        why: That reads the front item but leaves it in the queue.
+      - code: q.pop(0)
+        why: deque.pop takes no index, so this raises TypeError (and on a list, pop(0) is O(n)).
+    verify:
+      expect: 4
+      check: list(q) == [7, 9]
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      q = deque([1, 2, 3])
+      q.append(q.popleft())
+      q.appendleft(0)
+      list(q)
+    answer: "[0, 2, 3, 1]"
+    notes: The 1 leaves the front and rejoins at the back; then 0 goes in at the front.

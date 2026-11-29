@@ -1,0 +1,142 @@
+id: py.graphs.dfs-reachability
+title: DFS reachability and components
+topic: connectivity
+tags: [graph, dfs, connectivity]
+difficulty: medium
+notes: DFS marks a node, then goes into each unseen neighbour, recursively or with a list as a stack.
+  A search started from every node not yet seen covers exactly one component. O(V + E).
+preamble: |
+  import heapq
+  from collections import defaultdict, deque
+questions:
+  - id: dfs-recursive
+    type: write
+    prompt: Write `dfs(node)` that adds every node reachable from `node` to the set `seen`, recursively.
+    setup: |
+      adj = {0: [1], 1: [0, 2], 2: [1], 3: [4], 4: [3], 5: []}
+      seen = set()
+    answer: |
+      def dfs(node):
+          seen.add(node)
+          for nei in adj[node]:
+              if nei not in seen:
+                  dfs(nei)
+    check: dfs(3) is None and seen == {3, 4} and dfs(0) is None and seen == {0, 1, 2, 3, 4} and dfs(5) is
+      None and seen == {0, 1, 2, 3, 4, 5}
+    forbids: [While]
+    difficulty: easy
+    tags: [dfs]
+    notes: Mark the node before visiting its neighbours or a cycle recurses forever. O(V + E), recursion
+      depth up to V.
+
+  - id: dfs-iterative
+    type: write
+    prompt: |-
+      Rewrite `reachable` iteratively with a stack instead of the inner recursive
+      `dfs`.
+      ```python
+      def reachable(start):
+          seen = set()
+
+          def dfs(node):
+              seen.add(node)
+              for nei in adj[node]:
+                  if nei not in seen:
+                      dfs(nei)
+
+          dfs(start)
+          return seen
+      ```
+    setup: |
+      adj = {0: [1], 1: [0, 2], 2: [1], 3: [4], 4: [3], 5: []}
+    answer: |
+      def reachable(start):
+          seen = {start}
+          stack = [start]
+          while stack:
+              node = stack.pop()
+              for nei in adj[node]:
+                  if nei not in seen:
+                      seen.add(nei)
+                      stack.append(nei)
+          return seen
+    check: reachable(4) == {3, 4} and reachable(0) == {0, 1, 2} and reachable(5) == {5}
+    requires: [While, pop]
+    forbids: [dfs]
+    difficulty: medium
+    tags: [dfs]
+    notes: A list used as a stack (`append`, `pop`) replaces the call stack, so a long path can't hit the
+      recursion limit.
+
+  - id: count-components
+    type: write
+    prompt: Using `dfs`, count the connected components of the `n` nodes into `components` by starting a
+      search from every node not yet in `seen`.
+    setup: |
+      n = 6
+      adj = {0: [1], 1: [0, 2], 2: [1], 3: [4], 4: [3], 5: []}
+      seen = set()
+
+
+      def dfs(node):
+          seen.add(node)
+          for nei in adj[node]:
+              if nei not in seen:
+                  dfs(nei)
+    answer: |
+      components = 0
+      for node in range(n):
+          if node not in seen:
+              dfs(node)
+              components += 1
+    check: components == 3 and seen == {0, 1, 2, 3, 4, 5}
+    requires: [dfs]
+    difficulty: easy
+    tags: [dfs, connectivity]
+    notes: Each search from an unseen node covers one whole component, so the number of searches started
+      is the answer. O(V + E).
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `seen` ends up holding every node reachable from `start`, using a list as
+      a stack.
+    setup: |
+      adj = {0: [1, 2], 1: [3], 2: [], 3: [0], 4: [0]}
+      start = 0
+    answer: |
+      seen = {start}
+      stack = [start]
+      while stack:
+          node = stack.pop()
+          for nei in adj[node]:
+              if nei not in seen:
+                  seen.add(nei)
+                  stack.append(nei)
+    distractors:
+      - code: seen = set()
+        why: The start must be in `seen` from the beginning, or a neighbour that points back pushes it again.
+      - code: node = stack[-1]
+        why: Peeking leaves the node on the stack, so the loop never empties it.
+    indent: user
+    check: seen == {0, 1, 2, 3} and rerun(adj=adj, start=4).seen == {0, 1, 2, 3, 4} and rerun(adj=adj,
+      start=2).seen == {2}
+
+  - id: t1
+    type: trace
+    prompt: What is `(node, stack)` the third time execution reaches the marked line?
+    code: |
+      adj = {0: [1, 3], 1: [2], 2: [], 3: [4], 4: []}
+      seen = {0}
+      stack = [0]
+      while stack:
+          node = stack.pop()
+          # @here
+          for nei in adj[node]:
+              if nei not in seen:
+                  seen.add(nei)
+                  stack.append(nei)
+    ask: (node, stack)
+    hit: 3
+    answer: (4, [1])
+    notes: The last neighbour pushed is popped first, so the search goes deep through 3 and 4 while 1 waits
+      at the bottom.

@@ -1,0 +1,118 @@
+id: py.trees.none-checks
+title: Missing children and leaves
+topic: binary-tree
+tags: [binary-tree, none-check, gotcha]
+difficulty: medium
+notes: A missing child is None. Test presence with `if node` or `node is None`, never `if node.val`
+  (a value of 0 is falsy), and remember that a leaf is a node with no children, not an empty spot.
+preamble: |
+  from collections import deque
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+
+
+  def build(vals):
+      if not vals or vals[0] is None:
+          return None
+      root = TreeNode(vals[0])
+      q = deque([root])
+      i = 1
+      while q and i < len(vals):
+          node = q.popleft()
+          if vals[i] is not None:
+              node.left = TreeNode(vals[i])
+              q.append(node.left)
+          i += 1
+          if i < len(vals) and vals[i] is not None:
+              node.right = TreeNode(vals[i])
+              q.append(node.right)
+          i += 1
+      return root
+
+
+  def shape(node):
+      if not node:
+          return None
+      return (node.val, shape(node.left), shape(node.right))
+questions:
+  - id: min-depth
+    type: fix
+    prompt: |-
+      `min_depth` should count the nodes on the shortest path down to a leaf,
+      but it returns 1 for a root whose only child is on the right. Fix it.
+    symptom: For a chain 1, 2, 3 that only goes right it returns 1 instead of 3, as if the root were a
+      leaf.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    buggy: |
+      def min_depth(node):
+          if not node:
+              return 0
+          return 1 + min(min_depth(node.left), min_depth(node.right))
+    answer: |
+      def min_depth(node):
+          if not node:
+              return 0
+          if not node.left:
+              return 1 + min_depth(node.right)
+          if not node.right:
+              return 1 + min_depth(node.left)
+          return 1 + min(min_depth(node.left), min_depth(node.right))
+    check: min_depth(build([1, None, 2, 3])) == 3 and min_depth(root) == 2 and min_depth(None) == 0 and
+      min_depth(TreeNode(9)) == 1 and min_depth(build([1, 2, 3, 4])) == 2
+    difficulty: hard
+    tags: [dfs, none-check]
+    notes: An empty child has depth 0, so min() picks it. Recurse only into the child that exists.
+
+  - id: node-truthiness
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      node = TreeNode(0)
+      [bool(node), bool(node.val), node.left is None]
+    answer: "[True, False, True]"
+    difficulty: easy
+    tags: [none-check]
+    notes: A node object is always truthy but a value of 0 is not. Test presence with `if node` or `node
+      is None`, never `if node.val`.
+
+  - id: c1
+    type: choice
+    prompt: Which expressions are `True` exactly when `root` has a left child? Values can be 0.
+    setup: |
+      root = TreeNode(5, TreeNode(0))
+    multi: true
+    options:
+      - code: root.left is not None
+        correct: true
+      - code: bool(root.left)
+        correct: true
+      - code: bool(root.left.val)
+        why: That tests the child's value, so a left child holding 0 counts as missing (and a missing one
+          raises AttributeError).
+      - code: root.left.val is not None
+        why: A missing child is None, and reading `.val` on None raises AttributeError instead of giving
+          False.
+    verify:
+      check: rerun(root=TreeNode(5, TreeNode(0))) is True and rerun(root=TreeNode(5)) is False and rerun(root=TreeNode(0,
+        TreeNode(7))) is True
+
+  - id: w1
+    type: write
+    prompt: Write `count_leaves(node)` returning how many leaves the tree has (a leaf is a node with no
+      children).
+    answer: |
+      def count_leaves(node):
+          if not node:
+              return 0
+          if not node.left and not node.right:
+              return 1
+          return count_leaves(node.left) + count_leaves(node.right)
+    check: count_leaves(build([1, 2, 3, 4, 5])) == 3 and count_leaves(None) == 0 and count_leaves(TreeNode(0))
+      == 1 and count_leaves(build([1, None, 2, 3])) == 1 and count_leaves(build([0, 0, None, 0])) == 1
+      and count_leaves(build([1, 2, None, 3, 4])) == 2

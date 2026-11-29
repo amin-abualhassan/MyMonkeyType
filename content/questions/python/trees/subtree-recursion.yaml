@@ -1,0 +1,129 @@
+id: py.trees.subtree-recursion
+title: Combine the answers of the two subtrees
+topic: binary-tree
+tags: [binary-tree, dfs, recursion]
+difficulty: easy
+notes: Most tree questions are one recursion. Answer for the empty tree (the base case), then combine
+  the two children's answers with the node (1 + max for height, 1 + sum for size). O(n) time, O(h) stack.
+preamble: |
+  from collections import deque
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+
+
+  def build(vals):
+      if not vals or vals[0] is None:
+          return None
+      root = TreeNode(vals[0])
+      q = deque([root])
+      i = 1
+      while q and i < len(vals):
+          node = q.popleft()
+          if vals[i] is not None:
+              node.left = TreeNode(vals[i])
+              q.append(node.left)
+          i += 1
+          if i < len(vals) and vals[i] is not None:
+              node.right = TreeNode(vals[i])
+              q.append(node.right)
+          i += 1
+      return root
+
+
+  def shape(node):
+      if not node:
+          return None
+      return (node.val, shape(node.left), shape(node.right))
+questions:
+  - id: height
+    type: write
+    prompt: Write `height(node)` returning the number of nodes on the longest path from `node` down to a
+      leaf (0 for an empty tree), recursively.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def height(node):
+          if not node:
+              return 0
+          return 1 + max(height(node.left), height(node.right))
+    check: height(root) == 3 and height(None) == 0 and height(TreeNode(7)) == 1 and height(build([1, 2,
+      None, 3, None, 4])) == 4
+    forbids: [While]
+    difficulty: easy
+    tags: [dfs]
+    notes: One plus the deeper subtree. O(n) time, O(h) recursion depth.
+
+  - id: count-nodes
+    type: write
+    prompt: Write `count_nodes(node)` returning how many nodes the tree has, recursively.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def count_nodes(node):
+          if not node:
+              return 0
+          return 1 + count_nodes(node.left) + count_nodes(node.right)
+    check: count_nodes(root) == 5 and count_nodes(None) == 0 and count_nodes(build([1, None, 2, 3])) ==
+      3
+    forbids: [While]
+    difficulty: easy
+    tags: [dfs]
+    notes: Same shape as height with `+` instead of `max`. Every node counts itself once.
+
+  - id: path-sum
+    type: write
+    prompt: Write `has_path_sum(node, target)` returning True when some path from `node` down to a leaf
+      adds up to `target`.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def has_path_sum(node, target):
+          if not node:
+              return False
+          if not node.left and not node.right:
+              return node.val == target
+          target -= node.val
+          return has_path_sum(node.left, target) or has_path_sum(node.right, target)
+    check: "[has_path_sum(root, t) for t in (7, 8, 4, 1, 3, 0)] == [True, True, True, False, False, False]
+      and has_path_sum(None, 0) is False and has_path_sum(TreeNode(-2, None, TreeNode(-3)), -5) is True"
+    difficulty: medium
+    tags: [dfs]
+    notes: The path must end at a leaf. Testing `target == 0` at an empty child would also accept a node
+      that has only one child.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `max_val(node)` returns the largest value in the tree. Values can be
+      negative; an empty tree gives `-float("inf")`.
+    template: |
+      def max_val(node):
+          if not node:
+              return {{-float("inf")}}
+          return max({{node.val, max_val(node.left), max_val(node.right)}})
+    check: max_val(build([3, 9, -2, None, 4, 11])) == 11 and max_val(build([-5, -7, -3])) == -3 and max_val(None)
+      == -float("inf") and max_val(TreeNode(-8)) == -8
+
+  - id: t1
+    type: trace
+    prompt: What is `(node.val, h)` the third time execution reaches the marked line?
+    code: |
+      def height(node):
+          if not node:
+              return 0
+          h = 1 + max(height(node.left), height(node.right))
+          # @here
+          return h
+
+
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+      height(root)
+    ask: (node.val, h)
+    hit: 3
+    answer: (2, 2)
+    notes: A node's answer is ready only after both children's, so the marked line is reached in postorder
+      (4, 5, 2, 3, 1).

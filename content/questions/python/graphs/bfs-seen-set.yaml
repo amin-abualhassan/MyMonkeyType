@@ -1,0 +1,148 @@
+id: py.graphs.bfs-seen-set
+title: BFS with a deque and a seen set
+topic: graph
+tags: [graph, grid, bfs]
+difficulty: medium
+notes: Pop from the front of a deque and mark a node as seen when you queue it, so it enters the queue
+  at most once (O(V + E)). On a grid the cells are the nodes and the in-bounds neighbours the edges;
+  check the bounds before indexing, since `grid[-1]` quietly reads the last row.
+preamble: |
+  import heapq
+  from collections import defaultdict, deque
+questions:
+  - id: bfs-order
+    type: write
+    prompt: Write `bfs(adj, start)` returning the nodes in visit order, with a `deque` and a `seen` set,
+      marking each node as seen when it is enqueued.
+    setup: |
+      adj = {0: [1, 2], 1: [3], 2: [3], 3: [0]}
+    answer: |
+      def bfs(adj, start):
+          res = []
+          seen = {start}
+          q = deque([start])
+          while q:
+              node = q.popleft()
+              res.append(node)
+              for nei in adj[node]:
+                  if nei not in seen:
+                      seen.add(nei)
+                      q.append(nei)
+          return res
+    check: "bfs(adj, 0) == [0, 1, 2, 3] and bfs(adj, 1) == [1, 3, 0, 2] and bfs(adj, 2) == [2, 3, 0, 1]
+      and bfs({7: []}, 7) == [7]"
+    requires: [deque, popleft]
+    difficulty: medium
+    tags: [bfs]
+    notes: Marking on enqueue puts each node in the queue at most once; marking on dequeue lets a node be
+      queued twice. O(V + E).
+
+  - id: grid-bfs
+    type: write
+    prompt: Write `region_size(sr, sc)` returning how many 1-cells are connected to the 1-cell (sr, sc)
+      up, down, left or right, by BFS over `grid` with a `seen` set of (r, c) pairs.
+    setup: |
+      grid = [
+          [1, 1, 0, 0],
+          [0, 1, 0, 1],
+          [1, 1, 0, 1],
+      ]
+      rows, cols = len(grid), len(grid[0])
+      dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    answer: |
+      def region_size(sr, sc):
+          seen = {(sr, sc)}
+          q = deque([(sr, sc)])
+          while q:
+              r, c = q.popleft()
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                      if grid[nr][nc] == 1:
+                          seen.add((nr, nc))
+                          q.append((nr, nc))
+          return len(seen)
+    check: region_size(1, 3) == 2 and region_size(0, 0) == 5 and region_size(2, 0) == 5 and region_size(1,
+      1) == 5
+    requires: [deque, popleft]
+    difficulty: medium
+    tags: [bfs, grid]
+    notes: Cells are nodes and the in-bounds neighbours are edges. Check the bounds before indexing `grid`.
+
+  - id: grid-bounds
+    type: fix
+    prompt: |-
+      `land_neighbors(r, c)` should count the 1-cells next to (r, c), but at
+      (0, 0) it counts cells from the far side of the grid. Fix it.
+    symptom: "`land_neighbors(0, 0)` returns 2 instead of 1: a step off the top edge wraps around and counts
+      a 1 in the bottom row."
+    setup: |
+      grid = [
+          [1, 1, 0],
+          [0, 1, 1],
+          [1, 0, 1],
+      ]
+      rows, cols = len(grid), len(grid[0])
+      dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    buggy: |
+      def land_neighbors(r, c):
+          res = 0
+          for dr, dc in dirs:
+              nr, nc = r + dr, c + dc
+              if nr < rows and nc < cols and grid[nr][nc] == 1:
+                  res += 1
+          return res
+    answer: |
+      def land_neighbors(r, c):
+          res = 0
+          for dr, dc in dirs:
+              nr, nc = r + dr, c + dc
+              if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                  res += 1
+          return res
+    check: "[land_neighbors(r, c) for r, c in [(0, 0), (1, 1), (2, 2), (2, 0), (0, 2), (1, 0)]] == [1, 2,
+      1, 0, 2, 3]"
+    difficulty: hard
+    tags: [grid, gotcha]
+    notes: Python reads `grid[-1]` as the last row instead of failing, so test `0 <= nr` and `0 <= nc` before
+      indexing.
+
+  - id: p1
+    type: predict
+    prompt: This BFS marks a node as seen when it is dequeued. What does the last line evaluate to?
+    code: |
+      adj = {0: [1, 2], 1: [3], 2: [3], 3: []}
+      seen = set()
+      order = []
+      q = deque([0])
+      while q:
+          node = q.popleft()
+          seen.add(node)
+          order.append(node)
+          for nei in adj[node]:
+              if nei not in seen:
+                  q.append(nei)
+      order
+    answer: "[0, 1, 2, 3, 3]"
+    notes: Both 1 and 2 queue node 3 before it is ever popped, so it is visited twice; marking on enqueue
+      prevents that.
+
+  - id: c1
+    type: choice
+    prompt: Which condition keeps `(nr, nc)` inside a grid of `rows` by `cols` cells, so `grid[nr][nc]`
+      is safe to read?
+    setup: |
+      rows, cols = 2, 2
+      nr, nc = -1, 0
+    options:
+      - code: 0 <= nr < rows and 0 <= nc < cols
+        correct: true
+      - code: nr < rows and nc < cols
+        why: -1 passes, and `grid[-1]` quietly reads the last row instead of failing.
+      - code: 0 <= nr <= rows and 0 <= nc <= cols
+        why: "`rows` is one past the last row index, so a cell just below the grid gets through."
+      - code: 0 < nr < rows and 0 < nc < cols
+        why: Row 0 and column 0 are real cells, and this rules them out.
+    verify:
+      check: rerun(nr=-1, nc=0, rows=2, cols=2) is False and rerun(nr=2, nc=1, rows=2, cols=2) is False and
+        rerun(nr=0, nc=0, rows=2, cols=2) is True and rerun(nr=1, nc=1, rows=2, cols=2) is True
