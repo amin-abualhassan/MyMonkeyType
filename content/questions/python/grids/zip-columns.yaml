@@ -1,0 +1,74 @@
+id: py.grids.zip-columns
+title: zip(*grid) gives the columns
+topic: matrix
+tags: [grid, zip]
+difficulty: medium
+notes: "`zip(*grid)` passes each row as a separate argument, so it yields the columns, as tuples. Wrap each one in `list` for a list of lists, or fold it directly (`sum(col)`, `max(col)`)."
+related: [py.grids.rotate]
+questions:
+  - id: transpose
+    type: write
+    prompt: Transpose `grid` into `transposed`, a list of lists, using `zip`.
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6]]
+    answer: |
+      transposed = [list(col) for col in zip(*grid)]
+    check: transposed == [[1, 4], [2, 5], [3, 6]] and grid == [[1, 2, 3], [4, 5, 6]]
+    requires: [zip]
+    difficulty: easy
+    notes: "`zip(*grid)` passes each row as an argument and yields the columns as tuples; wrap each one in `list`."
+
+  - id: zip-gives-tuples
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      grid = [[1, 2], [3, 4], [5, 6]]
+      list(zip(*grid))
+    answer: "[(1, 3, 5), (2, 4, 6)]"
+    difficulty: medium
+    notes: "`zip` yields tuples, not lists, and stops at the shortest row of a ragged grid."
+
+  - id: column-sums
+    type: write
+    prompt: |-
+      Rewrite this in one line, with `zip` over the columns.
+      ```python
+      sums = [0] * len(grid[0])
+      for row in grid:
+          for c in range(len(row)):
+              sums[c] += row[c]
+      ```
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6]]
+    answer: |
+      sums = [sum(col) for col in zip(*grid)]
+    check: sums == [5, 7, 9] and grid == [[1, 2, 3], [4, 5, 6]]
+    requires: [zip]
+    forbids: [For]
+    difficulty: medium
+    notes: "`zip(*grid)` yields the columns, so each column sum is `sum(col)`."
+
+  - id: c1
+    type: choice
+    prompt: Which expression gives the columns of `grid` as a list of lists?
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6]]
+    options:
+      - code: "[list(col) for col in zip(*grid)]"
+        correct: true
+      - code: list(zip(*grid))
+        why: "`zip` yields tuples, so the columns come back as tuples, not lists."
+      - code: "[list(col) for col in zip(grid)]"
+        why: Without the star, `zip` gets one argument (the whole grid) and wraps each row in a 1-tuple.
+      - code: list(map(list, grid))
+        why: That copies the rows; nothing is turned into columns.
+    verify: {expect: "[[1, 4], [2, 5], [3, 6]]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `col_max` holds the largest value of each column of `grid`.
+    setup: |
+      grid = [[1, 9, 3], [4, 5, 6]]
+    template: |
+      col_max = [{{max(col)}} for col in {{zip(*grid)}}]
+    check: col_max == [4, 9, 6] and grid == [[1, 9, 3], [4, 5, 6]]
