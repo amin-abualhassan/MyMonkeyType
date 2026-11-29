@@ -76,6 +76,23 @@ const isInt = (v: unknown): v is number => typeof v === "number" && Number.isSaf
 
 const zStrList = z.array(z.string().min(1));
 
+/**
+ * YAML 1.1 as PyYAML reads it: `y`, `Y`, `n` and `N` are strings there,
+ * booleans in the yaml library's 1.1 schema (found by the cross-check).
+ */
+type Tag = { tag: string; test?: RegExp };
+const PY_BOOL: Record<string, RegExp> = {
+  true: /^(?:[Yy]es|YES|[Tt]rue|TRUE|[Oo]n|ON)$/,
+  false: /^(?:[Nn]o|NO|[Ff]alse|FALSE|[Oo]ff|OFF)$/,
+};
+function pyYamlTags(tags: Tag[]): Tag[] {
+  return tags.map((t) => {
+    if (t.tag !== "tag:yaml.org,2002:bool" || !t.test) return t;
+    const isTrue = t.test.test("yes");
+    return { ...t, test: isTrue ? PY_BOOL["true"]! : PY_BOOL["false"]! };
+  });
+}
+
 /** Code fields: trailing whitespace dropped. */
 const code = (v: string) => v.replace(/\s+$/, "");
 
@@ -95,7 +112,13 @@ export function parseConceptFile(
 ): ConceptParse {
   const errors: ContentProblem[] = [];
   const err: Err = (line, message) => errors.push({ file, line, message });
-  const doc = parseDocument(text, { version: "1.1", uniqueKeys: true, prettyErrors: false });
+  const doc = parseDocument(text, {
+    version: "1.1",
+    uniqueKeys: true,
+    prettyErrors: false,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the yaml library's tag type is not exported for 1.1 tags
+    customTags: pyYamlTags as any,
+  });
   if (doc.errors.length) {
     err(1, `not valid YAML: ${doc.errors[0]!.message.split("\n")[0]}`);
     return { concept: null, errors };

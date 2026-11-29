@@ -11,6 +11,8 @@
     "e2e": "playwright test --project=default",
     "e2e:content": "playwright test --project=content e2e/content/all-snippets.spec.ts",
     "e2e:content:extended": "playwright test --project=content e2e/content/extended.spec.ts",
+    "e2e:questions": "playwright test --project=questions",
+    "e2e:questions": "playwright test --project=questions",
     "e2e:gif": "playwright test --project=media e2e/media/smooth-typing.spec.ts",
     "e2e:screens": "playwright test --project=media e2e/media/screens.spec.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",

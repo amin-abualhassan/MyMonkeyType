@@ -1,0 +1,99 @@
+id: pattern.complement-map
+title: Pairs that add up to a target (complement map)
+topic: hashing
+tags: [hashmap, one-pass]
+difficulty: easy
+notes: Walk the list once; for each number look up target - number in a dict of the indexes seen so far, then record the number. Look up before you record, so one element never pairs with itself.
+snippets: [lc.two-sum]
+related: [py.heapq.max-heap]
+questions:
+  - id: w1
+    type: write
+    prompt: Write `two_sum(nums, target)` returning `[i, j]` (with `i < j`) for the two positions whose numbers add up to `target`, in one pass with a dict. Return `[]` when there is no such pair.
+    answer: |
+      def two_sum(nums, target):
+          seen = {}
+          for i, num in enumerate(nums):
+              if target - num in seen:
+                  return [seen[target - num], i]
+              seen[num] = i
+          return []
+    tests: |
+      def test_pairs():
+          case(two_sum, ([2, 7, 11, 15], 9), [0, 1])
+          case(two_sum, ([3, 2, 4], 6), [1, 2])
+          case(two_sum, ([3, 3], 6), [0, 1])
+
+      def test_no_pair():
+          case(two_sum, ([1, 2], 7), [])
+          case(two_sum, ([], 0), [])
+
+  - id: fx1
+    type: fix
+    symptom: For `nums = [3, 2, 4]` and `target = 6` it returns `[0, 0]`, pairing the 3 with itself.
+    buggy: |
+      def two_sum(nums, target):
+          seen = {}
+          for i, num in enumerate(nums):
+              seen[num] = i
+              if target - num in seen:
+                  return [seen[target - num], i]
+          return []
+    answer: |
+      def two_sum(nums, target):
+          seen = {}
+          for i, num in enumerate(nums):
+              if target - num in seen:
+                  return [seen[target - num], i]
+              seen[num] = i
+          return []
+    tests: |
+      def test_two_sum():
+          case(two_sum, ([3, 2, 4], 6), [1, 2])
+          case(two_sum, ([2, 7, 11, 15], 9), [0, 1])
+          case(two_sum, ([3, 3], 6), [0, 1])
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `pair` holds the two positions whose numbers add up to `target`.
+    setup: |
+      nums = [4, 11, 7, 2]
+      target = 9
+      pair = None
+    answer: |
+      seen = {}
+      for i, num in enumerate(nums):
+          if target - num in seen:
+              pair = (seen[target - num], i)
+          seen[num] = i
+    distractors:
+      - code: seen[num] = num
+        why: The dict must remember where a number was (its index), not the number itself.
+    indent: user
+    check: pair == (2, 3)
+
+  - id: pt1
+    type: pattern
+    prompt: A shop lists item prices in the order they were added. Given a gift card value, find two different items whose prices use up the card exactly, reporting their positions in the original list. One pass over the list should do.
+    answer: hashing
+    distractors:
+      - pattern: two-pointers
+        why: Walking in from both ends needs the prices sorted, and sorting loses the original positions (or costs O(n log n) to keep them).
+      - pattern: sliding-window
+        why: The two items needn't be next to each other, so there is no window to slide.
+      - pattern: binary-search
+        why: Searching for each partner needs sorted prices and costs O(n log n) overall.
+
+  - id: cx1
+    type: complexity
+    prompt: Time and space of this one-pass solution, for a list of n numbers?
+    code: |
+      def two_sum(nums, target):
+          seen = {}
+          for i, num in enumerate(nums):
+              if target - num in seen:
+                  return [seen[target - num], i]
+              seen[num] = i
+          return []
+    time: O(n)
+    space: O(n)

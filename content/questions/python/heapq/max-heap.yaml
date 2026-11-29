@@ -1,0 +1,75 @@
+id: py.heapq.max-heap
+title: Max-heap via negation
+topic: heap
+tags: [heap, gotcha]
+difficulty: medium
+notes: heapq is a min-heap; push -x and negate on pop to get the largest first.
+snippets: [py.heapq.max-heap]
+questions:
+  - id: w1
+    type: write
+    prompt: Push 5, 1 and 8 onto `h` so the largest pops first, then pop it into `top`.
+    setup: |
+      import heapq
+      h = []
+    answer: |
+      for x in (5, 1, 8):
+          heapq.heappush(h, -x)
+      top = -heapq.heappop(h)
+    check: top == 8 and sorted(-v for v in h) == [1, 5]
+    requires: [heappush, heappop]
+    snippet: py.heapq.max-heap
+
+  - id: c1
+    type: choice
+    prompt: "`h` is a max-heap stored as negatives. Which expression pops the largest value?"
+    setup: |
+      import heapq
+      h = [-8, -5, -1]
+    options:
+      - code: -heapq.heappop(h)
+        correct: true
+      - code: heapq.heappop(h)
+        why: Returns the stored negative (-8), not the value.
+      - code: max(h)
+        why: Looks at the stored negatives, so it returns -1, and it doesn't pop.
+      - code: -h.pop()
+        why: list.pop() takes the last element, which is not the heap's top (here 1).
+    verify: {expect: 8}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `largest` ends up as the biggest number and it leaves the heap.
+    setup: |
+      import heapq
+      nums = [4, 9, 2]
+      h = []
+    template: |
+      for x in nums:
+          heapq.heappush(h, {{-x}})
+      largest = {{-heapq.heappop(h)}}
+    check: largest == 9 and sorted(h) == [-4, -2]
+
+  - id: p1
+    type: predict
+    prompt: What is `h[0]` after this runs?
+    code: |
+      import heapq
+      h = []
+      for x in [5, 1, 8]:
+          heapq.heappush(h, -x)
+      h[0]
+    answer: "-8"
+
+  - id: t1
+    type: trace
+    prompt: What is `-h[0]` the third time execution reaches the marked line?
+    code: |
+      import heapq
+      h = []
+      for x in [5, 1, 8, 3]:
+          heapq.heappush(h, -x)
+          # @here
+    ask: -h[0]
+    hit: 3
+    answer: "8"

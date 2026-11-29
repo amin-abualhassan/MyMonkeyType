@@ -384,8 +384,8 @@ The prompt (replacing an earlier "check mode" idea), in short:
 | M | Status | Notes |
 |---|---|---|
 | X0 baseline | done | see below |
-| X1 runner + grader | done | see below |
-| X2 schema + samples | in progress | parsers written (TS + Python), validator proves questions |
+| X1 runner + grader | done | gate on 467c75e79 |
+| X2 schema + samples | done | see below |
 | X3 answering UI | pending | |
 | X4 concept cards | pending | |
 | X5 solve + integration | pending | |
@@ -404,3 +404,11 @@ The prompt (replacing an earlier "check mode" idea), in short:
 - `tools/grader/grader.py` (the one grader: S1.3 rules, the nine types' grading and proofs, solve from blank, the drill checks moved from `drill_runner.py`), `tools/grader/mutants.py`, `tools/grader/runner.py` (warm worker), `tools/grader/prove_file.py` (validator proofs per concept file); `app/plugins/python-path.ts`, `app/plugins/grader-pool.ts` (2 workers, timeouts, crash recovery, health), `app/plugins/grader-plugin.ts` (`POST /api/answer`, `POST /api/solve`), `/api/health` → `grader`. The content plugin keeps the full index on the server and serves the client a public one (no grading specs).
 - Tests: pytest `tools/grader/test_grader.py` (59: every S1.3 rule, each type's grading and proof, trace instrumentation, parsons assembly, fill substitution, requires/forbids, exceptions, output caps, state put back between jobs, solve splicing, drill checks), run inside `pnpm test` by `tools/grader/grader.test.ts`; `app/plugins/grader-pool.test.ts` (8: fresh namespaces, timeout → kill → respawn while the other worker serves, crash recovery, raw fd writes can't break the protocol, 24 concurrent jobs, p95 < 250 ms warm, no Python → a clear error); E2E `e2e/grader-api.spec.ts` (5: health with 2 warm workers, solve passes/fails with the failing test named, a re-solve variant runs its canonical tests, an infinite loop times out while the next answer is served, unknown ids refused).
 - Validator switched to the shared grader: `validate: OK, 396 file(s), 832 practice unit(s)` and `cross-checks: 230 of 249` exactly as before, plus a `questions:` line.
+- Gate on 467c75e79 (`../MyMonkeyType-qrun`, E2E port 4548): `pnpm check` green: unit 1,686, validate unchanged, E2E **327/327** in 11.8 min (the first try stopped at a property test's 5 s timeout while the baseline content suite loaded the machine; it passed on the rerun).
+
+## X2 (done)
+
+- Concept files: `app/src/content/questions.ts` and `tools/questions.py` (identical rules and messages; PyYAML booleans, DECISIONS #239), `app/src/content/question-types.ts` (types, the public view without grading specs #240, parsons lines, fill parts, complexity rows). The indexer loads `content/questions/**/*.yaml` with repo-wide link checks; the validator parses them, checks links and proves each file (`questions: N concept file(s), M question(s) proved`); `--dump-questions` feeds the cross-check.
+- `docs/QUESTION_FORMAT.md`: the concept, every type with a full example, the spec rules, what the validator proves, what the client sends.
+- Samples: `py.heapq.max-heap` (write, choice with verify, fill, predict, trace) and `pattern.complement-map` (write with tests, fix, parsons with your own indentation and a distractor, pattern, complexity): all nine types.
+- Tests: `tests/questions-crosscheck.test.ts` (both parsers on every real file and on a valid fixture plus 48 malformed ones, each failing for its own reason); `pnpm e2e:questions` (`e2e/questions/all-questions.spec.ts`, DECISIONS #242) green on the samples with no surviving mutant; validate: `questions: 2 concept file(s), 10 question(s) proved`.
