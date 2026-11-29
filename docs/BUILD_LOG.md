@@ -281,11 +281,11 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 | M | Status | Notes |
 |---|---|---|
 | R0 baseline | done | ad88f1514 |
-| R1 format + engine | code done, gate pending | see below |
-| R2 practice + misses | code done, gate pending | see below |
-| R3 drill library | content merged, gate pending | 425 drills in 28 sets |
-| R4 re-solve variants | content merged, gate pending | 82 variants across 38 problems |
-| R5 final | pending | |
+| R1 format + engine | code done, final gate running (R5) | see below |
+| R2 practice + misses | code done, final gate running (R5) | see below |
+| R3 drill library | content merged, final gate running (R5) | 425 drills in 28 sets |
+| R4 re-solve variants | content merged, final gate running (R5) | 82 variants across 38 problems |
+| R5 final | review + Chrome check done, fixes committed; final gate running | see below |
 
 ## R0
 
@@ -347,3 +347,11 @@ Resumable state for the Phase 1 and Phase 2 builds. **Resuming? Read this file, 
 
 - **Mutation spot-check** (D3.4, `tools/drill_mutation_check.py --seed 2026 --count 30 --mutants 4`): 63/68 killed; the 5 survivors are equivalent (`extend` of a one-character string, `-0 == 0`, `rsplit()` without arguments ×2) or bound to the sheet's own values (`isalpha` for `isalnum` on "Hello, World", which has no digits). Over every drill (`--all --mutants 3`): 883/911 killed (97%); all 28 survivors are equivalent on any input (21) or bound to seed values kept as the sheet has them (7: "racecar", "dcba", "Hello, World", a list with no zero). The writers had already strengthened every check their own runs caught.
 - Validator: `validate: OK, 393 file(s), 788 practice unit(s)`; unit tests 1,661, all green.
+
+## R5 (in progress)
+
+- **Gate on 077b0d98e** (`../MyMonkeyType-drillrun`): `pnpm check` green (unit 1,661; validate 396 files / 832 units; E2E 319/319 in 10.8 min). `e2e:content` then failed 6 runs by 1,257: three drills (`compare-count-lists`, `unpack-call`, `count-components`) in every preset. Cause: the suite clicks the middle of the editor, which for a setup taller than its answer is locked text, and keys typed there were dropped (DECISIONS #227; a user clicking the setup hit the same). Fixed with an E2E regression (click on the setup line, then type); the gate was stopped there and runs again on the fixed head.
+- **Real-Chrome check** (Claude in Chrome, extensions on, isolated server on port 4560 with scratch data and content; GIF `e2e/screenshots/drills-real-chrome.gif`): Syntax drills recipe (empty steps skipped, new drills from "Strings: basics"), a drill with inline code and "→" expected, single quotes accepted, a predict item (highlighted code block, no expected shown), a fix item, a drill sprint, reveal (rated Again, "1 to redo"), Library → drill sets, Stats → drills, note a miss (saved to the scratch inbox, listed and deleted in Settings). No console errors. Found and fixed: the miss box lost its keys to the editor and named the stream as context (#229, 8126b330f); notes showed literal backticks and drills skewed the time estimate (#230). Rechecked in real Chrome after the fixes: notes render code; a click on the setup then typing completes at 100%.
+- **Independent review** (subagent, engine alternatives + 35 random units, `random.Random(31)`): no correctness bug in alternatives or quote adaptation for whole snippets. Findings, all fixed with tests (4c260157c, f7cbefc2f): time in another window never counted against a drill (#222); the first-key clock stopped on any key (#223); the drill median included copies and reveals (#224); `same_value` only compared types at the top level, one-input checks let wrong answers pass, runner state leaked between items (#225: strict compare, isolation, `rerun(...)`; 7 weak checks and grid-dims strengthened, each wrong answer the review found now caught); a gap splitting two literals could swap the wrong quotes, and the prefix rule ignored quote style (#226); worst lines mapped alternative attempts onto the target (#228); two re-solve prompts read out their answer (#231). 33 of the 35 sampled units were fine as they were.
+- **Mutation check over every drill** (`--all --mutants 3`, after the fixes): 889/911 killed, exit 0 (no drill whose check catches none of its mutants; before: 883/911, exit 1 on `grid-dims`). The 22 survivors are equivalent on any input.
+- Tests added: unit (pickAlternative, gapQuoteSwaps, away and median rules, worst lines with alternatives, estimate without drills), validator (nested types, dict order, recursion limit, `rerun`, prefix in the other quote style), E2E (miss box during a sprint, recall timing, notes as code, click in the setup).

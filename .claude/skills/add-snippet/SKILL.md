@@ -130,7 +130,10 @@ Read `docs/CONTENT_FORMAT.md` "Drills" and the source sheet
 17. **Checks must catch mistakes.** Prefer `check` over a lone `expect` when
     the answer is statements; check every value the task mentions; for
     "without changing `nums`" also check `nums` is unchanged. Imagine an
-    off-by-one or the wrong method: the check must fail.
+    off-by-one or the wrong method: the check must fail. When one setup
+    value can't tell right from wrong (a palindrome, a list with no zero),
+    try the code on more inputs with `rerun(...)` in the check:
+    `check: rerun(nums=[0, 1]) is False` (DECISIONS #225).
 18. Drill files need no `test_*` functions (the item checks are the tests).
 
 ## Phase 2.5: re-solve variants (`problems/`, `drill_type: resolve`)
