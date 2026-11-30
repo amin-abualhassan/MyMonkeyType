@@ -750,7 +750,9 @@ export function QuestionView({
             data-testid="q-verdict"
           >
             <span className="mr-2 text-lg">{verdict.ok ? "✓" : "✗"}</span>
-            <span data-testid="q-reason">{verdict.reason}</span>
+            <span data-testid="q-reason">
+              <InlineText text={verdict.reason} />
+            </span>
           </p>
           {verdict.detail && (
             <pre

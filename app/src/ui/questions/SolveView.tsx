@@ -280,7 +280,9 @@ export function SolveView({
         >
           <p className={verdict.ok ? "text-main" : "text-error"}>
             <span className="mr-2 text-lg">{verdict.ok ? "✓" : "✗"}</span>
-            <span data-testid="solve-reason">{verdict.reason}</span>
+            <span data-testid="solve-reason">
+              <InlineText text={verdict.reason} />
+            </span>
           </p>
           {verdict.detail && (
             <pre className="overflow-x-auto rounded bg-bg/60 px-2 py-1 font-code text-xs text-sub">
