@@ -389,15 +389,15 @@ The prompt (replacing an earlier "check mode" idea), in short:
 | X3 answering UI | done | gate on d8863f01d (with X4, X5) |
 | X4 concept cards | done | gate on d8863f01d |
 | X5 solve + integration | done | gate on d8863f01d |
-| X6 drills migration | pending | |
-| X7 content | pending | |
+| X6 drills migration | done, gate pending | ec1cd2509 |
+| X7 content | in progress | 16 content agents, merged as they finish |
 | X8 acceptance | pending | |
 
 ## X0 (done)
 
 - Branch `questions` from `main` = 2b581c66c. No `check-mode` leftovers anywhere (branches, stashes, commits, files): nothing to keep or discard (DECISIONS #232).
 - `data/` backed up to `data/backups/pre-questions-20261129-220055/` (history.jsonl sha256 d89b2bfd…, user.json fa82f6f3…, unchanged since the Phase 2 backup). The live copy the user practises from (`../MyMonkeyType-run`, served on :4545: history a147c9ec…, 42 attempts, 11 of them drills from tonight) backed up to `…/run-checkout/` and the scratchpad; not touched.
-- Baseline on unchanged `main` in `../MyMonkeyType-drillrun`: `pnpm check` green (typecheck, lint, unit, validate, E2E **322/322** in 10.0 min); content suites: see the X0 baseline lines below when they finish.
+- Baseline on unchanged `main` in `../MyMonkeyType-drillrun`: `pnpm check` green (typecheck, lint, unit, validate, E2E **322/322** in 10.0 min); content suites: `pnpm e2e:content` green in 90 min (22:12 → 23:42); `pnpm e2e:content:extended`: see below when it finishes.
 
 ## X1 (done)
 
@@ -437,3 +437,11 @@ The prompt (replacing an earlier "check mode" idea), in short:
 - Library → Concepts (`ui/library/ConceptsView.tsx`, `?view=concepts`): filters by type, state, difficulty, misconception, topic, tag; questions by type, state, due, accuracy, last practised; a drawer with each question's right/answered and last result, and "practise this concept". Stats → Questions (`ui/stats/QuestionsPanel.tsx`, `practice/question-stats.ts`): accuracy and median time by type and by topic, concept states, 30-day true retention, a 14-day forecast, top misconceptions with their why. Today: a concepts row (due · learning · new · time, Concept review, Solve from blank). The setup drawer and a recipe's questions step edit the question source (`ui/questions/QuestionSourceSection.tsx`).
 - Tests: E2E `e2e/questions-integration.spec.ts` (5: solve from blank with a failing test then a pass, one attempt recorded on the card; quick picks for a type and Concept review, its due step passed over; palette picks; Library → Concepts with filters, the drawer's numbers and practise; Stats → Questions with the misconception and its why, Today's concepts row, Misconceptions). Phase 2 tests updated where S7 changed the recipes they pin (#253); `pnpm test` 1,714.
 - **Gate on d8863f01d** (X3–X5): `pnpm check` green (unit **1,714**, validate OK, E2E **344/344** in 12.6 min), `pnpm e2e:questions` 5/5; data guard: `data/` unchanged.
+
+## X6 (done, gate pending)
+
+- Drafts first (9f79124bb): `tools/drills_to_questions.py` turned each drill set into `content/questions/python/<set>/_draft.yaml` (every drill as a question with its id, code and specs; `translate` → write with the original in the prompt) and `tools/problems_to_questions.py` drafted a concept per problem. 79ec51d9d retired the drill UI (quick picks, palette, Library → drill sets, Stats → drills, the Syntax drills recipe redirecting to Concept review; #256) and let problems declare `requires` / `forbids` (#257); a subagent backfilled them on all 82 re-solve variants (55 requires, 19 forbids, 8 both; valid_parentheses' two styles differ only in string constants, so both get `requires: [Dict, pop]`).
+- Seven migration subagents (4 sets each, in worktrees) grouped every set into concepts of 2–6 drills plus new questions in other types: 161 concept files, 815 questions (the max-heap sample included), all 425 drills kept by id. Fix questions got symptoms, former translate drills got `requires` / `forbids` for the style they asked for, prompts that name a technique enforce it, a few specs got a second input (`rerun`) where a mutant survived; none weakened.
+- `content/questions/_migration.yaml` (`tools/build_migration.py`): 425 of 425 drill ids → their question. `tests/questions-migration.test.ts` (7): the table loads, covers every frozen drill id exactly, maps each drill to the question with its id in its set's folder, no two drills share a question, and a drill history replays into the concept cards (clean recalls → production, a later clean recognition → review, a recall with mistakes stays learning, an untouched concept stays new, snippet attempts ignored, nothing without the table) through `conceptAnswers`, the function the concept-card hook now uses.
+- The mutant generator learned print-only and bare-condition answers (#259), so the drills' own answers stayed: `print(*row)`, `print(i, x)`, `while cur:`, `return args, kwargs`, `@dataclass`, `sum(f(y) for y in x)`.
+- The drills left `content/` (#258): three sets live on as e2e fixtures for the drill engine's tests; `docs/sources/drills-coverage.md` names the question each sheet item became (the `seed` tag moved with them); docs, skills and CLAUDE.md say recall tasks are questions now.
