@@ -5,7 +5,7 @@
  * difficulty, tag and misconception. A row opens a drawer listing its
  * questions with your numbers for each, and "Practise this concept".
  */
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   QUESTION_TYPES,
   type PublicConcept,
@@ -261,7 +261,14 @@ export function ConceptsView({
                       className="px-2 py-1.5 font-code text-xs text-sub"
                       data-col="types"
                     >
-                      {byType.map(([t, k]) => `${SHORT[t]} ${k}`).join(" · ")}
+                      {byType.map(([t, k], i) => (
+                        <Fragment key={t}>
+                          {i > 0 ? " · " : ""}
+                          <span className="whitespace-nowrap">
+                            {SHORT[t]} {k}
+                          </span>
+                        </Fragment>
+                      ))}
                     </td>
                     <td className="px-2 py-1.5" data-col="state">
                       {card?.state ?? "new"}
@@ -316,7 +323,7 @@ function ConceptDrawer({
 }) {
   return (
     <aside
-      className="space-y-3 rounded bg-sub-alt/40 p-3"
+      className="space-y-3 self-start rounded bg-sub-alt/40 p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
       data-testid="concept-drawer"
       data-concept={concept.id}
     >
