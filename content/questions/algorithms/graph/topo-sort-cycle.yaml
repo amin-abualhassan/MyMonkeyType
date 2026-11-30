@@ -1,0 +1,265 @@
+id: algo.graph.topo-sort-cycle
+title: Topological sort that reports the cycle
+topic: topological-order
+tags: [graph, dfs, cycle, colours]
+difficulty: medium
+notes: An edge u → v into a node still on the DFS path (colour 1) is a back edge. The path from v down to u is linked by parent pointers, so walking parent from u up to v and reversing gives the cycle in edge order.
+snippets: [algo.graph.topo-sort-cycle]
+related: [algo.graph.topo-sort-dfs, algo.graph.cycle-directed]
+preamble: |
+  import random
+  from collections import defaultdict
+
+
+  def brute_has_cycle(n, edges):
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+      for u, v in edges:
+          seen = {v}
+          stack = [v]
+          while stack:
+              x = stack.pop()
+              for y in adj[x]:
+                  if y not in seen:
+                      seen.add(y)
+                      stack.append(y)
+          if u in seen:
+              return True
+      return False
+
+
+  def is_order(n, edges, order):
+      pos = {u: i for i, u in enumerate(order)}
+      return sorted(order) == list(range(n)) and all(pos[u] < pos[v] for u, v in edges)
+
+
+  def is_cycle(edges, cycle):
+      edge_set = set(edges)
+      k = len(cycle)
+      steps = all((cycle[i], cycle[(i + 1) % k]) in edge_set for i in range(k))
+      return k > 0 and len(set(cycle)) == k and steps
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 7)
+          edges = [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, 2 * n))]
+          ok, res = topo_sort_or_cycle(n, edges)
+          assert ok == (not brute_has_cycle(n, edges)), edges
+          if ok:
+              assert is_order(n, edges, res), (edges, res)
+          else:
+              assert is_cycle(edges, res), (edges, res)
+questions:
+  - id: parent-walk
+    type: choice
+    prompt: The DFS finds an edge u → v with v coloured 1. Why does following `parent` from u always reach v?
+    options:
+      - text: Colour 1 means v is on the current DFS path, and that path is linked by parent pointers from u back up through v.
+        correct: true
+      - text: Because v's parent is u, so the walk takes one step.
+        why: v's parent was set when v was first entered, long before this edge; u is v's descendant, not its parent.
+      - text: Because parent pointers lead to the root, and v is always the root.
+        why: v can be anywhere on the current path; the walk stops as soon as it reaches v, wherever v is.
+      - text: Because every node's parent is the node visited just before it.
+        why: Parent is the node the DFS came from, not the previous node in visiting order; after backtracking the two differ.
+
+  - id: trace-rebuild
+    type: trace
+    prompt: What is `cycle` the second time execution reaches the marked line?
+    code: |
+      from collections import defaultdict
+
+
+      def topo_sort_or_cycle(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+          parent = [-1] * n
+          order = []
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if color[v] == 1:
+                      cycle = [u]
+                      while cycle[-1] != v:
+                          cycle.append(parent[cycle[-1]])
+                          # @here
+                      return cycle[::-1]
+                  if color[v] == 0:
+                      parent[v] = u
+                      cycle = dfs(v)
+                      if cycle:
+                          return cycle
+              color[u] = 2
+              order.append(u)
+              return []
+
+          for u in range(n):
+              if color[u] == 0:
+                  cycle = dfs(u)
+                  if cycle:
+                      return False, cycle
+          return True, order[::-1]
+
+
+      topo_sort_or_cycle(5, [(0, 1), (1, 2), (2, 3), (3, 1), (3, 4)])
+    ask: cycle
+    hit: 2
+    answer: "[3, 2, 1]"
+    notes: The back edge is 3 → 1. The walk climbs from 3 through its parent 2 to 1 and stops; reversed, [1, 2, 3] follows the edges 1 → 2 → 3 and 3 → 1 closes it.
+
+  - id: fill-rebuild
+    type: fill
+    prompt: Fill in the step of the parent walk, the parent recorded for a tree edge, and the cycle that is returned.
+    template: |
+      def topo_sort_or_cycle(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+          parent = [-1] * n
+          order = []
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if color[v] == 1:
+                      cycle = [u]
+                      while cycle[-1] != v:
+                          cycle.append({{parent[cycle[-1]]}})
+                      return {{cycle[::-1]}}
+                  if color[v] == 0:
+                      parent[v] = {{u}}
+                      cycle = dfs(v)
+                      if cycle:
+                          return cycle
+              color[u] = 2
+              order.append(u)
+              return []
+
+          for u in range(n):
+              if color[u] == 0:
+                  cycle = dfs(u)
+                  if cycle:
+                      return False, cycle
+          return True, order[::-1]
+    tests: |
+      def test_cycle_is_reported():
+          edges = [(0, 1), (1, 2), (2, 3), (3, 1), (3, 4)]
+          ok, cycle = topo_sort_or_cycle(5, edges)
+          assert not ok
+          assert sorted(cycle) == [1, 2, 3]
+          assert is_cycle(edges, cycle)
+
+
+      def test_dag_and_small():
+          edges = [(5, 2), (5, 0), (4, 0), (4, 1), (2, 3), (3, 1)]
+          ok, order = topo_sort_or_cycle(6, edges)
+          assert ok and is_order(6, edges, order)
+          assert topo_sort_or_cycle(1, [(0, 0)]) == (False, [0])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(101)
+
+  - id: fix-direction
+    type: fix
+    prompt: "`topo_sort_or_cycle(n, edges)` should return (True, order) for a DAG, or (False, cycle) where each node of `cycle` has an edge to the next one and the last has an edge back to the first."
+    symptom: For edges [(0, 1), (1, 2), (2, 0)] it returns (False, [2, 1, 0]), but 2 → 1 is not an edge.
+    buggy: |
+      def topo_sort_or_cycle(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+          parent = [-1] * n
+          order = []
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if color[v] == 1:
+                      cycle = [u]
+                      while cycle[-1] != v:
+                          cycle.append(parent[cycle[-1]])
+                      return cycle
+                  if color[v] == 0:
+                      parent[v] = u
+                      cycle = dfs(v)
+                      if cycle:
+                          return cycle
+              color[u] = 2
+              order.append(u)
+              return []
+
+          for u in range(n):
+              if color[u] == 0:
+                  cycle = dfs(u)
+                  if cycle:
+                      return False, cycle
+          return True, order[::-1]
+    answer: |
+      def topo_sort_or_cycle(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+          parent = [-1] * n
+          order = []
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if color[v] == 1:
+                      cycle = [u]
+                      while cycle[-1] != v:
+                          cycle.append(parent[cycle[-1]])
+                      return cycle[::-1]
+                  if color[v] == 0:
+                      parent[v] = u
+                      cycle = dfs(v)
+                      if cycle:
+                          return cycle
+              color[u] = 2
+              order.append(u)
+              return []
+
+          for u in range(n):
+              if color[u] == 0:
+                  cycle = dfs(u)
+                  if cycle:
+                      return False, cycle
+          return True, order[::-1]
+    tests: |
+      def test_cycle_direction():
+          ok, cycle = topo_sort_or_cycle(3, [(0, 1), (1, 2), (2, 0)])
+          assert not ok and is_cycle([(0, 1), (1, 2), (2, 0)], cycle)
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(102)
+    notes: Parent pointers lead backwards along the edges (child to parent), so the walk lists the cycle against the edge direction. Reverse it before returning.
+
+  - id: order-rebuild
+    type: parsons
+    prompt: The DFS path is 0 → 1 → 2 → 3 (recorded in `parent`) and the edge 3 → 1 points back into it. Order and indent the lines so `cycle` lists the cycle in edge order, starting at 1.
+    setup: |
+      parent = [-1, 0, 1, 2, -1]
+      u, v = 3, 1
+    answer: |
+      cycle = [u]
+      while cycle[-1] != v:
+          cycle.append(parent[cycle[-1]])
+      cycle.reverse()
+    distractors:
+      - code: cycle.append(parent[v])
+        why: The walk climbs from the last node found, cycle[-1]; stepping from v again and again never moves.
+      - code: "while cycle[-1] != u:"
+        why: The walk starts at u and climbs until it reaches v; testing against u ends it before it starts.
+    indent: user
+    check: cycle == [1, 2, 3]

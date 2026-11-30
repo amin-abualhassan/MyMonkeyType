@@ -1,0 +1,209 @@
+id: algo.graph.cycle-directed
+title: Directed cycle detection with three colours
+topic: cycle
+tags: [graph, dfs, colours]
+difficulty: medium
+notes: In a directed graph only an edge back into a node still on the current DFS path (colour 1) closes a cycle. Finished nodes (colour 2) are safe to skip, which is why one plain seen set reports false cycles on a diamond.
+snippets: [algo.graph.cycle-directed]
+related: [algo.graph.topo-sort-dfs, algo.graph.topo-sort-cycle]
+preamble: |
+  import random
+  from collections import defaultdict
+
+
+  def brute_has_cycle(n, edges):
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+      for u, v in edges:
+          seen = {v}
+          stack = [v]
+          while stack:
+              x = stack.pop()
+              for y in adj[x]:
+                  if y not in seen:
+                      seen.add(y)
+                      stack.append(y)
+          if u in seen:
+              return True
+      return False
+
+
+  def random_edges(rng, n):
+      return [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, n + 2))]
+
+
+  # a DAG with exponentially many paths: revisiting finished nodes would never end
+  LADDER = [(i + 1, i) for i in range(40)] + [(i + 2, i) for i in range(39)]
+questions:
+  - id: seen-set-diamond
+    type: predict
+    prompt: This version uses one `seen` set instead of colours. What does the call return?
+    code: |
+      from collections import defaultdict
+
+
+      def has_cycle_seen(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          seen = set()
+
+          def dfs(u):
+              seen.add(u)
+              for v in adj[u]:
+                  if v in seen or dfs(v):
+                      return True
+              return False
+
+          return any(u not in seen and dfs(u) for u in range(n))
+
+
+      has_cycle_seen(4, [(0, 1), (0, 2), (1, 3), (2, 3)])
+    answer: "True"
+    notes: 0 → 1 → 3 puts 3 in seen; then 0 → 2 → 3 finds 3 already seen and calls it a cycle, but the diamond has none. A seen set can't tell "on my current path" from "finished earlier".
+
+  - id: why-colour-two
+    type: choice
+    prompt: When a node's DFS finishes without finding a cycle, it gets colour 2. Why not leave it at 1, or set it back to 0?
+    options:
+      - text: Everything reachable from it has been explored and is cycle-free, so later visits can skip it; that keeps the whole search O(V + E).
+        correct: true
+      - text: Setting it back to 0 would report a false cycle.
+        why: Back to 0 only means it gets explored again; no false cycle, just repeated work that can grow exponentially.
+      - text: Colour 2 marks the nodes that lie on a cycle.
+        why: A cycle is reported the moment an edge reaches colour 1; colour 2 means finished with no cycle below.
+      - text: Leaving it at 1 would be fine, since 1 already means visited.
+        why: Colour 1 means on the current path; any later edge into a node left at 1 would look like a back edge, so a diamond would be reported as a cycle.
+
+  - id: fill-colours
+    type: fill
+    prompt: Fill in the back-edge test, the recursive call, and the line that marks a node as finished.
+    template: |
+      def has_cycle(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if {{color[v] == 1}}:
+                      return True
+                  if color[v] == 0 and {{dfs(v)}}:
+                      return True
+              {{color[u] = 2}}
+              return False
+
+          for u in range(n):
+              if color[u] == 0 and dfs(u):
+                  return True
+          return False
+    tests: |
+      def test_cycles():
+          case(has_cycle, (3, [(0, 1), (1, 2), (2, 0)]), True)
+          case(has_cycle, (1, [(0, 0)]), True)
+          case(has_cycle, (5, [(0, 1), (3, 4), (4, 2), (2, 3)]), True)
+
+
+      def test_acyclic():
+          case(has_cycle, (4, [(0, 1), (0, 2), (1, 3), (2, 3)]), False)
+          case(has_cycle, (3, [(0, 1), (0, 2), (1, 2)]), False)
+          case(has_cycle, (2, [(0, 1), (0, 1)]), False)
+          case(has_cycle, (41, LADDER), False)
+
+
+      def test_matches_brute_force():
+          rng = random.Random(21)
+          for _ in range(40):
+              n = rng.randint(1, 6)
+              edges = random_edges(rng, n)
+              assert has_cycle(n, edges) == brute_has_cycle(n, edges)
+
+  - id: fix-every-start
+    type: fix
+    prompt: "`has_cycle(n, edges)` should say whether the directed graph on nodes 0..n-1 contains a cycle."
+    symptom: For 3 nodes and edges [(1, 2), (2, 1)] it returns False.
+    buggy: |
+      def has_cycle(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if color[v] == 1:
+                      return True
+                  if color[v] == 0 and dfs(v):
+                      return True
+              color[u] = 2
+              return False
+
+          return dfs(0)
+    answer: |
+      def has_cycle(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if color[v] == 1:
+                      return True
+                  if color[v] == 0 and dfs(v):
+                      return True
+              color[u] = 2
+              return False
+
+          for u in range(n):
+              if color[u] == 0 and dfs(u):
+                  return True
+          return False
+    tests: |
+      def test_unreachable_cycles():
+          case(has_cycle, (3, [(1, 2), (2, 1)]), True)
+          case(has_cycle, (4, [(0, 1), (3, 3)]), True)
+          case(has_cycle, (3, [(1, 0), (2, 0)]), False)
+
+
+      def test_many_paths_stay_fast():
+          case(has_cycle, (41, LADDER), False)
+          case(has_cycle, (41, LADDER + [(0, 40)]), True)
+
+
+      def test_matches_brute_force():
+          rng = random.Random(22)
+          for _ in range(40):
+              n = rng.randint(1, 6)
+              edges = random_edges(rng, n)
+              assert has_cycle(n, edges) == brute_has_cycle(n, edges)
+    notes: A DFS from node 0 only sees what 0 can reach. A cycle elsewhere needs its own start, and the colours make restarting cheap because finished nodes are skipped.
+
+  - id: order-dfs
+    type: parsons
+    prompt: Put the lines of `dfs` in order so it returns True exactly when a cycle is reachable from `u`.
+    setup: |
+      n = 4
+      adj = defaultdict(list)
+      for a, b in [(0, 1), (0, 2), (1, 3), (2, 3)]:
+          adj[a].append(b)
+      color = [0] * n
+    answer: |
+      def dfs(u):
+          color[u] = 1
+          for v in adj[u]:
+              if color[v] == 1 or (color[v] == 0 and dfs(v)):
+                  return True
+          color[u] = 2
+          return False
+    distractors:
+      - code: color[u] = 0
+        why: Resetting a finished node to unvisited makes later searches explore it again, which can blow up the running time.
+      - code: "if color[v] != 0:"
+        why: A finished node (colour 2) is not on the current path, so an edge into it closes no cycle.
+    check: "[dfs(u) for u in range(n) if color[u] == 0] == [False] and color == [2, 2, 2, 2] and rerun(n=3, adj={0: [1], 1: [2], 2: [0]}, color=[0, 0, 0]).dfs(0) is True"

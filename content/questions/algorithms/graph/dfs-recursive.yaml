@@ -1,0 +1,152 @@
+id: algo.graph.dfs-recursive
+title: Recursive DFS
+topic: graph
+tags: [graph, dfs, recursion]
+difficulty: easy
+notes: Mark a node as seen on entry, before looping over its neighbours; otherwise a cycle leads straight back into nodes still being processed. Each level of recursion is a stack frame, so a path longer than Python's limit (about 1000) needs the iterative version.
+snippets: [algo.graph.dfs-recursive]
+related: [algo.graph.dfs-iterative, algo.graph.topo-sort-dfs]
+preamble: |
+  from collections import defaultdict
+questions:
+  - id: mark-late
+    type: predict
+    answer_kind: exception
+    prompt: Here `seen.add(u)` happens after the neighbour loop instead of before it. What happens when this runs? Type the value of the last line, or the name of the exception raised.
+    code: |
+      from collections import defaultdict
+
+      adj = defaultdict(list)
+      for a, b in [(0, 1), (1, 2), (2, 0)]:
+          adj[a].append(b)
+          adj[b].append(a)
+      seen = set()
+      res = []
+
+
+      def dfs(u):
+          res.append(u)
+          for v in adj[u]:
+              if v not in seen:
+                  dfs(v)
+          seen.add(u)
+
+
+      dfs(0)
+      res
+    answer: RecursionError
+    notes: Nothing is in `seen` until a call finishes, and no call finishes, so 0 → 1 → 0 → 1 … recurses until Python's limit stops it.
+
+  - id: pattern
+    type: pattern
+    prompt: Rooms are joined by one-way doors, and no sequence of doors ever leads back to a room already passed through. List every distinct route from the entrance room to the exit room.
+    answer: [dfs, backtracking]
+    distractors:
+      - pattern: bfs
+        why: Exploring by distance has to keep every partial route in the queue at once; following one route at a time and stepping back uses far less memory.
+      - pattern: topo-sort
+        why: An order of the rooms doesn't list the routes between two of them.
+      - pattern: shortest-path
+        why: You want every route, not just the cheapest one.
+
+  - id: fill-mark
+    type: fill
+    prompt: Fill in the line that marks the node and the test that decides whether to recurse into a neighbour.
+    template: |
+      def dfs_recursive(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          seen = set()
+          res = []
+
+          def dfs(u):
+              {{seen.add(u)}}
+              res.append(u)
+              for v in adj[u]:
+                  if {{v not in seen}}:
+                      dfs(v)
+
+          dfs(src)
+          return res
+    tests: |
+      def test_order():
+          edges = [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]
+          case(dfs_recursive, (5, edges, 0), [0, 1, 3, 2, 4])
+          case(dfs_recursive, (5, edges, 4), [4, 3, 1, 0, 2])
+
+
+      def test_cycles_and_parts():
+          case(dfs_recursive, (3, [(0, 1), (1, 2), (2, 0), (1, 1)], 0), [0, 1, 2])
+          case(dfs_recursive, (5, [(0, 1), (2, 3)], 2), [2, 3])
+          case(dfs_recursive, (1, [], 0), [0])
+
+  - id: fix-shared-default
+    type: fix
+    prompt: "`dfs(adj, u)` should return the nodes reachable from `u` in depth-first order, every time it is called."
+    symptom: The first call `dfs(adj, 0)` returns [0, 1, 2], but calling it again with the same arguments returns [0].
+    buggy: |
+      def dfs(adj, u, seen=set()):
+          seen.add(u)
+          res = [u]
+          for v in adj[u]:
+              if v not in seen:
+                  res += dfs(adj, v, seen)
+          return res
+    answer: |
+      def dfs(adj, u, seen=None):
+          if seen is None:
+              seen = set()
+          seen.add(u)
+          res = [u]
+          for v in adj[u]:
+              if v not in seen:
+                  res += dfs(adj, v, seen)
+          return res
+    tests: |
+      def test_called_twice():
+          adj = {0: [1, 2], 1: [0, 2], 2: [0, 1]}
+          assert dfs(adj, 0) == [0, 1, 2]
+          assert dfs(adj, 0) == [0, 1, 2]
+          assert dfs(adj, 2) == [2, 0, 1]
+
+
+      def test_other_graph_after():
+          assert dfs({0: [1], 1: [0, 2], 2: [1]}, 0) == [0, 1, 2]
+          assert dfs({0: [], 1: []}, 1) == [1]
+    notes: A default value is built once, when the `def` runs, so every call that omits `seen` shares the same set and starts with the nodes the last call marked. Default to None and create the set inside.
+
+  - id: write-postorder
+    type: write
+    prompt: Write `postorder(n, edges, src)` for an undirected graph, a recursive DFS from `src` (neighbours in list order) that appends each node only after all its neighbours have been handled. Return that list.
+    answer: |
+      def postorder(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          seen = set()
+          res = []
+
+          def dfs(u):
+              seen.add(u)
+              for v in adj[u]:
+                  if v not in seen:
+                      dfs(v)
+              res.append(u)
+
+          dfs(src)
+          return res
+    tests: |
+      def test_postorder():
+          edges = [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]
+          case(postorder, (5, edges, 0), [2, 4, 3, 1, 0])
+          case(postorder, (5, edges, 4), [2, 0, 1, 3, 4])
+          case(postorder, (3, [(0, 1), (1, 2), (2, 0)], 0), [2, 1, 0])
+
+
+      def test_small():
+          case(postorder, (4, [(0, 1), (2, 3)], 0), [1, 0])
+          case(postorder, (1, [], 0), [0])
+    notes: Finish order is what topological sort and Kosaraju build on; a node finishes only after everything it can reach through unvisited nodes has finished.

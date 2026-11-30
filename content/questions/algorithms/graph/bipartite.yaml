@@ -1,0 +1,228 @@
+id: algo.graph.bipartite
+title: Bipartite check by 2-colouring
+topic: graph
+tags: [graph, bfs, colouring, odd-cycle]
+difficulty: medium
+notes: Give the start colour 0 and every newly reached neighbour the opposite colour of the node that found it; an edge between two nodes of the same colour means an odd cycle. Restart from every uncoloured node, because the graph may come in several parts.
+snippets: [algo.graph.bipartite]
+related: [algo.graph.bfs]
+preamble: |
+  import random
+  from collections import defaultdict, deque
+
+
+  def brute_bipartite(n, edges):
+      return any(
+          all((mask >> u & 1) != (mask >> v & 1) for u, v in edges)
+          for mask in range(1 << n)
+      )
+
+
+  def random_edges(rng, n):
+      return [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, n + 2))]
+questions:
+  - id: every-start
+    type: choice
+    prompt: Why does the check start a BFS from every node that is still uncoloured, instead of running one BFS from node 0?
+    options:
+      - text: Another connected part may hold an odd cycle, and a BFS from node 0 never colours or checks a part it cannot reach.
+        correct: true
+      - text: So that isolated nodes get a colour; an uncoloured node would make the answer False.
+        why: An uncoloured node never fails a check; the danger is an odd cycle hiding in a part that was never searched.
+      - text: Because the answer depends on which node gets colour 0, so every start must be tried.
+        why: Swapping the two colours of a part gives the other valid colouring; the start never changes the verdict.
+      - text: Because BFS from one node only reaches the nodes at an even distance from it.
+        why: BFS reaches every node of the start's part, at any distance; it just can't cross into another part.
+
+  - id: trace-colours
+    type: trace
+    prompt: What is `color` the third time execution reaches the marked line?
+    code: |
+      from collections import defaultdict, deque
+
+      n = 5
+      edges = [(0, 1), (1, 2), (2, 3), (3, 0), (2, 4)]
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+          adj[v].append(u)
+      color = [-1] * n
+      color[0] = 0
+      q = deque([0])
+      while q:
+          u = q.popleft()
+          # @here
+          for v in adj[u]:
+              if color[v] == -1:
+                  color[v] = 1 - color[u]
+                  q.append(v)
+              elif color[v] == color[u]:
+                  print("same colour on edge", u, v)
+    ask: color
+    hit: 3
+    answer: "[0, 1, 0, 1, -1]"
+    notes: Node 0 colours its neighbours 1 and 3 with 1; node 1 colours 2 with 0; now 3 is popped. Node 4 gets its colour only when 2 is processed.
+
+  - id: fill-colours
+    type: fill
+    prompt: Fill in the skip for already coloured starts, the colour a new neighbour gets, and the test that proves the split is impossible.
+    template: |
+      def is_bipartite(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          color = [-1] * n
+          for s in range(n):
+              if {{color[s] != -1}}:
+                  continue
+              color[s] = 0
+              q = deque([s])
+              while q:
+                  u = q.popleft()
+                  for v in adj[u]:
+                      if color[v] == -1:
+                          color[v] = {{1 - color[u]}}
+                          q.append(v)
+                      elif {{color[v] == color[u]}}:
+                          return False
+          return True
+    tests: |
+      def test_splits():
+          case(is_bipartite, (4, [(0, 1), (1, 2), (2, 3), (3, 0)]), True)
+          case(is_bipartite, (6, [(0, 1), (2, 3), (4, 5), (3, 4)]), True)
+          case(is_bipartite, (3, []), True)
+
+
+      def test_odd_cycles():
+          case(is_bipartite, (3, [(0, 1), (1, 2), (2, 0)]), False)
+          case(is_bipartite, (5, [(0, 1), (2, 3), (3, 4), (4, 2)]), False)
+          case(is_bipartite, (1, [(0, 0)]), False)
+
+
+      def test_matches_brute_force():
+          rng = random.Random(14)
+          for _ in range(40):
+              n = rng.randint(1, 6)
+              edges = random_edges(rng, n)
+              assert is_bipartite(n, edges) == brute_bipartite(n, edges)
+
+  - id: fix-one-start
+    type: fix
+    prompt: "`is_bipartite(n, edges)` should say whether the nodes of the undirected graph can be split into two groups so that every edge joins the two groups."
+    symptom: For 5 nodes and edges [(0, 1), (2, 3), (3, 4), (4, 2)] (one edge plus a separate triangle) it returns True.
+    buggy: |
+      def is_bipartite(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          color = [-1] * n
+          color[0] = 0
+          q = deque([0])
+          while q:
+              u = q.popleft()
+              for v in adj[u]:
+                  if color[v] == -1:
+                      color[v] = 1 - color[u]
+                      q.append(v)
+                  elif color[v] == color[u]:
+                      return False
+          return True
+    answer: |
+      def is_bipartite(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          color = [-1] * n
+          for s in range(n):
+              if color[s] != -1:
+                  continue
+              color[s] = 0
+              q = deque([s])
+              while q:
+                  u = q.popleft()
+                  for v in adj[u]:
+                      if color[v] == -1:
+                          color[v] = 1 - color[u]
+                          q.append(v)
+                      elif color[v] == color[u]:
+                          return False
+          return True
+    tests: |
+      def test_separate_parts():
+          case(is_bipartite, (5, [(0, 1), (2, 3), (3, 4), (4, 2)]), False)
+          case(is_bipartite, (4, [(2, 3), (3, 2), (1, 1)]), False)
+          case(is_bipartite, (6, [(0, 1), (2, 3), (4, 5), (3, 4)]), True)
+
+
+      def test_matches_brute_force():
+          rng = random.Random(15)
+          for _ in range(40):
+              n = rng.randint(1, 6)
+              edges = random_edges(rng, n)
+              assert is_bipartite(n, edges) == brute_bipartite(n, edges)
+
+  - id: write-groups
+    type: write
+    prompt: Write `split_groups(n, edges)` for an undirected graph that returns the sorted list of nodes in group 0 of a valid two-group split, putting the smallest node of each connected part in group 0, or None when no split exists.
+    answer: |
+      def split_groups(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          color = [-1] * n
+          for s in range(n):
+              if color[s] != -1:
+                  continue
+              color[s] = 0
+              q = deque([s])
+              while q:
+                  u = q.popleft()
+                  for v in adj[u]:
+                      if color[v] == -1:
+                          color[v] = 1 - color[u]
+                          q.append(v)
+                      elif color[v] == color[u]:
+                          return None
+          return [u for u in range(n) if color[u] == 0]
+    tests: |
+      def test_groups():
+          case(split_groups, (4, [(0, 1), (1, 2), (2, 3), (3, 0)]), [0, 2])
+          case(split_groups, (5, [(3, 4), (0, 2), (2, 1)]), [0, 1, 3])
+          case(split_groups, (3, []), [0, 1, 2])
+
+
+      def test_impossible():
+          case(split_groups, (3, [(0, 1), (1, 2), (2, 0)]), None)
+          case(split_groups, (4, [(0, 1), (2, 3), (3, 2), (2, 2)]), None)
+
+  - id: order-bfs
+    type: parsons
+    prompt: Order and indent the lines of the colouring BFS from node 0 so `ok` ends up False exactly when an edge joins two nodes of the same colour.
+    setup: |
+      adj = defaultdict(list)
+      for a, b in [(0, 1), (1, 2), (2, 3), (3, 0), (2, 4)]:
+          adj[a].append(b)
+          adj[b].append(a)
+      color = [0, -1, -1, -1, -1]
+      q = deque([0])
+      ok = True
+    answer: |
+      while q:
+          u = q.popleft()
+          for v in adj[u]:
+              if color[v] == -1:
+                  color[v] = 1 - color[u]
+                  q.append(v)
+              elif color[v] == color[u]:
+                  ok = False
+    distractors:
+      - code: color[v] = color[u]
+        why: A neighbour must get the opposite colour; copying it makes every edge look like a conflict.
+      - code: "elif color[v] != color[u]:"
+        why: Different colours on an edge is exactly what a valid split looks like; the conflict is the same colour.
+    indent: user
+    check: "ok is True and color == [0, 1, 0, 1, 1] and rerun(adj={0: [1, 2], 1: [0, 2], 2: [0, 1]}, color=[0, -1, -1], q=deque([0]), ok=True).ok is False"

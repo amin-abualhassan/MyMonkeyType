@@ -1,0 +1,256 @@
+id: algo.graph.prim
+title: Prim's minimum spanning tree with a heap
+topic: mst
+tags: [graph, greedy, heap]
+difficulty: medium
+notes: Grow one tree from node 0, always adding the cheapest edge that leaves it. The heap holds candidate (edge weight, node) pairs; a node can be pushed several times, so a popped node already in the tree is skipped and a cost counts only when its node is popped.
+snippets: [algo.graph.prim]
+related: [algo.graph.kruskal, algo.graph.dijkstra]
+preamble: |
+  import heapq
+  import random
+  from collections import defaultdict
+
+
+  def mst_reference(n, edges):
+      parent = list(range(n))
+
+      def find(x):
+          while parent[x] != x:
+              x = parent[x]
+          return x
+
+      res = 0
+      components = n
+      for u, v, w in sorted(edges, key=lambda e: e[2]):
+          ru, rv = find(u), find(v)
+          if ru != rv:
+              parent[ru] = rv
+              res += w
+              components -= 1
+      return res if components == 1 else -1
+
+
+  def check_against_reference(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 6)
+          edges = [
+              (rng.randrange(n), rng.randrange(n), rng.randint(0, 9))
+              for _ in range(rng.randint(0, 3 * n))
+          ]
+          assert prim(n, edges) == mst_reference(n, edges), (n, edges)
+questions:
+  - id: trace-pops
+    type: trace
+    prompt: What is `(cost, u)` the fourth time execution reaches the marked line?
+    code: |
+      import heapq
+      from collections import defaultdict
+
+      n = 5
+      edges = [(0, 1, 4), (0, 2, 1), (1, 2, 2), (1, 3, 5), (2, 3, 8), (3, 4, 3)]
+      adj = defaultdict(list)
+      for a, b, w in edges:
+          adj[a].append((b, w))
+          adj[b].append((a, w))
+      seen = set()
+      heap = [(0, 0)]
+      res = 0
+      while heap and len(seen) < n:
+          cost, u = heapq.heappop(heap)
+          # @here
+          if u in seen:
+              continue
+          seen.add(u)
+          res += cost
+          for v, w in adj[u]:
+              if v not in seen:
+                  heapq.heappush(heap, (w, v))
+    ask: (cost, u)
+    hit: 4
+    answer: "(4, 1)"
+    notes: Node 1 was pushed by 0 with weight 4 and by 2 with weight 2. The weight-2 copy came out third and put 1 in the tree, so this weight-4 copy is skipped.
+
+  - id: complexity
+    type: complexity
+    prompt: Time and space for V nodes and E edges, adjacency list included?
+    code: |
+      def prim(n, edges):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+              adj[v].append((u, w))
+          seen = set()
+          heap = [(0, 0)]
+          res = 0
+          while heap and len(seen) < n:
+              cost, u = heapq.heappop(heap)
+              if u in seen:
+                  continue
+              seen.add(u)
+              res += cost
+              for v, w in adj[u]:
+                  if v not in seen:
+                      heapq.heappush(heap, (w, v))
+          return res if len(seen) == n else -1
+    time: O(E log E)
+    space: O(V + E)
+
+  - id: fill-prim
+    type: fill
+    prompt: Fill in the skip for a node already in the tree, what gets added to the total, and the heap entry for a neighbour.
+    template: |
+      def prim(n, edges):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+              adj[v].append((u, w))
+          seen = set()
+          heap = [(0, 0)]
+          res = 0
+          while heap and len(seen) < n:
+              cost, u = heapq.heappop(heap)
+              if {{u in seen}}:
+                  continue
+              seen.add(u)
+              res += {{cost}}
+              for v, w in adj[u]:
+                  if v not in seen:
+                      heapq.heappush(heap, {{(w, v)}})
+          return res if len(seen) == n else -1
+    tests: |
+      def test_mst():
+          edges = [(0, 1, 4), (0, 2, 1), (1, 2, 2), (1, 3, 5), (2, 3, 8), (3, 4, 3)]
+          case(prim, (5, edges), 11)
+          case(prim, (3, [(0, 1, 1), (1, 2, 1), (0, 2, 1)]), 2)
+          case(prim, (3, [(0, 1, 7), (0, 1, 3), (1, 1, 0), (1, 2, 4)]), 7)
+
+
+      def test_disconnected():
+          case(prim, (4, [(0, 1, 1), (2, 3, 1)]), -1)
+          case(prim, (1, []), 0)
+
+
+      def test_matches_reference():
+          check_against_reference(81)
+
+  - id: fix-cost-on-push
+    type: fix
+    prompt: "`prim(n, edges)` should return the total weight of a minimum spanning tree of the undirected graph, or -1 if it is not connected."
+    symptom: On the triangle [(0, 1, 1), (1, 2, 1), (0, 2, 1)] it returns 3 instead of 2.
+    buggy: |
+      def prim(n, edges):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+              adj[v].append((u, w))
+          seen = set()
+          heap = [(0, 0)]
+          res = 0
+          while heap and len(seen) < n:
+              cost, u = heapq.heappop(heap)
+              if u in seen:
+                  continue
+              seen.add(u)
+              for v, w in adj[u]:
+                  if v not in seen:
+                      res += w
+                      heapq.heappush(heap, (w, v))
+          return res if len(seen) == n else -1
+    answer: |
+      def prim(n, edges):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+              adj[v].append((u, w))
+          seen = set()
+          heap = [(0, 0)]
+          res = 0
+          while heap and len(seen) < n:
+              cost, u = heapq.heappop(heap)
+              if u in seen:
+                  continue
+              seen.add(u)
+              res += cost
+              for v, w in adj[u]:
+                  if v not in seen:
+                      heapq.heappush(heap, (w, v))
+          return res if len(seen) == n else -1
+    notes: A node is pushed once per tree neighbour, with different weights, so adding on push counts extra edges. Only its first pop is the cheapest edge into the tree; later copies are skipped.
+    tests: |
+      def test_triangle_and_square():
+          case(prim, (3, [(0, 1, 1), (1, 2, 1), (0, 2, 1)]), 2)
+          case(prim, (4, [(0, 1, 1), (1, 2, 2), (2, 3, 1), (3, 0, 2)]), 4)
+
+
+      def test_matches_reference():
+          check_against_reference(82)
+
+  - id: order-loop
+    type: parsons
+    prompt: Order and indent the lines of the main loop so `res` ends up as the weight of a minimum spanning tree.
+    setup: |
+      n = 5
+      adj = defaultdict(list)
+      for a, b, w in [(0, 1, 4), (0, 2, 1), (1, 2, 2), (1, 3, 5), (2, 3, 8), (3, 4, 3)]:
+          adj[a].append((b, w))
+          adj[b].append((a, w))
+      seen = set()
+      heap = [(0, 0)]
+      res = 0
+    answer: |
+      while heap and len(seen) < n:
+          cost, u = heapq.heappop(heap)
+          if u in seen:
+              continue
+          seen.add(u)
+          res += cost
+          for v, w in adj[u]:
+              heapq.heappush(heap, (w, v))
+    distractors:
+      - code: heapq.heappush(heap, (cost + w, v))
+        why: That is Dijkstra's total distance from the start; Prim compares single edges leaving the tree.
+      - code: res += w
+        why: The cost of an edge counts only when its node is popped and joins the tree, not for every edge looked at.
+    indent: user
+    check: res == 11 and seen == {0, 1, 2, 3, 4}
+
+  - id: candidate-priority
+    type: choice
+    prompt: "`prim_with(p)` grows the tree from node 0 and pushes each neighbour with priority p(key, w), where key is the priority of the node just popped and w the weight of the edge to the neighbour. It returns the total weight of the edges that brought nodes in. Which call gives the minimum spanning tree's weight?"
+    setup: |
+      import itertools
+
+      edges = [(0, 1, 2), (0, 2, 2), (1, 2, 1), (2, 3, 4), (1, 3, 5)]
+
+
+      def prim_with(p):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+              adj[v].append((u, w))
+          tick = itertools.count()
+          seen = set()
+          heap = [(0, next(tick), 0, 0)]
+          res = 0
+          while heap:
+              key, _, u, w_in = heapq.heappop(heap)
+              if u in seen:
+                  continue
+              seen.add(u)
+              res += w_in
+              for v, w in adj[u]:
+                  if v not in seen:
+                      heapq.heappush(heap, (p(key, w), next(tick), v, w))
+          return res
+    options:
+      - code: "prim_with(lambda key, w: w)"
+        correct: true
+      - code: "prim_with(lambda key, w: key + w)"
+        why: That orders candidates by their distance from node 0, which builds Dijkstra's tree of shortest routes (weight 8 here), not the cheapest tree.
+      - code: "prim_with(lambda key, w: -w)"
+        why: Taking the heaviest edge first grows a maximum spanning tree.
+      - code: "prim_with(lambda key, w: key)"
+        why: Every candidate gets its parent's key, so nodes come out in discovery order, whatever the edge weights.
+    verify: {expect: 7}

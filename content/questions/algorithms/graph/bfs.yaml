@@ -1,0 +1,226 @@
+id: algo.graph.bfs
+title: BFS for fewest edges
+topic: graph
+tags: [graph, queue, unweighted]
+difficulty: easy
+notes: A FIFO queue hands out nodes in order of distance, so the first time a node is reached is along a fewest-edges path. Set its distance when it is queued, so no node enters the queue twice.
+snippets: [algo.graph.bfs]
+related: [algo.graph.bfs-grid, algo.graph.multi-source-bfs, algo.graph.dijkstra]
+preamble: |
+  import random
+  from collections import defaultdict, deque
+
+
+  def slow_hops(n, edges, src):
+      dist = [float("inf")] * n
+      dist[src] = 0
+      for _ in range(n):
+          for u, v in edges:
+              dist[v] = min(dist[v], dist[u] + 1)
+              dist[u] = min(dist[u], dist[v] + 1)
+      return [-1 if d == float("inf") else d for d in dist]
+
+
+  def random_edges(rng, n):
+      return [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, 2 * n))]
+questions:
+  - id: mark-on-push
+    type: choice
+    prompt: Why does BFS set `dist[v]` at the moment `v` is appended to the queue, rather than when `v` is popped?
+    options:
+      - text: So each node is queued at most once; marking on pop lets several neighbours queue the same node before it is processed.
+        correct: true
+      - text: Marking on pop gives wrong distances, because a farther neighbour may pop first.
+        why: The queue releases nodes in distance order, so the first pop of a node still comes from a closest neighbour; the price of marking late is duplicate entries, up to O(E) of them.
+      - text: It is only style; both versions do exactly the same work.
+        why: Marking on pop lets every neighbour that sees the node before it is popped push it again, so the queue can hold O(E) entries instead of O(V).
+      - text: So that the source gets distance 0.
+        why: The source is set before the loop starts; the question is about the neighbours.
+
+  - id: trace-dist
+    type: trace
+    prompt: What is `dist` the fourth time execution reaches the marked line (just after the fourth node leaves the queue)?
+    code: |
+      from collections import defaultdict, deque
+
+      edges = [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+          adj[v].append(u)
+      dist = [-1] * 5
+      dist[0] = 0
+      q = deque([0])
+      while q:
+          u = q.popleft()
+          # @here
+          for v in adj[u]:
+              if dist[v] == -1:
+                  dist[v] = dist[u] + 1
+                  q.append(v)
+    ask: dist
+    hit: 4
+    answer: "[0, 1, 1, 2, -1]"
+    notes: The pops are 0, 1, 2, 3. Node 3 got its distance when 1 queued it; 2 found it already set. Node 4 is found only while 3 is being processed, after this point.
+
+  - id: complexity
+    type: complexity
+    prompt: Time and space for V nodes and E edges, adjacency list included?
+    code: |
+      def bfs(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          dist = [-1] * n
+          dist[src] = 0
+          q = deque([src])
+          while q:
+              u = q.popleft()
+              for v in adj[u]:
+                  if dist[v] == -1:
+                      dist[v] = dist[u] + 1
+                      q.append(v)
+          return dist
+    time: O(V + E)
+    space: O(V + E)
+
+  - id: pattern
+    type: pattern
+    prompt: In a social app friendships are mutual. For every member, find the smallest number of friend-of-a-friend introductions that links them to you.
+    answer: bfs
+    distractors:
+      - pattern: dfs
+        why: Going deep first finds some chain of friends, not the one with the fewest links.
+      - pattern: union-find
+        why: It tells whether two members are linked at all, not how many introductions apart they are.
+      - pattern: multi-source-bfs
+        why: There is a single starting member (you), so there is nothing to seed together.
+
+  - id: fill-loop
+    type: fill
+    prompt: Fill in the unvisited test and the neighbour's distance.
+    template: |
+      def bfs(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          dist = [-1] * n
+          dist[src] = 0
+          q = deque([src])
+          while q:
+              u = q.popleft()
+              for v in adj[u]:
+                  if {{dist[v] == -1}}:
+                      dist[v] = {{dist[u] + 1}}
+                      q.append(v)
+          return dist
+    tests: |
+      def test_hops():
+          edges = [(0, 1), (1, 2), (2, 3), (0, 3), (3, 4)]
+          case(bfs, (5, edges, 0), [0, 1, 2, 1, 2])
+          case(bfs, (5, edges, 4), [2, 3, 2, 1, 0])
+
+
+      def test_disconnected_and_loops():
+          case(bfs, (4, [(0, 1)], 0), [0, 1, -1, -1])
+          case(bfs, (3, [(0, 1), (1, 2), (2, 0), (0, 1), (2, 2)], 1), [1, 0, 1])
+
+
+      def test_matches_slow_version():
+          rng = random.Random(4)
+          for _ in range(40):
+              n = rng.randint(1, 7)
+              edges = random_edges(rng, n)
+              src = rng.randrange(n)
+              assert bfs(n, edges, src) == slow_hops(n, edges, src)
+
+  - id: fix-mark-on-pop
+    type: fix
+    prompt: "`bfs(n, edges, src)` should return the fewest edges from `src` to every node of the undirected graph (-1 if unreachable)."
+    symptom: From 0 on edges [(0, 1), (0, 2), (1, 2), (1, 3), (2, 3)] it reports node 2 at distance 2, although 2 is a neighbour of 0; the queue also fills up with repeats.
+    buggy: |
+      def bfs(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          dist = [-1] * n
+          seen = set()
+          q = deque([(src, 0)])
+          while q:
+              u, d = q.popleft()
+              seen.add(u)
+              dist[u] = d
+              for v in adj[u]:
+                  if v not in seen:
+                      q.append((v, d + 1))
+          return dist
+    answer: |
+      def bfs(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          dist = [-1] * n
+          dist[src] = 0
+          seen = {src}
+          q = deque([(src, 0)])
+          while q:
+              u, d = q.popleft()
+              for v in adj[u]:
+                  if v not in seen:
+                      seen.add(v)
+                      dist[v] = d + 1
+                      q.append((v, d + 1))
+          return dist
+    tests: |
+      def test_neighbours_stay_close():
+          case(bfs, (4, [(0, 1), (0, 2), (1, 2), (1, 3), (2, 3)], 0), [0, 1, 1, 2])
+          case(bfs, (3, [(0, 1), (1, 2), (2, 0)], 0), [0, 1, 1])
+
+
+      def test_matches_slow_version():
+          rng = random.Random(8)
+          for _ in range(40):
+              n = rng.randint(1, 7)
+              edges = random_edges(rng, n)
+              src = rng.randrange(n)
+              assert bfs(n, edges, src) == slow_hops(n, edges, src)
+    notes: A node not yet popped is not in `seen`, so every neighbour that meets it queues it again, and a later, longer copy overwrites its distance. Mark when queueing (or skip a node already handled when it is popped).
+
+  - id: write-levels
+    type: write
+    prompt: Write `levels(n, edges, src)` for an undirected graph, returning the reachable nodes grouped by distance from `src` as a list of lists, each group in the order BFS takes the nodes out of the queue.
+    answer: |
+      def levels(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          seen = {src}
+          q = deque([src])
+          res = []
+          while q:
+              level = []
+              for _ in range(len(q)):
+                  u = q.popleft()
+                  level.append(u)
+                  for v in adj[u]:
+                      if v not in seen:
+                          seen.add(v)
+                          q.append(v)
+              res.append(level)
+          return res
+    tests: |
+      def test_levels():
+          case(levels, (5, [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)], 0), [[0], [1, 2], [3], [4]])
+          case(levels, (6, [(0, 3), (0, 1), (3, 5), (1, 4), (1, 2)], 0), [[0], [3, 1], [5, 4, 2]])
+
+
+      def test_small():
+          case(levels, (4, [(0, 1)], 0), [[0], [1]])
+          case(levels, (1, [], 0), [[0]])
+          case(levels, (3, [(0, 1), (1, 2), (2, 0)], 2), [[2], [1, 0]])
+    notes: At the start of each pass the queue holds exactly one whole level, so `len(q)` pops take that level and leave the next one behind.

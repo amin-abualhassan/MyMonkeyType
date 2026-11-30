@@ -1,0 +1,243 @@
+id: algo.graph.topo-sort-kahn
+title: Topological sort by in-degrees (Kahn)
+topic: topological-order
+tags: [graph, bfs, in-degree, queue]
+difficulty: medium
+notes: Repeatedly output a node with no remaining prerequisites (in-degree 0) and remove its outgoing edges. Nodes on a cycle, and everything after one, never reach in-degree 0, so fewer than n nodes come out exactly when there is a cycle.
+snippets: [algo.graph.topo-sort-kahn]
+related: [algo.graph.topo-sort-dfs]
+preamble: |
+  import random
+  from collections import defaultdict, deque
+
+
+  def is_topo_order(n, edges, order):
+      pos = {u: i for i, u in enumerate(order)}
+      return len(order) == n and sorted(order) == list(range(n)) and all(pos[u] < pos[v] for u, v in edges)
+
+
+  def brute_has_cycle(n, edges):
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+      for u, v in edges:
+          seen = {v}
+          stack = [v]
+          while stack:
+              x = stack.pop()
+              for y in adj[x]:
+                  if y not in seen:
+                      seen.add(y)
+                      stack.append(y)
+          if u in seen:
+              return True
+      return False
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 7)
+          edges = [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, n + 2))]
+          order = topo_sort_kahn(n, edges)
+          if brute_has_cycle(n, edges):
+              assert order == [], edges
+          else:
+              assert is_topo_order(n, edges, order), (edges, order)
+questions:
+  - id: why-short-means-cycle
+    type: choice
+    prompt: Why does Kahn's algorithm report a cycle when fewer than n nodes come out?
+    options:
+      - text: Every node on a cycle keeps an incoming edge from another cycle node that can never come out first, so its in-degree never drops to 0.
+        correct: true
+      - text: Because with a cycle the queue starts empty.
+        why: A graph with a cycle can still have sources, for example 0 → 1 → 2 → 1; Kahn outputs 0 and then gets stuck.
+      - text: Because some node is popped twice and the count goes wrong.
+        why: A node is queued only when its in-degree hits exactly 0, which happens once, so nothing comes out twice.
+      - text: It can't tell; Kahn's algorithm needs DFS colours to find a cycle.
+        why: The count alone is enough; the stuck nodes are exactly those on or behind a cycle.
+
+  - id: trace-indegrees
+    type: trace
+    prompt: What is `(u, indeg)` the third time execution reaches the marked line?
+    code: |
+      from collections import defaultdict, deque
+
+      n = 6
+      edges = [(5, 2), (5, 0), (4, 0), (4, 1), (2, 3), (3, 1)]
+      adj = defaultdict(list)
+      indeg = [0] * n
+      for a, b in edges:
+          adj[a].append(b)
+          indeg[b] += 1
+      q = deque([v for v in range(n) if indeg[v] == 0])
+      res = []
+      while q:
+          u = q.popleft()
+          # @here
+          res.append(u)
+          for v in adj[u]:
+              indeg[v] -= 1
+              if indeg[v] == 0:
+                  q.append(v)
+    ask: (u, indeg)
+    hit: 3
+    answer: "(2, [0, 1, 0, 1, 0, 0])"
+    notes: The queue starts with 4 and 5. Popping 4 lowers 0 and 1 to 1; popping 5 frees 2 and 0. Node 2 is the third out, and its edge to 3 hasn't been removed yet.
+
+  - id: pattern
+    type: pattern
+    prompt: In a build system each module lists the modules it imports. Compile every module only after all the modules it imports have been compiled, and detect circular imports.
+    answer: topo-sort
+    distractors:
+      - pattern: union-find
+        why: It knows which modules are linked, not which one must come first, and it can't see the direction of an import.
+      - pattern: shortest-path
+        why: There is no cost to minimise; you need an order that respects every import.
+      - pattern: hashing
+        why: A dict of imports records the rules but doesn't produce an order by itself.
+
+  - id: fill-kahn
+    type: fill
+    prompt: Fill in the starting nodes, the edge removal, when a neighbour joins the queue, and the cycle check.
+    template: |
+      def topo_sort_kahn(n, edges):
+          adj = defaultdict(list)
+          indeg = [0] * n
+          for u, v in edges:
+              adj[u].append(v)
+              indeg[v] += 1
+          q = deque([u for u in range(n) if {{indeg[u] == 0}}])
+          res = []
+          while q:
+              u = q.popleft()
+              res.append(u)
+              for v in adj[u]:
+                  {{indeg[v] -= 1}}
+                  if {{indeg[v] == 0}}:
+                      q.append(v)
+          return res if {{len(res) == n}} else []
+    tests: |
+      def test_dag():
+          edges = [(5, 2), (5, 0), (4, 0), (4, 1), (2, 3), (3, 1)]
+          case(topo_sort_kahn, (6, edges), [4, 5, 2, 0, 3, 1])
+          case(topo_sort_kahn, (3, [(0, 1), (0, 1), (1, 2)]), [0, 1, 2])
+          case(topo_sort_kahn, (3, []), [0, 1, 2])
+
+
+      def test_cycles():
+          case(topo_sort_kahn, (3, [(0, 1), (1, 2), (2, 0)]), [])
+          case(topo_sort_kahn, (4, [(0, 1), (1, 2), (2, 1), (2, 3)]), [])
+          case(topo_sort_kahn, (1, [(0, 0)]), [])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(121)
+
+  - id: fix-indegree
+    type: fix
+    prompt: "`topo_sort_kahn(n, edges)` should return an order of all nodes where every edge u → v has u before v, or [] if there is a cycle."
+    symptom: For edges [(0, 1), (1, 2)] it returns [] as if there were a cycle.
+    buggy: |
+      def topo_sort_kahn(n, edges):
+          adj = defaultdict(list)
+          indeg = [0] * n
+          for u, v in edges:
+              adj[u].append(v)
+              indeg[u] += 1
+          q = deque([u for u in range(n) if indeg[u] == 0])
+          res = []
+          while q:
+              u = q.popleft()
+              res.append(u)
+              for v in adj[u]:
+                  indeg[v] -= 1
+                  if indeg[v] == 0:
+                      q.append(v)
+          return res if len(res) == n else []
+    answer: |
+      def topo_sort_kahn(n, edges):
+          adj = defaultdict(list)
+          indeg = [0] * n
+          for u, v in edges:
+              adj[u].append(v)
+              indeg[v] += 1
+          q = deque([u for u in range(n) if indeg[u] == 0])
+          res = []
+          while q:
+              u = q.popleft()
+              res.append(u)
+              for v in adj[u]:
+                  indeg[v] -= 1
+                  if indeg[v] == 0:
+                      q.append(v)
+          return res if len(res) == n else []
+    tests: |
+      def test_chain():
+          case(topo_sort_kahn, (3, [(0, 1), (1, 2)]), [0, 1, 2])
+          case(topo_sort_kahn, (3, [(2, 1), (1, 0)]), [2, 1, 0])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(122)
+    notes: In-degree counts the edges coming into a node, so each edge u → v adds one to v. Counting at u measures out-degree, and the sinks come out first.
+
+  - id: write-rounds
+    type: write
+    prompt: Each round you may finish every task whose prerequisites are all done. Write `min_rounds(n, edges)` (an edge (u, v) means u must be done before v) returning how many rounds it takes to finish all n tasks, or -1 if a cycle makes it impossible.
+    answer: |
+      def min_rounds(n, edges):
+          adj = defaultdict(list)
+          indeg = [0] * n
+          for u, v in edges:
+              adj[u].append(v)
+              indeg[v] += 1
+          q = deque([u for u in range(n) if indeg[u] == 0])
+          done = 0
+          res = 0
+          while q:
+              res += 1
+              for _ in range(len(q)):
+                  u = q.popleft()
+                  done += 1
+                  for v in adj[u]:
+                      indeg[v] -= 1
+                      if indeg[v] == 0:
+                          q.append(v)
+          return res if done == n else -1
+    tests: |
+      def test_rounds():
+          case(min_rounds, (3, [(0, 1), (1, 2)]), 3)
+          case(min_rounds, (3, []), 1)
+          case(min_rounds, (4, [(0, 1), (0, 2), (1, 3), (2, 3)]), 3)
+          case(min_rounds, (5, [(0, 4), (1, 4), (2, 4), (3, 4), (0, 1)]), 3)
+          case(min_rounds, (4, [(0, 1), (0, 1), (2, 3)]), 2)
+
+
+      def test_cycle():
+          case(min_rounds, (3, [(0, 1), (1, 2), (2, 1)]), -1)
+          case(min_rounds, (1, [(0, 0)]), -1)
+    notes: Processing the queue one whole level at a time turns Kahn's order into rounds; the answer is the length of the longest chain of prerequisites.
+
+  - id: start-queue
+    type: choice
+    prompt: "`adj` and `indeg` have been built from `edges` (an edge (u, v) means u before v). Which list holds the nodes Kahn's algorithm starts with?"
+    setup: |
+      n = 6
+      edges = [(5, 2), (5, 0), (4, 0), (4, 1), (2, 3), (3, 1)]
+      adj = defaultdict(list)
+      indeg = [0] * n
+      for u, v in edges:
+          adj[u].append(v)
+          indeg[v] += 1
+    options:
+      - code: "[u for u in range(n) if indeg[u] == 0]"
+        correct: true
+      - code: "[u for u in range(n) if not adj[u]]"
+        why: Nodes with no outgoing edges are the sinks, which have to come last, not first.
+      - code: "[edges[0][0]]"
+        why: There can be several nodes with no prerequisites, and the first edge's tail need not be one of them.
+      - code: list(range(n))
+        why: Starting with every node outputs some nodes before their prerequisites.
+    verify: {expect: "[4, 5]"}

@@ -1,0 +1,307 @@
+id: algo.graph.bridges-articulation
+title: Bridges and articulation points with low-link
+topic: connectivity
+tags: [graph, dfs, low-link]
+difficulty: hard
+notes: tin[u] is when the DFS first entered u; low[u] is the earliest tin reachable from u's subtree using one back edge. Tree edge (u, v) is a bridge when low[v] > tin[u], because nothing under v climbs back to u or above.
+snippets: [algo.graph.bridges-articulation]
+related: [algo.graph.tarjan-scc, algo.graph.dfs-recursive]
+preamble: |
+  import random
+  from collections import defaultdict
+
+
+  def components(n, edges, removed_node=-1):
+      parent = list(range(n))
+
+      def find(x):
+          while parent[x] != x:
+              x = parent[x]
+          return x
+
+      for u, v in edges:
+          if removed_node not in (u, v):
+              parent[find(u)] = find(v)
+      return len({find(x) for x in range(n) if x != removed_node})
+
+
+  def brute_bridges_and_points(n, edges):
+      base = components(n, edges)
+      bridges = [
+          tuple(sorted(e))
+          for i, e in enumerate(edges)
+          if components(n, edges[:i] + edges[i + 1 :]) > base
+      ]
+      points = [u for u in range(n) if components(n, edges, u) > base]
+      return sorted(bridges), points
+
+
+  def run(n, edges):
+      bridges, points = bridges_and_points(n, edges)
+      return sorted(tuple(sorted(e)) for e in bridges), points
+
+
+  def random_edges(rng, n):
+      return [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, 2 * n))]
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 7)
+          edges = random_edges(rng, n)
+          assert run(n, edges) == brute_bridges_and_points(n, edges), (n, edges)
+questions:
+  - id: parent-by-edge
+    type: choice
+    prompt: The DFS skips the edge it arrived by using that edge's index (`if i == parent_edge`), not by checking `v == parent`. Why?
+    options:
+      - text: With two parallel edges between u and v, the second copy is a real way back up, so (u, v) is not a bridge; skipping by node would ignore that copy too.
+        correct: true
+      - text: Skipping by node would make the DFS loop forever between u and its parent.
+        why: The `tin[v] != -1` test already stops any revisit; the skip only decides whether the edge may lower low[u].
+      - text: Edge indexes make self-loops count as back edges.
+        why: A self-loop leads back to u itself, and min(low[u], tin[u]) changes nothing either way.
+      - text: It is only faster; comparing indexes and comparing nodes give the same answer.
+        why: They differ exactly on parallel edges, which skipping by node treats as the single tree edge.
+
+  - id: trace-low
+    type: trace
+    prompt: Two triangles are joined by the edge (2, 3). What is `low` the third time execution reaches the marked line (the third time a call finishes)?
+    code: |
+      from collections import defaultdict
+
+      edges = [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 5), (5, 3)]
+      n = 6
+      adj = defaultdict(list)
+      for i, (u, v) in enumerate(edges):
+          adj[u].append((v, i))
+          adj[v].append((u, i))
+      tin = [-1] * n
+      low = [0] * n
+      timer = 0
+
+
+      def dfs(u, parent_edge):
+          global timer
+          tin[u] = low[u] = timer
+          timer += 1
+          for v, i in adj[u]:
+              if i == parent_edge:
+                  continue
+              if tin[v] != -1:
+                  low[u] = min(low[u], tin[v])
+                  continue
+              dfs(v, i)
+              low[u] = min(low[u], low[v])
+          # @here
+
+
+      dfs(0, -1)
+    ask: low
+    hit: 3
+    answer: "[0, 1, 0, 3, 3, 3]"
+    notes: The calls finish in the order 5, 4, 3. Node 2 already met the back edge to 0 (low 0) before descending to 3, while 1 still shows its own tin because its child 2 hasn't returned. The second triangle climbs no higher than 3 = tin[3] > tin[2], so (2, 3) is a bridge.
+
+  - id: pattern
+    type: pattern
+    prompt: Every street in a town is two-way. Find each street whose closure for repairs would leave some homes unable to drive to some others.
+    answer: bridges
+    distractors:
+      - pattern: scc
+        why: Mutual-reachability groups matter for one-way streets; with two-way streets the town is one group, which says nothing about single closures.
+      - pattern: union-find
+        why: It answers connected-or-not for a fixed map but cannot delete a street, so you would rebuild it once per street.
+      - pattern: bfs
+        why: One search per closed street works but costs O(E·(V + E)); a single depth-first pass with visit times finds them all.
+
+  - id: fill-bridge-rule
+    type: fill
+    prompt: Fill in how a back edge and a finished child lower `low[u]`, and the test that makes the tree edge (u, v) a bridge.
+    template: |
+      def bridges_and_points(n, edges):
+          adj = defaultdict(list)
+          for i, (u, v) in enumerate(edges):
+              adj[u].append((v, i))
+              adj[v].append((u, i))
+          tin = [-1] * n
+          low = [0] * n
+          bridges = []
+          points = set()
+          timer = 0
+
+          def dfs(u, parent_edge):
+              nonlocal timer
+              tin[u] = low[u] = timer
+              timer += 1
+              children = 0
+              for v, i in adj[u]:
+                  if i == parent_edge:
+                      continue
+                  if tin[v] != -1:
+                      low[u] = min(low[u], {{tin[v]}})
+                      continue
+                  dfs(v, i)
+                  low[u] = min(low[u], {{low[v]}})
+                  children += 1
+                  if {{low[v] > tin[u]}}:
+                      bridges.append((u, v))
+                  if parent_edge != -1 and low[v] >= tin[u]:
+                      points.add(u)
+              if parent_edge == -1 and children > 1:
+                  points.add(u)
+
+          for u in range(n):
+              if tin[u] == -1:
+                  dfs(u, -1)
+          return bridges, sorted(points)
+    tests: |
+      def test_examples():
+          edges = [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 5), (5, 3)]
+          assert run(6, edges) == ([(2, 3)], [2, 3])
+          assert run(4, [(0, 1), (1, 2), (2, 3)]) == ([(0, 1), (1, 2), (2, 3)], [1, 2])
+          assert run(2, [(0, 1), (0, 1)]) == ([], [])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(31)
+
+  - id: fill-cut-points
+    type: fill
+    prompt: "Fill in the two articulation-point tests: one for a node that has a parent in the DFS tree, one for the root."
+    template: |
+      def bridges_and_points(n, edges):
+          adj = defaultdict(list)
+          for i, (u, v) in enumerate(edges):
+              adj[u].append((v, i))
+              adj[v].append((u, i))
+          tin = [-1] * n
+          low = [0] * n
+          bridges = []
+          points = set()
+          timer = 0
+
+          def dfs(u, parent_edge):
+              nonlocal timer
+              tin[u] = low[u] = timer
+              timer += 1
+              children = 0
+              for v, i in adj[u]:
+                  if i == parent_edge:
+                      continue
+                  if tin[v] != -1:
+                      low[u] = min(low[u], tin[v])
+                      continue
+                  dfs(v, i)
+                  low[u] = min(low[u], low[v])
+                  children += 1
+                  if low[v] > tin[u]:
+                      bridges.append((u, v))
+                  if parent_edge != -1 and {{low[v] >= tin[u]}}:
+                      points.add(u)
+              if parent_edge == -1 and {{children > 1}}:
+                  points.add(u)
+
+          for u in range(n):
+              if tin[u] == -1:
+                  dfs(u, -1)
+          return bridges, sorted(points)
+    tests: |
+      def test_examples():
+          edges = [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 5), (5, 3)]
+          assert run(6, edges) == ([(2, 3)], [2, 3])
+          assert run(4, [(0, 1), (0, 2), (0, 3)]) == ([(0, 1), (0, 2), (0, 3)], [0])
+          assert run(3, [(0, 1), (1, 2), (2, 0)]) == ([], [])
+          assert run(2, [(0, 1)]) == ([(0, 1)], [])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(32)
+    notes: The point test uses >= where the bridge test uses >. low[v] == tin[u] means v's subtree reaches u itself but nothing above it, so the edge (u, v) has a detour, yet removing u still cuts the subtree off. The root has nothing above it, so it is a cut point only when it has two or more DFS children.
+
+  - id: fix-parallel-edges
+    type: fix
+    prompt: "`bridges_and_points(n, edges)` should return the bridges and the sorted articulation points of an undirected graph that may have parallel edges and self-loops."
+    symptom: With two parallel edges between 0 and 1 (edges [(0, 1), (0, 1)]) it reports (0, 1) as a bridge, although removing one copy leaves the other.
+    buggy: |
+      def bridges_and_points(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          tin = [-1] * n
+          low = [0] * n
+          bridges = []
+          points = set()
+          timer = 0
+
+          def dfs(u, parent):
+              nonlocal timer
+              tin[u] = low[u] = timer
+              timer += 1
+              children = 0
+              for v in adj[u]:
+                  if v == parent:
+                      continue
+                  if tin[v] != -1:
+                      low[u] = min(low[u], tin[v])
+                      continue
+                  dfs(v, u)
+                  low[u] = min(low[u], low[v])
+                  children += 1
+                  if low[v] > tin[u]:
+                      bridges.append((u, v))
+                  if parent != -1 and low[v] >= tin[u]:
+                      points.add(u)
+              if parent == -1 and children > 1:
+                  points.add(u)
+
+          for u in range(n):
+              if tin[u] == -1:
+                  dfs(u, -1)
+          return bridges, sorted(points)
+    answer: |
+      def bridges_and_points(n, edges):
+          adj = defaultdict(list)
+          for i, (u, v) in enumerate(edges):
+              adj[u].append((v, i))
+              adj[v].append((u, i))
+          tin = [-1] * n
+          low = [0] * n
+          bridges = []
+          points = set()
+          timer = 0
+
+          def dfs(u, parent_edge):
+              nonlocal timer
+              tin[u] = low[u] = timer
+              timer += 1
+              children = 0
+              for v, i in adj[u]:
+                  if i == parent_edge:
+                      continue
+                  if tin[v] != -1:
+                      low[u] = min(low[u], tin[v])
+                      continue
+                  dfs(v, i)
+                  low[u] = min(low[u], low[v])
+                  children += 1
+                  if low[v] > tin[u]:
+                      bridges.append((u, v))
+                  if parent_edge != -1 and low[v] >= tin[u]:
+                      points.add(u)
+              if parent_edge == -1 and children > 1:
+                  points.add(u)
+
+          for u in range(n):
+              if tin[u] == -1:
+                  dfs(u, -1)
+          return bridges, sorted(points)
+    tests: |
+      def test_parallel_edges():
+          assert run(2, [(0, 1), (0, 1)]) == ([], [])
+          assert run(3, [(0, 1), (1, 2), (1, 2)]) == ([(0, 1)], [1])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(33)

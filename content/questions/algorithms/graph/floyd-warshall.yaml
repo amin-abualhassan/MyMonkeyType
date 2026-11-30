@@ -1,0 +1,210 @@
+id: algo.graph.floyd-warshall
+title: Floyd-Warshall all-pairs distances
+topic: shortest-path
+tags: [graph, dp, relaxation]
+difficulty: medium
+notes: After the round for k, dist[i][j] is the best path whose middle nodes all come from 0..k, so k must be the outermost loop. Keep the cheapest of parallel edges; a negative dist[i][i] at the end means a negative cycle.
+snippets: [algo.graph.floyd-warshall]
+related: [algo.graph.bellman-ford, algo.graph.dijkstra]
+preamble: |
+  import random
+  from collections import defaultdict
+
+
+  def slow_all_pairs(n, edges):
+      res = []
+      for src in range(n):
+          dist = [float("inf")] * n
+          dist[src] = 0
+          for _ in range(n):
+              for u, v, w in edges:
+                  if dist[u] + w < dist[v]:
+                      dist[v] = dist[u] + w
+          res.append(dist)
+      return res
+
+
+  def random_edges(rng, n):
+      return [
+          (rng.randrange(n), rng.randrange(n), rng.randint(0, 9))
+          for _ in range(rng.randint(0, 2 * n))
+      ]
+
+
+  def reach_brute(n, edges):
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+      res = []
+      for s in range(n):
+          seen = {s}
+          stack = [s]
+          while stack:
+              u = stack.pop()
+              for v in adj[u]:
+                  if v not in seen:
+                      seen.add(v)
+                      stack.append(v)
+          res.append([j in seen for j in range(n)])
+      return res
+questions:
+  - id: k-outside
+    type: choice
+    prompt: Why must the loop over the middle node k be the outermost of the three?
+    options:
+      - text: The round for k relies on dist already holding the best paths through middle nodes 0..k-1 for every pair; with k inside, dist[i][k] may not be final yet when it is used, and the pair is never looked at again.
+        correct: true
+      - text: Any loop order works, since every triple (i, k, j) is tried once either way.
+        why: Each triple is tried exactly once, so a pair whose best route needs a value that improves later in the loops is never revisited.
+      - text: It only makes the loops faster through better memory access.
+        why: It is about correctness; the order decides which partial results exist when each triple is tried.
+      - text: k must be outermost so that negative cycles are skipped.
+        why: Negative cycles are not skipped by any order; they show up as a negative dist[i][i] afterwards.
+
+  - id: wrong-order
+    type: predict
+    prompt: This version puts k in the innermost loop. What does the last line evaluate to? (With k outermost it would be 3, through 0 → 3 → 2 → 1.)
+    code: |
+      inf = float("inf")
+      n = 4
+      dist = [[inf] * n for _ in range(n)]
+      for i in range(n):
+          dist[i][i] = 0
+      for u, v, w in [(0, 3, 1), (3, 2, 1), (2, 1, 1), (0, 1, 10)]:
+          dist[u][v] = w
+      for i in range(n):
+          for j in range(n):
+              for k in range(n):
+                  if dist[i][k] + dist[k][j] < dist[i][j]:
+                      dist[i][j] = dist[i][k] + dist[k][j]
+      dist[0][1]
+    answer: "10"
+    notes: When row 0 computes dist[0][1], dist[0][2] is still unknown (j = 2 comes later) and row 3 hasn't been processed, so no k gives 0 → 3 → 2 → 1 and the direct edge 10 stays. With k outermost the answer is 3.
+
+  - id: complexity
+    type: complexity
+    prompt: Time and space for V nodes (the edge list has at most V² edges)?
+    code: |
+      def floyd_warshall(n, edges):
+          dist = [[float("inf")] * n for _ in range(n)]
+          for i in range(n):
+              dist[i][i] = 0
+          for u, v, w in edges:
+              dist[u][v] = min(dist[u][v], w)
+          for k in range(n):
+              for i in range(n):
+                  for j in range(n):
+                      if dist[i][k] + dist[k][j] < dist[i][j]:
+                          dist[i][j] = dist[i][k] + dist[k][j]
+          return dist
+    time: O(V³)
+    space: O(V²)
+
+  - id: fill-triple-loop
+    type: fill
+    prompt: Fill in the initial edge cost (parallel edges allowed), the improvement test through k, and the new value.
+    template: |
+      def floyd_warshall(n, edges):
+          dist = [[float("inf")] * n for _ in range(n)]
+          for i in range(n):
+              dist[i][i] = 0
+          for u, v, w in edges:
+              dist[u][v] = {{min(dist[u][v], w)}}
+          for k in range(n):
+              for i in range(n):
+                  for j in range(n):
+                      if {{dist[i][k] + dist[k][j] < dist[i][j]}}:
+                          dist[i][j] = {{dist[i][k] + dist[k][j]}}
+          return dist
+    tests: |
+      def test_all_pairs():
+          edges = [(0, 1, 3), (1, 2, 1), (0, 2, 7), (2, 0, 2)]
+          case(floyd_warshall, (3, edges), [[0, 3, 4], [3, 0, 1], [2, 5, 0]])
+
+
+      def test_parallel_edges_and_unreachable():
+          inf = float("inf")
+          case(floyd_warshall, (3, [(0, 1, 9), (0, 1, 4)]), [[0, 4, inf], [inf, 0, inf], [inf, inf, 0]])
+          case(floyd_warshall, (1, []), [[0]])
+
+
+      def test_matches_slow_version():
+          rng = random.Random(16)
+          for _ in range(30):
+              n = rng.randint(1, 5)
+              edges = random_edges(rng, n)
+              assert floyd_warshall(n, edges) == slow_all_pairs(n, edges)
+
+  - id: fix-parallel
+    type: fix
+    prompt: "`floyd_warshall(n, edges)` should return the n x n matrix of cheapest distances (inf where there is no route); the edge list may repeat a pair with different weights."
+    symptom: With edges [(0, 1, 4), (0, 1, 9)] it says going from 0 to 1 costs 9.
+    buggy: |
+      def floyd_warshall(n, edges):
+          dist = [[float("inf")] * n for _ in range(n)]
+          for i in range(n):
+              dist[i][i] = 0
+          for u, v, w in edges:
+              dist[u][v] = w
+          for k in range(n):
+              for i in range(n):
+                  for j in range(n):
+                      if dist[i][k] + dist[k][j] < dist[i][j]:
+                          dist[i][j] = dist[i][k] + dist[k][j]
+          return dist
+    answer: |
+      def floyd_warshall(n, edges):
+          dist = [[float("inf")] * n for _ in range(n)]
+          for i in range(n):
+              dist[i][i] = 0
+          for u, v, w in edges:
+              dist[u][v] = min(dist[u][v], w)
+          for k in range(n):
+              for i in range(n):
+                  for j in range(n):
+                      if dist[i][k] + dist[k][j] < dist[i][j]:
+                          dist[i][j] = dist[i][k] + dist[k][j]
+          return dist
+    tests: |
+      def test_parallel_edges():
+          inf = float("inf")
+          case(floyd_warshall, (2, [(0, 1, 4), (0, 1, 9)]), [[0, 4], [inf, 0]])
+          assert floyd_warshall(3, [(0, 1, 9), (1, 2, 1), (0, 1, 2)])[0] == [0, 2, 3]
+
+
+      def test_matches_slow_version():
+          rng = random.Random(17)
+          for _ in range(30):
+              n = rng.randint(1, 5)
+              edges = random_edges(rng, n)
+              assert floyd_warshall(n, edges) == slow_all_pairs(n, edges)
+
+  - id: write-reachable
+    type: write
+    prompt: Write `reachable(n, edges)` for a directed graph, returning an n x n matrix of booleans where `[i][j]` says whether j can be reached from i (every node reaches itself). Use the same three nested loops, with booleans instead of sums.
+    answer: |
+      def reachable(n, edges):
+          reach = [[i == j for j in range(n)] for i in range(n)]
+          for u, v in edges:
+              reach[u][v] = True
+          for k in range(n):
+              for i in range(n):
+                  for j in range(n):
+                      if reach[i][k] and reach[k][j]:
+                          reach[i][j] = True
+          return reach
+    tests: |
+      def test_small():
+          t, f = True, False
+          case(reachable, (3, [(0, 1), (1, 2)]), [[t, t, t], [f, t, t], [f, f, t]])
+          case(reachable, (2, []), [[t, f], [f, t]])
+          case(reachable, (2, [(0, 1), (1, 0)]), [[t, t], [t, t]])
+
+
+      def test_matches_brute_force():
+          rng = random.Random(18)
+          for _ in range(30):
+              n = rng.randint(1, 6)
+              edges = [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, 2 * n))]
+              assert reachable(n, edges) == reach_brute(n, edges)
+    notes: This is Warshall's transitive closure. The loop order matters for the same reason as with distances.
