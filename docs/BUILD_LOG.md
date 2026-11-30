@@ -389,15 +389,15 @@ The prompt (replacing an earlier "check mode" idea), in short:
 | X3 answering UI | done | gate on d8863f01d (with X4, X5) |
 | X4 concept cards | done | gate on d8863f01d |
 | X5 solve + integration | done | gate on d8863f01d |
-| X6 drills migration | done, gate pending | ec1cd2509 |
-| X7 content | in progress | 16 content agents, merged as they finish |
-| X8 acceptance | pending | |
+| X6 drills migration | done | gate: `pnpm check` 340/342 at 885e74a54 (two integration expectations, fixed in 27ff4f50d), e2e:questions 360/360 at c50f13e80 |
+| X7 content | done | 403 concepts, 1,944 questions; spot-check 119/123 |
+| X8 acceptance | in progress | review fixed, real-Chrome check done, full gate running |
 
 ## X0 (done)
 
 - Branch `questions` from `main` = 2b581c66c. No `check-mode` leftovers anywhere (branches, stashes, commits, files): nothing to keep or discard (DECISIONS #232).
 - `data/` backed up to `data/backups/pre-questions-20261129-220055/` (history.jsonl sha256 d89b2bfd…, user.json fa82f6f3…, unchanged since the Phase 2 backup). The live copy the user practises from (`../MyMonkeyType-run`, served on :4545: history a147c9ec…, 42 attempts, 11 of them drills from tonight) backed up to `…/run-checkout/` and the scratchpad; not touched.
-- Baseline on unchanged `main` in `../MyMonkeyType-drillrun`: `pnpm check` green (typecheck, lint, unit, validate, E2E **322/322** in 10.0 min); content suites: `pnpm e2e:content` green in 90 min (22:12 → 23:42); `pnpm e2e:content:extended`: see below when it finishes.
+- Baseline on unchanged `main` in `../MyMonkeyType-drillrun`: `pnpm check` green (typecheck, lint, unit, validate, E2E **322/322** in 10.0 min); content suites: `pnpm e2e:content` green in 90 min (22:12 → 23:42), `pnpm e2e:content:extended` green, 2,687 tests in 46 min.
 
 ## X1 (done)
 
@@ -438,10 +438,22 @@ The prompt (replacing an earlier "check mode" idea), in short:
 - Tests: E2E `e2e/questions-integration.spec.ts` (5: solve from blank with a failing test then a pass, one attempt recorded on the card; quick picks for a type and Concept review, its due step passed over; palette picks; Library → Concepts with filters, the drawer's numbers and practise; Stats → Questions with the misconception and its why, Today's concepts row, Misconceptions). Phase 2 tests updated where S7 changed the recipes they pin (#253); `pnpm test` 1,714.
 - **Gate on d8863f01d** (X3–X5): `pnpm check` green (unit **1,714**, validate OK, E2E **344/344** in 12.6 min), `pnpm e2e:questions` 5/5; data guard: `data/` unchanged.
 
-## X6 (done, gate pending)
+## X6 (done)
 
 - Drafts first (9f79124bb): `tools/drills_to_questions.py` turned each drill set into `content/questions/python/<set>/_draft.yaml` (every drill as a question with its id, code and specs; `translate` → write with the original in the prompt) and `tools/problems_to_questions.py` drafted a concept per problem. 79ec51d9d retired the drill UI (quick picks, palette, Library → drill sets, Stats → drills, the Syntax drills recipe redirecting to Concept review; #256) and let problems declare `requires` / `forbids` (#257); a subagent backfilled them on all 82 re-solve variants (55 requires, 19 forbids, 8 both; valid_parentheses' two styles differ only in string constants, so both get `requires: [Dict, pop]`).
 - Seven migration subagents (4 sets each, in worktrees) grouped every set into concepts of 2–6 drills plus new questions in other types: 161 concept files, 815 questions (the max-heap sample included), all 425 drills kept by id. Fix questions got symptoms, former translate drills got `requires` / `forbids` for the style they asked for, prompts that name a technique enforce it, a few specs got a second input (`rerun`) where a mutant survived; none weakened.
 - `content/questions/_migration.yaml` (`tools/build_migration.py`): 425 of 425 drill ids → their question. `tests/questions-migration.test.ts` (7): the table loads, covers every frozen drill id exactly, maps each drill to the question with its id in its set's folder, no two drills share a question, and a drill history replays into the concept cards (clean recalls → production, a later clean recognition → review, a recall with mistakes stays learning, an untouched concept stays new, snippet attempts ignored, nothing without the table) through `conceptAnswers`, the function the concept-card hook now uses.
 - The mutant generator learned print-only and bare-condition answers (#259), so the drills' own answers stayed: `print(*row)`, `print(i, x)`, `while cur:`, `return args, kwargs`, `@dataclass`, `sum(f(y) for y in x)`.
 - The drills left `content/` (#258): three sets live on as e2e fixtures for the drill engine's tests; `docs/sources/drills-coverage.md` names the question each sheet item became (the `seed` tag moved with them); docs, skills and CLAUDE.md say recall tasks are questions now.
+
+## X7 (done)
+
+- Content subagents in worktrees, each merged after its report: the seven migration agents (X6), four problem-concept agents (167 problems: a pattern, a complexity, a fill and a parsons or write question each; long solutions got a core piece that runs on its own), data structures (14 concepts), graph algorithms (21), other algorithms (14), patterns (25), and 24 choice questions where concepts had none.
+- **Totals** (`tools/questions_report.py`, which checks every S8 target): **403 concepts, 1,944 questions**. By type: write 414, predict 166, choice 181 (129 with a `verify` spec, 71%), fill 326, fix 133, parsons 214, trace 84, pattern 225, complexity 201. Production share 56%. By group: Python 161 concepts / 839 questions, patterns 26 / 141, data structures 14 / 82, algorithms 35 / 214, problems 167 / 668; 51 topics. Every concept has at least 3 questions in 2 types; all 167 problems have a pattern question; all 18 data structures and 38 algorithms are in a concept; all 58 vocabulary patterns are covered (two added: `stack`, `k-way-merge`, #260).
+- **Mutation spot-check** (`tools/mutation_check_questions.py --seed 2026 --count 50`): 119 of 123 mutants killed; the 4 survivors are equivalent (a uniform offset to every start distance in Bellman-Ford, extra Bellman-Ford rounds, `.pop` where the key is set again right after, `<` vs `<=` where the two ends never meet on an equal value). Agents strengthened specs wherever a non-equivalent mutant survived (a second input via `rerun`, extra tests), never weakened one.
+- The mutant generator learned print-only and bare-condition answers (#259), so seven drills kept their own idiomatic answers.
+
+## X8 (in progress)
+
+- **Independent review** (subagent, grader/runner, rotation/rating, 40 random questions): grader rules match the spec; 39 of the 40 questions right (about 85 alternative answers graded correctly). Findings, all fixed in 27ff4f50d with tests: the API accepted cross-site `text/plain` POSTs, so any page could run Python (#261); an answer could change module state for later answers (#262); options weren't reshuffled per showing (#263); five prompts said "sort `xs`" but graded a value (#265); and minor ones (KeyboardInterrupt crashed a worker, per-blank specs reached the client, fill technique checked before the value, malformed parsons answers gave grader errors; #262, #265).
+- **Real-Chrome check** (Claude in Chrome, the user's Chrome with its extensions, scratch data on :4560): a correct non-standard write (✓ with "your version differs" and the standard answer), a wrong choice showing its why, parsons in a valid non-standard order with a distractor excluded by keyboard, a trace value, then Concept review to its summary. It found three things, fixed with tests: the summary counted typing attempts only ("0 attempts · 0 cpm"), revealed questions reported a made-up attempt id to the step (#263), and new concepts came in file-path order, so a beginner started on Fast power and the Sieve (`_curriculum.yaml`, #264). After the fixes: "9 questions · 1 right first time", options in a new order on a second showing, no console errors. Recording: `e2e/screenshots/question-track-real-chrome.gif` (50 frames, the cap); the summary: `e2e/screenshots/concept-review-summary-real-chrome.jpg`.
