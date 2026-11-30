@@ -21,17 +21,16 @@ questions:
   prompt: You get a list of k linked lists, each already sorted ascending (some may be empty). Splice
     all their nodes into one ascending linked list and return its head.
   answer:
-  - top-k
+  - k-way-merge
   - divide-and-conquer
   distractors:
+  - pattern: top-k
+    why: A top-k heap keeps only the k best values seen so far and throws the rest away; here every node goes into the result, and the heap holds the k current heads.
   - pattern: two-pointers
     why: Merging the lists into the result one at a time re-walks the growing result and costs O(n·k).
   - pattern: two-heaps
     why: Two heaps keep the halves around a median balanced; here one heap of the current heads is
       all you need.
-  - pattern: quickselect
-    why: It finds one k-th value in an unsorted array; it doesn't produce the whole ascending order
-      of linked nodes.
 - id: complexity
   type: complexity
   prompt: Time and space of this solution, for k lists holding n nodes in all?

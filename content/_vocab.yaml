@@ -110,6 +110,8 @@ patterns:
   - bit-manip
   - top-k
   - two-heaps
+  # a heap of the k current heads, pop the smallest, push its successor (S8)
+  - k-way-merge
   - divide-and-conquer
   - quickselect
   - sweep-line
