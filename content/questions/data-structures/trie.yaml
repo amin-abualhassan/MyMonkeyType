@@ -1,0 +1,254 @@
+id: ds.trie
+title: Trie (prefix tree)
+topic: trie
+tags: [trie, string, data-structure]
+difficulty: medium
+notes: Each node maps a character to a child and has an is_end flag. insert creates only the missing children along the word and marks the last node; search and starts_with share one walk and differ only in whether that last node must be marked.
+snippets: [ds.trie]
+preamble: |
+  class TrieNode:
+      def __init__(self) -> None:
+          self.children: dict[str, TrieNode] = {}
+          self.is_end = False
+questions:
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    setup: |
+      class Trie:
+          def __init__(self) -> None:
+              self.root = TrieNode()
+
+          def insert(self, word: str) -> None:
+              node = self.root
+              for ch in word:
+                  if ch not in node.children:
+                      node.children[ch] = TrieNode()
+                  node = node.children[ch]
+              node.is_end = True
+    code: |
+      t = Trie()
+      for w in ["car", "cat", "cart"]:
+          t.insert(w)
+      node = t.root.children["c"].children["a"]
+      sorted(node.children), node.children["r"].is_end, node.children["t"].children
+    answer: "(['r', 't'], True, {})"
+    notes: "\"car\" and \"cat\" share the c and a nodes and branch below a. The r node is marked for \"car\" and also has a child t for \"cart\"; the t of \"cat\" has no children."
+
+  - id: c1
+    type: choice
+    prompt: Only "apple" has been inserted. Why does `search("app")` return False while `starts_with("app")` returns True?
+    options:
+      - text: Both walk to the node reached by a, p, p; that node exists but its is_end is False, and only search requires it.
+        correct: true
+      - text: search compares the whole word stored at a leaf, and "app" isn't stored anywhere.
+        why: Nodes store no strings, only children and a flag; a word can end at an inner node.
+      - text: starts_with stops one character early, so it never reaches the end of "app".
+        why: starts_with walks every character of the prefix; it just doesn't look at is_end.
+      - text: search fails because the "app" node has a child.
+        why: Having children doesn't matter; after inserting "app" too, search("app") is True with no new nodes, because the flag is set.
+
+  - id: cx1
+    type: complexity
+    prompt: Time and extra space of `search` for a word of length L, however many words the trie holds?
+    code: |
+      def search(self, word: str) -> bool:
+          node = self.root
+          for ch in word:
+              if ch not in node.children:
+                  return False
+              node = node.children[ch]
+          return node.is_end
+    time: O(L)
+    space: O(1)
+    notes: One dict lookup per character; the number of stored words never enters the cost.
+
+  - id: w1
+    type: write
+    prompt: Using `TrieNode` (a `children` dict and an `is_end` flag), write `search(root, word)` returning True exactly when `word` was inserted as a whole word, and False otherwise (including when the walk runs off the trie).
+    setup: |
+      def insert(root, word):
+          node = root
+          for ch in word:
+              if ch not in node.children:
+                  node.children[ch] = TrieNode()
+              node = node.children[ch]
+          node.is_end = True
+    answer: |
+      def search(root, word):
+          node = root
+          for ch in word:
+              if ch not in node.children:
+                  return False
+              node = node.children[ch]
+          return node.is_end
+    tests: |
+      def make(words):
+          root = TrieNode()
+          for w in words:
+              insert(root, w)
+          return root
+
+
+      def test_words_prefixes_and_extensions():
+          root = make(["apple", "app", "bat"])
+          case(search, (root, "apple"), True)
+          case(search, (root, "app"), True)
+          case(search, (root, "ap"), False)
+          case(search, (root, "apples"), False)
+          case(search, (root, "bat"), True)
+          case(search, (root, "cat"), False)
+
+
+      def test_empty_trie_and_empty_word():
+          case(search, (TrieNode(), "a"), False)
+          case(search, (TrieNode(), ""), False)
+          case(search, (make([""]), ""), True)
+
+  - id: ps1
+    type: parsons
+    prompt: Order and indent the lines of `insert(root, word)` so it adds `word` to the trie, creating only the nodes that are missing.
+    answer: |
+      def insert(root, word):
+          node = root
+          for ch in word:
+              if ch not in node.children:
+                  node.children[ch] = TrieNode()
+              node = node.children[ch]
+          node.is_end = True
+    distractors:
+      - code: "node.children = {ch: TrieNode()}"
+        why: Replacing the whole children dict throws away the branches already stored under this node.
+      - code: node = TrieNode()
+        why: Rebinding `node` to a fresh node attaches nothing to the trie; the new node is lost on the next step.
+    indent: user
+    tests: |
+      def test_shared_prefixes():
+          root = TrieNode()
+          for w in ["car", "cat", "cart"]:
+              insert(root, w)
+          a = root.children["c"].children["a"]
+          assert sorted(a.children) == ["r", "t"]
+          assert a.children["r"].is_end and a.children["t"].is_end
+          assert a.children["r"].children["t"].is_end
+          assert not a.is_end and not root.is_end
+
+
+      def test_reinsert_keeps_children():
+          root = TrieNode()
+          insert(root, "ab")
+          insert(root, "a")
+          assert root.children["a"].is_end
+          assert root.children["a"].children["b"].is_end
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `search` and `starts_with` share one walk down the trie.
+    template: |
+      class Trie:
+          def __init__(self) -> None:
+              self.root = TrieNode()
+
+          def insert(self, word: str) -> None:
+              node = self.root
+              for ch in word:
+                  if ch not in node.children:
+                      node.children[ch] = TrieNode()
+                  node = node.children[ch]
+              node.is_end = True
+
+          def search(self, word: str) -> bool:
+              node = self._walk(word)
+              return node is not None and {{node.is_end}}
+
+          def starts_with(self, prefix: str) -> bool:
+              return {{self._walk(prefix) is not None}}
+
+          def _walk(self, s: str) -> TrieNode | None:
+              node = self.root
+              for ch in s:
+                  if {{ch not in node.children}}:
+                      return None
+                  node = node.children[ch]
+              return node
+    tests: |
+      def test_empty_trie():
+          t = Trie()
+          assert t.search("a") is False
+          assert t.starts_with("a") is False
+          assert t.starts_with("") is True
+
+
+      def test_word_versus_prefix():
+          t = Trie()
+          t.insert("apple")
+          assert t.search("apple") is True
+          assert t.search("app") is False
+          assert t.starts_with("app") is True
+          t.insert("app")
+          assert t.search("app") is True
+          assert t.search("apples") is False
+          assert t.starts_with("apx") is False
+
+  - id: fx1
+    type: fix
+    symptom: After inserting only "apple", `search("app")` and even `search("a")` return True.
+    buggy: |
+      class Trie:
+          def __init__(self) -> None:
+              self.root = TrieNode()
+
+          def insert(self, word: str) -> None:
+              node = self.root
+              for ch in word:
+                  if ch not in node.children:
+                      node.children[ch] = TrieNode()
+                  node = node.children[ch]
+                  node.is_end = True
+
+          def search(self, word: str) -> bool:
+              node = self.root
+              for ch in word:
+                  if ch not in node.children:
+                      return False
+                  node = node.children[ch]
+              return node.is_end
+    answer: |
+      class Trie:
+          def __init__(self) -> None:
+              self.root = TrieNode()
+
+          def insert(self, word: str) -> None:
+              node = self.root
+              for ch in word:
+                  if ch not in node.children:
+                      node.children[ch] = TrieNode()
+                  node = node.children[ch]
+              node.is_end = True
+
+          def search(self, word: str) -> bool:
+              node = self.root
+              for ch in word:
+                  if ch not in node.children:
+                      return False
+                  node = node.children[ch]
+              return node.is_end
+    tests: |
+      def test_prefixes_are_not_words():
+          t = Trie()
+          t.insert("apple")
+          assert t.search("apple") is True
+          assert t.search("app") is False
+          assert t.search("a") is False
+          assert t.search("apples") is False
+          assert t.search("b") is False
+
+
+      def test_shared_paths():
+          t = Trie()
+          for w in ["car", "car", "cat", "dog"]:
+              t.insert(w)
+          assert t.search("car") and t.search("cat") and t.search("dog")
+          assert t.search("ca") is False
+          assert sorted(t.root.children["c"].children["a"].children) == ["r", "t"]
+    notes: Only the node of the word's last character marks a whole word; setting the flag inside the loop marks every prefix too.

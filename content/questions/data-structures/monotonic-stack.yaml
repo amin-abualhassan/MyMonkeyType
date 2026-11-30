@@ -1,0 +1,150 @@
+id: ds.monotonic-stack
+title: Monotonic stack (next greater element)
+topic: stack
+tags: [monotonic-stack, stack, data-structure]
+difficulty: medium
+notes: The stack holds the indices still waiting for an answer; their values never increase from bottom to top. A new value pops and answers every smaller waiting index at once, and each index is pushed and popped at most once, so the whole pass is O(n).
+snippets: [ds.monotonic-stack]
+related: [ds.monotonic-deque]
+questions:
+  - id: t1
+    type: trace
+    prompt: What is `(stack, res)` the third time execution reaches the marked line?
+    code: |
+      nums = [3, 1, 2, 5, 4]
+      res = [-1] * len(nums)
+      stack = []
+      for i, x in enumerate(nums):
+          while stack and nums[stack[-1]] < x:
+              res[stack.pop()] = x
+          stack.append(i)
+          # @here
+    ask: (stack, res)
+    hit: 3
+    answer: "([0, 2], [-1, 2, -1, -1, -1])"
+    notes: The 2 answers the 1 (index 1) and stops at the 3, which is bigger, so index 0 keeps waiting below index 2.
+
+  - id: c1
+    type: choice
+    prompt: In `next_greater`, a `while` loop sits inside the `for` loop over n values. Why is the whole function still O(n)?
+    options:
+      - text: Each index is pushed once and popped at most once, so all the pops together number at most n.
+        correct: true
+      - text: The while loop runs at most once per step.
+        why: One big value can pop many at once (a 5 after 4, 3, 2, 1 pops four); it's the total over the run that is bounded.
+      - text: The stack is sorted, so finding what to pop takes a binary search.
+        why: Nothing is searched; pops always come off the top until the top is big enough.
+      - text: It isn't; the worst case is O(n²).
+        why: The pops can't outnumber the pushes, so the inner loop does O(n) work over the whole run, O(1) amortised per step.
+
+  - id: pt1
+    type: pattern
+    prompt: A street's buildings are listed west to east by height. For each building, report how many buildings east you must walk to reach the first one that is strictly taller, or 0 if there is none.
+    answer: monotonic-stack
+    distractors:
+      - pattern: monotonic-deque
+        why: A deque also drops entries from the old end as they expire out of a fixed range; here nothing expires, so a stack is enough.
+      - pattern: two-pointers
+        why: Two pointers each move one way based on a comparison; they can't remember all the buildings still waiting for an answer.
+      - pattern: sliding-window
+        why: There is no window; a building's answer can be arbitrarily far east.
+
+  - id: w1
+    type: write
+    prompt: Write `prev_smaller(nums)` returning, for each position, the nearest value to its left that is strictly smaller, or -1 when there is none. Use a stack so the whole thing is O(n).
+    answer: |
+      def prev_smaller(nums):
+          res = [-1] * len(nums)
+          stack = []
+          for i, x in enumerate(nums):
+              while stack and nums[stack[-1]] >= x:
+                  stack.pop()
+              if stack:
+                  res[i] = nums[stack[-1]]
+              stack.append(i)
+          return res
+    tests: |
+      import random
+
+
+      def brute(nums):
+          res = []
+          for i, x in enumerate(nums):
+              res.append(next((nums[j] for j in range(i - 1, -1, -1) if nums[j] < x), -1))
+          return res
+
+
+      def test_examples():
+          case(prev_smaller, ([4, 2, 5, 3, 6],), [-1, -1, 2, 2, 3])
+          case(prev_smaller, ([1, 1, 1],), [-1, -1, -1])
+          case(prev_smaller, ([3, 7, 8, 4],), [-1, 3, 7, 3])
+          case(prev_smaller, ([],), [])
+
+
+      def test_matches_brute_force():
+          rng = random.Random(21)
+          for _ in range(200):
+              nums = [rng.randint(0, 9) for _ in range(rng.randint(0, 12))]
+              assert prev_smaller(nums) == brute(nums)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `next_greater(nums)` gives, for each position, the first strictly greater value to its right, or -1.
+    template: |
+      def next_greater(nums):
+          res = [-1] * len(nums)
+          stack = []
+          for i, x in enumerate(nums):
+              while stack and {{nums[stack[-1]] < x}}:
+                  res[{{stack.pop()}}] = x
+              stack.append({{i}})
+          return res
+    tests: |
+      def test_next_greater():
+          assert next_greater([2, 1, 3, 0, 4]) == [3, 3, 4, 4, -1]
+          assert next_greater([4, 6, 5, 7]) == [6, 7, 7, -1]
+
+
+      def test_edges():
+          assert next_greater([]) == []
+          assert next_greater([9]) == [-1]
+          assert next_greater([5, 4, 3]) == [-1, -1, -1]
+
+
+      def test_needs_strictly_greater():
+          assert next_greater([2, 2, 2]) == [-1, -1, -1]
+          assert next_greater([3, 1, 1, 3, 4]) == [4, 3, 3, 4, -1]
+
+  - id: fx1
+    type: fix
+    symptom: "`next_greater([2, 1, 3])` returns [-1, 3, -1] instead of [3, 3, -1], and some inputs raise IndexError."
+    buggy: |
+      def next_greater(nums):
+          res = [-1] * len(nums)
+          stack = []
+          for i, x in enumerate(nums):
+              while stack and nums[stack[-1]] < x:
+                  res[stack.pop()] = x
+              stack.append(x)
+          return res
+    answer: |
+      def next_greater(nums):
+          res = [-1] * len(nums)
+          stack = []
+          for i, x in enumerate(nums):
+              while stack and nums[stack[-1]] < x:
+                  res[stack.pop()] = x
+              stack.append(i)
+          return res
+    tests: |
+      def test_next_greater():
+          case(next_greater, ([2, 1, 3],), [3, 3, -1])
+          case(next_greater, ([2, 1, 3, 0, 4],), [3, 3, 4, 4, -1])
+          case(next_greater, ([4, 6, 5, 7],), [6, 7, 7, -1])
+
+
+      def test_edges():
+          case(next_greater, ([],), [])
+          case(next_greater, ([9],), [-1])
+          case(next_greater, ([3, 1, 1, 3, 4],), [4, 3, 3, 4, -1])
+    notes: The stack must hold positions; the value is always nums[i], but only the position says which slot of res to fill.

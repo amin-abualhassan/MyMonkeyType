@@ -1,0 +1,209 @@
+id: ds.fenwick-tree
+title: Fenwick tree (binary indexed tree)
+topic: range-query
+tags: [fenwick-tree, bit, prefix-sum, data-structure]
+difficulty: medium
+notes: Inside, slot j (1-based) holds the sum of the `j & -j` values ending at j. update climbs with `j += j & -j` through every slot whose range covers the index; a prefix query descends with `j -= j & -j`, adding disjoint ranges. Both are O(log n).
+snippets: [ds.fenwick-tree]
+related: [ds.fenwick-range-update, ds.segment-tree]
+questions:
+  - id: t1
+    type: trace
+    prompt: This is the update loop for index 4 (0-based) in a tree over 8 values. Which slots of `tree` hold a non-zero value the third time execution reaches the marked line?
+    code: |
+      tree = [0] * 9
+      i, delta = 4, 5
+      i += 1
+      while i < len(tree):
+          tree[i] += delta
+          # @here
+          i += i & -i
+    ask: "[j for j, v in enumerate(tree) if v]"
+    hit: 3
+    answer: "[5, 6, 8]"
+    notes: 5 & -5 is 1, so the walk goes 5 -> 6; 6 & -6 is 2, so 6 -> 8. Slots 5, 6 and 8 are exactly the ranges that contain position 5.
+
+  - id: cx1
+    type: complexity
+    prompt: Time of one `range_sum(l, r)` on a tree over n counters, and the extra space it uses?
+    code: |
+      def query(self, i: int) -> int:
+          i += 1
+          res = 0
+          while i > 0:
+              res += self.tree[i]
+              i -= i & -i
+          return res
+
+      def range_sum(self, l: int, r: int) -> int:
+          return self.query(r) - self.query(l - 1)
+    time: O(log n)
+    space: O(1)
+    notes: Each step of the descent clears the lowest set bit of i, so a query takes at most about log2(n) steps; two queries are still O(log n).
+
+  - id: w1
+    type: write
+    prompt: Write `prefix_sum(tree, i)`. `tree` is a Fenwick array (slot 0 unused; slot j holds the sum of the `j & -j` values ending at position j, counting from 1). Return the sum of the values at 0..i (0-based) in O(log n); i = -1 gives 0.
+    setup: |
+      def add(tree, i, delta):
+          i += 1
+          while i < len(tree):
+              tree[i] += delta
+              i += i & -i
+    answer: |
+      def prefix_sum(tree, i):
+          i += 1
+          res = 0
+          while i > 0:
+              res += tree[i]
+              i -= i & -i
+          return res
+    tests: |
+      import random
+
+
+      def make(values):
+          tree = [0] * (len(values) + 1)
+          for i, v in enumerate(values):
+              add(tree, i, v)
+          return tree
+
+
+      def test_prefix_sums():
+          tree = make([3, 1, 4, 1, 5, 9, 2])
+          case(prefix_sum, (tree, 0), 3)
+          case(prefix_sum, (tree, 3), 9)
+          case(prefix_sum, (tree, 6), 25)
+          case(prefix_sum, (tree, -1), 0)
+
+
+      def test_matches_brute_force():
+          rng = random.Random(9)
+          values = [rng.randint(-9, 9) for _ in range(19)]
+          tree = make(values)
+          for i in range(len(values)):
+              assert prefix_sum(tree, i) == sum(values[: i + 1])
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `add(tree, i, delta)` adds `delta` at 0-based index `i` of the Fenwick array `tree`.
+    setup: |
+      def prefix_sum(tree, i):
+          i += 1
+          res = 0
+          while i > 0:
+              res += tree[i]
+              i -= i & -i
+          return res
+    template: |
+      def add(tree, i, delta):
+          i += 1
+          while {{i < len(tree)}}:
+              tree[i] += delta
+              i += {{i & -i}}
+    tests: |
+      import random
+
+
+      def test_small():
+          tree = [0] * 6
+          for i, v in enumerate([3, 1, 4, 1, 5]):
+              add(tree, i, v)
+          assert tree == [0, 3, 4, 4, 9, 5]
+          assert prefix_sum(tree, 4) == 14
+
+
+      def test_matches_brute_force():
+          rng = random.Random(2)
+          n = 17
+          values = [0] * n
+          tree = [0] * (n + 1)
+          for _ in range(150):
+              i = rng.randrange(n)
+              d = rng.randint(-5, 5)
+              values[i] += d
+              add(tree, i, d)
+              j = rng.randrange(n)
+              assert prefix_sum(tree, j) == sum(values[: j + 1])
+
+  - id: fx1
+    type: fix
+    symptom: With `FenwickTree(5)`, updating index 4 seems to do nothing, and `query(4)` raises IndexError.
+    buggy: |
+      class FenwickTree:
+          def __init__(self, n: int) -> None:
+              self.tree = [0] * n
+
+          def update(self, i: int, delta: int) -> None:
+              i += 1
+              while i < len(self.tree):
+                  self.tree[i] += delta
+                  i += i & -i
+
+          def query(self, i: int) -> int:
+              i += 1
+              res = 0
+              while i > 0:
+                  res += self.tree[i]
+                  i -= i & -i
+              return res
+
+          def range_sum(self, l: int, r: int) -> int:
+              return self.query(r) - self.query(l - 1)
+    answer: |
+      class FenwickTree:
+          def __init__(self, n: int) -> None:
+              self.tree = [0] * (n + 1)
+
+          def update(self, i: int, delta: int) -> None:
+              i += 1
+              while i < len(self.tree):
+                  self.tree[i] += delta
+                  i += i & -i
+
+          def query(self, i: int) -> int:
+              i += 1
+              res = 0
+              while i > 0:
+                  res += self.tree[i]
+                  i -= i & -i
+              return res
+
+          def range_sum(self, l: int, r: int) -> int:
+              return self.query(r) - self.query(l - 1)
+    tests: |
+      import random
+
+
+      def test_prefix_and_range_sums():
+          ft = FenwickTree(5)
+          for i, v in enumerate([3, 1, 4, 1, 5]):
+              ft.update(i, v)
+          assert ft.query(0) == 3
+          assert ft.query(4) == 14
+          assert ft.range_sum(1, 3) == 6
+          assert ft.range_sum(4, 4) == 5
+          assert ft.query(-1) == 0
+
+
+      def test_single_slot():
+          ft = FenwickTree(1)
+          ft.update(0, 5)
+          ft.update(0, -8)
+          assert ft.query(0) == -3
+
+
+      def test_matches_brute_force():
+          rng = random.Random(3)
+          n = 16
+          nums = [0] * n
+          ft = FenwickTree(n)
+          for _ in range(200):
+              i = rng.randrange(n)
+              d = rng.randint(-5, 5)
+              nums[i] += d
+              ft.update(i, d)
+              l = rng.randrange(n)
+              r = rng.randrange(l, n)
+              assert ft.range_sum(l, r) == sum(nums[l : r + 1])
+    notes: The tree is 1-based inside, so n values need slots 1..n, a list of n + 1.
