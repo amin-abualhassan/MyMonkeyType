@@ -1,0 +1,157 @@
+id: problem.evaluate-reverse-polish-notation
+title: Evaluate Reverse Polish Notation
+topic: stack
+difficulty: medium
+notes: Keep the values waiting for an operator in a list; an operator pops the right operand first, then
+  the left, which matters for - and /. Python's // floors, so use int(a / b) to round toward zero.
+snippets:
+- lc.evaluate-reverse-polish-notation
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'An arithmetic expression comes as a list of tokens in postfix order (each operator follows
+    its two operands): integers and the operators + - * /. Compute its integer value; division drops the
+    fractional part, rounding toward zero.'
+  answer:
+  - simulation
+  distractors:
+  - pattern: monotonic-stack
+    why: The pending values wait for an operator in no particular order; nothing is popped to keep them
+      sorted.
+  - pattern: two-pointers
+    why: An operator applies to the two most recent pending values, which can lie far back after nested
+      sub-expressions.
+  - pattern: divide-and-conquer
+    why: Finding where each operand's sub-expression starts needs a scan anyway; one left-to-right pass
+      with pending values does it all.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n tokens?
+  code: |
+    class Solution:
+        def evalRPN(self, tokens: List[str]) -> int:
+            stack = []
+            for t in tokens:
+                if t in {"+", "-", "*", "/"}:
+                    b, a = stack.pop(), stack.pop()
+                    if t == "+":
+                        stack.append(a + b)
+                    elif t == "-":
+                        stack.append(a - b)
+                    elif t == "*":
+                        stack.append(a * b)
+                    else:
+                        stack.append(int(a / b))
+                else:
+                    stack.append(int(t))
+            return stack[0]
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so operands come off in the right order and division rounds toward zero.
+  template: |
+    class Solution:
+        def evalRPN(self, tokens: List[str]) -> int:
+            stack = []
+            for t in tokens:
+                if t in {"+", "-", "*", "/"}:
+                    {{b, a = stack.pop(), stack.pop()}}
+                    if t == "+":
+                        stack.append(a + b)
+                    elif t == "-":
+                        stack.append(a - b)
+                    elif t == "*":
+                        stack.append(a * b)
+                    else:
+                        {{stack.append(int(a / b))}}
+                else:
+                    stack.append(int(t))
+            return stack[0]
+  tests: |
+    OPS = {"+", "-", "*", "/"}
+
+
+    def trunc_div(a, b):
+        q = abs(a) // abs(b)
+        return q if (a < 0) == (b < 0) else -q
+
+
+    def brute_eval_rpn(tokens):
+        items = list(tokens)
+        while len(items) > 1:
+            i = next(i for i, t in enumerate(items) if t in OPS)
+            a, b, op = int(items[i - 2]), int(items[i - 1]), items[i]
+            if op == "+":
+                val = a + b
+            elif op == "-":
+                val = a - b
+            elif op == "*":
+                val = a * b
+            else:
+                val = trunc_div(a, b)
+            items[i - 2 : i + 1] = [str(val)]
+        return int(items[0])
+
+
+    def random_rpn(rng):
+        tokens, depth = [], 0
+        for _ in range(rng.randint(1, 6)):
+            tokens.append(str(rng.randint(-9, 9)))
+            depth += 1
+            while depth >= 2 and rng.random() < 0.5:
+                tokens.append(rng.choice(sorted(OPS)))
+                depth -= 1
+        while depth >= 2:
+            tokens.append(rng.choice(sorted(OPS)))
+            depth -= 1
+        return tokens
+
+
+    def test_examples():
+        s = Solution()
+        assert s.evalRPN(["5", "1", "2", "+", "*"]) == 15
+        assert s.evalRPN(["2", "5", "-"]) == -3
+        assert s.evalRPN(["6", "1", "3", "-", "/"]) == -3
+        assert s.evalRPN(["4", "-6", "8", "*", "+"]) == -44
+
+
+    def test_truncating_division():
+        s = Solution()
+        assert s.evalRPN(["7", "-2", "/"]) == -3
+        assert s.evalRPN(["-7", "2", "/"]) == -3
+        assert s.evalRPN(["7", "2", "/"]) == 3
+        assert s.evalRPN(["1", "5", "/"]) == 0
+
+
+    def test_single_number():
+        s = Solution()
+        assert s.evalRPN(["42"]) == 42
+        assert s.evalRPN(["-8"]) == -8
+- id: order
+  type: parsons
+  prompt: '`tokens` is in postfix order and uses only `-` and `/` as operators. Order the lines so `stack`
+    ends up holding just the value, with division rounding toward zero.'
+  setup: |
+    tokens = ["30", "4", "-", "-6", "/"]
+  answer: |
+    stack = []
+    for t in tokens:
+        if t in {"-", "/"}:
+            b, a = stack.pop(), stack.pop()
+            if t == "-":
+                stack.append(a - b)
+            else:
+                stack.append(int(a / b))
+        else:
+            stack.append(int(t))
+  distractors:
+  - code: a, b = stack.pop(), stack.pop()
+    why: The first pop gives the right operand, so it has to be b.
+  - code: stack.append(a // b)
+    why: // rounds down, so 26 // -6 gives -5; the task rounds toward zero, int(a / b).
+  indent: user
+  check: stack == [-4] and rerun(tokens=["8", "2", "5", "-", "-"]).stack == [11]

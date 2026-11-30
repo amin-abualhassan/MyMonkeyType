@@ -1,0 +1,138 @@
+id: problem.decode-ways
+title: Decode Ways
+topic: dp
+difficulty: medium
+notes: dp[i] counts the decodings of the first i digits, dp[0] = 1. The last piece is one digit (not "0")
+  or two digits from "10" to "26", like climbing stairs where each step has a condition.
+snippets:
+- lc.decode-ways
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: A message used the code A=1, B=2, ..., Z=26 and the numbers were written back to back as one
+    string of digits. Count how many ways the digits can be cut into valid codes. A piece with a leading
+    zero, such as 05, is not a valid code.
+  answer:
+  - dp-1d
+  - memoization
+  distractors:
+  - pattern: greedy
+    why: Taking two digits whenever possible finds one cut, while every valid cut has to be counted.
+  - pattern: dp-2d
+    why: The count depends only on how many digits are used, so one index is enough.
+  - pattern: backtracking
+    why: Listing every cut takes exponential time, while the counts for shorter prefixes repeat.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of n digits?
+  code: |
+    class Solution:
+        def numDecodings(self, s: str) -> int:
+            n = len(s)
+            dp = [0] * (n + 1)
+            dp[0] = 1
+            for i in range(1, n + 1):
+                if s[i - 1] != "0":
+                    dp[i] += dp[i - 1]
+                if i >= 2 and "10" <= s[i - 2 : i] <= "26":
+                    dp[i] += dp[i - 2]
+            return dp[n]
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the last piece may be one digit or two, each only when it is a valid code.
+  template: |
+    class Solution:
+        def numDecodings(self, s: str) -> int:
+            n = len(s)
+            dp = [0] * (n + 1)
+            dp[0] = 1
+            for i in range(1, n + 1):
+                {{if s[i - 1] != "0":}}
+                    dp[i] += dp[i - 1]
+                {{if i >= 2 and "10" <= s[i - 2 : i] <= "26":}}
+                    dp[i] += dp[i - 2]
+            return dp[n]
+  tests: |
+    CODES = {str(k) for k in range(1, 27)}
+
+
+    def brute_decode(s):
+        if not s:
+            return 1
+        total = 0
+        for size in (1, 2):
+            if len(s) >= size and s[:size] in CODES:
+                total += brute_decode(s[size:])
+        return total
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.numDecodings("2611") == 4
+        assert sol.numDecodings("1111") == 5
+        assert sol.numDecodings("1201") == 1
+        assert sol.numDecodings("2101") == 1
+
+
+    def test_zeros_and_edges():
+        sol = Solution()
+        assert sol.numDecodings("0") == 0
+        assert sol.numDecodings("7") == 1
+        assert sol.numDecodings("10") == 1
+        assert sol.numDecodings("27") == 1
+        assert sol.numDecodings("100") == 0
+        assert sol.numDecodings("301") == 0
+- id: order
+  type: parsons
+  prompt: Put the lines of `numDecodings` in order.
+  answer: |
+    class Solution:
+        def numDecodings(self, s: str) -> int:
+            n = len(s)
+            dp = [0] * (n + 1)
+            dp[0] = 1
+            for i in range(1, n + 1):
+                if s[i - 1] != "0":
+                    dp[i] += dp[i - 1]
+                if i >= 2 and "10" <= s[i - 2 : i] <= "26":
+                    dp[i] += dp[i - 2]
+            return dp[n]
+  distractors:
+  - code: 'if i >= 2 and int(s[i - 2 : i]) <= 26:'
+    why: That accepts a piece with a leading zero such as "05"; a two-digit code runs from 10 to 26.
+  - code: dp[0] = 0
+    why: The empty prefix has exactly one decoding, and every count is built on it.
+  tests: |
+    CODES = {str(k) for k in range(1, 27)}
+
+
+    def brute_decode(s):
+        if not s:
+            return 1
+        total = 0
+        for size in (1, 2):
+            if len(s) >= size and s[:size] in CODES:
+                total += brute_decode(s[size:])
+        return total
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.numDecodings("2611") == 4
+        assert sol.numDecodings("1111") == 5
+        assert sol.numDecodings("1201") == 1
+        assert sol.numDecodings("2101") == 1
+
+
+    def test_zeros_and_edges():
+        sol = Solution()
+        assert sol.numDecodings("0") == 0
+        assert sol.numDecodings("7") == 1
+        assert sol.numDecodings("10") == 1
+        assert sol.numDecodings("27") == 1
+        assert sol.numDecodings("100") == 0
+        assert sol.numDecodings("301") == 0

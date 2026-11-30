@@ -1,0 +1,160 @@
+id: problem.design-twitter
+title: Design Twitter
+topic: design
+difficulty: medium
+notes: Each user's posts are a list in time order, so the feed is a merge of sorted lists. Seed a heap
+  with every followed user's newest post as (-time, ...), and push the post just before each one you pop,
+  stopping after 10.
+snippets:
+- lc.design-twitter
+preamble: |
+  import heapq
+  import random
+  from collections import defaultdict
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Design a tiny social feed. postTweet(userId, tweetId) publishes a post, follow and unfollow(followerId,
+    followeeId) change who sees whom, and getNewsFeed(userId) returns the ids of the 10 newest posts written
+    by the user or by anyone they follow, newest first.
+  answer:
+  - design
+  - top-k
+  distractors:
+  - pattern: two-heaps
+    why: Two heaps balance a lower and an upper half, as for a running median; here one heap merges the
+      users' newest posts.
+  - pattern: monotonic-deque
+    why: A deque keeps a moving window's maximum in order, but the feed merges several users' timelines.
+  - pattern: quickselect
+    why: Selecting the 10 newest from every post touches all of them, while each user's list is already
+      in time order and a merge stops after 10.
+- id: complexity
+  type: complexity
+  prompt: Time and space of `getNewsFeed`, for a user who follows n people (the feed is capped at 10 posts)?
+  code: |
+    def getNewsFeed(self, userId: int) -> List[int]:
+        heap = []
+        for uid in self.following[userId] | {userId}:
+            if self.tweets[uid]:
+                i = len(self.tweets[uid]) - 1
+                time, tweet_id = self.tweets[uid][i]
+                heap.append((-time, tweet_id, uid, i))
+        heapq.heapify(heap)
+        res = []
+        while heap and len(res) < 10:
+            _, tweet_id, uid, i = heapq.heappop(heap)
+            res.append(tweet_id)
+            if i > 0:
+                prev_time, prev_id = self.tweets[uid][i - 1]
+                heapq.heappush(heap, (-prev_time, prev_id, uid, i - 1))
+        return res
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the heap always pops the newest remaining post among the people in the
+    feed.
+  template: |
+    class Twitter:
+        def __init__(self):
+            self.time = 0
+            self.tweets = defaultdict(list)
+            self.following = defaultdict(set)
+
+        def postTweet(self, userId: int, tweetId: int) -> None:
+            self.tweets[userId].append((self.time, tweetId))
+            self.time += 1
+
+        def getNewsFeed(self, userId: int) -> List[int]:
+            heap = []
+            for uid in self.following[userId] | {userId}:
+                if self.tweets[uid]:
+                    i = len(self.tweets[uid]) - 1
+                    time, tweet_id = self.tweets[uid][i]
+                    heap.append({{(-time, tweet_id, uid, i)}})
+            heapq.heapify(heap)
+            res = []
+            while heap and len(res) < 10:
+                _, tweet_id, uid, i = heapq.heappop(heap)
+                res.append(tweet_id)
+                if i > 0:
+                    prev_time, prev_id = self.tweets[uid][i - 1]
+                    heapq.heappush(heap, {{(-prev_time, prev_id, uid, i - 1)}})
+            return res
+
+        def follow(self, followerId: int, followeeId: int) -> None:
+            self.following[followerId].add(followeeId)
+
+        def unfollow(self, followerId: int, followeeId: int) -> None:
+            self.following[followerId].discard(followeeId)
+  tests: |
+    def test_follow_and_unfollow():
+        t = Twitter()
+        t.postTweet(1, 101)
+        t.postTweet(2, 201)
+        assert t.getNewsFeed(1) == [101]
+        t.follow(1, 2)
+        assert t.getNewsFeed(1) == [201, 101]
+        t.postTweet(1, 102)
+        assert t.getNewsFeed(1) == [102, 201, 101]
+        t.unfollow(1, 2)
+        assert t.getNewsFeed(1) == [102, 101]
+        assert t.getNewsFeed(2) == [201]
+
+
+    def test_feed_caps_at_ten():
+        t = Twitter()
+        for tweet_id in range(15):
+            t.postTweet(tweet_id % 3, tweet_id)
+        t.follow(0, 1)
+        t.follow(0, 2)
+        assert t.getNewsFeed(0) == [14, 13, 12, 11, 10, 9, 8, 7, 6, 5]
+        assert t.getNewsFeed(1) == [13, 10, 7, 4, 1]
+
+
+    def test_edges():
+        t = Twitter()
+        assert t.getNewsFeed(5) == []
+        t.unfollow(5, 6)
+        t.follow(5, 6)
+        t.follow(5, 6)
+        assert t.getNewsFeed(5) == []
+        t.postTweet(6, 60)
+        assert t.getNewsFeed(5) == [60]
+        t.unfollow(5, 6)
+        assert t.getNewsFeed(5) == []
+
+
+    def brute_feed(posts, following, user):
+        authors = following.get(user, set()) | {user}
+        return [tweet_id for author, tweet_id in reversed(posts) if author in authors][:10]
+- id: order
+  type: parsons
+  prompt: '`tweets[u]` lists user `u`''s posts as `(time, id)` in time order, and `heap` holds each user''s
+    newest post as `(-time, id, user, index)`. Order the lines so `res` gets the ids of the 10 newest
+    posts, newest first.'
+  setup: |
+    tweets = {
+        1: [(t, 100 + t) for t in range(0, 12, 2)],
+        2: [(t, 200 + t) for t in range(1, 12, 2)],
+    }
+    heap = [(-10, 110, 1, 5), (-11, 211, 2, 5)]
+    heapq.heapify(heap)
+  answer: |
+    res = []
+    while heap and len(res) < 10:
+        _, tweet_id, uid, i = heapq.heappop(heap)
+        res.append(tweet_id)
+        if i > 0:
+            prev_time, prev_id = tweets[uid][i - 1]
+            heapq.heappush(heap, (-prev_time, prev_id, uid, i - 1))
+  distractors:
+  - code: heapq.heappush(heap, (prev_time, prev_id, uid, i - 1))
+    why: heapq pops the smallest tuple, so the time must be negated for the newest post to come out first.
+  - code: 'while heap and len(res) <= 10:'
+    why: That lets an eleventh post into the feed.
+  indent: user
+  check: 'res == [211, 110, 209, 108, 207, 106, 205, 104, 203, 102] and rerun(tweets={1: [(0, 10), (2,
+    12)], 2: [(1, 21)]}, heap=[(-2, 12, 1, 1), (-1, 21, 2, 0)]).res == [12, 21, 10]'

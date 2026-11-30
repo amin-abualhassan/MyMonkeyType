@@ -1,0 +1,163 @@
+id: problem.binary-tree-maximum-path-sum
+title: Binary Tree Maximum Path Sum
+topic: binary-tree
+difficulty: hard
+notes: The helper returns the best chain going down from a node, dropping a negative branch with max(...,
+  0); the best path bending at that node is node.val + left + right.
+snippets:
+- lc.binary-tree-maximum-path-sum
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+questions:
+- id: pattern
+  type: pattern
+  prompt: A path in a binary tree is a chain of nodes linked by parent-child edges, each node used at
+    most once; it may start and end anywhere. Values can be negative. Return the largest sum over all
+    non-empty paths.
+  answer:
+  - dfs
+  - tree-dp
+  distractors:
+  - pattern: bfs
+    why: Visiting level by level can't combine each node's best left and right chains from the bottom
+      up.
+  - pattern: backtracking
+    why: Enumerating every path is O(n²) or worse, while each node only needs its children's best chains.
+  - pattern: greedy
+    why: Following the larger child from the root misses paths that bend lower down or leave out the root.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a tree of n nodes and height h?
+  code: |
+    class Solution:
+        def maxPathSum(self, root: Optional[TreeNode]) -> int:
+            res = root.val
+
+            def dfs(node: Optional[TreeNode]) -> int:
+                nonlocal res
+                if not node:
+                    return 0
+                left = max(dfs(node.left), 0)
+                right = max(dfs(node.right), 0)
+                res = max(res, node.val + left + right)
+                return node.val + max(left, right)
+
+            dfs(root)
+            return res
+  time: O(n)
+  space: O(h)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `maxPathSum` returns the largest path sum, where a path may bend at any
+    node.
+  template: |
+    class Solution:
+        def maxPathSum(self, root: Optional[TreeNode]) -> int:
+            res = root.val
+
+            def dfs(node: Optional[TreeNode]) -> int:
+                nonlocal res
+                if not node:
+                    return 0
+                {{left = max(dfs(node.left), 0)}}
+                right = max(dfs(node.right), 0)
+                {{res = max(res, node.val + left + right)}}
+                {{return node.val + max(left, right)}}
+
+            dfs(root)
+            return res
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def brute_max_path(root):
+        parent, depth, nodes = {root: None}, {root: 0}, []
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            nodes.append(node)
+            for child in (node.left, node.right):
+                if child:
+                    parent[child] = node
+                    depth[child] = depth[node] + 1
+                    stack.append(child)
+        best = -float("inf")
+        for a in nodes:
+            for b in nodes:
+                u, v, total = a, b, 0
+                while depth[u] > depth[v]:
+                    total += u.val
+                    u = parent[u]
+                while depth[v] > depth[u]:
+                    total += v.val
+                    v = parent[v]
+                while u is not v:
+                    total += u.val + v.val
+                    u, v = parent[u], parent[v]
+                best = max(best, total + u.val)
+        return best
+
+
+    def test_path_sum():
+        s = Solution()
+        assert s.maxPathSum(build([2, -6, 5, None, None, 4, 3])) == 12
+        assert s.maxPathSum(build([1, 4, -9, 3, -6])) == 8
+
+
+    def test_path_avoids_root():
+        s = Solution()
+        assert s.maxPathSum(build([-20, 8, 1, 6, 7])) == 21
+        assert s.maxPathSum(build([5, -10, None, 12, 12])) == 14
+
+
+    def test_negative_and_single():
+        s = Solution()
+        assert s.maxPathSum(TreeNode(-4)) == -4
+        assert s.maxPathSum(build([-5, -2, -8, -9])) == -2
+        assert s.maxPathSum(TreeNode(0)) == 0
+- id: write
+  type: write
+  prompt: Write `best_down(node)` returning the largest sum of a path that starts at `node` and only goes
+    downward. It must include `node` and may stop anywhere below it; a missing node gives 0.
+  answer: |
+    def best_down(node):
+        if not node:
+            return 0
+        left = max(best_down(node.left), 0)
+        right = max(best_down(node.right), 0)
+        return node.val + max(left, right)
+  tests: |
+    def test_single_nodes():
+        case(best_down, (None,), 0)
+        case(best_down, (TreeNode(5),), 5)
+        case(best_down, (TreeNode(-3),), -3)
+
+
+    def test_chains():
+        tree = TreeNode(2, TreeNode(-6), TreeNode(5, TreeNode(4), TreeNode(3)))
+        case(best_down, (tree,), 11)
+        tree = TreeNode(1, TreeNode(4, TreeNode(3), TreeNode(-6)), TreeNode(-9))
+        case(best_down, (tree,), 8)
+
+
+    def test_negative_children_are_dropped():
+        case(best_down, (TreeNode(-2, TreeNode(-5), TreeNode(-1)),), -2)
+        case(best_down, (TreeNode(7, TreeNode(-1, None, TreeNode(-4))),), 7)

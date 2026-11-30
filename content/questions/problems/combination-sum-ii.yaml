@@ -1,0 +1,134 @@
+id: problem.combination-sum-ii
+title: Combination Sum II
+topic: backtracking
+difficulty: medium
+notes: Sort, then at each depth skip a value equal to the one just tried (i > start), so equal groups
+  are built once. Recurse with i + 1 since each position is used at most once, and stop when a value exceeds
+  what remains.
+snippets:
+- lc.combination-sum-ii
+preamble: |
+  import random
+  from itertools import combinations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: candidates holds positive integers, possibly repeated. Find every distinct group of them that
+    adds up to target, using each position of candidates at most once. Groups made of the same values
+    are one group and are reported once.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: dp-1d
+    why: A table over sums can count the groups, but the task asks to list every distinct one.
+  - pattern: greedy
+    why: Taking the largest values first finds at most one group, not all of them.
+  - pattern: hashing
+    why: A set of found groups drops duplicates but still explores every repeated branch; skipping equal
+      values at one depth never builds them.
+- id: complexity
+  type: complexity
+  prompt: Time and space (not counting the returned groups) of this solution, for n candidates?
+  code: |
+    class Solution:
+        def combinationSum2(self, candidates: List[int], target: int) -> List[List[int]]:
+            candidates.sort()
+            res = []
+            path = []
+
+            def backtrack(start: int, remain: int) -> None:
+                if remain == 0:
+                    res.append(path[:])
+                    return
+                for i in range(start, len(candidates)):
+                    if i > start and candidates[i] == candidates[i - 1]:
+                        continue
+                    if candidates[i] > remain:
+                        break
+                    path.append(candidates[i])
+                    backtrack(i + 1, remain - candidates[i])
+                    path.pop()
+
+            backtrack(0, target)
+            return res
+  time: O(n·2ⁿ)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so every group is found once and each position is used at most once.
+  template: |
+    class Solution:
+        def combinationSum2(self, candidates: List[int], target: int) -> List[List[int]]:
+            candidates.sort()
+            res = []
+            path = []
+
+            def backtrack(start: int, remain: int) -> None:
+                if remain == 0:
+                    res.append(path[:])
+                    return
+                for i in range(start, len(candidates)):
+                    {{if i > start and candidates[i] == candidates[i - 1]:}}
+                        continue
+                    if candidates[i] > remain:
+                        break
+                    path.append(candidates[i])
+                    {{backtrack(i + 1, remain - candidates[i])}}
+                    path.pop()
+
+            backtrack(0, target)
+            return res
+  tests: |
+    def normalise(groups):
+        return sorted(tuple(sorted(g)) for g in groups)
+
+
+    def brute_combination_sum2(candidates, target):
+        found = set()
+        for size in range(1, len(candidates) + 1):
+            for combo in combinations(sorted(candidates), size):
+                if sum(combo) == target:
+                    found.add(combo)
+        return sorted(found)
+
+
+    def test_combination_sum2():
+        s = Solution()
+        res = s.combinationSum2([2, 5, 2, 1, 3], 5)
+        assert normalise(res) == [(1, 2, 2), (2, 3), (5,)]
+        assert normalise(s.combinationSum2([4, 4, 4, 4], 8)) == [(4, 4)]
+        assert normalise(s.combinationSum2([1, 1, 2, 3], 4)) == [(1, 1, 2), (1, 3)]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.combinationSum2([6, 7], 5) == []
+        assert s.combinationSum2([3], 3) == [[3]]
+        assert s.combinationSum2([2, 2], 6) == []
+        assert s.combinationSum2([1, 2, 3], 6) == [[1, 2, 3]]
+- id: order
+  type: parsons
+  prompt: '`candidates` is sorted. Order the lines so `tried` lists the values that one step of the search
+    tries from position `start`: each value once, and none bigger than `remain`.'
+  setup: |
+    candidates = [1, 1, 2, 2, 2, 5, 6, 9]
+    start = 1
+    remain = 6
+  answer: |
+    tried = []
+    for i in range(start, len(candidates)):
+        if i > start and candidates[i] == candidates[i - 1]:
+            continue
+        if candidates[i] > remain:
+            break
+        tried.append(candidates[i])
+  distractors:
+  - code: 'if i > 0 and candidates[i] == candidates[i - 1]:'
+    why: That also skips the first value tried here when it equals the one just used, losing groups like
+      [1, 1, 4].
+  - code: 'if candidates[i] >= remain:'
+    why: A value equal to what remains completes a group; only bigger values end the loop.
+  indent: user
+  check: tried == [1, 2, 5, 6] and rerun(candidates=[1, 1, 2, 2, 2, 5, 6, 9], start=2, remain=5).tried
+    == [2, 5]

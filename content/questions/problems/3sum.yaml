@@ -1,0 +1,132 @@
+id: problem.3sum
+title: 3Sum
+topic: array
+difficulty: medium
+notes: Sort, fix the first value, then move l and r toward each other over the rest. Skip a first value
+  equal to the previous one, and after a hit move l past equal values, so no triple repeats.
+snippets:
+- lc.3sum
+preamble: |
+  import random
+  from itertools import combinations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: From a list of integers, collect every distinct triple of values, taken from three different
+    positions, that adds up to zero. Each triple may appear only once however its values are ordered;
+    the order of the triples is free.
+  answer:
+  - two-pointers
+  distractors:
+  - pattern: sliding-window
+    why: The three values needn't sit next to each other, so there is no contiguous range to grow or shrink.
+  - pattern: binary-search
+    why: Looking up the third value for every pair works on sorted input but costs O(n² log n).
+  - pattern: hashing
+    why: A set of complements per first value is also O(n²), but it needs extra memory and makes dropping
+      repeated triples awkward.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution for n numbers, not counting the sort's own memory or the returned
+    list?
+  code: |
+    class Solution:
+        def threeSum(self, nums: List[int]) -> List[List[int]]:
+            nums.sort()
+            res = []
+            for i in range(len(nums) - 2):
+                if i > 0 and nums[i] == nums[i - 1]:
+                    continue
+                l, r = i + 1, len(nums) - 1
+                while l < r:
+                    total = nums[i] + nums[l] + nums[r]
+                    if total < 0:
+                        l += 1
+                    elif total > 0:
+                        r -= 1
+                    else:
+                        res.append([nums[i], nums[l], nums[r]])
+                        l += 1
+                        r -= 1
+                        while l < r and nums[l] == nums[l - 1]:
+                            l += 1
+            return res
+  time: O(n²)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `threeSum` reports every zero-sum triple exactly once.
+  template: |
+    class Solution:
+        def threeSum(self, nums: List[int]) -> List[List[int]]:
+            nums.sort()
+            res = []
+            for i in range(len(nums) - 2):
+                {{if i > 0 and nums[i] == nums[i - 1]:}}
+                    continue
+                l, r = i + 1, len(nums) - 1
+                while l < r:
+                    total = nums[i] + nums[l] + nums[r]
+                    if total < 0:
+                        l += 1
+                    elif total > 0:
+                        r -= 1
+                    else:
+                        res.append([nums[i], nums[l], nums[r]])
+                        l += 1
+                        r -= 1
+                        {{while l < r and nums[l] == nums[l - 1]:}}
+                            l += 1
+            return res
+  tests: |
+    def normalise(triples):
+        return sorted(tuple(sorted(t)) for t in triples)
+
+
+    def brute_three_sum(nums):
+        return sorted({tuple(sorted(c)) for c in combinations(nums, 3) if sum(c) == 0})
+
+
+    def test_examples():
+        s = Solution()
+        assert normalise(s.threeSum([-2, 0, 1, 1, 2])) == [(-2, 0, 2), (-2, 1, 1)]
+        assert normalise(s.threeSum([3, -1, -2, 5, -4])) == [(-4, -1, 5), (-2, -1, 3)]
+        assert normalise(s.threeSum([-1, -1, 2, 2, -1])) == [(-1, -1, 2)]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.threeSum([]) == []
+        assert s.threeSum([0, 0]) == []
+        assert s.threeSum([1, 2, -1]) == []
+        assert normalise(s.threeSum([0, 0, 0, 0])) == [(0, 0, 0)]
+- id: order
+  type: parsons
+  prompt: '`nums` is sorted and `nums[i]` is the fixed first value; `l` starts just after `i` and `r`
+    at the end. Order the lines so `res` collects every triple `[nums[i], nums[l], nums[r]]` that adds
+    up to zero.'
+  setup: |
+    nums = [-2, -1, 0, 1, 3]
+    i = 0
+    l, r = 1, 4
+    res = []
+  answer: |
+    while l < r:
+        total = nums[i] + nums[l] + nums[r]
+        if total < 0:
+            l += 1
+        elif total > 0:
+            r -= 1
+        else:
+            res.append([nums[i], nums[l], nums[r]])
+            l += 1
+            r -= 1
+  distractors:
+  - code: 'while l <= r:'
+    why: When l meets r both name the same position, so one number would be used twice.
+  - code: res.append([nums[l], nums[r]])
+    why: The fixed value nums[i] is part of the triple.
+  indent: user
+  check: res == [[-2, -1, 3]] and rerun(nums=[-4, -1, -1, 0, 1, 2], i=1, l=2, r=5, res=[]).res == [[-1,
+    -1, 2], [-1, 0, 1]]

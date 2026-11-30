@@ -1,0 +1,127 @@
+id: problem.daily-temperatures
+title: Daily Temperatures
+topic: array
+difficulty: medium
+notes: Keep the indices of days still waiting for a warmer one; their temperatures never rise from bottom
+  to top. A warmer day pops every colder index j and fills in i - j.
+snippets:
+- lc.daily-temperatures
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: You have one temperature reading per day. For every day, report how many days pass until a strictly
+    warmer reading shows up, or 0 if none ever does.
+  answer:
+  - monotonic-stack
+  distractors:
+  - pattern: monotonic-deque
+    why: Nothing ever leaves from the front; waiting days are settled newest first.
+  - pattern: two-pointers
+    why: The warmer day can be anywhere ahead, and there is no rule for moving a pair of indices toward
+      it.
+  - pattern: sliding-window
+    why: The wait isn't bounded by any window size; a day may wait until the very end.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n days?
+  code: |
+    class Solution:
+        def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+            res = [0] * len(temperatures)
+            stack = []
+            for i, t in enumerate(temperatures):
+                while stack and temperatures[stack[-1]] < t:
+                    j = stack.pop()
+                    res[j] = i - j
+                stack.append(i)
+            return res
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so a warmer day settles every colder day still waiting.
+  template: |
+    class Solution:
+        def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+            res = [0] * len(temperatures)
+            stack = []
+            for i, t in enumerate(temperatures):
+                {{while stack and temperatures[stack[-1]] < t:}}
+                    j = stack.pop()
+                    {{res[j] = i - j}}
+                stack.append(i)
+            return res
+  tests: |
+    def brute_daily(temps):
+        res = []
+        for i, t in enumerate(temps):
+            wait = 0
+            for j in range(i + 1, len(temps)):
+                if temps[j] > t:
+                    wait = j - i
+                    break
+            res.append(wait)
+        return res
+
+
+    def test_examples():
+        s = Solution()
+        assert s.dailyTemperatures([50, 52, 49, 48, 55]) == [1, 3, 2, 1, 0]
+        assert s.dailyTemperatures([60, 61, 62]) == [1, 1, 0]
+        assert s.dailyTemperatures([70, 65, 60]) == [0, 0, 0]
+
+
+    def test_ties_and_edges():
+        s = Solution()
+        assert s.dailyTemperatures([40, 40, 40, 41]) == [3, 2, 1, 0]
+        assert s.dailyTemperatures([33]) == [0]
+        assert s.dailyTemperatures([]) == []
+        assert s.dailyTemperatures([45, 30, 45, 30]) == [0, 1, 0, 0]
+- id: order
+  type: parsons
+  prompt: Put the lines of `dailyTemperatures` in order.
+  answer: |
+    class Solution:
+        def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+            res = [0] * len(temperatures)
+            stack = []
+            for i, t in enumerate(temperatures):
+                while stack and temperatures[stack[-1]] < t:
+                    j = stack.pop()
+                    res[j] = i - j
+                stack.append(i)
+            return res
+  distractors:
+  - code: 'while stack and temperatures[stack[-1]] <= t:'
+    why: An equal reading isn't warmer, so a tie has to keep waiting.
+  - code: res[j] = i
+    why: The answer is how many days passed, i - j, not the warmer day's index.
+  tests: |
+    def brute_daily(temps):
+        res = []
+        for i, t in enumerate(temps):
+            wait = 0
+            for j in range(i + 1, len(temps)):
+                if temps[j] > t:
+                    wait = j - i
+                    break
+            res.append(wait)
+        return res
+
+
+    def test_examples():
+        s = Solution()
+        assert s.dailyTemperatures([50, 52, 49, 48, 55]) == [1, 3, 2, 1, 0]
+        assert s.dailyTemperatures([60, 61, 62]) == [1, 1, 0]
+        assert s.dailyTemperatures([70, 65, 60]) == [0, 0, 0]
+
+
+    def test_ties_and_edges():
+        s = Solution()
+        assert s.dailyTemperatures([40, 40, 40, 41]) == [3, 2, 1, 0]
+        assert s.dailyTemperatures([33]) == [0]
+        assert s.dailyTemperatures([]) == []
+        assert s.dailyTemperatures([45, 30, 45, 30]) == [0, 1, 0, 0]

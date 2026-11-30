@@ -1,0 +1,128 @@
+id: problem.combination-sum
+title: Combination Sum
+topic: backtracking
+difficulty: medium
+notes: Recurse with i, not i + 1, so the same candidate can be taken again; starting each loop at start
+  keeps every pick in index order, so no reordering repeats. After sorting, stop once a candidate exceeds
+  what remains.
+snippets:
+- lc.combination-sum
+preamble: |
+  import random
+  from itertools import combinations_with_replacement
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: candidates holds distinct positive integers. Find every way to reach the sum target by picking
+    candidates, where any candidate may be picked again and again. Picks that differ only in their order
+    are the same pick, so report each one once.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: dp-1d
+    why: A table over sums can count the ways to reach the target, but the task asks to list every group.
+  - pattern: greedy
+    why: Taking the largest candidate first finds at most one group and may find none.
+  - pattern: bitmask-dp
+    why: A candidate may be picked many times, so a set of used candidates can't describe a pick.
+- id: complexity
+  type: complexity
+  prompt: Suppose you only had to count the groups, not list them. Time and space of this counting approach,
+    for n candidates and a target of k?
+  approach: A one-dimensional table of counts for the sums 0..k; for each of the n candidates, one pass
+    over the sums adds ways[s - candidate] into ways[s].
+  time: O(n·k)
+  space: O(k)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `combinationSum` lists every group once, and a candidate may be picked
+    again.
+  template: |
+    class Solution:
+        def combinationSum(self, candidates: List[int], target: int) -> List[List[int]]:
+            candidates.sort()
+            res = []
+            path = []
+
+            def backtrack(start: int, remain: int) -> None:
+                if remain == 0:
+                    res.append({{path[:]}})
+                    return
+                for i in range(start, len(candidates)):
+                    if candidates[i] > remain:
+                        break
+                    path.append(candidates[i])
+                    {{backtrack(i, remain - candidates[i])}}
+                    path.pop()
+
+            backtrack(0, target)
+            return res
+  tests: |
+    def normalise(groups):
+        return sorted(tuple(sorted(g)) for g in groups)
+
+
+    def brute_combination_sum(candidates, target):
+        found = set()
+        for size in range(1, target // min(candidates) + 1):
+            for combo in combinations_with_replacement(sorted(candidates), size):
+                if sum(combo) == target:
+                    found.add(combo)
+        return sorted(found)
+
+
+    def test_combination_sum():
+        s = Solution()
+        assert normalise(s.combinationSum([3, 5, 2], 8)) == [
+            (2, 2, 2, 2),
+            (2, 3, 3),
+            (3, 5),
+        ]
+        assert normalise(s.combinationSum([4, 9], 13)) == [(4, 9)]
+        assert normalise(s.combinationSum([5], 15)) == [(5, 5, 5)]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.combinationSum([4, 6], 3) == []
+        assert s.combinationSum([7, 3], 5) == []
+        assert s.combinationSum([2], 2) == [[2]]
+        assert len(s.combinationSum([1, 2], 6)) == 4
+- id: order
+  type: parsons
+  prompt: '`candidates` is sorted, `res` and `path` are empty lists. Order the lines of `backtrack` so
+    `backtrack(0, target)` puts every group that adds up to `target` in `res`, a candidate may repeat.'
+  setup: |
+    candidates = [2, 3, 5]
+    res = []
+    path = []
+  answer: |
+    def backtrack(start: int, remain: int) -> None:
+        if remain == 0:
+            res.append(path[:])
+            return
+        for i in range(start, len(candidates)):
+            if candidates[i] > remain:
+                break
+            path.append(candidates[i])
+            backtrack(i, remain - candidates[i])
+            path.pop()
+  distractors:
+  - code: backtrack(i + 1, remain - candidates[i])
+    why: Moving on to i + 1 forbids picking the same candidate again, which this problem allows.
+  - code: res.append(path)
+    why: That stores the one shared list, which ends up empty; store a copy with path[:].
+  indent: user
+  tests: |
+    def test_groups():
+        res.clear()
+        backtrack(0, 8)
+        assert sorted(res) == [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
+        assert path == []
+
+
+    def test_second_target():
+        res.clear()
+        backtrack(0, 7)
+        assert sorted(res) == [[2, 2, 3], [2, 5]]

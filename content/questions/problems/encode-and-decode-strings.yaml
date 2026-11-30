@@ -1,0 +1,108 @@
+id: problem.encode-and-decode-strings
+title: Encode and Decode Strings
+topic: string
+difficulty: medium
+notes: Prefix each string with its length and a '#'. Decoding reads digits up to the first '#' and then
+  takes exactly that many characters, so a '#' or a digit inside a string is never mistaken for a separator.
+snippets:
+- lc.encode-and-decode-strings
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Write encode, which packs a list of strings into a single string, and decode, which turns that
+    string back into exactly the original list. The strings may hold any character, digits and '#' included,
+    and may be empty.
+  answer:
+  - design
+  - two-pointers
+  distractors:
+  - pattern: hashing
+    why: A hash can't be turned back into the original strings; decoding needs the lengths written into
+      the string itself.
+  - pattern: sliding-window
+    why: The pieces have different lengths, so no fixed or growing block marks where one string ends.
+  - pattern: kmp
+    why: Searching for a separator fails because any separator can also appear inside a string; reading
+      lengths avoids searching at all.
+- id: complexity
+  type: complexity
+  prompt: Time and space of `decode`, for an encoded string of n characters?
+  code: |
+    def decode(self, s: str) -> List[str]:
+        res = []
+        i = 0
+        while i < len(s):
+            j = i
+            while s[j] != "#":
+                j += 1
+            length = int(s[i:j])
+            res.append(s[j + 1 : j + 1 + length])
+            i = j + 1 + length
+        return res
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `decode(encode(strs))` gives back exactly `strs`, even when the strings
+    hold digits and '#'.
+  template: |
+    class Codec:
+        def encode(self, strs: List[str]) -> str:
+            {{return "".join(f"{len(s)}#{s}" for s in strs)}}
+
+        def decode(self, s: str) -> List[str]:
+            res = []
+            i = 0
+            while i < len(s):
+                j = i
+                while s[j] != "#":
+                    j += 1
+                length = int(s[i:j])
+                {{res.append(s[j + 1 : j + 1 + length])}}
+                i = j + 1 + length
+            return res
+  tests: |
+    def roundtrip(strs):
+        codec = Codec()
+        encoded = codec.encode(strs)
+        assert isinstance(encoded, str)
+        return Codec().decode(encoded)
+
+
+    def test_examples():
+        assert roundtrip(["hi", "there"]) == ["hi", "there"]
+        assert roundtrip(["12#ab", "#", "3#"]) == ["12#ab", "#", "3#"]
+        assert roundtrip(["a" * 15, "b"]) == ["a" * 15, "b"]
+
+
+    def test_empty_cases():
+        assert roundtrip([]) == []
+        assert roundtrip([""]) == [""]
+        assert roundtrip(["", ""]) == ["", ""]
+        assert roundtrip(["", "x", ""]) == ["", "x", ""]
+- id: order
+  type: parsons
+  prompt: '`s` was built by writing each string''s length, a ''#'', then the string itself. Order the
+    lines so `res` gets the original strings back.'
+  setup: |
+    s = "2#ab0#3#x#y11#hello#world"
+  answer: |
+    res = []
+    i = 0
+    while i < len(s):
+        j = i
+        while s[j] != "#":
+            j += 1
+        length = int(s[i:j])
+        res.append(s[j + 1 : j + 1 + length])
+        i = j + 1 + length
+  distractors:
+  - code: 'res.append(s[j : j + length])'
+    why: s[j] is the '#' itself; the string starts right after it, at j + 1.
+  - code: i = j + length
+    why: That is one short, so the next read starts inside the string just taken.
+  indent: user
+  check: res == ["ab", "", "x#y", "hello#world"]
