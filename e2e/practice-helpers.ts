@@ -3,7 +3,7 @@
  * e2e/fixtures/content/algorithms/e2e-hist (h1..h4) with a known history, so
  * every filter and sort has an answer worked out by hand (see FIXTURES).
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import {
   expect,
@@ -190,6 +190,15 @@ export async function resetUser(
     data: { ...defaultUser(), ...patch },
   });
   expect(res.ok(), await res.text()).toBe(true);
+}
+
+/**
+ * Question attempts left by earlier specs in the same run make concepts
+ * "learning"; a test that needs a fresh question history starts from an
+ * empty file (the server reads it on every request).
+ */
+export function clearQuestionHistory(): void {
+  rmSync(path.join(E2E_DATA_DIR, "question-history.jsonl"), { force: true });
 }
 
 export function userOnDisk(): UserState {

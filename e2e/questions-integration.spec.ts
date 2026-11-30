@@ -6,7 +6,12 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import type { AttemptRecord } from "../app/src/data/schema.ts";
-import { openSetup, query, resetUser } from "./practice-helpers.ts";
+import {
+  clearQuestionHistory,
+  openSetup,
+  query,
+  resetUser,
+} from "./practice-helpers.ts";
 
 const BODY_LINES = [
   "seen = set()",
@@ -27,6 +32,8 @@ async function lastAttempt(
 
 test.beforeEach(async ({ request }) => {
   await resetUser(request);
+  // the concept states these tests expect start from no question history
+  clearQuestionHistory();
 });
 
 test("solve from blank: the signature is locked, a failing test is named, a correct body passes and is recorded on the card", async ({
