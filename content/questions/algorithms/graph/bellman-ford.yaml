@@ -1,0 +1,246 @@
+id: algo.graph.bellman-ford
+title: Bellman-Ford and negative cycles
+topic: shortest-path
+tags: [graph, relaxation, negative-weights]
+difficulty: medium
+notes: After k rounds of relaxing every edge, every path of at most k edges is accounted for, and a simple path has at most n - 1 edges. If one more round still improves something, a negative cycle is reachable.
+snippets: [algo.graph.bellman-ford]
+related: [algo.graph.dijkstra, algo.graph.floyd-warshall]
+preamble: |
+  import random
+
+
+  def walks_within(n, edges, src, dst, k):
+      best = 0 if src == dst else float("inf")
+      frontier = {src: 0}
+      for _ in range(k):
+          nxt = {}
+          for u, cost in frontier.items():
+              for a, b, w in edges:
+                  if a == u and cost + w < nxt.get(b, float("inf")):
+                      nxt[b] = cost + w
+          frontier = nxt
+          best = min(best, frontier.get(dst, float("inf")))
+      return best if best < float("inf") else -1
+
+
+  def negative_cycle_brute(n, edges):
+      d = [[0 if i == j else float("inf") for j in range(n)] for i in range(n)]
+      for u, v, w in edges:
+          d[u][v] = min(d[u][v], w)
+      for k in range(n):
+          for i in range(n):
+              for j in range(n):
+                  d[i][j] = min(d[i][j], d[i][k] + d[k][j])
+      return any(d[i][i] < 0 for i in range(n))
+questions:
+  - id: why-n-minus-1
+    type: choice
+    prompt: Why are n - 1 rounds of relaxing every edge enough when there is no negative cycle?
+    options:
+      - text: A cheapest path that repeats no node has at most n - 1 edges, and each round makes at least one more edge of it correct, from the source outwards.
+        correct: true
+      - text: Each round settles the closest remaining node, and there are n - 1 nodes besides the source.
+        why: That is Dijkstra's argument; Bellman-Ford settles nothing in order, it relaxes every edge in every round.
+      - text: Each edge can improve a distance at most n - 1 times.
+        why: The bound is on path length in edges, not on how often one edge fires; a single edge may improve its target in many rounds or none.
+      - text: Fewer rounds would be enough without negative edges; the extra rounds are for the negative ones.
+        why: Even with all weights positive, edges listed in the worst order need one round per edge of the path.
+
+  - id: trace-rounds
+    type: trace
+    prompt: What is `dist` the second time execution reaches the marked line (after two full rounds)?
+    code: |
+      dist = [float("inf")] * 5
+      dist[0] = 0
+      edges = [(1, 3, 3), (0, 1, 4), (0, 2, 5), (2, 1, -3), (3, 4, 2)]
+      for _ in range(4):
+          for u, v, w in edges:
+              if dist[u] + w < dist[v]:
+                  dist[v] = dist[u] + w
+          # @here
+    ask: dist
+    hit: 2
+    answer: "[0, 2, 5, 5, 7]"
+    notes: Round 1 sets 1 to 4, then 2 to 5, then improves 1 to 2 through the negative edge, all in the same pass because 2 → 1 comes after 0 → 2 in the list. Round 2 reaches 3 and 4; rounds 3 and 4 change nothing.
+
+  - id: complexity
+    type: complexity
+    prompt: Time and space for V nodes and E edges?
+    code: |
+      def bellman_ford(n, edges, src):
+          dist = [float("inf")] * n
+          dist[src] = 0
+          for _ in range(n - 1):
+              for u, v, w in edges:
+                  if dist[u] + w < dist[v]:
+                      dist[v] = dist[u] + w
+          for u, v, w in edges:
+              if dist[u] + w < dist[v]:
+                  return None
+          return dist
+    time: O(V·E)
+    space: O(V)
+
+  - id: pattern
+    type: pattern
+    prompt: Bus legs between stations each have a net price; a few legs come with a cashback bigger than the fare, so their net price is below zero. From your home station, find the cheapest net price to every station, or report that some loop of legs lets the price fall forever.
+    answer: [relaxation, shortest-path]
+    distractors:
+      - pattern: greedy
+        why: Always finishing the currently cheapest station first breaks with negative legs, since a finished station can still get cheaper later.
+      - pattern: bfs
+        why: Counting legs ignores the prices; the cheapest trip may use more legs.
+      - pattern: topo-sort
+        why: An order of stations only exists without loops, and the loops are exactly what can make prices fall forever.
+
+  - id: fill-rounds
+    type: fill
+    prompt: Fill in the number of rounds, the relaxation test, and the extra check that detects a reachable negative cycle (return None then).
+    template: |
+      def bellman_ford(n, edges, src):
+          dist = [float("inf")] * n
+          dist[src] = 0
+          for _ in range({{n - 1}}):
+              for u, v, w in edges:
+                  if {{dist[u] + w < dist[v]}}:
+                      dist[v] = dist[u] + w
+          for u, v, w in edges:
+              if {{dist[u] + w < dist[v]}}:
+                  return None
+          return dist
+    tests: |
+      def test_negative_edges():
+          edges = [(0, 1, 4), (0, 2, 5), (1, 3, 3), (2, 1, -3), (3, 4, 2)]
+          case(bellman_ford, (5, edges, 0), [0, 2, 5, 5, 7])
+
+
+      def test_worst_order_needs_every_round():
+          edges = [(3, 4, 1), (2, 3, 1), (1, 2, 1), (0, 1, 1)]
+          case(bellman_ford, (5, edges, 0), [0, 1, 2, 3, 4])
+
+
+      def test_unreachable():
+          case(bellman_ford, (3, [(0, 1, -2)], 0), [0, -2, float("inf")])
+          case(bellman_ford, (1, [], 0), [0])
+
+
+      def test_negative_cycles():
+          case(bellman_ford, (4, [(0, 1, 1), (1, 2, -1), (2, 1, -1), (2, 3, 1)], 0), None)
+          edges = [(0, 1, 2), (2, 3, -5), (3, 2, 1)]
+          case(bellman_ford, (4, edges, 0), [0, 2, float("inf"), float("inf")])
+
+  - id: fix-hop-limit
+    type: fix
+    prompt: "`cheapest_within(n, edges, src, dst, k)` should return the cheapest cost from `src` to `dst` using at most `k` edges (all weights positive), or -1 if there is no such route."
+    symptom: With at most 1 edge allowed, from 0 to 2 over edges [(0, 1, 1), (1, 2, 1), (0, 2, 5)] it returns 2, a route that needs two edges.
+    buggy: |
+      def cheapest_within(n, edges, src, dst, k):
+          dist = [float("inf")] * n
+          dist[src] = 0
+          for _ in range(k):
+              for u, v, w in edges:
+                  if dist[u] + w < dist[v]:
+                      dist[v] = dist[u] + w
+          return dist[dst] if dist[dst] < float("inf") else -1
+    answer: |
+      def cheapest_within(n, edges, src, dst, k):
+          dist = [float("inf")] * n
+          dist[src] = 0
+          for _ in range(k):
+              prev = dist[:]
+              for u, v, w in edges:
+                  if prev[u] + w < dist[v]:
+                      dist[v] = prev[u] + w
+          return dist[dst] if dist[dst] < float("inf") else -1
+    tests: |
+      def test_hop_limit():
+          edges = [(0, 1, 1), (1, 2, 1), (0, 2, 5)]
+          case(cheapest_within, (3, edges, 0, 2, 1), 5)
+          case(cheapest_within, (3, edges, 0, 2, 2), 2)
+          case(cheapest_within, (3, edges, 0, 2, 0), -1)
+
+
+      def test_unreachable_and_same_node():
+          case(cheapest_within, (3, [(0, 1, 4)], 0, 2, 2), -1)
+          case(cheapest_within, (2, [(0, 1, 4)], 0, 0, 1), 0)
+
+
+      def test_matches_brute_force():
+          rng = random.Random(3)
+          for _ in range(40):
+              n = rng.randint(2, 5)
+              edges = [
+                  (rng.randrange(n), rng.randrange(n), rng.randint(1, 9))
+                  for _ in range(rng.randint(0, 2 * n))
+              ]
+              k = rng.randint(0, 3)
+              got = cheapest_within(n, edges, 0, n - 1, k)
+              assert got == walks_within(n, edges, 0, n - 1, k)
+    notes: Relaxing in place lets one round chain an edge onto a distance improved earlier in the same round, so round k can use more than k edges. Reading from a copy of the previous round keeps round k to paths of at most k edges.
+
+  - id: write-any-cycle
+    type: write
+    prompt: Write `has_negative_cycle(n, edges)` for a directed graph with weights that may be negative, returning True when a negative cycle exists anywhere, even where no single start node would reach it.
+    answer: |
+      def has_negative_cycle(n, edges):
+          dist = [0] * n
+          for _ in range(n - 1):
+              for u, v, w in edges:
+                  if dist[u] + w < dist[v]:
+                      dist[v] = dist[u] + w
+          return any(dist[u] + w < dist[v] for u, v, w in edges)
+    tests: |
+      def test_cycles():
+          case(has_negative_cycle, (2, [(0, 1, 1), (1, 0, -2)]), True)
+          case(has_negative_cycle, (4, [(0, 1, 2), (2, 3, -5), (3, 2, 1)]), True)
+          case(has_negative_cycle, (1, [(0, 0, -1)]), True)
+
+
+      def test_no_cycle():
+          case(has_negative_cycle, (2, [(0, 1, 1), (1, 0, -1)]), False)
+          case(has_negative_cycle, (3, [(1, 2, -1), (0, 1, -1)]), False)
+          case(has_negative_cycle, (3, []), False)
+
+
+      def test_matches_brute_force():
+          rng = random.Random(9)
+          for _ in range(40):
+              n = rng.randint(1, 5)
+              edges = [
+                  (rng.randrange(n), rng.randrange(n), rng.randint(-4, 6))
+                  for _ in range(rng.randint(0, 2 * n))
+              ]
+              assert has_negative_cycle(n, edges) == negative_cycle_brute(n, edges)
+    notes: Starting every distance at 0 acts like a hidden source with a free edge to every node, so every cycle is reachable; n - 1 rounds then settle everything, and an edge that still improves proves a negative cycle.
+
+  - id: detect-test
+    type: choice
+    prompt: "`detect(test)` runs n - 1 rounds from node 0 on two graphs, `cyc` (a negative cycle reachable from 0) and `neg` (negative edges but no negative cycle), then applies `test(dist, edges)` to each. Which test answers (True, False)?"
+    setup: |
+      def after_rounds(n, edges):
+          dist = [float("inf")] * n
+          dist[0] = 0
+          for _ in range(n - 1):
+              for u, v, w in edges:
+                  if dist[u] + w < dist[v]:
+                      dist[v] = dist[u] + w
+          return dist
+
+
+      cyc = [(0, 1, 1), (1, 2, -1), (2, 1, -1), (2, 3, 1)]
+      neg = [(0, 1, 2), (1, 2, -5), (0, 2, 1)]
+
+
+      def detect(test):
+          return test(after_rounds(4, cyc), cyc), test(after_rounds(4, neg), neg)
+    options:
+      - code: "detect(lambda dist, edges: any(dist[u] + w < dist[v] for u, v, w in edges))"
+        correct: true
+      - code: "detect(lambda dist, edges: min(dist) < 0)"
+        why: Negative edges alone give negative distances without any cycle.
+      - code: "detect(lambda dist, edges: dist[0] < 0)"
+        why: The cycle need not pass through the source, so the source's own distance can stay 0.
+      - code: "detect(lambda dist, edges: any(dist[u] + w <= dist[v] for u, v, w in edges))"
+        why: Equality only means the edge lies on a cheapest route; every tree edge of the answer is tight.
+    verify: {expect: "(True, False)"}

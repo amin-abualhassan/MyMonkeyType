@@ -1,0 +1,201 @@
+id: algo.graph.multi-source-bfs
+title: Multi-source BFS
+topic: grid
+tags: [graph, grid, bfs, queue]
+difficulty: medium
+notes: Queue every source at distance 0 before the loop starts. The fronts then grow together in step order, so each cell is first reached from its nearest source, in one O(R·C) pass instead of one search per source.
+snippets: [algo.graph.multi-source-bfs]
+related: [algo.graph.bfs-grid, algo.graph.bfs]
+preamble: |
+  import random
+  from collections import deque
+
+
+  def nearest_zero_brute(grid):
+      rows, cols = len(grid), len(grid[0])
+      zeros = [(r, c) for r in range(rows) for c in range(cols) if grid[r][c] == 0]
+      if not zeros:
+          return [[-1] * cols for _ in range(rows)]
+      return [
+          [min(abs(r - zr) + abs(c - zc) for zr, zc in zeros) for c in range(cols)]
+          for r in range(rows)
+      ]
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          rows, cols = rng.randint(1, 5), rng.randint(1, 5)
+          grid = [[int(rng.random() < 0.8) for _ in range(cols)] for _ in range(rows)]
+          assert multi_source_bfs(grid) == nearest_zero_brute(grid), grid
+questions:
+  - id: one-pass
+    type: choice
+    prompt: To get each cell's distance to the nearest 0, why seed every 0 into one queue rather than run a separate BFS from each 0 and keep the minimum?
+    options:
+      - text: Both give the same distances, but separate searches repeat a full pass per source, up to O((R·C)²); seeding them all at once costs O(R·C).
+        correct: true
+      - text: Separate searches give wrong distances, because each search overwrites the last.
+        why: Keeping the minimum over the searches gives the right answer; the problem is only the repeated work.
+      - text: Seeding every source at once is only correct when the sources are far apart.
+        why: Fronts that meet just stop at cells already reached; each cell keeps the distance of the front that got there first, which is the nearest source.
+      - text: Separate searches are needed so that each cell knows which source is nearest.
+        why: The task asks for the distance only, and even the nearest source could be carried along in the single queue.
+
+  - id: trace-fronts
+    type: trace
+    prompt: What is `dist[0]` the third time execution reaches the marked line?
+    code: |
+      from collections import deque
+
+      grid = [[0, 1, 1, 1, 1, 0]]
+      rows, cols = 1, 6
+      dist = [[-1] * cols for _ in range(rows)]
+      q = deque()
+      for r in range(rows):
+          for c in range(cols):
+              if grid[r][c] == 0:
+                  dist[r][c] = 0
+                  q.append((r, c))
+      dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+      while q:
+          r, c = q.popleft()
+          # @here
+          for dr, dc in dirs:
+              nr, nc = r + dr, c + dc
+              if 0 <= nr < rows and 0 <= nc < cols and dist[nr][nc] == -1:
+                  dist[nr][nc] = dist[r][c] + 1
+                  q.append((nr, nc))
+    ask: dist[0]
+    hit: 3
+    answer: "[0, 1, -1, -1, 1, 0]"
+    notes: Both sources were queued first, so both fronts have taken one step before either takes a second one. The two fronts meet in the middle at distance 2.
+
+  - id: pattern
+    type: pattern
+    prompt: In a warehouse grid a few shelves start leaking. Every minute a leak spreads to the shelves directly up, down, left and right of a wet shelf, and walls stop it. After how many minutes is every shelf wet, or is some shelf never reached?
+    answer: multi-source-bfs
+    distractors:
+      - pattern: bfs
+        why: A search from one leak gives that leak's arrival times; you would need one search per leak and the minimum of them all.
+      - pattern: dfs
+        why: Spreading along one path first doesn't give the minute a shelf first gets wet.
+      - pattern: union-find
+        why: It tells which shelves get wet eventually, not when.
+
+  - id: fill-seed-and-spread
+    type: fill
+    prompt: Fill in how a source is queued, the test for a cell not reached yet, and the distance it gets.
+    template: |
+      def multi_source_bfs(grid):
+          rows, cols = len(grid), len(grid[0])
+          dist = [[-1] * cols for _ in range(rows)]
+          q = deque()
+          for r in range(rows):
+              for c in range(cols):
+                  if grid[r][c] == 0:
+                      dist[r][c] = 0
+                      {{q.append((r, c))}}
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+          while q:
+              r, c = q.popleft()
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and {{dist[nr][nc] == -1}}:
+                      dist[nr][nc] = {{dist[r][c] + 1}}
+                      q.append((nr, nc))
+          return dist
+    tests: |
+      def test_examples():
+          case(multi_source_bfs, ([[1, 1, 1], [1, 0, 1], [1, 1, 1]],), [[2, 1, 2], [1, 0, 1], [2, 1, 2]])
+          case(multi_source_bfs, ([[0, 1, 1, 1, 1, 0]],), [[0, 1, 2, 2, 1, 0]])
+          case(multi_source_bfs, ([[1, 1], [1, 1]],), [[-1, -1], [-1, -1]])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(71)
+
+  - id: fix-source-distance
+    type: fix
+    prompt: "`multi_source_bfs(grid)` should return, for every cell, the number of up/down/left/right steps to the nearest cell holding 0 (-1 everywhere if there is no 0)."
+    symptom: For [[0, 1]] it returns [[1, 0]].
+    buggy: |
+      def multi_source_bfs(grid):
+          rows, cols = len(grid), len(grid[0])
+          dist = [[-1] * cols for _ in range(rows)]
+          q = deque()
+          for r in range(rows):
+              for c in range(cols):
+                  if grid[r][c] == 0:
+                      q.append((r, c))
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+          while q:
+              r, c = q.popleft()
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and dist[nr][nc] == -1:
+                      dist[nr][nc] = dist[r][c] + 1
+                      q.append((nr, nc))
+          return dist
+    answer: |
+      def multi_source_bfs(grid):
+          rows, cols = len(grid), len(grid[0])
+          dist = [[-1] * cols for _ in range(rows)]
+          q = deque()
+          for r in range(rows):
+              for c in range(cols):
+                  if grid[r][c] == 0:
+                      dist[r][c] = 0
+                      q.append((r, c))
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+          while q:
+              r, c = q.popleft()
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and dist[nr][nc] == -1:
+                      dist[nr][nc] = dist[r][c] + 1
+                      q.append((nr, nc))
+          return dist
+    tests: |
+      def test_sources_are_zero():
+          case(multi_source_bfs, ([[0, 1]],), [[0, 1]])
+          case(multi_source_bfs, ([[0, 0], [0, 0]],), [[0, 0], [0, 0]])
+          case(multi_source_bfs, ([[1, 1, 0], [1, 1, 1], [0, 1, 1]],), [[2, 1, 0], [1, 2, 1], [0, 1, 2]])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(72)
+    notes: Queued but never given distance 0, a source still reads -1, so a neighbour computes -1 + 1 = 0 for itself and later overwrites the source. The distance must be set when a cell is queued, sources included.
+
+  - id: order-seeding
+    type: parsons
+    prompt: Order and indent the lines that seed the queue, so the BFS in `spread()` returns each cell's distance to the nearest 0.
+    setup: |
+      grid = [[1, 1, 0], [1, 1, 1], [0, 1, 1]]
+      rows, cols = 3, 3
+      dist = [[-1] * cols for _ in range(rows)]
+      q = deque()
+
+
+      def spread():
+          while q:
+              r, c = q.popleft()
+              for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and dist[nr][nc] == -1:
+                      dist[nr][nc] = dist[r][c] + 1
+                      q.append((nr, nc))
+          return dist
+    answer: |
+      for r in range(rows):
+          for c in range(cols):
+              if grid[r][c] == 0:
+                  dist[r][c] = 0
+                  q.append((r, c))
+    distractors:
+      - code: "if grid[r][c] == 1:"
+        why: The cells holding 0 are the sources; seeding the 1s measures the distance to the nearest 1.
+      - code: q = deque([(0, 0)])
+        why: Starting from one cell gives distances from that cell only, not from the nearest 0.
+    indent: user
+    check: spread() == [[2, 1, 0], [1, 2, 1], [0, 1, 2]]

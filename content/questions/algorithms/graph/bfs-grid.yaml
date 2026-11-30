@@ -1,0 +1,227 @@
+id: algo.graph.bfs-grid
+title: BFS on a grid
+topic: grid
+tags: [graph, grid, queue]
+difficulty: medium
+notes: Cells are nodes and the four moves are edges. Carry the step count with each queued cell and add a cell to `seen` when it is queued; the first time the target comes out of the queue, its count is the fewest steps.
+snippets: [algo.graph.bfs-grid]
+related: [algo.graph.bfs, algo.graph.multi-source-bfs, algo.graph.a-star]
+preamble: |
+  import random
+  from collections import deque
+
+
+  def slow_steps(grid):
+      rows, cols = len(grid), len(grid[0])
+      if grid[0][0] == 1:
+          return -1
+      inf = float("inf")
+      dist = [[inf] * cols for _ in range(rows)]
+      dist[0][0] = 0
+      changed = True
+      while changed:
+          changed = False
+          for r in range(rows):
+              for c in range(cols):
+                  if grid[r][c] == 1:
+                      continue
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      inside = 0 <= nr < rows and 0 <= nc < cols
+                      if inside and dist[nr][nc] + 1 < dist[r][c]:
+                          dist[r][c] = dist[nr][nc] + 1
+                          changed = True
+      d = dist[rows - 1][cols - 1]
+      return -1 if d == inf else d
+
+
+  def random_grid(rng):
+      rows, cols = rng.randint(1, 6), rng.randint(1, 6)
+      return [[int(rng.random() < 0.3) for _ in range(cols)] for _ in range(rows)]
+
+
+  SNAKE = [
+      [0, 0, 0],
+      [1, 1, 0],
+      [0, 0, 0],
+      [0, 1, 1],
+      [0, 0, 0],
+  ]
+  UP_AND_OVER = [
+      [0, 1, 0, 0, 0],
+      [0, 1, 0, 1, 0],
+      [0, 0, 0, 1, 0],
+  ]
+questions:
+  - id: trace-seen
+    type: trace
+    prompt: What is `len(seen)` the fourth time execution reaches the marked line (just after the fourth cell leaves the queue)?
+    code: |
+      from collections import deque
+
+      grid = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]
+      rows, cols = 3, 3
+      dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+      q = deque([(0, 0, 0)])
+      seen = {(0, 0)}
+      while q:
+          r, c, d = q.popleft()
+          # @here
+          if r == rows - 1 and c == cols - 1:
+              break
+          for dr, dc in dirs:
+              nr, nc = r + dr, c + dc
+              if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in seen:
+                  if grid[nr][nc] == 0:
+                      seen.add((nr, nc))
+                      q.append((nr, nc, d + 1))
+    ask: len(seen)
+    hit: 4
+    answer: "6"
+    notes: Only four cells have left the queue, but six are in `seen`, because a cell joins `seen` when it is queued. That is what stops a cell from being queued twice.
+
+  - id: pattern
+    type: pattern
+    prompt: A robot vacuum starts in one corner of a room drawn as a grid, where some squares hold furniture. It moves one square up, down, left or right at a time. How few moves does it need to reach its dock in the opposite corner?
+    answer: bfs
+    distractors:
+      - pattern: dfs
+        why: Going deep first finds some route to the dock, not the one with the fewest moves.
+      - pattern: dp-2d
+        why: The robot may have to move up or left around furniture, so a square's answer doesn't depend only on the squares above and to its left.
+      - pattern: backtracking
+        why: Trying every route is exponential; exploring squares in order of distance finds the fewest moves directly.
+
+  - id: fill-neighbours
+    type: fill
+    prompt: Fill in the bounds test, the not-yet-seen test and the queued entry.
+    template: |
+      def grid_bfs(grid):
+          rows, cols = len(grid), len(grid[0])
+          if grid[0][0] == 1:
+              return -1
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+          q = deque([(0, 0, 0)])
+          seen = {(0, 0)}
+          while q:
+              r, c, d = q.popleft()
+              if r == rows - 1 and c == cols - 1:
+                  return d
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if {{0 <= nr < rows and 0 <= nc < cols}} and {{(nr, nc) not in seen}}:
+                      if grid[nr][nc] == 0:
+                          seen.add((nr, nc))
+                          q.append({{(nr, nc, d + 1)}})
+          return -1
+    tests: |
+      def test_paths():
+          grid = [
+              [0, 0, 0, 0],
+              [1, 1, 0, 1],
+              [0, 0, 0, 0],
+              [0, 1, 1, 0],
+          ]
+          case(grid_bfs, (grid,), 6)
+          case(grid_bfs, ([[0, 0], [0, 0]],), 2)
+          case(grid_bfs, ([[0]],), 0)
+          case(grid_bfs, (UP_AND_OVER,), 10)
+          case(grid_bfs, (SNAKE,), 10)
+
+
+      def test_blocked():
+          case(grid_bfs, ([[0, 1], [1, 0]],), -1)
+          case(grid_bfs, ([[1, 0], [0, 0]],), -1)
+          case(grid_bfs, ([[0, 0], [0, 1]],), -1)
+
+
+      def test_matches_slow_version():
+          rng = random.Random(12)
+          for _ in range(40):
+              grid = random_grid(rng)
+              assert grid_bfs(grid) == slow_steps(grid)
+
+  - id: fix-bounds-order
+    type: fix
+    prompt: "`grid_bfs(grid)` should return the fewest steps from the top-left to the bottom-right cell (0 open, 1 wall), or -1."
+    symptom: "On [[0, 0], [0, 0]] it crashes with IndexError: list index out of range."
+    buggy: |
+      def grid_bfs(grid):
+          rows, cols = len(grid), len(grid[0])
+          if grid[0][0] == 1:
+              return -1
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+          q = deque([(0, 0, 0)])
+          seen = {(0, 0)}
+          while q:
+              r, c, d = q.popleft()
+              if r == rows - 1 and c == cols - 1:
+                  return d
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if grid[nr][nc] == 0 and 0 <= nr < rows and 0 <= nc < cols:
+                      if (nr, nc) not in seen:
+                          seen.add((nr, nc))
+                          q.append((nr, nc, d + 1))
+          return -1
+    answer: |
+      def grid_bfs(grid):
+          rows, cols = len(grid), len(grid[0])
+          if grid[0][0] == 1:
+              return -1
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+          q = deque([(0, 0, 0)])
+          seen = {(0, 0)}
+          while q:
+              r, c, d = q.popleft()
+              if r == rows - 1 and c == cols - 1:
+                  return d
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                      if (nr, nc) not in seen:
+                          seen.add((nr, nc))
+                          q.append((nr, nc, d + 1))
+          return -1
+    tests: |
+      def test_open_grids():
+          case(grid_bfs, ([[0, 0], [0, 0]],), 2)
+          case(grid_bfs, ([[0, 0, 0], [0, 0, 0]],), 3)
+
+
+      def test_detours_need_up_and_left():
+          case(grid_bfs, (UP_AND_OVER,), 10)
+          case(grid_bfs, (SNAKE,), 10)
+
+
+      def test_matches_slow_version():
+          rng = random.Random(13)
+          for _ in range(40):
+              grid = random_grid(rng)
+              assert grid_bfs(grid) == slow_steps(grid)
+    notes: "`and` stops at the first false part, so the bounds must come first. Read too early, `grid[nr]` raises IndexError past the last row, and a negative index silently wraps to the other side of the grid."
+
+  - id: order-loop
+    type: parsons
+    prompt: Order and indent the lines so `steps` maps every reachable open cell to its fewest steps from the top-left cell.
+    setup: |
+      grid = [[0, 0, 0], [0, 1, 0], [0, 0, 0]]
+      rows, cols = 3, 3
+      dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+      q = deque([(0, 0, 0)])
+      steps = {(0, 0): 0}
+    answer: |
+      while q:
+          r, c, d = q.popleft()
+          for dr, dc in dirs:
+              nr, nc = r + dr, c + dc
+              if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in steps:
+                  if grid[nr][nc] == 0:
+                      steps[(nr, nc)] = d + 1
+                      q.append((nr, nc, d + 1))
+    distractors:
+      - code: r, c, d = q.pop()
+        why: Taking the newest cell turns the search depth-first, so the first count recorded for a cell need not be the fewest.
+      - code: steps[(nr, nc)] = d
+        why: The neighbour is one step further than the cell being expanded.
+    indent: user
+    check: "steps == {(0, 0): 0, (1, 0): 1, (0, 1): 1, (2, 0): 2, (0, 2): 2, (2, 1): 3, (1, 2): 3, (2, 2): 4}"

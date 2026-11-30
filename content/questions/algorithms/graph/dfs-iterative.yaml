@@ -1,0 +1,217 @@
+id: algo.graph.dfs-iterative
+title: Iterative DFS with an explicit stack
+topic: graph
+tags: [graph, dfs, stack]
+difficulty: easy
+notes: An explicit stack replaces the call stack, so long paths can't hit the recursion limit. A node can be pushed several times, so mark it when it is popped (skip it if already seen), and push neighbours in reverse so the first one comes out first, as in the recursive order.
+snippets: [algo.graph.dfs-iterative]
+related: [algo.graph.dfs-recursive]
+preamble: |
+  from collections import defaultdict
+
+
+  def recursive_order(n, edges, src):
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+          adj[v].append(u)
+      seen, res = set(), []
+
+      def go(u):
+          seen.add(u)
+          res.append(u)
+          for v in adj[u]:
+              if v not in seen:
+                  go(v)
+
+      go(src)
+      return res
+questions:
+  - id: mark-on-push
+    type: predict
+    prompt: This variant marks a node when it is pushed instead of when it is popped. What does the call return? (A recursive DFS from 0 on this graph gives [0, 1, 2, 3].)
+    code: |
+      from collections import defaultdict
+
+
+      def dfs_mark_on_push(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          seen = {src}
+          res = []
+          stack = [src]
+          while stack:
+              u = stack.pop()
+              res.append(u)
+              for v in reversed(adj[u]):
+                  if v not in seen:
+                      seen.add(v)
+                      stack.append(v)
+          return res
+
+
+      dfs_mark_on_push(4, [(0, 1), (0, 2), (1, 2), (1, 3)], 0)
+    answer: "[0, 1, 3, 2]"
+    notes: Node 2 is claimed by 0's pushes before 1 gets to it, so 1 doesn't push it again and 2 comes out after 1's other neighbour 3. Every node still appears once, but the order is no longer depth-first.
+
+  - id: trace-stack
+    type: trace
+    prompt: What is `(u, stack)` the third time execution reaches the marked line?
+    code: |
+      from collections import defaultdict
+
+      adj = defaultdict(list)
+      for a, b in [(0, 1), (0, 2), (1, 2), (1, 3)]:
+          adj[a].append(b)
+          adj[b].append(a)
+      seen = set()
+      res = []
+      stack = [0]
+      while stack:
+          u = stack.pop()
+          # @here
+          if u in seen:
+              continue
+          seen.add(u)
+          res.append(u)
+          for v in reversed(adj[u]):
+              if v not in seen:
+                  stack.append(v)
+    ask: (u, stack)
+    hit: 3
+    answer: "(2, [2, 3])"
+    notes: Node 2 is on the stack twice, pushed once by 0 and once by 1. The copy pushed by 1 comes out first (depth-first); the old copy is skipped when it is popped later.
+
+  - id: fill-stack
+    type: fill
+    prompt: Fill in the skip for a node popped a second time, and what the neighbour loop iterates over so the order matches a recursive DFS.
+    template: |
+      def dfs_iterative(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          seen = set()
+          res = []
+          stack = [src]
+          while stack:
+              u = stack.pop()
+              if {{u in seen}}:
+                  continue
+              seen.add(u)
+              res.append(u)
+              for v in {{reversed(adj[u])}}:
+                  if v not in seen:
+                      stack.append(v)
+          return res
+    tests: |
+      def test_order():
+          edges = [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)]
+          case(dfs_iterative, (5, edges, 0), [0, 1, 3, 2, 4])
+          case(dfs_iterative, (5, edges, 4), [4, 3, 1, 0, 2])
+          case(dfs_iterative, (5, [(0, 1), (2, 3)], 2), [2, 3])
+
+
+      def test_matches_recursive_order():
+          edges = [(0, 1), (1, 2), (2, 0), (1, 1), (2, 5), (0, 4), (4, 5), (5, 3)]
+          for src in range(6):
+              assert dfs_iterative(6, edges, src) == recursive_order(6, edges, src)
+
+
+      def test_deep_path():
+          n = 5000
+          case(dfs_iterative, (n, [(i, i + 1) for i in range(n - 1)], 0), list(range(n)))
+
+  - id: fix-pop-front
+    type: fix
+    prompt: "`dfs_iterative(n, edges, src)` should return the nodes reachable from `src` in the same order as a recursive DFS that visits neighbours in list order."
+    symptom: From 0 on edges [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)] it returns [0, 2, 1, 3, 4] instead of [0, 1, 3, 2, 4].
+    buggy: |
+      def dfs_iterative(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          seen = set()
+          res = []
+          stack = [src]
+          while stack:
+              u = stack.pop(0)
+              if u in seen:
+                  continue
+              seen.add(u)
+              res.append(u)
+              for v in reversed(adj[u]):
+                  if v not in seen:
+                      stack.append(v)
+          return res
+    answer: |
+      def dfs_iterative(n, edges, src):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          seen = set()
+          res = []
+          stack = [src]
+          while stack:
+              u = stack.pop()
+              if u in seen:
+                  continue
+              seen.add(u)
+              res.append(u)
+              for v in reversed(adj[u]):
+                  if v not in seen:
+                      stack.append(v)
+          return res
+    tests: |
+      def test_order():
+          case(dfs_iterative, (5, [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4)], 0), [0, 1, 3, 2, 4])
+          case(dfs_iterative, (1, [], 0), [0])
+
+
+      def test_matches_recursive_order():
+          edges = [(0, 1), (1, 2), (2, 0), (1, 1), (2, 5), (0, 4), (4, 5), (5, 3)]
+          for src in range(6):
+              assert dfs_iterative(6, edges, src) == recursive_order(6, edges, src)
+    notes: "`pop(0)` takes the oldest entry, which makes the stack a queue: the order turns breadth-first-ish. `pop()` takes the newest, which is what makes the search go deep."
+
+  - id: write-components
+    type: write
+    prompt: Write `count_components(n, edges)` returning the number of connected parts of an undirected graph without using recursion, so it also works on a path of 5000 nodes.
+    answer: |
+      def count_components(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+          seen = set()
+          res = 0
+          for s in range(n):
+              if s in seen:
+                  continue
+              res += 1
+              seen.add(s)
+              stack = [s]
+              while stack:
+                  u = stack.pop()
+                  for v in adj[u]:
+                      if v not in seen:
+                          seen.add(v)
+                          stack.append(v)
+          return res
+    tests: |
+      def test_counts():
+          case(count_components, (5, [(0, 1), (1, 2), (3, 4)]), 2)
+          case(count_components, (3, []), 3)
+          case(count_components, (1, []), 1)
+          case(count_components, (4, [(0, 1), (1, 0), (2, 2)]), 3)
+          case(count_components, (6, [(5, 0), (4, 1), (1, 5)]), 3)
+
+
+      def test_long_path():
+          n = 5000
+          case(count_components, (n, [(i, i + 1) for i in range(n - 1)]), 1)
+    notes: Counting only needs every node visited once, so marking on push is fine here; the order of visits doesn't matter.

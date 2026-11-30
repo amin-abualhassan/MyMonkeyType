@@ -1,0 +1,235 @@
+id: algo.graph.topo-sort-dfs
+title: Topological sort by DFS finish order
+topic: topological-order
+tags: [graph, dfs, finish-order]
+difficulty: medium
+notes: A node is appended only when it finishes, after everything it points to has finished, so in the finish list every edge points backwards; reversed, it is a valid order. Reaching a node still on the path (colour 1) means a cycle.
+snippets: [algo.graph.topo-sort-dfs]
+related: [algo.graph.topo-sort-kahn, algo.graph.cycle-directed, algo.graph.topo-sort-cycle]
+preamble: |
+  import random
+  from collections import defaultdict
+
+
+  def is_topo_order(n, edges, order):
+      pos = {u: i for i, u in enumerate(order)}
+      return len(order) == n and sorted(order) == list(range(n)) and all(pos[u] < pos[v] for u, v in edges)
+
+
+  def brute_has_cycle(n, edges):
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+      for u, v in edges:
+          seen = {v}
+          stack = [v]
+          while stack:
+              x = stack.pop()
+              for y in adj[x]:
+                  if y not in seen:
+                      seen.add(y)
+                      stack.append(y)
+          if u in seen:
+              return True
+      return False
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 7)
+          edges = [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, n + 2))]
+          order = topo_sort_dfs(n, edges)
+          if brute_has_cycle(n, edges):
+              assert order == [], edges
+          else:
+              assert is_topo_order(n, edges, order), (edges, order)
+questions:
+  - id: why-reverse
+    type: choice
+    prompt: Why does the DFS topological sort reverse its list of finished nodes at the end?
+    options:
+      - text: A node finishes only after every node it points to has finished, so in finish order each edge u → v has v before u; reversing puts every u first.
+        correct: true
+      - text: The finish list is already valid; reversing only puts the sources first for readability.
+        why: Unreversed, every edge points backwards, so the list breaks every constraint.
+      - text: Reversing turns it into exactly the order Kahn's algorithm gives.
+        why: It is a valid order, but usually a different one; a DAG can have many valid orders.
+      - text: Because DFS visits the sinks first.
+        why: DFS can start anywhere and visits in any order; it is finishing, not visiting, that happens sinks first.
+
+  - id: predict-order
+    type: predict
+    prompt: What does the call return?
+    code: |
+      from collections import defaultdict
+
+
+      def topo_sort_dfs(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+          res = []
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if color[v] == 1:
+                      return True
+                  if color[v] == 0 and dfs(v):
+                      return True
+              color[u] = 2
+              res.append(u)
+              return False
+
+          for u in range(n):
+              if color[u] == 0 and dfs(u):
+                  return []
+          return res[::-1]
+
+
+      topo_sort_dfs(4, [(0, 1), (0, 2), (1, 3), (2, 3)])
+    answer: "[0, 2, 1, 3]"
+    notes: The finish order is 3, 1, 2, 0 (3 finishes first, under 1). Reversed, 2 comes before 1, which is fine since neither depends on the other.
+
+  - id: pattern
+    type: pattern
+    prompt: A recipe app stores steps plus rules of the form "step a has to happen before step b". Print the steps in an order that obeys every rule, or report that the rules contradict each other.
+    answer: topo-sort
+    distractors:
+      - pattern: union-find
+        why: It groups steps that are related but has no notion of before and after.
+      - pattern: shortest-path
+        why: There is no cost to minimise; you need an order, not a distance.
+      - pattern: backtracking
+        why: Trying orders until one fits is exponential; repeatedly placing a step with nothing left before it is linear.
+
+  - id: fill-finish
+    type: fill
+    prompt: Fill in the back-edge test, the moment a node is recorded, and the returned order.
+    template: |
+      def topo_sort_dfs(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+          res = []
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if {{color[v] == 1}}:
+                      return True
+                  if color[v] == 0 and dfs(v):
+                      return True
+              color[u] = 2
+              {{res.append(u)}}
+              return False
+
+          for u in range(n):
+              if color[u] == 0 and dfs(u):
+                  return []
+          return {{res[::-1]}}
+    tests: |
+      def test_dag():
+          edges = [(5, 2), (5, 0), (4, 0), (4, 1), (2, 3), (3, 1)]
+          assert is_topo_order(6, edges, topo_sort_dfs(6, edges))
+          assert is_topo_order(4, [(1, 0), (3, 2)], topo_sort_dfs(4, [(1, 0), (3, 2)]))
+
+
+      def test_cycles():
+          case(topo_sort_dfs, (3, [(0, 1), (1, 2), (2, 0)]), [])
+          case(topo_sort_dfs, (4, [(3, 1), (1, 2), (2, 1), (0, 3)]), [])
+          case(topo_sort_dfs, (1, [(0, 0)]), [])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(111)
+
+  - id: fix-preorder
+    type: fix
+    prompt: "`topo_sort_dfs(n, edges)` should return an order of all nodes where every edge u → v has u before v, or [] if there is a cycle."
+    symptom: For edges [(1, 0), (0, 2)] it returns [0, 2, 1], putting 0 before 1.
+    buggy: |
+      def topo_sort_dfs(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+          res = []
+
+          def dfs(u):
+              color[u] = 1
+              res.append(u)
+              for v in adj[u]:
+                  if color[v] == 1:
+                      return True
+                  if color[v] == 0 and dfs(v):
+                      return True
+              color[u] = 2
+              return False
+
+          for u in range(n):
+              if color[u] == 0 and dfs(u):
+                  return []
+          return res
+    answer: |
+      def topo_sort_dfs(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          color = [0] * n
+          res = []
+
+          def dfs(u):
+              color[u] = 1
+              for v in adj[u]:
+                  if color[v] == 1:
+                      return True
+                  if color[v] == 0 and dfs(v):
+                      return True
+              color[u] = 2
+              res.append(u)
+              return False
+
+          for u in range(n):
+              if color[u] == 0 and dfs(u):
+                  return []
+          return res[::-1]
+    tests: |
+      def test_later_start_must_come_first():
+          assert topo_sort_dfs(3, [(1, 0), (0, 2)]) == [1, 0, 2]
+          assert is_topo_order(3, [(2, 1), (2, 0)], topo_sort_dfs(3, [(2, 1), (2, 0)]))
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(112)
+    notes: Visiting order only says when the DFS happened to arrive; a node reached from an early start can still need a later start before it. Finish order, reversed, is what respects every edge.
+
+  - id: order-dfs
+    type: parsons
+    prompt: Order and indent the lines of `dfs` so it returns True on reaching a cycle and otherwise appends each node to `res` when it finishes.
+    setup: |
+      n = 6
+      adj = defaultdict(list)
+      for a, b in [(5, 2), (5, 0), (4, 0), (4, 1), (2, 3), (3, 1)]:
+          adj[a].append(b)
+      color = [0] * n
+      res = []
+    answer: |
+      def dfs(u):
+          color[u] = 1
+          for v in adj[u]:
+              if color[v] == 1 or (color[v] == 0 and dfs(v)):
+                  return True
+          color[u] = 2
+          res.append(u)
+          return False
+    distractors:
+      - code: color[u] = 0
+        why: A finished node must stay marked as done; resetting it makes later searches explore it again.
+      - code: "if color[v] == 2:"
+        why: A finished node is safe to reach; only a node still on the current path (colour 1) closes a cycle.
+    indent: user
+    check: "[dfs(u) for u in range(n) if color[u] == 0] == [False] * 5 and is_topo_order(n, [(5, 2), (5, 0), (4, 0), (4, 1), (2, 3), (3, 1)], res[::-1]) and rerun(n=2, adj={0: [1], 1: [0]}, color=[0, 0], res=[]).dfs(0) is True"

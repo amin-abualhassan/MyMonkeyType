@@ -1,0 +1,287 @@
+id: algo.graph.tarjan-scc
+title: Strongly connected components (Tarjan)
+topic: connectivity
+tags: [graph, dfs, scc, low-link]
+difficulty: hard
+notes: low[u] is the smallest visit id reachable from u's subtree through one edge to a node still on the stack. When low[u] == ids[u], nothing below u climbs above it, so u roots a component and the stack down to u is that component.
+snippets: [algo.graph.tarjan-scc]
+related: [algo.graph.kosaraju-scc, algo.graph.bridges-articulation]
+preamble: |
+  import random
+  from collections import defaultdict
+
+
+  def normalise(comps):
+      return sorted(sorted(c) for c in comps)
+
+
+  def brute_scc(n, edges):
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+      reach = []
+      for s in range(n):
+          seen = {s}
+          stack = [s]
+          while stack:
+              u = stack.pop()
+              for v in adj[u]:
+                  if v not in seen:
+                      seen.add(v)
+                      stack.append(v)
+          reach.append(seen)
+      groups = {frozenset(v for v in reach[u] if u in reach[v]) for u in range(n)}
+      return sorted(sorted(g) for g in groups)
+
+
+  def is_reverse_topological(comps, edges):
+      where = {u: i for i, comp in enumerate(comps) for u in comp}
+      return all(where[u] >= where[v] for u, v in edges)
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 7)
+          edges = [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, 2 * n))]
+          comps = tarjan_scc(n, edges)
+          assert normalise(comps) == brute_scc(n, edges), edges
+          assert is_reverse_topological(comps, edges), edges
+questions:
+  - id: on-stack-only
+    type: choice
+    prompt: For an edge u → v where v was already visited, Tarjan lowers low[u] only if v is still on the stack. Why ignore visited nodes that are off the stack?
+    options:
+      - text: An off-stack node already belongs to a finished component, which cannot reach back to u; using its id would glue u onto that component.
+        correct: true
+      - text: Off-stack nodes have their id reset to -1, so there is nothing to read.
+        why: Ids are kept forever; only the on-stack flag changes when a component is popped.
+      - text: It is only an optimisation; the components come out the same either way.
+        why: Cross edges into finished components would lower low[u] below ids[u], so u would never root its own component.
+      - text: Only nodes on the stack have a low value.
+        why: Every visited node has a low value; the point is whether v can still be in u's component.
+
+  - id: trace-low
+    type: trace
+    prompt: The marked line runs each time a node is found to root a component. What is `low` the second time?
+    code: |
+      from collections import defaultdict
+
+      edges = [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 3), (4, 5)]
+      n = 6
+      adj = defaultdict(list)
+      for a, b in edges:
+          adj[a].append(b)
+      ids = [-1] * n
+      low = [0] * n
+      on_stack = [False] * n
+      stack = []
+      timer = 0
+
+
+      def dfs(u):
+          global timer
+          ids[u] = low[u] = timer
+          timer += 1
+          stack.append(u)
+          on_stack[u] = True
+          for v in adj[u]:
+              if ids[v] == -1:
+                  dfs(v)
+                  low[u] = min(low[u], low[v])
+              elif on_stack[v]:
+                  low[u] = min(low[u], ids[v])
+          if low[u] == ids[u]:
+              # @here
+              while True:
+                  v = stack.pop()
+                  on_stack[v] = False
+                  if v == u:
+                      break
+
+
+      dfs(0)
+    ask: low
+    hit: 2
+    answer: "[0, 1, 0, 3, 3, 5]"
+    notes: Node 5 roots itself first. Then 4 (low 3 from the edge back to 3) finishes without rooting anything, and 3 roots {3, 4}. Node 2 already has low 0 from the edge to 0, while 1 still shows its own id because its child hasn't returned yet.
+
+  - id: pattern
+    type: pattern
+    prompt: Web pages link to one another, and links are one-way. Find the groups of pages in which you can click your way from any page of the group to any other page of the same group.
+    answer: scc
+    distractors:
+      - pattern: union-find
+        why: It ignores link direction, merging pages that only link one way.
+      - pattern: topo-sort
+        why: An order only exists without loops; the groups are exactly the loops.
+      - pattern: bridges
+        why: That finds single links whose removal disconnects an undirected graph, not groups of mutual reach.
+
+  - id: fill-low-link
+    type: fill
+    prompt: Fill in the two low-link updates, the test that tells an edge into the current component, and the test for a component root.
+    template: |
+      def tarjan_scc(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          ids = [-1] * n
+          low = [0] * n
+          on_stack = [False] * n
+          stack = []
+          res = []
+          timer = 0
+
+          def dfs(u):
+              nonlocal timer
+              ids[u] = low[u] = timer
+              timer += 1
+              stack.append(u)
+              on_stack[u] = True
+              for v in adj[u]:
+                  if ids[v] == -1:
+                      dfs(v)
+                      low[u] = min(low[u], {{low[v]}})
+                  elif {{on_stack[v]}}:
+                      low[u] = min(low[u], {{ids[v]}})
+              if {{low[u] == ids[u]}}:
+                  comp = []
+                  while True:
+                      v = stack.pop()
+                      on_stack[v] = False
+                      comp.append(v)
+                      if v == u:
+                          break
+                  res.append(comp)
+
+          for u in range(n):
+              if ids[u] == -1:
+                  dfs(u)
+          return res
+    tests: |
+      def test_two_cycles_and_a_tail():
+          edges = [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 3), (4, 5)]
+          comps = tarjan_scc(6, edges)
+          assert normalise(comps) == [[0, 1, 2], [3, 4], [5]]
+          assert comps[0] == [5]
+
+
+      def test_cross_edge_into_finished_component():
+          assert normalise(tarjan_scc(4, [(0, 1), (1, 2), (2, 1), (3, 2)])) == [[0], [1, 2], [3]]
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(91)
+
+  - id: fix-on-stack
+    type: fix
+    prompt: "`tarjan_scc(n, edges)` should split the nodes of the directed graph into strongly connected components (each a list), sinks of the condensation first."
+    symptom: For edges [(0, 1), (1, 2), (2, 1), (3, 2)] node 3 is missing from the result.
+    buggy: |
+      def tarjan_scc(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          ids = [-1] * n
+          low = [0] * n
+          on_stack = [False] * n
+          stack = []
+          res = []
+          timer = 0
+
+          def dfs(u):
+              nonlocal timer
+              ids[u] = low[u] = timer
+              timer += 1
+              stack.append(u)
+              on_stack[u] = True
+              for v in adj[u]:
+                  if ids[v] == -1:
+                      dfs(v)
+                      low[u] = min(low[u], low[v])
+                  else:
+                      low[u] = min(low[u], ids[v])
+              if low[u] == ids[u]:
+                  comp = []
+                  while True:
+                      v = stack.pop()
+                      on_stack[v] = False
+                      comp.append(v)
+                      if v == u:
+                          break
+                  res.append(comp)
+
+          for u in range(n):
+              if ids[u] == -1:
+                  dfs(u)
+          return res
+    answer: |
+      def tarjan_scc(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          ids = [-1] * n
+          low = [0] * n
+          on_stack = [False] * n
+          stack = []
+          res = []
+          timer = 0
+
+          def dfs(u):
+              nonlocal timer
+              ids[u] = low[u] = timer
+              timer += 1
+              stack.append(u)
+              on_stack[u] = True
+              for v in adj[u]:
+                  if ids[v] == -1:
+                      dfs(v)
+                      low[u] = min(low[u], low[v])
+                  elif on_stack[v]:
+                      low[u] = min(low[u], ids[v])
+              if low[u] == ids[u]:
+                  comp = []
+                  while True:
+                      v = stack.pop()
+                      on_stack[v] = False
+                      comp.append(v)
+                      if v == u:
+                          break
+                  res.append(comp)
+
+          for u in range(n):
+              if ids[u] == -1:
+                  dfs(u)
+          return res
+    tests: |
+      def test_cross_edges():
+          assert normalise(tarjan_scc(4, [(0, 1), (1, 2), (2, 1), (3, 2)])) == [[0], [1, 2], [3]]
+          assert normalise(tarjan_scc(3, [(1, 0), (2, 0)])) == [[0], [1], [2]]
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(92)
+
+  - id: order-pop-component
+    type: parsons
+    prompt: Node `u` has just been found to root a component. Order and indent the lines that pop that component off the stack into `comp`.
+    setup: |
+      stack = [0, 1, 2, 3, 4]
+      on_stack = [True, True, True, True, True, False]
+      u = 3
+    answer: |
+      comp = []
+      while True:
+          v = stack.pop()
+          on_stack[v] = False
+          comp.append(v)
+          if v == u:
+              break
+    distractors:
+      - code: v = stack.pop(0)
+        why: The component sits on top of the stack, above u; taking from the bottom grabs nodes of an older, unfinished component.
+      - code: "if v != u:"
+        why: The loop must stop right after u itself is popped, since u is the root and the last node of its component.
+    indent: user
+    check: comp == [4, 3] and stack == [0, 1, 2] and on_stack == [True, True, True, False, False, False]

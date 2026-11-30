@@ -1,0 +1,297 @@
+id: algo.graph.kosaraju-scc
+title: Strongly connected components (Kosaraju)
+topic: connectivity
+tags: [graph, dfs, scc, finish-order]
+difficulty: hard
+notes: Pass 1 lists nodes by DFS finish time. Pass 2 walks the reversed graph from the latest finisher each time; it can only reach its own component, because every reversed edge leaving that component leads to a component already taken.
+snippets: [algo.graph.kosaraju-scc]
+related: [algo.graph.tarjan-scc, algo.graph.topo-sort-dfs, algo.graph.dfs-recursive]
+preamble: |
+  import random
+  from collections import defaultdict
+
+
+  def normalise(comps):
+      return sorted(sorted(c) for c in comps)
+
+
+  def brute_scc(n, edges):
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+      reach = []
+      for s in range(n):
+          seen = {s}
+          stack = [s]
+          while stack:
+              u = stack.pop()
+              for v in adj[u]:
+                  if v not in seen:
+                      seen.add(v)
+                      stack.append(v)
+          reach.append(seen)
+      groups = {frozenset(v for v in reach[u] if u in reach[v]) for u in range(n)}
+      return sorted(sorted(g) for g in groups)
+
+
+  def is_topological(comps, edges):
+      where = {u: i for i, comp in enumerate(comps) for u in comp}
+      return all(where[u] <= where[v] for u, v in edges)
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 7)
+          edges = [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(0, 2 * n))]
+          comps = kosaraju_scc(n, edges)
+          assert normalise(comps) == brute_scc(n, edges), edges
+          assert is_topological(comps, edges), edges
+questions:
+  - id: why-reverse
+    type: choice
+    prompt: Why does the second pass of Kosaraju search the reversed graph instead of the original one?
+    options:
+      - text: The latest finisher sits in a component nothing else points into; in the original graph a search from it would flood every component downstream, but reversed, those edges point inward and the search stays in its own component.
+        correct: true
+      - text: Reversing the edges turns finish order into start order, which the second pass needs.
+        why: The order comes from pass 1 and is only read backwards; reversing the edges changes which nodes a search can reach, not the order.
+      - text: Either graph works; reversing only changes the order the components come out in.
+        why: With the original edges a search from a source component reaches every component below it and merges them all.
+      - text: So that every node can be reached from node 0.
+        why: Nothing guarantees that; the second pass restarts from every node not yet assigned anyway.
+
+  - id: trace-components
+    type: trace
+    prompt: What is `res` the second time execution reaches the marked line?
+    code: |
+      from collections import defaultdict
+
+
+      def kosaraju_scc(n, edges):
+          adj = defaultdict(list)
+          radj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              radj[v].append(u)
+          seen = [False] * n
+          order = []
+
+          def dfs1(u):
+              seen[u] = True
+              for v in adj[u]:
+                  if not seen[v]:
+                      dfs1(v)
+              order.append(u)
+
+          for u in range(n):
+              if not seen[u]:
+                  dfs1(u)
+          assigned = [False] * n
+
+          def dfs2(u, comp):
+              assigned[u] = True
+              comp.append(u)
+              for v in radj[u]:
+                  if not assigned[v]:
+                      dfs2(v, comp)
+
+          res = []
+          for u in reversed(order):
+              if not assigned[u]:
+                  comp = []
+                  dfs2(u, comp)
+                  res.append(comp)
+                  # @here
+          return res
+
+
+      kosaraju_scc(6, [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 3), (4, 5)])
+    ask: res
+    hit: 2
+    answer: "[[0, 2, 1], [3, 4]]"
+    notes: Pass 1 finishes 5, 4, 3, 2, 1, 0, so pass 2 starts from 0. On the reversed edges 0 reaches 2 and 1 but not 3; 3 then picks up only 4, and 5 comes last on its own.
+
+  - id: pattern
+    type: pattern
+    prompt: On a social app, following someone is one-way. Split the users into groups where everyone in a group can reach everyone else in it by following follow-links, and list the groups so that links between groups only point forward.
+    answer: scc
+    distractors:
+      - pattern: union-find
+        why: Merging along links ignores their direction, so a single one-way link would wrongly join two groups.
+      - pattern: topo-sort
+        why: An order only exists without loops, and the groups are made of loops; ordering the groups comes after finding them.
+      - pattern: bfs
+        why: One search per user tells whom they reach, but checking mutual reach for every pair costs O(V·(V + E)).
+
+  - id: fill-passes
+    type: fill
+    prompt: Fill in the reversed edge, the moment pass 1 records a node, and the order pass 2 takes the nodes in.
+    template: |
+      def kosaraju_scc(n, edges):
+          adj = defaultdict(list)
+          radj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              {{radj[v].append(u)}}
+          seen = [False] * n
+          order = []
+
+          def dfs1(u):
+              seen[u] = True
+              for v in adj[u]:
+                  if not seen[v]:
+                      dfs1(v)
+              {{order.append(u)}}
+
+          for u in range(n):
+              if not seen[u]:
+                  dfs1(u)
+          assigned = [False] * n
+
+          def dfs2(u, comp):
+              assigned[u] = True
+              comp.append(u)
+              for v in radj[u]:
+                  if not assigned[v]:
+                      dfs2(v, comp)
+
+          res = []
+          for u in {{reversed(order)}}:
+              if not assigned[u]:
+                  comp = []
+                  dfs2(u, comp)
+                  res.append(comp)
+          return res
+    tests: |
+      def test_two_cycles_and_a_tail():
+          edges = [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 3), (4, 5)]
+          comps = kosaraju_scc(6, edges)
+          assert normalise(comps) == [[0, 1, 2], [3, 4], [5]]
+          assert is_topological(comps, edges)
+
+
+      def test_direction_matters():
+          edges = [(0, 1), (1, 2), (2, 1), (3, 2)]
+          comps = kosaraju_scc(4, edges)
+          assert normalise(comps) == [[0], [1, 2], [3]]
+          assert is_topological(comps, edges)
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(51)
+
+  - id: fix-reverse
+    type: fix
+    prompt: "`kosaraju_scc(n, edges)` should return the strongly connected components of the directed graph as lists, sources of the condensation first."
+    symptom: For edges [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 3)] it returns one component holding all five nodes.
+    buggy: |
+      def kosaraju_scc(n, edges):
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+          seen = [False] * n
+          order = []
+
+          def dfs1(u):
+              seen[u] = True
+              for v in adj[u]:
+                  if not seen[v]:
+                      dfs1(v)
+              order.append(u)
+
+          for u in range(n):
+              if not seen[u]:
+                  dfs1(u)
+          assigned = [False] * n
+
+          def dfs2(u, comp):
+              assigned[u] = True
+              comp.append(u)
+              for v in adj[u]:
+                  if not assigned[v]:
+                      dfs2(v, comp)
+
+          res = []
+          for u in reversed(order):
+              if not assigned[u]:
+                  comp = []
+                  dfs2(u, comp)
+                  res.append(comp)
+          return res
+    answer: |
+      def kosaraju_scc(n, edges):
+          adj = defaultdict(list)
+          radj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              radj[v].append(u)
+          seen = [False] * n
+          order = []
+
+          def dfs1(u):
+              seen[u] = True
+              for v in adj[u]:
+                  if not seen[v]:
+                      dfs1(v)
+              order.append(u)
+
+          for u in range(n):
+              if not seen[u]:
+                  dfs1(u)
+          assigned = [False] * n
+
+          def dfs2(u, comp):
+              assigned[u] = True
+              comp.append(u)
+              for v in radj[u]:
+                  if not assigned[v]:
+                      dfs2(v, comp)
+
+          res = []
+          for u in reversed(order):
+              if not assigned[u]:
+                  comp = []
+                  dfs2(u, comp)
+                  res.append(comp)
+          return res
+    tests: |
+      def test_components_stay_apart():
+          edges = [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 3)]
+          comps = kosaraju_scc(5, edges)
+          assert normalise(comps) == [[0, 1, 2], [3, 4]]
+          assert is_topological(comps, edges)
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(52)
+
+  - id: order-second-pass
+    type: parsons
+    prompt: Pass 1 is done. Order and indent the lines of pass 2 so `res` lists the components.
+    setup: |
+      radj = {0: [2], 1: [0], 2: [1], 3: [2, 4], 4: [3], 5: [4]}
+      order = [5, 4, 3, 2, 1, 0]
+      assigned = [False] * 6
+      res = []
+
+
+      def dfs2(u, comp):
+          assigned[u] = True
+          comp.append(u)
+          for v in radj[u]:
+              if not assigned[v]:
+                  dfs2(v, comp)
+    answer: |
+      for u in reversed(order):
+          if not assigned[u]:
+              comp = []
+              dfs2(u, comp)
+              res.append(comp)
+    distractors:
+      - code: "for u in order:"
+        why: The earliest finisher sits in a sink component; starting there on the reversed graph floods into every component upstream of it.
+      - code: comp = [u]
+        why: dfs2 appends u itself, so starting the list with u records it twice.
+    indent: user
+    check: res == [[0, 2, 1], [3, 4], [5]]

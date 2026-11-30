@@ -1,0 +1,338 @@
+id: algo.graph.dijkstra
+title: Dijkstra's shortest paths with a heap
+topic: shortest-path
+tags: [graph, heap, greedy]
+difficulty: medium
+notes: Pop the closest unsettled node from a min-heap; with non-negative weights nothing can make it closer later. A node may sit in the heap several times, so an entry worse than the best known distance is out of date and skipped.
+snippets: [algo.graph.dijkstra]
+related: [algo.graph.bellman-ford, algo.graph.prim, algo.graph.a-star, algo.graph.zero-one-bfs]
+preamble: |
+  import heapq
+  import random
+  from collections import defaultdict
+
+
+  def slow_dist(n, edges, src):
+      dist = [float("inf")] * n
+      dist[src] = 0
+      for _ in range(n):
+          for u, v, w in edges:
+              if dist[u] + w < dist[v]:
+                  dist[v] = dist[u] + w
+      return dist
+
+
+  def random_graph(rng, n):
+      return [
+          (rng.randrange(n), rng.randrange(n), rng.randint(0, 9))
+          for _ in range(rng.randint(0, 3 * n))
+      ]
+
+
+  def path_cost(edges, path):
+      cost = {}
+      for u, v, w in edges:
+          cost[(u, v)] = min(w, cost.get((u, v), w))
+      return sum(cost[(a, b)] for a, b in zip(path, path[1:]))
+questions:
+  - id: stale-skip
+    type: choice
+    prompt: "In the heap version (a node is pushed again whenever its distance improves), what happens if you delete the line `if d > dist[u]: continue`?"
+    options:
+      - text: The distances still come out right, but every out-of-date entry rescans its node's edges for nothing, so the work can grow far past O((V + E) log V).
+        correct: true
+      - text: Some distances come out too big, because an out-of-date entry overwrites a better one.
+        why: An out-of-date entry carries a larger d, so d + w can never beat what the better entry already set; nothing gets overwritten.
+      - text: The loop never ends, because every pop pushes the neighbours again.
+        why: A push needs a strict improvement, and with non-negative weights each distance can only drop a finite number of times, so the heap empties.
+      - text: Nodes the source cannot reach end up with distance 0.
+        why: A node is pushed only after its distance improves, so an unreachable node is never pushed and keeps inf.
+
+  - id: negative-edge
+    type: predict
+    prompt: This version finishes a node the first time it is popped and never looks at it again. One edge is negative. What does the call return?
+    code: |
+      import heapq
+      from collections import defaultdict
+
+
+      def dijkstra_done(n, edges, src):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          done = set()
+          heap = [(0, src)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if u in done:
+                  continue
+              done.add(u)
+              for v, w in adj[u]:
+                  if v not in done and d + w < dist[v]:
+                      dist[v] = d + w
+                      heapq.heappush(heap, (dist[v], v))
+          return dist
+
+
+      dijkstra_done(4, [(0, 1, 2), (0, 2, 4), (1, 3, 2), (2, 1, -3)], 0)
+    answer: "[0, 2, 4, 4]"
+    notes: The true distances are [0, 1, 4, 3] (0 → 2 → 1 costs 1). Node 1 was already finished when the negative edge turned up, so the cheaper route is ignored and node 3 inherits the stale value. Negative weights need Bellman-Ford.
+
+  - id: complexity
+    type: complexity
+    prompt: Time and space of this version, for V nodes and E edges?
+    code: |
+      def dijkstra(n, edges, src):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          heap = [(0, src)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if d > dist[u]:
+                  continue
+              for v, w in adj[u]:
+                  if d + w < dist[v]:
+                      dist[v] = d + w
+                      heapq.heappush(heap, (dist[v], v))
+          return dist
+    time: O((V + E) log V)
+    space: O(V + E)
+
+  - id: pattern
+    type: pattern
+    prompt: A courier firm has one-way roads between towns, each with a travel time in minutes (never negative). Starting from the depot, work out the earliest time a parcel can arrive in every town.
+    answer: [shortest-path, relaxation]
+    distractors:
+      - pattern: bfs
+        why: Counting roads treats every road as equally long, but a route with more roads can still be quicker.
+      - pattern: zero-one-bfs
+        why: The deque trick needs every travel time to be 0 or 1; here the times are arbitrary.
+      - pattern: dfs
+        why: Going deep first finds some route to each town, not the quickest one, unless you try every route.
+
+  - id: fill-relax
+    type: fill
+    prompt: Fill in the relaxation test and the heap entry so `dijkstra` returns the distance from `src` to every node.
+    template: |
+      def dijkstra(n, edges, src):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          heap = [(0, src)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if d > dist[u]:
+                  continue
+              for v, w in adj[u]:
+                  if {{d + w < dist[v]}}:
+                      dist[v] = d + w
+                      heapq.heappush(heap, {{(dist[v], v)}})
+          return dist
+    tests: |
+      def test_examples():
+          case(dijkstra, (4, [(0, 1, 4), (0, 2, 1), (2, 1, 2), (1, 3, 1)], 0), [0, 3, 1, 4])
+          case(dijkstra, (3, [(0, 1, 5), (0, 1, 2), (1, 0, 1), (1, 2, 3)], 0), [0, 2, 5])
+          case(dijkstra, (2, [], 0), [0, float("inf")])
+
+
+      def test_zero_weight_cycle():
+          case(dijkstra, (3, [(0, 1, 0), (1, 0, 0), (1, 2, 1)], 0), [0, 0, 1])
+
+
+      def test_matches_slow_version():
+          rng = random.Random(7)
+          for _ in range(40):
+              n = rng.randint(1, 6)
+              edges = random_graph(rng, n)
+              src = rng.randrange(n)
+              assert dijkstra(n, edges, src) == slow_dist(n, edges, src)
+
+  - id: fix-parent
+    type: fix
+    symptom: From 0 to 3 on edges [(0, 1, 1), (1, 3, 1), (0, 2, 1), (2, 3, 5)] it returns [0, 2, 3], a route costing 6, although 0 → 1 → 3 costs 2.
+    buggy: |
+      def shortest_path(n, edges, src, dst):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          parent = [-1] * n
+          heap = [(0, src)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if d > dist[u]:
+                  continue
+              for v, w in adj[u]:
+                  parent[v] = u
+                  if d + w < dist[v]:
+                      dist[v] = d + w
+                      heapq.heappush(heap, (dist[v], v))
+          if dist[dst] == float("inf"):
+              return []
+          path = [dst]
+          while path[-1] != src:
+              path.append(parent[path[-1]])
+          return path[::-1]
+    answer: |
+      def shortest_path(n, edges, src, dst):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          parent = [-1] * n
+          heap = [(0, src)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if d > dist[u]:
+                  continue
+              for v, w in adj[u]:
+                  if d + w < dist[v]:
+                      dist[v] = d + w
+                      parent[v] = u
+                      heapq.heappush(heap, (dist[v], v))
+          if dist[dst] == float("inf"):
+              return []
+          path = [dst]
+          while path[-1] != src:
+              path.append(parent[path[-1]])
+          return path[::-1]
+    tests: |
+      def test_paths():
+          case(shortest_path, (4, [(0, 1, 1), (1, 3, 1), (0, 2, 1), (2, 3, 5)], 0, 3), [0, 1, 3])
+          case(shortest_path, (4, [(0, 1, 4), (0, 2, 1), (2, 1, 2), (1, 3, 1)], 0, 3), [0, 2, 1, 3])
+          case(shortest_path, (3, [(0, 1, 1)], 0, 2), [])
+          case(shortest_path, (1, [], 0, 0), [0])
+
+
+      def test_random_paths_are_cheapest():
+          rng = random.Random(11)
+          for _ in range(40):
+              n = rng.randint(1, 6)
+              edges = random_graph(rng, n)
+              best = slow_dist(n, edges, 0)[n - 1]
+              path = shortest_path(n, edges, 0, n - 1)
+              if best == float("inf"):
+                  assert path == []
+              else:
+                  assert path[0] == 0 and path[-1] == n - 1
+                  assert path_cost(edges, path) == best
+
+  - id: fix-priority
+    type: fix
+    symptom: On the path 0 → 1 → 2 → 3 where every edge weighs 2, it says node 3 is 4 away instead of 6.
+    buggy: |
+      def dijkstra(n, edges, src):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          heap = [(0, src)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if d > dist[u]:
+                  continue
+              for v, w in adj[u]:
+                  if d + w < dist[v]:
+                      dist[v] = d + w
+                      heapq.heappush(heap, (w, v))
+          return dist
+    answer: |
+      def dijkstra(n, edges, src):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          heap = [(0, src)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if d > dist[u]:
+                  continue
+              for v, w in adj[u]:
+                  if d + w < dist[v]:
+                      dist[v] = d + w
+                      heapq.heappush(heap, (dist[v], v))
+          return dist
+    tests: |
+      def test_chain():
+          case(dijkstra, (4, [(0, 1, 2), (1, 2, 2), (2, 3, 2)], 0), [0, 2, 4, 6])
+
+
+      def test_matches_slow_version():
+          rng = random.Random(5)
+          for _ in range(40):
+              n = rng.randint(1, 6)
+              edges = random_graph(rng, n)
+              assert dijkstra(n, edges, 0) == slow_dist(n, edges, 0)
+    notes: Pushing the edge's own weight is Prim's priority. Dijkstra orders the heap by the total distance from the source, and the popped d is used as that total.
+
+  - id: order-loop
+    type: parsons
+    prompt: Order and indent the lines of the main loop so `dist` ends up holding the distance from node 0 to every node.
+    setup: |
+      adj = defaultdict(list)
+      for u, v, w in [(0, 1, 4), (0, 2, 1), (2, 1, 2), (1, 3, 1), (2, 3, 5)]:
+          adj[u].append((v, w))
+      dist = [0, float("inf"), float("inf"), float("inf")]
+      heap = [(0, 0)]
+    answer: |
+      while heap:
+          d, u = heapq.heappop(heap)
+          if d > dist[u]:
+              continue
+          for v, w in adj[u]:
+              if d + w < dist[v]:
+                  dist[v] = d + w
+                  heapq.heappush(heap, (dist[v], v))
+    distractors:
+      - code: heapq.heappush(heap, (w, v))
+        why: Pushing the edge's own weight orders the heap like Prim's, not by distance from the source.
+      - code: "if d < dist[u]:"
+        why: An out-of-date entry has a larger d than the best known distance, not a smaller one.
+    indent: user
+    check: dist == [0, 3, 1, 4] and heap == []
+
+  - id: candidate-distance
+    type: choice
+    prompt: "`dijkstra_with(f)` runs Dijkstra where a neighbour reached over an edge of weight w, from a node popped at distance d, gets the candidate distance f(d, w). Which call returns the true distances from node 0?"
+    setup: |
+      edges = [(0, 1, 4), (0, 2, 1), (2, 1, 2), (1, 3, 1)]
+
+
+      def dijkstra_with(f):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * 4
+          dist[0] = 0
+          heap = [(0, 0)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if d > dist[u]:
+                  continue
+              for v, w in adj[u]:
+                  nd = f(d, w)
+                  if nd < dist[v]:
+                      dist[v] = nd
+                      heapq.heappush(heap, (nd, v))
+          return dist
+    options:
+      - code: "dijkstra_with(lambda d, w: d + w)"
+        correct: true
+      - code: "dijkstra_with(lambda d, w: w)"
+        why: That keys each node by its last edge alone, which is Prim's priority; a distance has to add up along the whole route.
+      - code: "dijkstra_with(lambda d, w: max(d, w))"
+        why: That measures the heaviest single edge on a route (a bottleneck path), not the route's total length.
+      - code: "dijkstra_with(lambda d, w: d + 1)"
+        why: That counts edges, as BFS does, and ignores the weights.
+    verify: {expect: "[0, 3, 1, 4]"}

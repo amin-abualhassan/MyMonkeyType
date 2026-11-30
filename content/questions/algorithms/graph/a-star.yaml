@@ -1,0 +1,301 @@
+id: algo.graph.a-star
+title: A* search on a grid
+topic: shortest-path
+tags: [graph, grid, heap, heuristic]
+difficulty: hard
+notes: Order the heap by f = g + h, the steps taken so far plus an estimate of the steps left. If the estimate never overestimates (Manhattan distance on a 4-way grid with unit steps), the first time the goal is popped its g is the fewest steps; with h = 0 it is plain Dijkstra.
+snippets: [algo.graph.a-star]
+related: [algo.graph.dijkstra, algo.graph.bfs-grid]
+preamble: |
+  import heapq
+  import random
+  from collections import deque
+
+
+  def brute_steps(grid, start, goal):
+      rows, cols = len(grid), len(grid[0])
+      if grid[start[0]][start[1]] or grid[goal[0]][goal[1]]:
+          return -1
+      dist = {start: 0}
+      q = deque([start])
+      while q:
+          r, c = q.popleft()
+          for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+              nr, nc = r + dr, c + dc
+              inside = 0 <= nr < rows and 0 <= nc < cols
+              if inside and grid[nr][nc] == 0 and (nr, nc) not in dist:
+                  dist[(nr, nc)] = dist[(r, c)] + 1
+                  q.append((nr, nc))
+      return dist.get(goal, -1)
+
+
+  DETOUR = [
+      [0, 0, 0, 0],
+      [1, 1, 1, 0],
+      [0, 0, 0, 0],
+      [0, 1, 1, 1],
+  ]
+  NARROW = [[0, 0], [0, 0], [0, 0], [0, 1], [0, 0]]
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          rows, cols = rng.randint(1, 6), rng.randint(1, 6)
+          grid = [[int(rng.random() < 0.3) for _ in range(cols)] for _ in range(rows)]
+          start = (rng.randrange(rows), rng.randrange(cols))
+          goal = (rng.randrange(rows), rng.randrange(cols))
+          assert a_star(grid, start, goal) == brute_steps(grid, start, goal), (grid, start, goal)
+questions:
+  - id: trace-f
+    type: trace
+    prompt: The goal is two rows straight down, behind a wall. What is `(f, g, (r, c))` the third time execution reaches the marked line?
+    code: |
+      import heapq
+
+      grid = [
+          [0, 0, 0, 0],
+          [1, 1, 1, 0],
+          [0, 0, 0, 0],
+          [0, 1, 1, 1],
+      ]
+      rows, cols = 4, 4
+      start, goal = (0, 0), (2, 0)
+      dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+
+      def h(r, c):
+          return abs(r - goal[0]) + abs(c - goal[1])
+
+
+      dist = {start: 0}
+      heap = [(h(*start), 0, start)]
+      while heap:
+          f, g, (r, c) = heapq.heappop(heap)
+          # @here
+          if (r, c) == goal:
+              break
+          if g > dist[(r, c)]:
+              continue
+          for dr, dc in dirs:
+              nr, nc = r + dr, c + dc
+              if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                  ng = g + 1
+                  if ng < dist.get((nr, nc), float("inf")):
+                      dist[(nr, nc)] = ng
+                      heapq.heappush(heap, (ng + h(nr, nc), ng, (nr, nc)))
+    ask: (f, g, (r, c))
+    hit: 3
+    answer: "(6, 2, (0, 2))"
+    notes: f starts at 2 (the straight-line guess) and rises by 2 with each step to the right, since each one adds a step and moves away from the goal. Once the route turns the corner, f stays at 8, the true length.
+
+  - id: pattern
+    type: pattern
+    prompt: In a strategy game with a huge tile map and blocked tiles, the player clicks a target tile and the unit must walk there in as few moves as possible. The search should head toward the clicked tile instead of spreading out evenly in every direction.
+    answer: a-star
+    distractors:
+      - pattern: bfs
+        why: It also finds the fewest moves, but it spreads evenly in all directions and explores far more tiles than needed on a huge map.
+      - pattern: greedy
+        why: Always stepping to the tile that looks closest to the target can walk into dead ends and return a longer route.
+      - pattern: dfs
+        why: Going deep first finds some route, not the one with the fewest moves.
+
+  - id: fill-a-star
+    type: fill
+    prompt: Fill in the goal test, the test for a better route to the neighbour, and the neighbour's priority.
+    template: |
+      def a_star(grid, start, goal):
+          rows, cols = len(grid), len(grid[0])
+          if grid[start[0]][start[1]] or grid[goal[0]][goal[1]]:
+              return -1
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+          def h(r, c):
+              return abs(r - goal[0]) + abs(c - goal[1])
+
+          dist = {start: 0}
+          heap = [(h(*start), 0, start)]
+          while heap:
+              _, g, (r, c) = heapq.heappop(heap)
+              if {{(r, c) == goal}}:
+                  return g
+              if g > dist[(r, c)]:
+                  continue
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                      ng = g + 1
+                      if {{ng < dist.get((nr, nc), float("inf"))}}:
+                          dist[(nr, nc)] = ng
+                          heapq.heappush(heap, ({{ng + h(nr, nc)}}, ng, (nr, nc)))
+          return -1
+    blanks:
+      - {}
+      - {}
+      - {requires: [h]}
+    tests: |
+      def test_detours():
+          case(a_star, (DETOUR, (0, 0), (2, 0)), 8)
+          case(a_star, (DETOUR, (0, 0), (3, 0)), 9)
+          case(a_star, (NARROW, (0, 0), (4, 1)), 5)
+
+
+      def test_edge_cases():
+          case(a_star, ([[0]], (0, 0), (0, 0)), 0)
+          case(a_star, ([[1, 0]], (0, 0), (0, 1)), -1)
+          case(a_star, ([[0, 1, 0], [1, 0, 0], [0, 0, 0]], (0, 0), (2, 2)), -1)
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(141)
+
+  - id: fix-priority
+    type: fix
+    prompt: "`a_star(grid, start, goal)` should return the fewest up/down/left/right steps from `start` to `goal` (0 open, 1 wall), or -1."
+    symptom: On the grid [[0, 0], [0, 0], [0, 0], [0, 1], [0, 0]] from (0, 0) to (4, 1) it returns 7, but 5 steps are enough.
+    buggy: |
+      def a_star(grid, start, goal):
+          rows, cols = len(grid), len(grid[0])
+          if grid[start[0]][start[1]] or grid[goal[0]][goal[1]]:
+              return -1
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+          def h(r, c):
+              return abs(r - goal[0]) + abs(c - goal[1])
+
+          dist = {start: 0}
+          heap = [(h(*start), 0, start)]
+          while heap:
+              _, g, (r, c) = heapq.heappop(heap)
+              if (r, c) == goal:
+                  return g
+              if g > dist[(r, c)]:
+                  continue
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                      ng = g + 1
+                      if ng < dist.get((nr, nc), float("inf")):
+                          dist[(nr, nc)] = ng
+                          heapq.heappush(heap, (h(nr, nc), ng, (nr, nc)))
+          return -1
+    answer: |
+      def a_star(grid, start, goal):
+          rows, cols = len(grid), len(grid[0])
+          if grid[start[0]][start[1]] or grid[goal[0]][goal[1]]:
+              return -1
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+          def h(r, c):
+              return abs(r - goal[0]) + abs(c - goal[1])
+
+          dist = {start: 0}
+          heap = [(h(*start), 0, start)]
+          while heap:
+              _, g, (r, c) = heapq.heappop(heap)
+              if (r, c) == goal:
+                  return g
+              if g > dist[(r, c)]:
+                  continue
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                      ng = g + 1
+                      if ng < dist.get((nr, nc), float("inf")):
+                          dist[(nr, nc)] = ng
+                          heapq.heappush(heap, (ng + h(nr, nc), ng, (nr, nc)))
+          return -1
+    tests: |
+      def test_fewest_steps():
+          case(a_star, (NARROW, (0, 0), (4, 1)), 5)
+          case(a_star, (DETOUR, (0, 0), (2, 0)), 8)
+
+
+      def test_walls_at_the_ends():
+          case(a_star, ([[1, 0]], (0, 0), (0, 1)), -1)
+          case(a_star, ([[0, 1]], (0, 0), (0, 1)), -1)
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(142)
+    notes: Ordering by the estimate alone is greedy best-first search. It rushes toward the goal and returns the first route that arrives, which need not be the shortest; adding g makes the order respect the steps already spent.
+
+  - id: order-neighbours
+    type: parsons
+    prompt: Cell (0, 1) has just been popped with g = 1. Order and indent the lines that push its improved neighbours.
+    setup: |
+      grid = [[0, 0, 0], [0, 1, 0], [0, 0, 0]]
+      rows, cols = 3, 3
+      goal = (2, 2)
+      dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+
+      def h(r, c):
+          return abs(r - goal[0]) + abs(c - goal[1])
+
+
+      r, c, g = 0, 1, 1
+      dist = {(0, 0): 0, (0, 1): 1, (1, 0): 1}
+      heap = [(4, 1, (1, 0))]
+    answer: |
+      for dr, dc in dirs:
+          nr, nc = r + dr, c + dc
+          if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+              ng = g + 1
+              if ng < dist.get((nr, nc), float("inf")):
+                  dist[(nr, nc)] = ng
+                  heapq.heappush(heap, (ng + h(nr, nc), ng, (nr, nc)))
+    distractors:
+      - code: heapq.heappush(heap, (h(nr, nc), ng, (nr, nc)))
+        why: Ordering by the estimate alone is greedy best-first search; it can return a longer route.
+      - code: ng = g + h(nr, nc)
+        why: g counts real steps taken; the estimate belongs only in the priority.
+    indent: user
+    check: "dist == {(0, 0): 0, (0, 1): 1, (1, 0): 1, (0, 2): 2} and sorted(heap) == [(4, 1, (1, 0)), (4, 2, (0, 2))]"
+
+  - id: which-priorities
+    type: choice
+    multi: true
+    prompt: "`astar_with(p)` runs the grid search with heap priority p(g, h) for every pushed cell (g the steps so far, h the Manhattan distance left) and returns its answers on two grids. Which priorities still give the fewest steps on every grid? Pick all that do."
+    setup: |
+      RING = [[0, 0, 0], [0, 1, 0], [0, 0, 0], [1, 0, 1], [1, 0, 0]]
+
+
+      def astar_with(p):
+          def run(grid, start, goal):
+              rows, cols = len(grid), len(grid[0])
+              dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+              def h(r, c):
+                  return abs(r - goal[0]) + abs(c - goal[1])
+
+              dist = {start: 0}
+              heap = [(p(0, h(*start)), 0, start)]
+              while heap:
+                  _, g, (r, c) = heapq.heappop(heap)
+                  if (r, c) == goal:
+                      return g
+                  if g > dist[(r, c)]:
+                      continue
+                  for dr, dc in dirs:
+                      nr, nc = r + dr, c + dc
+                      if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 0:
+                          ng = g + 1
+                          if ng < dist.get((nr, nc), float("inf")):
+                              dist[(nr, nc)] = ng
+                              heapq.heappush(heap, (p(ng, h(nr, nc)), ng, (nr, nc)))
+              return -1
+
+          return run(NARROW, (0, 0), (4, 1)), run(RING, (0, 0), (4, 2))
+    options:
+      - code: "astar_with(lambda g, h: g + h)"
+        correct: true
+      - code: "astar_with(lambda g, h: g)"
+        correct: true
+      - code: "astar_with(lambda g, h: h)"
+        why: Ordering by the estimate alone is greedy best-first search; it rushes at the goal and can return a longer route.
+      - code: "astar_with(lambda g, h: g + 3 * h)"
+        why: An estimate that can overestimate breaks the guarantee; the goal may be popped before the cells of a cheaper route have been expanded.
+    verify: {expect: "(5, 6)"}
+    notes: Priority g alone is Dijkstra, which is always right, just slower. g + h is right because Manhattan distance never overestimates here; inflating it (3 × h) trades correctness for speed, and h alone ignores the steps already spent.
