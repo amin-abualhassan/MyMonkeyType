@@ -229,3 +229,43 @@ test("Stats → Questions and the Today panel count concepts", async ({
   await expect(page.getByTestId("question")).toBeVisible();
   expect(query(page).get("qmis")).toBe("1");
 });
+
+test("Concept review's summary counts every question asked, revealed ones too", async ({
+  page,
+  request,
+}) => {
+  // one new concept a day: its intro, a recognition and a production question
+  await resetUser(request, {
+    settings: { questions: { newConceptsPerDay: 1 } },
+  });
+  await page.goto("/");
+  await page.getByTestId("today-concept-review").click();
+  await expect(page.getByTestId("recipe-step-label")).toHaveText(
+    "questions · up to today's limit",
+  );
+  await page.getByTestId("recipe-continue").click();
+  await expect(page.getByTestId("q-intro")).toBeVisible();
+  await page.getByTestId("q-intro").getByRole("button").click();
+  let asked = 0;
+  const done = page.getByTestId("recipe-interstitial");
+  for (let k = 0; k < 6; k++) {
+    await expect(page.getByTestId("question").or(done)).toBeVisible();
+    if (await done.isVisible()) break;
+    await page.keyboard.press("Control+'");
+    const skip = page.getByTestId("q-skip");
+    await skip.click();
+    asked++;
+    // the next question shows no skip until it is revealed
+    await expect(skip).toHaveCount(0);
+  }
+  expect(asked).toBe(2);
+  await expect(page.getByTestId("recipe-interstitial")).toContainText(
+    "step 3 of 3",
+  );
+  await page.keyboard.press("Alt+n");
+  await expect(page.getByTestId("recipe-summary")).toBeVisible();
+  await expect(
+    page.getByTestId("recipe-steps").locator('[data-step="1"]'),
+  ).toContainText("2 questions · 0 right first time");
+  await expect(page.getByTestId("recipe-attempts")).toHaveText("2");
+});

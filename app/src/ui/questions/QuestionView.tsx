@@ -203,7 +203,8 @@ export function QuestionView({
     }
   };
 
-  const record = (v: Verdict, payload: unknown, submitMs: number) => {
+  /** records the first submission (or a reveal); returns the attempt's id */
+  const record = (v: Verdict, payload: unknown, submitMs: number): string => {
     const id = crypto.randomUUID();
     const wrong =
       q.type === "parsons"
@@ -238,6 +239,7 @@ export function QuestionView({
     };
     void addQuestionAttempt(attempt);
     setFirst({ id, ok: v.ok });
+    return id;
   };
 
   const submit = async () => {
@@ -280,9 +282,12 @@ export function QuestionView({
         kind: "revealed",
         reason: "The answer was revealed.",
       };
-      const id = crypto.randomUUID();
-      record(v, answerPayload(), Math.round(performance.now() - shownAt));
-      attemptId = id;
+      // the recorded attempt's own id (the step's results look it up)
+      attemptId = record(
+        v,
+        answerPayload(),
+        Math.round(performance.now() - shownAt),
+      );
       ok = false;
     }
     onNext({
