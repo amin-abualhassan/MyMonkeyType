@@ -1,0 +1,205 @@
+id: algo.manacher
+title: Longest palindromic substring (Manacher)
+topic: string
+tags: [palindrome, linear-time]
+difficulty: hard
+notes: Interleave `#` so every palindrome has odd length and a centre. Inside the rightmost palindrome found
+  so far, a position starts from its mirror's radius (capped at right - i) instead of 0, so the expansion
+  work adds up to O(n). A radius p[i] in t is a length in s, starting at (i - p[i]) // 2.
+snippets: [algo.string.manacher]
+related: [algo.z-algorithm, algo.kmp]
+preamble: |
+  import random
+
+
+  def radii(s):
+      t = "^#" + "#".join(s) + "#$"
+      p = [0] * len(t)
+      center = right = 0
+      for i in range(1, len(t) - 1):
+          if i < right:
+              p[i] = min(right - i, p[2 * center - i])
+          while t[i + p[i] + 1] == t[i - p[i] - 1]:
+              p[i] += 1
+          if i + p[i] > right:
+              center, right = i, i + p[i]
+      return p
+
+
+  def brute_longest(s):
+      for length in range(len(s), 0, -1):
+          for start in range(len(s) - length + 1):
+              sub = s[start : start + length]
+              if sub == sub[::-1]:
+                  return sub
+      return ""
+questions:
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `longest_palindrome` reuses the mirror's radius inside the rightmost
+      palindrome seen so far and keeps that palindrome up to date.
+    template: |
+      def longest_palindrome(s):
+          t = "^#" + "#".join(s) + "#$"
+          p = [0] * len(t)
+          center = right = 0
+          for i in range(1, len(t) - 1):
+              if i < right:
+                  p[i] = {{min(right - i, p[2 * center - i])}}
+              while t[i + p[i] + 1] == t[i - p[i] - 1]:
+                  p[i] += 1
+              if i + p[i] > right:
+                  center, right = {{i, i + p[i]}}
+          i = max(range(len(t)), key=lambda j: p[j])
+          start = (i - p[i]) // 2
+          return s[start : start + p[i]]
+    tests: |
+      def test_examples():
+          case(longest_palindrome, ("xabacd",), "aba")
+          case(longest_palindrome, ("xyzzyq",), "yzzy")
+          case(longest_palindrome, ("abab",), "aba")
+          case(longest_palindrome, ("",), "")
+          case(longest_palindrome, ("abc",), "a")
+
+
+      def test_linear_time():
+          assert longest_palindrome("a" * 20000) == "a" * 20000
+          assert longest_palindrome("ab" * 10000) == "ab" * 9999 + "a"
+
+
+      def test_matches_brute_force():
+          rng = random.Random(101)
+          for _ in range(200):
+              s = "".join(rng.choice("abc") for _ in range(rng.randint(0, 12)))
+              case(longest_palindrome, (s,), brute_longest(s))
+
+  - id: w1
+    type: write
+    prompt: "`t = \"^#\" + \"#\".join(s) + \"#$\"` and `p[i]` is the radius of the longest palindrome of
+      `t` centred at `t[i]`, not counting the centre. Write `longest_from_radii(s, p)` returning the
+      longest palindrome of `s` (the leftmost one if several tie)."
+    answer: |
+      def longest_from_radii(s, p):
+          i = max(range(len(p)), key=lambda j: p[j])
+          start = (i - p[i]) // 2
+          return s[start : start + p[i]]
+    tests: |
+      def test_odd_and_even():
+          case(longest_from_radii, ("xabacd", radii("xabacd")), "aba")
+          case(longest_from_radii, ("xyzzyq", radii("xyzzyq")), "yzzy")
+          case(longest_from_radii, ("racecars", radii("racecars")), "racecar")
+
+
+      def test_edges_and_ties():
+          case(longest_from_radii, ("", radii("")), "")
+          case(longest_from_radii, ("q", radii("q")), "q")
+          case(longest_from_radii, ("abacdc", radii("abacdc")), "aba")
+          case(longest_from_radii, ("xxyy", radii("xxyy")), "xx")
+
+
+      def test_random():
+          rng = random.Random(102)
+          for _ in range(100):
+              s = "".join(rng.choice("ab") for _ in range(rng.randint(0, 10)))
+              case(longest_from_radii, (s, radii(s)), brute_longest(s))
+
+  - id: fx1
+    type: fix
+    symptom: "`longest_palindrome('abab')` raises IndexError instead of returning `'aba'`."
+    buggy: |
+      def longest_palindrome(s):
+          t = "^#" + "#".join(s) + "#$"
+          p = [0] * len(t)
+          center = right = 0
+          for i in range(1, len(t) - 1):
+              if i < right:
+                  p[i] = p[2 * center - i]
+              while t[i + p[i] + 1] == t[i - p[i] - 1]:
+                  p[i] += 1
+              if i + p[i] > right:
+                  center, right = i, i + p[i]
+          i = max(range(len(t)), key=lambda j: p[j])
+          start = (i - p[i]) // 2
+          return s[start : start + p[i]]
+    answer: |
+      def longest_palindrome(s):
+          t = "^#" + "#".join(s) + "#$"
+          p = [0] * len(t)
+          center = right = 0
+          for i in range(1, len(t) - 1):
+              if i < right:
+                  p[i] = min(right - i, p[2 * center - i])
+              while t[i + p[i] + 1] == t[i - p[i] - 1]:
+                  p[i] += 1
+              if i + p[i] > right:
+                  center, right = i, i + p[i]
+          i = max(range(len(t)), key=lambda j: p[j])
+          start = (i - p[i]) // 2
+          return s[start : start + p[i]]
+    tests: |
+      def test_examples():
+          case(longest_palindrome, ("abab",), "aba")
+          case(longest_palindrome, ("xabacd",), "aba")
+          case(longest_palindrome, ("aaaa",), "aaaa")
+
+
+      def test_linear_time():
+          assert longest_palindrome("a" * 20000) == "a" * 20000
+
+
+      def test_matches_brute_force():
+          rng = random.Random(103)
+          for _ in range(150):
+              s = "".join(rng.choice("abc") for _ in range(rng.randint(0, 12)))
+              case(longest_palindrome, (s,), brute_longest(s))
+
+  - id: t1
+    type: trace
+    prompt: For `s = "abaaba"`, `t` is `"^#a#b#a#a#b#a#$"`. What is `p[i]` the 7th time execution reaches
+      the marked line (i = 7, the `#` between the two middle a's)?
+    code: |
+      s = "abaaba"
+      t = "^#" + "#".join(s) + "#$"
+      p = [0] * len(t)
+      center = right = 0
+      for i in range(1, len(t) - 1):
+          if i < right:
+              p[i] = min(right - i, p[2 * center - i])
+          while t[i + p[i] + 1] == t[i - p[i] - 1]:
+              p[i] += 1
+          # @here
+          if i + p[i] > right:
+              center, right = i, i + p[i]
+    ask: p[i]
+    hit: 7
+    answer: "6"
+    notes: The whole of s is a palindrome around that centre, and a radius in t equals a length in s.
+
+  - id: c1
+    type: choice
+    prompt: Why does Manacher's algorithm work on `"^#" + "#".join(s) + "#$"` instead of on `s` itself?
+    options:
+      - text: With a `#` between every pair of letters, every palindrome has odd length and a centre, so
+          even ones like "abba" are found by the same loop.
+        correct: true
+      - text: The `#` characters stop the expansion at both ends of the string.
+        why: That is the job of ^ and $, two different sentinels, so the loop never needs a bounds check.
+      - text: It makes each radius twice the palindrome's length, which is easier to compare.
+        why: A radius in t equals the palindrome's length in s exactly; nothing is doubled.
+      - text: It makes the string's length even, which the mirror formula needs.
+        why: t always has odd length (2n + 3); the mirror of i around center is 2 * center - i for any
+          length.
+
+  - id: pt1
+    type: pattern
+    prompt: Count how many substrings of a string read the same forwards and backwards (each start and end
+      position counts separately), in time linear in the string's length.
+    answer: manacher
+    distractors:
+      - pattern: dp-2d
+        why: A table of which ranges are mirrored costs O(n²) time and space.
+      - pattern: two-pointers
+        why: Expanding outwards from each of the 2n - 1 centres works but takes O(n²) on strings like
+          "aaaa...".
+      - pattern: z-function
+        why: The z array compares positions with the string's start, not mirror images around a centre.

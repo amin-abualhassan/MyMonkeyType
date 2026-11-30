@@ -1,0 +1,166 @@
+id: algo.matrix-power
+title: Matrix exponentiation for linear recurrences
+topic: matrix
+tags: [math, dp, recurrence]
+difficulty: hard
+notes: An order-k linear recurrence is one k×k matrix applied again and again to the state
+  [a[i], ..., a[i - k + 1]], so a[n] needs that matrix to the power n - k + 1. Square-and-multiply from the
+  identity makes it O(k³ log n) instead of O(n) steps.
+snippets: [algo.math.matrix-power]
+related: [algo.fast-power]
+preamble: |
+  import random
+
+
+  def mat_mult(a, b, mod):
+      n = len(a)
+      res = [[0] * n for _ in range(n)]
+      for i in range(n):
+          for k in range(n):
+              for j in range(n):
+                  res[i][j] = (res[i][j] + a[i][k] * b[k][j]) % mod
+      return res
+
+
+  def mat_pow(m, exp, mod):
+      n = len(m)
+      res = [[int(i == j) for j in range(n)] for i in range(n)]
+      while exp > 0:
+          if exp & 1:
+              res = mat_mult(res, m, mod)
+          m = mat_mult(m, m, mod)
+          exp >>= 1
+      return res
+
+
+  def brute_recurrence(coeffs, first, n, mod):
+      a = list(first)
+      while len(a) <= n:
+          a.append(sum(c * a[-1 - j] for j, c in enumerate(coeffs)))
+      return a[n] % mod
+questions:
+  - id: w1
+    type: write
+    prompt: "Write `companion(coeffs)` returning the k×k matrix (k = len(coeffs)) that turns the state
+      `[a[i], a[i - 1], ..., a[i - k + 1]]` into the next state when the recurrence is
+      `a[i + 1] = coeffs[0] * a[i] + coeffs[1] * a[i - 1] + ...`. For `[1, 1]` (Fibonacci) it is
+      `[[1, 1], [1, 0]]`."
+    answer: |
+      def companion(coeffs):
+          k = len(coeffs)
+          return [coeffs] + [[int(j == i) for j in range(k)] for i in range(k - 1)]
+    tests: |
+      def test_small():
+          case(companion, ([1, 1],), [[1, 1], [1, 0]])
+          case(companion, ([7],), [[7]])
+          case(companion, ([2, 3, 5],), [[2, 3, 5], [1, 0, 0], [0, 1, 0]])
+
+
+      def test_order_four():
+          case(
+              companion,
+              ([1, 0, 0, 4],),
+              [[1, 0, 0, 4], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]],
+          )
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `linear_recurrence` returns `a[n] % mod`, where `m` maps the state
+      `[a[i], ..., a[i - k + 1]]` (newest first) to the next one and `first` holds a[0..k-1].
+    template: |
+      def linear_recurrence(coeffs, first, n, mod):
+          k = len(coeffs)
+          if n < k:
+              return first[n] % mod
+          m = [coeffs] + [[int(j == i) for j in range(k)] for i in range(k - 1)]
+          p = mat_pow(m, {{n - k + 1}}, mod)
+          return sum(p[0][j] * {{first[k - 1 - j]}} for j in range(k)) % mod
+    tests: |
+      def test_fibonacci():
+          fib = [linear_recurrence([1, 1], [0, 1], n, 1000) for n in range(10)]
+          assert fib == [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+
+
+      def test_matches_brute_force():
+          rng = random.Random(12)
+          for _ in range(150):
+              k = rng.randint(1, 3)
+              coeffs = [rng.randint(-3, 5) for _ in range(k)]
+              first = [rng.randint(-5, 9) for _ in range(k)]
+              n = rng.randint(0, 30)
+              mod = rng.randint(2, 1000)
+              expected = brute_recurrence(coeffs, first, n, mod)
+              case(linear_recurrence, (coeffs, first, n, mod), expected)
+
+  - id: fx1
+    type: fix
+    symptom: "`mat_mult([[1, 2], [3, 4]], [[5, 6], [7, 8]], 1000)` returns `[[14, 16], [28, 32]]`
+      instead of `[[19, 22], [43, 50]]`."
+    buggy: |
+      def mat_mult(a, b, mod):
+          n = len(a)
+          res = [[0] * n for _ in range(n)]
+          for i in range(n):
+              for k in range(n):
+                  for j in range(n):
+                      res[i][j] = a[i][k] * b[k][j] % mod
+          return res
+    answer: |
+      def mat_mult(a, b, mod):
+          n = len(a)
+          res = [[0] * n for _ in range(n)]
+          for i in range(n):
+              for k in range(n):
+                  for j in range(n):
+                      res[i][j] = (res[i][j] + a[i][k] * b[k][j]) % mod
+          return res
+    tests: |
+      def test_products():
+          case(mat_mult, ([[1, 2], [3, 4]], [[5, 6], [7, 8]], 1000), [[19, 22], [43, 50]])
+          case(mat_mult, ([[1, 1], [1, 0]], [[1, 1], [1, 0]], 1000), [[2, 1], [1, 1]])
+          case(mat_mult, ([[4]], [[5]], 7), [[6]])
+
+
+      def test_identity_and_mod():
+          eye = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+          m = [[2, 7, 1], [8, 2, 8], [1, 8, 2]]
+          case(mat_mult, (eye, m, 100), m)
+          case(mat_mult, (m, m, 10), [[1, 6, 0], [0, 4, 0], [8, 9, 9]])
+
+  - id: p1
+    type: predict
+    prompt: "`mat_pow` raises a matrix to a power by squaring, starting from the identity. What does this
+      give?"
+    code: |
+      mat_pow([[1, 1], [1, 0]], 5, 1000)
+    answer: "[[8, 5], [5, 3]]"
+    notes: The Fibonacci matrix to the power t is [[F(t + 1), F(t)], [F(t), F(t - 1)]].
+
+  - id: cx1
+    type: complexity
+    prompt: Time and space of `linear_recurrence([1, 1], [0, 1], n, mod)` (Fibonacci, so every matrix is
+      2×2) as n grows?
+    code: |
+      def linear_recurrence(coeffs, first, n, mod):
+          k = len(coeffs)
+          if n < k:
+              return first[n] % mod
+          m = [coeffs] + [[int(j == i) for j in range(k)] for i in range(k - 1)]
+          p = mat_pow(m, n - k + 1, mod)
+          return sum(p[0][j] * first[k - 1 - j] for j in range(k)) % mod
+    time: O(log n)
+    space: O(1)
+
+  - id: pt1
+    type: pattern
+    prompt: A staircase has n steps, with n up to 10^18. You climb 1, 2 or 3 steps at a time. Count the
+      different ways to reach the top, modulo 1,000,000,007.
+    answer: matrix-exponentiation
+    distractors:
+      - pattern: dp-1d
+        why: One table entry per step is right for small n, but here it means 10^18 steps.
+      - pattern: fast-power
+        why: The count isn't one number multiplied by itself; each value depends on the previous three,
+          and a single number can't carry that state.
+      - pattern: memoization
+        why: Caching the counts still computes every step once and recurses 10^18 deep.
