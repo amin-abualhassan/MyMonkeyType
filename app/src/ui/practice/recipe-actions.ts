@@ -14,6 +14,7 @@ import {
   type RecipeData,
   type RecipeRun,
   type StepResult,
+  RECIPE_REDIRECTS,
 } from "../../practice/recipes.ts";
 
 export const LAST_RECIPE_KEY = "lastRecipe";
@@ -34,7 +35,11 @@ function save(run: RecipeRun | null): void {
 export function savedRecipe(): RecipeRun | null {
   const raw = useData.getState().user.settings[LAST_RECIPE_KEY];
   const p = recipeRunSchema.safeParse(raw);
-  return p.success && p.data.phase !== "done" ? (p.data as RecipeRun) : null;
+  if (!p.success || p.data.phase === "done") return null;
+  // a run of a retired recipe (Syntax drills) is not resumed: its id now
+  // starts Concept review, from the Today panel or the palette (S7)
+  if (RECIPE_REDIRECTS[p.data.recipeId]) return null;
+  return p.data as RecipeRun;
 }
 
 export function beginRecipe(

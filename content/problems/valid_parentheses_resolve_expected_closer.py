@@ -11,6 +11,7 @@
 # variant_of: lc.valid-parentheses
 # drill_type: resolve
 # recall: true
+# requires: [Dict, pop]
 # prompt: Re-solve Valid Parentheses from a blank editor, in this style - a dict from
 #   each opener to its closer, and a stack of the closers still expected. On an opener
 #   push its closer; on a closer the stack must be non-empty and pop exactly that char.

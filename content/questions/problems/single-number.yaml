@@ -1,0 +1,102 @@
+id: problem.single-number
+title: Single Number
+topic: array
+difficulty: easy
+notes: x ^ x == 0, x ^ 0 == x, and XOR ignores order, so XOR-ing the whole list cancels every pair and
+  leaves the single value. Works for negatives too.
+snippets:
+- lc.single-number
+preamble: |
+  import random
+  from collections import Counter
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: In a non-empty list, every value occurs exactly twice except one value that occurs once. Find
+    that lone value in linear time with constant extra space.
+  answer:
+  - bit-manip
+  distractors:
+  - pattern: hashing
+    why: A set of the values seen so far finds it, but needs O(n) extra space, and only constant space
+      is allowed.
+  - pattern: counting
+    why: Counting each value needs a table as big as the number of distinct values, which isn't constant
+      space.
+  - pattern: two-pointers
+    why: Equal values can sit anywhere, so pairing them up from the ends needs a sort first, which is
+      O(n log n).
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n numbers?
+  code: |
+    class Solution:
+        def singleNumber(self, nums: List[int]) -> int:
+            res = 0
+            for num in nums:
+                res ^= num
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def singleNumber(self, nums: List[int]) -> int:
+            res = 0
+            for num in nums:
+                {{res ^= num}}
+            return res
+  tests: |
+    def brute_single(nums):
+        return next(v for v, c in Counter(nums).items() if c == 1)
+
+
+    def test_single_number():
+        s = Solution()
+        assert s.singleNumber([8]) == 8
+        assert s.singleNumber([3, 5, 3]) == 5
+        assert s.singleNumber([6, 1, 9, 1, 6]) == 9
+
+
+    def test_negatives_and_zero():
+        s = Solution()
+        assert s.singleNumber([-4, 2, 2]) == -4
+        assert s.singleNumber([0, -7, -7]) == 0
+        assert s.singleNumber([-30000, 30000, 30000]) == -30000
+        assert s.singleNumber([5, -5, 5]) == -5
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def singleNumber(self, nums: List[int]) -> int:
+            res = 0
+            for num in nums:
+                res ^= num
+            return res
+  distractors:
+  - code: res = 1
+    why: Starting at 1 flips the lowest bit of the answer; 0 is the value that XOR leaves unchanged.
+  - code: res += num
+    why: Adding doesn't cancel the pairs; only XOR turns x and x into 0 whatever the order.
+  tests: |
+    def brute_single(nums):
+        return next(v for v, c in Counter(nums).items() if c == 1)
+
+
+    def test_single_number():
+        s = Solution()
+        assert s.singleNumber([8]) == 8
+        assert s.singleNumber([3, 5, 3]) == 5
+        assert s.singleNumber([6, 1, 9, 1, 6]) == 9
+
+
+    def test_negatives_and_zero():
+        s = Solution()
+        assert s.singleNumber([-4, 2, 2]) == -4
+        assert s.singleNumber([0, -7, -7]) == 0
+        assert s.singleNumber([-30000, 30000, 30000]) == -30000
+        assert s.singleNumber([5, -5, 5]) == -5

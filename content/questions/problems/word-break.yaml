@@ -1,0 +1,127 @@
+id: problem.word-break
+title: Word Break
+topic: dp
+difficulty: medium
+notes: dp[i] says whether the first i characters can be cut, with dp[0] = True; prefix i works if some
+  shorter prefix j works and s[j:i] is a word. Taking the longest match first fails, so try every j.
+snippets:
+- lc.word-break
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Decide whether s can be cut into consecutive pieces that each appear in wordDict. A dictionary
+    word may be used any number of times.
+  answer:
+  - dp-1d
+  - memoization
+  distractors:
+  - pattern: greedy
+    why: Taking the longest matching word first can strand the rest; with words ab, abc and cd, taking
+      abc from "abcd" leaves an unmatched d.
+  - pattern: backtracking
+    why: Trying every cut without remembering results re-solves the same suffixes and is exponential on
+      inputs like "aaaa...ab".
+  - pattern: dp-2d
+    why: A table over every (start, end) pair is more than needed; whether a prefix can be cut is one
+      boolean per length.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for s of length n? Ignore the time and space to build the word
+    set.
+  code: |
+    class Solution:
+        def wordBreak(self, s: str, wordDict: List[str]) -> bool:
+            words = set(wordDict)
+            n = len(s)
+            dp = [False] * (n + 1)
+            dp[0] = True
+            for i in range(1, n + 1):
+                for j in range(i):
+                    if dp[j] and s[j:i] in words:
+                        dp[i] = True
+                        break
+            return dp[n]
+  time: O(n³)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def wordBreak(self, s: str, wordDict: List[str]) -> bool:
+            words = set(wordDict)
+            n = len(s)
+            dp = [False] * (n + 1)
+            dp[0] = True
+            for i in range(1, n + 1):
+                for j in range(i):
+                    {{if dp[j] and s[j:i] in words:}}
+                        dp[i] = True
+                        break
+            return dp[n]
+  tests: |
+    def brute_break(s, words):
+        if not s:
+            return True
+        return any(s.startswith(w) and brute_break(s[len(w) :], words) for w in words)
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.wordBreak("redbluered", ["red", "blue"]) is True
+        assert sol.wordBreak("redblu", ["red", "blue"]) is False
+        assert sol.wordBreak("carpet", ["car", "carp", "et"]) is True
+        assert sol.wordBreak("abcd", ["a", "abc", "b", "cd"]) is True
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.wordBreak("x", ["x"]) is True
+        assert sol.wordBreak("x", ["y"]) is False
+        assert sol.wordBreak("aaaaab", ["a", "aa", "aaa"]) is False
+        assert sol.wordBreak("aaaa", ["aaa"]) is False
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def wordBreak(self, s: str, wordDict: List[str]) -> bool:
+            words = set(wordDict)
+            n = len(s)
+            dp = [False] * (n + 1)
+            dp[0] = True
+            for i in range(1, n + 1):
+                for j in range(i):
+                    if dp[j] and s[j:i] in words:
+                        dp[i] = True
+                        break
+            return dp[n]
+  distractors:
+  - code: 'if s[j:i] in words:'
+    why: A word ending at i only helps if the part before it can be cut too, so dp[j] must also hold.
+  - code: return dp[n - 1]
+    why: dp[i] is about the first i characters, so the whole string is dp[n].
+  tests: |
+    def brute_break(s, words):
+        if not s:
+            return True
+        return any(s.startswith(w) and brute_break(s[len(w) :], words) for w in words)
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.wordBreak("redbluered", ["red", "blue"]) is True
+        assert sol.wordBreak("redblu", ["red", "blue"]) is False
+        assert sol.wordBreak("carpet", ["car", "carp", "et"]) is True
+        assert sol.wordBreak("abcd", ["a", "abc", "b", "cd"]) is True
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.wordBreak("x", ["x"]) is True
+        assert sol.wordBreak("x", ["y"]) is False
+        assert sol.wordBreak("aaaaab", ["a", "aa", "aaa"]) is False
+        assert sol.wordBreak("aaaa", ["aaa"]) is False

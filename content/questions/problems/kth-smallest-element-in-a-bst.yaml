@@ -1,0 +1,142 @@
+id: problem.kth-smallest-element-in-a-bst
+title: Kth Smallest Element in a BST
+topic: bst
+difficulty: medium
+notes: An inorder walk of a BST visits values in sorted order. Run it iteratively with a stack and stop
+  at the k-th pop instead of collecting every value.
+snippets:
+- lc.kth-smallest-element-in-a-bst
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+questions:
+- id: pattern
+  type: pattern
+  prompt: A binary tree is ordered so that every node's value is larger than everything in its left subtree
+    and smaller than everything in its right subtree. Return its k-th smallest value, where k = 1 means
+    the smallest and k never exceeds the number of nodes.
+  answer:
+  - iterative-traversal
+  - dfs
+  - recursion
+  distractors:
+  - pattern: level-order
+    why: Level by level visits values in no sorted order, so the k-th node visited isn't the k-th smallest.
+  - pattern: bfs
+    why: A queue visits nodes by depth, not by value, so it ignores the order the tree keeps.
+  - pattern: top-k
+    why: A heap of k values works on any tree in O(n log k), ignoring that the tree is already ordered.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a tree of height h, asked for the k-th value?
+  code: |
+    class Solution:
+        def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:
+            stack = []
+            cur = root
+            while cur or stack:
+                while cur:
+                    stack.append(cur)
+                    cur = cur.left
+                cur = stack.pop()
+                k -= 1
+                if k == 0:
+                    return cur.val
+                cur = cur.right
+  time: O(h + k)
+  space: O(h)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the walk visits the nodes in sorted order.
+  template: |
+    class Solution:
+        def kthSmallest(self, root: Optional[TreeNode], k: int) -> int:
+            stack = []
+            cur = root
+            while cur or stack:
+                {{while cur:}}
+                    stack.append(cur)
+                    cur = cur.left
+                cur = stack.pop()
+                k -= 1
+                if k == 0:
+                    return cur.val
+                {{cur = cur.right}}
+  tests: |
+    def insert(root, val):
+        if not root:
+            return TreeNode(val)
+        if val < root.val:
+            root.left = insert(root.left, val)
+        else:
+            root.right = insert(root.right, val)
+        return root
+
+
+    def bst(values):
+        root = None
+        for v in values:
+            root = insert(root, v)
+        return root
+
+
+    def brute_kth(root, k):
+        vals = []
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            if node:
+                vals.append(node.val)
+                stack.extend([node.left, node.right])
+        return sorted(vals)[k - 1]
+
+
+    def test_kth():
+        s = Solution()
+        root = bst([50, 30, 70, 20, 40, 60, 80])
+        assert s.kthSmallest(root, 1) == 20
+        assert s.kthSmallest(root, 4) == 50
+        assert s.kthSmallest(root, 5) == 60
+        assert s.kthSmallest(root, 7) == 80
+
+
+    def test_single_and_skewed():
+        s = Solution()
+        assert s.kthSmallest(TreeNode(-3), 1) == -3
+        left = bst([5, 4, 3, 2, 1])
+        assert s.kthSmallest(left, 2) == 2
+        assert s.kthSmallest(left, 5) == 5
+        right = bst([-4, -2, 0, 2])
+        assert s.kthSmallest(right, 3) == 0
+- id: order
+  type: parsons
+  prompt: Order the lines so the walk visits the nodes in sorted order and stops with `cur` on the k-th
+    smallest.
+  setup: |
+    left = TreeNode(30, TreeNode(20), TreeNode(40))
+    right = TreeNode(70, TreeNode(60), TreeNode(80))
+    root = TreeNode(50, left, right)
+    k = 4
+    stack, cur = [], root
+  answer: |
+    while True:
+        while cur:
+            stack.append(cur)
+            cur = cur.left
+        cur = stack.pop()
+        k -= 1
+        if k == 0:
+            break
+        cur = cur.right
+  distractors:
+  - code: cur = stack[-1]
+    why: A visited node must leave the stack; peeking leaves it there, so it is visited again.
+  check: cur.val == 50 and rerun(k=1, stack=[], cur=root).cur.val == 20 and rerun(k=7, stack=[], cur=root).cur.val
+    == 80

@@ -91,3 +91,11 @@ body {
 [data-line][data-selected="1"] {
   background: color-mix(in srgb, var(--main) 18%, transparent);
 }
+
+/* question track: the read-only signature above a solution from blank */
+.monaco-editor .mmt-answer-locked {
+  background: color-mix(in srgb, var(--sub-alt) 55%, transparent);
+}
+.monaco-editor .mmt-answer-locked-text {
+  opacity: 0.65;
+}

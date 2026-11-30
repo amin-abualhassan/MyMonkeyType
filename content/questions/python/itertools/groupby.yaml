@@ -1,0 +1,92 @@
+id: py.itertools.groupby
+title: groupby groups runs of equal neighbours
+topic: itertools
+tags: [groupby, gotcha]
+difficulty: medium
+notes: groupby only merges consecutive items with the same key, so sort by that key first when you want one group per key; each group is a one-shot iterator.
+preamble: |
+  from itertools import (
+      accumulate,
+      chain,
+      combinations,
+      count,
+      cycle,
+      groupby,
+      islice,
+      pairwise,
+      permutations,
+      product,
+      zip_longest,
+  )
+questions:
+  - id: run-lengths
+    type: write
+    prompt: Run-length encode `s` as a list of (char, run length) pairs with `groupby`.
+    setup: |
+      s = "aabbbaac"
+    answer: |
+      [(k, len(list(g))) for k, g in groupby(s)]
+    expect: "[('a', 2), ('b', 3), ('a', 2), ('c', 1)]"
+    requires: [groupby]
+    difficulty: medium
+    notes: groupby groups runs of equal neighbours; each group is an iterator, so count it with `len(list(g))`.
+
+  - id: groupby-unsorted
+    type: fix
+    prompt: |-
+      This should group `words` by first letter, but some words go missing.
+      Fix it.
+    symptom: "It returns `{'a': ['avocado'], 'b': ['berry']}`: 'apple' and 'bean' are lost."
+    setup: |
+      words = ["apple", "bean", "avocado", "berry"]
+    buggy: |
+      groups = {k: list(g) for k, g in groupby(words, key=lambda w: w[0])}
+    answer: |
+      groups = {k: list(g) for k, g in groupby(sorted(words), key=lambda w: w[0])}
+    check: "groups == {'a': ['apple', 'avocado'], 'b': ['bean', 'berry']} and words == ['apple', 'bean', 'avocado', 'berry']"
+    difficulty: hard
+    notes: groupby only merges neighbours, so a later run of the same key overwrites the earlier one; sort first.
+
+  - id: p1
+    type: predict
+    code: |
+      [k for k, _ in groupby("aabccca")]
+    answer: "['a', 'b', 'c', 'a']"
+
+  - id: ps1
+    type: parsons
+    prompt: Order and indent the lines so `longest` is the length of the longest run of one repeated character in `s`.
+    setup: |
+      s = "aabbbbcaa"
+    answer: |
+      longest = 0
+      for _, g in groupby(s):
+          run = len(list(g))
+          longest = max(longest, run)
+    distractors:
+      - code: run = len(g)
+        why: A group is an iterator and has no length; turn it into a list first.
+      - code: "for _, g in groupby(sorted(s)):"
+        why: Sorting puts separate runs of the same character together, so the four a's would count as one run.
+    indent: user
+    check: longest == 4 and rerun(s="abc").longest == 1 and rerun(s="").longest == 0 and rerun(s="abbbaa").longest == 3
+
+  - id: c1
+    type: choice
+    prompt: Which expression counts the words per first letter as `[('a', 2), ('b', 2)]`?
+    setup: |
+      words = ["apple", "bean", "avocado", "berry"]
+    options:
+      - code: |
+          [(k, len(list(g))) for k, g in groupby(sorted(words), key=lambda w: w[0])]
+        correct: true
+      - code: |
+          [(k, len(list(g))) for k, g in groupby(words, key=lambda w: w[0])]
+        why: groupby merges only neighbours, so the unsorted words give four groups of one (a, b, a, b).
+      - code: |
+          [(k, len(g)) for k, g in groupby(sorted(words), key=lambda w: w[0])]
+        why: Each group is an iterator with no len(), so this raises TypeError.
+      - code: |
+          [(k, len(list(g))) for k, g in groupby(sorted(words))]
+        why: Without key= each whole word is its own key, so it gives four groups of one.
+    verify: {expect: "[('a', 2), ('b', 2)]"}

@@ -237,6 +237,8 @@ Keep inputs small (the whole file has a 10 s budget). `import random` goes at th
 
 ## Drills (Phase 2.5)
 
+> **Retired from `content/` by the question track (S6).** Every drill became a question in a concept file under `content/questions/python/<set>/`, keeping its item id (`docs/QUESTION_FORMAT.md`; `content/questions/_migration.yaml` maps the old drill ids, so drill attempts in your history still count). New recall tasks are questions (skill `add-question`). The drill format below stays because the engine still reads it: three sets live on as e2e fixtures (`e2e/fixtures/content/drills/`).
+
 Short recall tasks typed from memory (`docs/sources/python-syntax-drills.md`). One multi-item file per set under `content/drills/`, numbered for curriculum order (`01_strings_basics.py`); the file is the set and its title is the set's name. Every item needs a `prompt`, a `drill_type` (its own or the file's) and at least one automatic check.
 
 ```python

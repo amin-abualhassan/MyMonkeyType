@@ -1,0 +1,131 @@
+id: problem.binary-search
+title: Binary Search
+topic: array
+difficulty: easy
+notes: With an inclusive range [lo, hi] the loop runs while lo <= hi and both moves skip mid (lo = mid
+  + 1, hi = mid - 1); otherwise a one-element range is never checked or the loop never ends.
+snippets:
+- lc.binary-search
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A list of distinct integers is sorted ascending. Return the index of a target value, or -1 when
+    it is absent, using O(log n) comparisons.
+  answer:
+  - binary-search
+  distractors:
+  - pattern: binary-search-on-answer
+    why: There is no range of candidate answers to test with a yes/no condition; you look in the list
+      itself.
+  - pattern: two-pointers
+    why: Closing in from both ends one step at a time costs O(n) comparisons.
+  - pattern: sliding-window
+    why: No contiguous run of elements is being measured.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n numbers?
+  code: |
+    class Solution:
+        def search(self, nums: List[int], target: int) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                if nums[mid] == target:
+                    return mid
+                if nums[mid] < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return -1
+  time: O(log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `search` returns the target's index, or -1 when it is absent.
+  template: |
+    class Solution:
+        def search(self, nums: List[int], target: int) -> int:
+            lo, hi = 0, len(nums) - 1
+            {{while lo <= hi:}}
+                mid = (lo + hi) // 2
+                if nums[mid] == target:
+                    return mid
+                if nums[mid] < target:
+                    lo = {{mid + 1}}
+                else:
+                    hi = mid - 1
+            return -1
+  tests: |
+    def brute_search(nums, target):
+        for i, x in enumerate(nums):
+            if x == target:
+                return i
+        return -1
+
+
+    def test_found():
+        s = Solution()
+        nums = [-7, -2, 0, 4, 8, 15, 23]
+        assert s.search(nums, 8) == 4
+        assert s.search(nums, -7) == 0
+        assert s.search(nums, 23) == 6
+        assert s.search([2, 5], 5) == 1
+
+
+    def test_missing_and_edges():
+        s = Solution()
+        assert s.search([-7, -2, 0, 4, 8], 3) == -1
+        assert s.search([-7, -2, 0, 4, 8], -10) == -1
+        assert s.search([-7, -2, 0, 4, 8], 99) == -1
+        assert s.search([6], 6) == 0
+        assert s.search([6], 5) == -1
+        assert s.search([], 1) == -1
+- id: order
+  type: parsons
+  prompt: Put the lines of `search` in order.
+  answer: |
+    class Solution:
+        def search(self, nums: List[int], target: int) -> int:
+            lo, hi = 0, len(nums) - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                if nums[mid] == target:
+                    return mid
+                if nums[mid] < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return -1
+  distractors:
+  - code: 'while lo < hi:'
+    why: With an inclusive range, the last remaining element (lo == hi) would never be checked.
+  - code: lo = mid
+    why: mid is already ruled out; keeping it can leave the loop stuck on two elements.
+  tests: |
+    def brute_search(nums, target):
+        for i, x in enumerate(nums):
+            if x == target:
+                return i
+        return -1
+
+
+    def test_found():
+        s = Solution()
+        nums = [-7, -2, 0, 4, 8, 15, 23]
+        assert s.search(nums, 8) == 4
+        assert s.search(nums, -7) == 0
+        assert s.search(nums, 23) == 6
+        assert s.search([2, 5], 5) == 1
+
+
+    def test_missing_and_edges():
+        s = Solution()
+        assert s.search([-7, -2, 0, 4, 8], 3) == -1
+        assert s.search([-7, -2, 0, 4, 8], -10) == -1
+        assert s.search([-7, -2, 0, 4, 8], 99) == -1
+        assert s.search([6], 6) == 0
+        assert s.search([6], 5) == -1
+        assert s.search([], 1) == -1

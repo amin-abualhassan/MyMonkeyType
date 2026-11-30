@@ -1,0 +1,73 @@
+id: py.comprehensions.key-getters
+title: itemgetter and attrgetter as key functions
+topic: functional
+tags: [operator, key]
+difficulty: medium
+notes: itemgetter(i) and attrgetter("name") build key functions that read p[i] or p.name, like a small lambda; pass them as key= to max, min and sorted.
+preamble: |
+  from functools import reduce
+  from operator import attrgetter, itemgetter, mul
+
+
+  class Person:
+      def __init__(self, name, age):
+          self.name = name
+          self.age = age
+questions:
+  - id: max-by-itemgetter
+    type: write
+    prompt: Find the pair in `pairs` with the highest score (its second item), using `max` and `itemgetter`.
+    setup: |
+      pairs = [("ann", 3), ("bob", 7), ("cy", 5)]
+    answer: |
+      max(pairs, key=itemgetter(1))
+    expect: ('bob', 7)
+    requires: [max, itemgetter]
+    difficulty: medium
+    notes: "A key of `itemgetter(1)` works like `lambda p: p[1]`; `itemgetter(1, 0)` returns a tuple key."
+
+  - id: youngest-by-attrgetter
+    type: write
+    prompt: Set `youngest` to the person in `people` with the smallest `age`, using `min` and `attrgetter`.
+    setup: |
+      people = [Person("ann", 31), Person("bob", 25), Person("cy", 40)]
+    answer: |
+      youngest = min(people, key=attrgetter("age"))
+    check: youngest.name == 'bob' and youngest.age == 25 and len(people) == 3
+    requires: [min, attrgetter]
+    difficulty: medium
+    notes: "The attribute name goes in as a string: `attrgetter('age')` reads `p.age` from each item."
+
+  - id: p1
+    type: predict
+    code: |
+      itemgetter(1, 0)(("ann", 3))
+    answer: (3, 'ann')
+
+  - id: c1
+    type: choice
+    prompt: Which line sorts `people` from youngest to oldest?
+    setup: |
+      people = [Person("ann", 31), Person("bob", 25), Person("cy", 40)]
+    options:
+      - code: res = sorted(people, key=attrgetter("age"))
+        correct: true
+      - code: res = sorted(people, key=attrgetter(age))
+        why: The attribute name must be a string; a bare `age` is looked up as a variable (NameError).
+      - code: res = sorted(people, key=itemgetter("age"))
+        why: itemgetter indexes (p["age"]), which a plain object doesn't support; attributes need attrgetter.
+      - code: res = sorted(people, key="age")
+        why: key must be a function to call on each item, not the attribute's name.
+    verify: {check: "[p.name for p in res] == ['bob', 'ann', 'cy']"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `ranked` sorts `pairs` by score (the second item), highest first, with `itemgetter`.
+    setup: |
+      pairs = [("ann", 3), ("bob", 7), ("cy", 5)]
+    template: |
+      ranked = sorted(pairs, key={{itemgetter(1)}}, reverse={{True}})
+    check: ranked == [("bob", 7), ("cy", 5), ("ann", 3)]
+    blanks:
+      - {requires: [itemgetter]}
+      - {}

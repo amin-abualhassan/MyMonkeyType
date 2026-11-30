@@ -1,0 +1,151 @@
+id: problem.letter-combinations-of-a-phone-number
+title: Letter Combinations of a Phone Number
+topic: backtracking
+difficulty: medium
+notes: 'One recursion level per digit and one branch per letter on its key. Handle empty input first:
+  it must give [], not [""].'
+snippets:
+- lc.letter-combinations-of-a-phone-number
+preamble: |
+  import random
+  from itertools import product
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Each phone key 2 to 9 carries letters (2 abc, 3 def, 4 ghi, 5 jkl, 6 mno, 7 pqrs, 8 tuv, 9 wxyz).
+    For a string of such digits, list every letter string you can get by taking one letter from each key
+    in order. An empty digit string gives an empty list.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: hashing
+    why: The key-to-letters dict is only a lookup table; the real work is choosing a letter for each key
+      and trying the others after.
+  - pattern: dp-1d
+    why: No sub-answer is optimised; every combination is wanted, built one key at a time.
+  - pattern: greedy
+    why: Picking one best letter per key yields one string, but every combination is wanted.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, where L is the number of digits and n the number of strings
+    it returns (space counting the returned list)?
+  code: |
+    class Solution:
+        def letterCombinations(self, digits: str) -> List[str]:
+            if not digits:
+                return []
+            keys = {
+                "2": "abc",
+                "3": "def",
+                "4": "ghi",
+                "5": "jkl",
+                "6": "mno",
+                "7": "pqrs",
+                "8": "tuv",
+                "9": "wxyz",
+            }
+            res = []
+            path = []
+
+            def backtrack(i: int) -> None:
+                if i == len(digits):
+                    res.append("".join(path))
+                    return
+                for ch in keys[digits[i]]:
+                    path.append(ch)
+                    backtrack(i + 1)
+                    path.pop()
+
+            backtrack(0)
+            return res
+  time: O(n·L)
+  space: O(n·L)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so each level loops over the letters of its own digit.
+  template: |
+    class Solution:
+        def letterCombinations(self, digits: str) -> List[str]:
+            if not digits:
+                return []
+            keys = {
+                "2": "abc",
+                "3": "def",
+                "4": "ghi",
+                "5": "jkl",
+                "6": "mno",
+                "7": "pqrs",
+                "8": "tuv",
+                "9": "wxyz",
+            }
+            res = []
+            path = []
+
+            def backtrack(i: int) -> None:
+                if i == len(digits):
+                    res.append("".join(path))
+                    return
+                for ch in {{keys[digits[i]]}}:
+                    path.append(ch)
+                    backtrack(i + 1)
+                    path.pop()
+
+            backtrack(0)
+            return res
+  tests: |
+    KEYS = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl"}
+    KEYS.update({"6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"})
+
+
+    def brute_letter_combinations(digits):
+        if not digits:
+            return []
+        return ["".join(p) for p in product(*(KEYS[d] for d in digits))]
+
+
+    def test_letter_combinations():
+        s = Solution()
+        res = s.letterCombinations("94")
+        assert sorted(res) == "wg wh wi xg xh xi yg yh yi zg zh zi".split()
+        res = s.letterCombinations("28")
+        assert sorted(res) == "at au av bt bu bv ct cu cv".split()
+
+
+    def test_edges():
+        s = Solution()
+        assert s.letterCombinations("") == []
+        assert sorted(s.letterCombinations("6")) == ["m", "n", "o"]
+        res = s.letterCombinations("77")
+        assert len(res) == len(set(res)) == 16
+        assert "sp" in res and "pp" in res
+- id: order
+  type: parsons
+  prompt: Order the lines of `combos`, which appends to `res` every letter string for `digits` that starts
+    with the letters `path` already picked for the first `i` digits.
+  setup: |
+    keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl"}
+    keys.update({"6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"})
+  answer: |
+    def combos(digits, i, path, res):
+        if i == len(digits):
+            res.append(path)
+            return
+        for ch in keys[digits[i]]:
+            combos(digits, i + 1, path + ch, res)
+  distractors:
+  - code: combos(digits, i + 1, ch, res)
+    why: Each call must extend the letters picked so far; passing only ch forgets them.
+  - code: 'for ch in keys[i]:'
+    why: keys is indexed by the digit character, digits[i], not by its position i.
+  tests: |
+    def test_combos():
+        res = []
+        combos("28", 0, "", res)
+        assert res == ["at", "au", "av", "bt", "bu", "bv", "ct", "cu", "cv"]
+        res = []
+        combos("7", 0, "", res)
+        assert res == ["p", "q", "r", "s"]
+        res = []
+        combos("94", 1, "w", res)
+        assert res == ["wg", "wh", "wi"]

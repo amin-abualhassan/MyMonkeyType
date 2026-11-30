@@ -1,0 +1,114 @@
+id: problem.sum-of-two-integers
+title: Sum of Two Integers
+topic: bit
+difficulty: medium
+notes: a ^ b adds without carries and (a & b) << 1 is the carry; repeat until the carry is 0. Python ints
+  never overflow, so mask each step to 32 bits and turn a result above 0x7FFFFFFF back into a negative
+  with ~(a ^ mask).
+snippets:
+- lc.sum-of-two-integers
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Add two signed integers whose sum fits in 32 bits without using the plus or minus operators.
+    Negative inputs have to work as well.
+  answer:
+  - bit-manip
+  distractors:
+  - pattern: hashing
+    why: A table of precomputed sums would need every pair of 32-bit values; the sum bits and the carry
+      can be computed directly.
+  - pattern: counting
+    why: Stepping up from a one unit at a time needs + itself and up to 2**31 rounds; the carry loop finishes
+      in at most 32.
+  - pattern: greedy
+    why: There is no choice to make; the carry is fixed by the bits, so the work is just repeating until
+      it vanishes.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for 32-bit inputs?
+  code: |
+    class Solution:
+        def getSum(self, a: int, b: int) -> int:
+            mask = 0xFFFFFFFF
+            max_int = 0x7FFFFFFF
+            while b != 0:
+                a, b = (a ^ b) & mask, ((a & b) << 1) & mask
+            return a if a <= max_int else ~(a ^ mask)
+  time: O(1)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def getSum(self, a: int, b: int) -> int:
+            mask = 0xFFFFFFFF
+            max_int = 0x7FFFFFFF
+            while b != 0:
+                a, b = (a ^ b) & mask, {{((a & b) << 1) & mask}}
+            return a if a <= max_int else {{~(a ^ mask)}}
+  tests: |
+    def brute_sum(a, b):
+        return a + b
+
+
+    def test_get_sum():
+        s = Solution()
+        assert s.getSum(2, 3) == 5
+        assert s.getSum(0, 0) == 0
+        assert s.getSum(-1, 1) == 0
+        assert s.getSum(-6, -9) == -15
+        assert s.getSum(12, -20) == -8
+
+
+    def test_32_bit_bounds():
+        s = Solution()
+        assert s.getSum(2**31 - 2, 1) == 2**31 - 1
+        assert s.getSum(-(2**31) + 1, -1) == -(2**31)
+        assert s.getSum(-(2**31), 0) == -(2**31)
+        assert s.getSum(0, -(2**31)) == -(2**31)
+        assert s.getSum(2**31 - 1, -(2**31)) == -1
+        assert s.getSum(-1000, 1000) == 0
+- id: order
+  type: parsons
+  prompt: Put the solution's lines in order.
+  answer: |
+    class Solution:
+        def getSum(self, a: int, b: int) -> int:
+            mask = 0xFFFFFFFF
+            max_int = 0x7FFFFFFF
+            while b != 0:
+                a, b = (a ^ b) & mask, ((a & b) << 1) & mask
+            return a if a <= max_int else ~(a ^ mask)
+  distractors:
+  - code: a, b = a ^ b, (a & b) << 1
+    why: Without the 32-bit mask a negative carry keeps growing in Python's unbounded ints, so the loop
+      never ends.
+  - code: return a if a <= max_int else -a
+    why: Negating doesn't turn a 32-bit two's-complement pattern into its negative value (and uses minus);
+      ~(a ^ mask) does.
+  tests: |
+    def brute_sum(a, b):
+        return a + b
+
+
+    def test_get_sum():
+        s = Solution()
+        assert s.getSum(2, 3) == 5
+        assert s.getSum(0, 0) == 0
+        assert s.getSum(-1, 1) == 0
+        assert s.getSum(-6, -9) == -15
+        assert s.getSum(12, -20) == -8
+
+
+    def test_32_bit_bounds():
+        s = Solution()
+        assert s.getSum(2**31 - 2, 1) == 2**31 - 1
+        assert s.getSum(-(2**31) + 1, -1) == -(2**31)
+        assert s.getSum(-(2**31), 0) == -(2**31)
+        assert s.getSum(0, -(2**31)) == -(2**31)
+        assert s.getSum(2**31 - 1, -(2**31)) == -1
+        assert s.getSum(-1000, 1000) == 0

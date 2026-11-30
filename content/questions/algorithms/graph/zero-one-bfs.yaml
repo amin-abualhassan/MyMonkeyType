@@ -1,0 +1,244 @@
+id: algo.graph.zero-one-bfs
+title: 0-1 BFS with a deque
+topic: shortest-path
+tags: [graph, deque, bfs]
+difficulty: medium
+notes: With weights 0 and 1 a deque stays sorted by distance if a node reached over a 0-edge goes to the front (same distance as the node just popped) and one reached over a 1-edge goes to the back. As in Dijkstra, a node is queued again whenever its distance improves.
+snippets: [algo.graph.zero-one-bfs]
+related: [algo.graph.dijkstra, algo.graph.bfs]
+preamble: |
+  import random
+  from collections import defaultdict, deque
+
+
+  def slow_dist(n, edges, src):
+      dist = [float("inf")] * n
+      dist[src] = 0
+      for _ in range(n):
+          for u, v, w in edges:
+              if dist[u] + w < dist[v]:
+                  dist[v] = dist[u] + w
+      return dist
+
+
+  def slow_breaks(grid):
+      rows, cols = len(grid), len(grid[0])
+      dist = [[float("inf")] * cols for _ in range(rows)]
+      dist[0][0] = 0
+      changed = True
+      while changed:
+          changed = False
+          for r in range(rows):
+              for c in range(cols):
+                  for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if 0 <= nr < rows and 0 <= nc < cols:
+                          if dist[nr][nc] + grid[r][c] < dist[r][c]:
+                              dist[r][c] = dist[nr][nc] + grid[r][c]
+                              changed = True
+      return dist[rows - 1][cols - 1]
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 7)
+          edges = [
+              (rng.randrange(n), rng.randrange(n), rng.randint(0, 1))
+              for _ in range(rng.randint(0, 3 * n))
+          ]
+          src = rng.randrange(n)
+          assert zero_one_bfs(n, edges, src) == slow_dist(n, edges, src), (edges, src)
+questions:
+  - id: front-or-back
+    type: choice
+    prompt: In 0-1 BFS, why does a node reached over a 0-weight edge go to the front of the deque?
+    options:
+      - text: It has the same distance as the node just popped, the smallest in the deque, so it must come out before anything one step further; that keeps the deque sorted and each node's first pop final.
+        correct: true
+      - text: So that it is processed last, after all the nodes reached by 1-edges.
+        why: The front is where the next pop happens, so it is processed first, not last.
+      - text: Putting it at the back would give wrong distances.
+        why: The improvement test would re-queue nodes whose distance later drops, so the distances still end right; what is lost is the sorted order and the linear running time.
+      - text: The deque sorts itself, so front or back only changes the order of equal distances.
+        why: A deque keeps exactly the order you put things in; position is the only ordering there is.
+
+  - id: trace-deque
+    type: trace
+    prompt: What is `(u, list(q))` the fourth time execution reaches the marked line?
+    code: |
+      from collections import defaultdict, deque
+
+      n = 5
+      edges = [(0, 1, 1), (0, 2, 0), (2, 3, 0), (3, 1, 0), (1, 4, 1)]
+      adj = defaultdict(list)
+      for a, b, w in edges:
+          adj[a].append((b, w))
+      dist = [float("inf")] * n
+      dist[0] = 0
+      q = deque([0])
+      while q:
+          u = q.popleft()
+          # @here
+          for v, w in adj[u]:
+              if dist[u] + w < dist[v]:
+                  dist[v] = dist[u] + w
+                  if w == 0:
+                      q.appendleft(v)
+                  else:
+                      q.append(v)
+    ask: (u, list(q))
+    hit: 4
+    answer: "(1, [1])"
+    notes: Node 1 was first queued at the back with distance 1, then improved to 0 through 0 → 2 → 3 → 1 and queued again at the front. That newer copy comes out now; the old copy still waits and will change nothing.
+
+  - id: pattern
+    type: pattern
+    prompt: Each cell of a grid holds a signpost pointing to one of its four neighbours. Following the sign costs nothing; stepping in any other direction costs one coin. Find the fewest coins needed to get from the top-left cell to the bottom-right cell.
+    answer: [zero-one-bfs, shortest-path]
+    distractors:
+      - pattern: bfs
+        why: A plain queue counts every step the same, but free steps shouldn't count at all.
+      - pattern: dfs
+        why: Going deep first finds some route, not the cheapest one.
+      - pattern: dp-2d
+        why: The best route may move up or left, so a cell's answer doesn't depend only on cells above and to its left.
+
+  - id: fill-deque
+    type: fill
+    prompt: Fill in the improvement test and where the neighbour goes in the deque for each weight.
+    template: |
+      def zero_one_bfs(n, edges, src):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          q = deque([src])
+          while q:
+              u = q.popleft()
+              for v, w in adj[u]:
+                  if {{dist[u] + w < dist[v]}}:
+                      dist[v] = dist[u] + w
+                      if w == 0:
+                          {{q.appendleft(v)}}
+                      else:
+                          {{q.append(v)}}
+          return dist
+    tests: |
+      def test_zero_edges_win():
+          edges = [(0, 1, 1), (0, 2, 0), (2, 3, 0), (3, 1, 0), (1, 4, 1)]
+          case(zero_one_bfs, (5, edges, 0), [0, 0, 0, 0, 1])
+
+
+      def test_small():
+          inf = float("inf")
+          case(zero_one_bfs, (1, [], 0), [0])
+          case(zero_one_bfs, (3, [(0, 1, 1)], 0), [0, 1, inf])
+          case(zero_one_bfs, (2, [(0, 0, 0), (0, 0, 1), (0, 1, 1)], 0), [0, 1])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(131)
+
+  - id: fix-visited
+    type: fix
+    prompt: "`zero_one_bfs(n, edges, src)` should return the cheapest distance from `src` to every node (inf if unreachable); every edge weighs 0 or 1."
+    symptom: For edges [(0, 1, 1), (0, 2, 0), (2, 1, 0)] it reports node 1 at distance 1, though 0 → 2 → 1 costs 0.
+    buggy: |
+      def zero_one_bfs(n, edges, src):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          seen = {src}
+          q = deque([src])
+          while q:
+              u = q.popleft()
+              for v, w in adj[u]:
+                  if v not in seen:
+                      seen.add(v)
+                      dist[v] = dist[u] + w
+                      if w == 0:
+                          q.appendleft(v)
+                      else:
+                          q.append(v)
+          return dist
+    answer: |
+      def zero_one_bfs(n, edges, src):
+          adj = defaultdict(list)
+          for u, v, w in edges:
+              adj[u].append((v, w))
+          dist = [float("inf")] * n
+          dist[src] = 0
+          q = deque([src])
+          while q:
+              u = q.popleft()
+              for v, w in adj[u]:
+                  if dist[u] + w < dist[v]:
+                      dist[v] = dist[u] + w
+                      if w == 0:
+                          q.appendleft(v)
+                      else:
+                          q.append(v)
+          return dist
+    tests: |
+      def test_later_zero_route_wins():
+          case(zero_one_bfs, (3, [(0, 1, 1), (0, 2, 0), (2, 1, 0)], 0), [0, 0, 0])
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(132)
+    notes: The first time a node is reached is not final here, because a 1-edge can reach it before a chain of 0-edges does. Relax with a distance comparison, as in Dijkstra, instead of a seen set.
+
+  - id: write-grid
+    type: write
+    prompt: In a grid of 0 (open) and 1 (wall) you move up, down, left or right; entering a wall cell costs 1 (you break it), entering an open cell costs 0. Write `min_breaks(grid)` returning the least total cost from the top-left to the bottom-right cell (the start costs nothing), in O(rows·cols) without a heap.
+    answer: |
+      def min_breaks(grid):
+          rows, cols = len(grid), len(grid[0])
+          dist = [[float("inf")] * cols for _ in range(rows)]
+          dist[0][0] = 0
+          q = deque([(0, 0)])
+          dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+          while q:
+              r, c = q.popleft()
+              for dr, dc in dirs:
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols:
+                      w = grid[nr][nc]
+                      if dist[r][c] + w < dist[nr][nc]:
+                          dist[nr][nc] = dist[r][c] + w
+                          if w == 0:
+                              q.appendleft((nr, nc))
+                          else:
+                              q.append((nr, nc))
+          return dist[rows - 1][cols - 1]
+    forbids: [heapq]
+    tests: |
+      def test_free_detours():
+          case(min_breaks, ([[0, 1, 0, 0, 0], [0, 1, 0, 1, 0], [0, 0, 0, 1, 0]],), 0)
+          case(min_breaks, ([[0, 0, 0], [1, 1, 0], [0, 0, 0], [0, 1, 1], [0, 0, 0]],), 0)
+
+
+      def test_breaks():
+          case(min_breaks, ([[0]],), 0)
+          case(min_breaks, ([[0, 1, 0]],), 1)
+          case(min_breaks, ([[0, 1, 1], [1, 1, 1], [1, 1, 0]],), 3)
+          case(min_breaks, ([[0, 0], [0, 1]],), 1)
+
+
+      def test_every_direction_matters():
+          case(min_breaks, ([[0, 1, 0, 0], [0, 0, 1, 0]],), 1)
+          case(min_breaks, ([[0, 0], [1, 0], [0, 1], [0, 1]],), 2)
+          case(min_breaks, ([[0, 0], [1, 0], [0, 0], [0, 1], [0, 0]],), 0)
+          case(min_breaks, ([[0, 1, 0, 0, 0], [0, 0, 0, 1, 1]],), 1)
+
+
+      def test_matches_brute_force():
+          rng = random.Random(133)
+          for _ in range(30):
+              rows, cols = rng.randint(1, 5), rng.randint(1, 5)
+              grid = [[int(rng.random() < 0.5) for _ in range(cols)] for _ in range(rows)]
+              grid[0][0] = 0
+              assert min_breaks(grid) == slow_breaks(grid), grid

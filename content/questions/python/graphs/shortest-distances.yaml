@@ -1,0 +1,103 @@
+id: py.graphs.shortest-distances
+title: Shortest distances, BFS and Dijkstra
+topic: shortest-path
+tags: [graph, bfs, shortest-path, heap]
+difficulty: hard
+notes: With unweighted edges BFS first reaches each node along a fewest-edges path, so set its distance
+  once, when it is queued. With weights, Dijkstra pops the closest `(distance, node)` from a heap and
+  skips stale copies whose distance is out of date. O((V + E) log V).
+preamble: |
+  import heapq
+  from collections import defaultdict, deque
+questions:
+  - id: bfs-distances
+    type: write
+    prompt: Write `distances(adj, start)` returning a dict of the fewest edges from `start` to every reachable
+      node, by BFS, using the dict itself as the seen set.
+    setup: |
+      adj = {0: [1, 2], 1: [4], 2: [3], 3: [4], 4: []}
+    answer: |
+      def distances(adj, start):
+          dist = {start: 0}
+          q = deque([start])
+          while q:
+              node = q.popleft()
+              for nei in adj[node]:
+                  if nei not in dist:
+                      dist[nei] = dist[node] + 1
+                      q.append(nei)
+          return dist
+    check: "distances(adj, 0) == {0: 0, 1: 1, 2: 1, 4: 2, 3: 2} and distances(adj, 2) == {2: 0, 3: 1, 4:
+      2} and distances(adj, 4) == {4: 0} and distances({0: [1], 1: [0]}, 1) == {1: 0, 0: 1}"
+    requires: [deque, popleft]
+    forbids: [set, Set]
+    difficulty: medium
+    tags: [bfs]
+    notes: In an unweighted graph BFS first reaches a node along a shortest path, so its distance is set
+      once, when it is enqueued.
+
+  - id: dijkstra
+    type: write
+    prompt: Write `dijkstra(n, adj, src)` returning the list of shortest distances from `src` (adj maps
+      a node to (neighbour, weight) pairs), with a heap of (distance, node) and skipping stale entries.
+    setup: |
+      adj = {0: [(1, 4), (2, 1)], 1: [(3, 1)], 2: [(1, 2), (3, 5)], 3: [(1, 2)]}
+    answer: |
+      def dijkstra(n, adj, src):
+          dist = [float("inf")] * n
+          dist[src] = 0
+          heap = [(0, src)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if d > dist[u]:
+                  continue
+              for v, w in adj[u]:
+                  if d + w < dist[v]:
+                      dist[v] = d + w
+                      heapq.heappush(heap, (dist[v], v))
+          return dist
+    check: dijkstra(4, adj, 0) == [0, 3, 1, 4] and dijkstra(4, adj, 2) == [float('inf'), 2, 0, 3] and dijkstra(4,
+      adj, 3) == [float('inf'), 2, float('inf'), 0]
+    requires: [heappush, heappop]
+    difficulty: hard
+    tags: [shortest-path, heap]
+    notes: A node can sit in the heap several times; the `d > dist[u]` test drops the out-of-date copies.
+      O((V + E) log V).
+
+  - id: t1
+    type: trace
+    prompt: What is `(d, u, dist[u])` the fourth time execution reaches the marked line?
+    code: |
+      adj = {0: [(1, 4), (2, 1)], 1: [(3, 1)], 2: [(1, 2), (3, 5)], 3: []}
+      dist = [float("inf")] * 4
+      dist[0] = 0
+      heap = [(0, 0)]
+      while heap:
+          d, u = heapq.heappop(heap)
+          # @here
+          if d > dist[u]:
+              continue
+          for v, w in adj[u]:
+              if d + w < dist[v]:
+                  dist[v] = d + w
+                  heapq.heappush(heap, (dist[v], v))
+    ask: (d, u, dist[u])
+    hit: 4
+    answer: (4, 1, 3)
+    notes: Node 1 was pushed at distance 4 before the path through 2 lowered it to 3; that old copy is the
+      stale entry the `d > dist[u]` test skips.
+
+  - id: c1
+    type: choice
+    prompt: In Dijkstra, what does it mean when a popped `(d, u)` has `d > dist[u]`?
+    options:
+      - text: The entry was pushed before a shorter path to `u` was found, so `u` has already been handled
+          with the smaller distance.
+        correct: true
+      - text: "`u` can't be reached from the source."
+        why: An unreachable node is never pushed at all; every entry in the heap has a finite distance.
+      - text: The graph has a negative edge.
+        why: Dijkstra doesn't detect negative edges; this test only spots out-of-date heap entries.
+      - text: Skipping it is required, or the final distances come out wrong.
+        why: A stale entry's distance is too big to improve any neighbour, so processing it only wastes
+          time; the distances stay right.

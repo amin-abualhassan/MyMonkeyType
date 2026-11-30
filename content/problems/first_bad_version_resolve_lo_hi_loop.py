@@ -11,6 +11,7 @@
 # variant_of: lc.first-bad-version
 # drill_type: resolve
 # recall: true
+# requires: [While]
 # prompt: Re-solve First Bad Version from a blank editor, in this style - a lo/hi loop
 #   over versions 1..n that runs while lo < hi and keeps a bad mid as a candidate.
 # notes: A bad mid may be the answer, so hi = mid (not mid - 1); a good mid is not, so

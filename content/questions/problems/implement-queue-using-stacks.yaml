@@ -1,0 +1,162 @@
+id: problem.implement-queue-using-stacks
+title: Implement Queue using Stacks
+topic: stack
+difficulty: easy
+notes: Push onto an in-stack and serve from an out-stack, refilling it (which reverses the order) only
+  when it is empty. Each item moves once, so every call is amortized O(1).
+snippets:
+- lc.implement-queue-using-stacks
+preamble: |
+  import random
+  from collections import deque
+questions:
+- id: pattern
+  type: pattern
+  prompt: Build a first-in-first-out queue with push(x), pop(), peek() and empty(), where the only storage
+    allowed is two last-in-first-out piles (add to the top, look at the top, remove the top, check the
+    size). pop and peek are only called when the queue holds something.
+  answer:
+  - design
+  distractors:
+  - pattern: hashing
+    why: No lookups by key are needed; only the order of arrival matters.
+  - pattern: monotonic-stack
+    why: A monotonic stack drops items to keep values ordered, but a queue must keep every item, in arrival
+      order.
+  - pattern: two-heaps
+    why: Heaps order items by value, not by arrival, and cost O(log n) per operation.
+- id: complexity
+  type: complexity
+  prompt: Amortized time per operation and the space, with n items in the queue?
+  code: |
+    class MyQueue:
+        def __init__(self):
+            self.in_stack = []
+            self.out_stack = []
+
+        def push(self, x: int) -> None:
+            self.in_stack.append(x)
+
+        def pop(self) -> int:
+            self.peek()
+            return self.out_stack.pop()
+
+        def peek(self) -> int:
+            if not self.out_stack:
+                while self.in_stack:
+                    self.out_stack.append(self.in_stack.pop())
+            return self.out_stack[-1]
+
+        def empty(self) -> bool:
+            return not self.in_stack and not self.out_stack
+  time: O(1)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so peek refills the out-stack only when it is empty.
+  template: |
+    class MyQueue:
+        def __init__(self):
+            self.in_stack = []
+            self.out_stack = []
+
+        def push(self, x: int) -> None:
+            self.in_stack.append(x)
+
+        def pop(self) -> int:
+            self.peek()
+            return self.out_stack.pop()
+
+        def peek(self) -> int:
+            {{if not self.out_stack:}}
+                while self.in_stack:
+                    {{self.out_stack.append(self.in_stack.pop())}}
+            return self.out_stack[-1]
+
+        def empty(self) -> bool:
+            return not self.in_stack and not self.out_stack
+  tests: |
+    def brute_queue(ops):
+        q, out = deque(), []
+        for op, val in ops:
+            if op == "push":
+                q.append(val)
+            elif op == "pop":
+                out.append(q.popleft())
+            elif op == "peek":
+                out.append(q[0])
+            else:
+                out.append(len(q) == 0)
+        return out
+
+
+    def run(ops):
+        mq = MyQueue()
+        out = []
+        for op, val in ops:
+            if op == "push":
+                mq.push(val)
+            elif op == "pop":
+                out.append(mq.pop())
+            elif op == "peek":
+                out.append(mq.peek())
+            else:
+                out.append(mq.empty())
+        return out
+
+
+    def test_fifo_order():
+        mq = MyQueue()
+        assert mq.empty()
+        mq.push(4)
+        mq.push(7)
+        assert mq.peek() == 4
+        assert mq.pop() == 4
+        mq.push(9)
+        assert mq.pop() == 7
+        assert mq.peek() == 9
+        assert not mq.empty()
+        assert mq.pop() == 9
+        assert mq.empty()
+
+
+    def test_interleaved_pushes_keep_order():
+        mq = MyQueue()
+        for x in [1, 2, 3]:
+            mq.push(x)
+        assert mq.pop() == 1
+        mq.push(4)
+        mq.push(5)
+        assert [mq.pop() for _ in range(4)] == [2, 3, 4, 5]
+        assert mq.empty()
+- id: order
+  type: parsons
+  prompt: Order the lines of `peek`, which returns the oldest item, refilling `out_stack` from `in_stack`
+    only when `out_stack` is empty.
+  answer: |
+    def peek(in_stack, out_stack):
+        if not out_stack:
+            while in_stack:
+                out_stack.append(in_stack.pop())
+        return out_stack[-1]
+  distractors:
+  - code: out_stack.append(in_stack.pop(0))
+    why: Taking from the bottom of in_stack keeps the old order, so the newest item ends up on top of
+      out_stack.
+  tests: |
+    def test_peek_refills_only_when_empty():
+        in_stack, out_stack = [1, 2, 3], []
+        assert peek(in_stack, out_stack) == 1
+        assert in_stack == [] and out_stack == [3, 2, 1]
+        in_stack.append(4)
+        assert peek(in_stack, out_stack) == 1
+        assert in_stack == [4] and out_stack == [3, 2, 1]
+
+
+    def test_peek_after_draining():
+        in_stack, out_stack = [5, 6], []
+        assert peek(in_stack, out_stack) == 5
+        out_stack.pop()
+        out_stack.pop()
+        in_stack.append(7)
+        assert peek(in_stack, out_stack) == 7

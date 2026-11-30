@@ -1,0 +1,189 @@
+id: algo.fast-power
+title: Fast power (binary exponentiation)
+topic: number-theory
+tags: [math, bits]
+difficulty: easy
+notes: Each pass handles one bit of exp, lowest first. base is squared every pass, so it always holds the
+  original base to that bit's place value, and it is multiplied into res only when the bit is 1, which
+  takes O(log exp) multiplications.
+snippets: [algo.math.fast-power]
+preamble: |
+  import random
+questions:
+  - id: w1
+    type: write
+    prompt: Write `fast_pow(base, exp, mod)` returning `base ** exp % mod` (exp >= 0, mod >= 2) with
+      O(log exp) multiplications, without `pow` or `**`.
+    answer: |
+      def fast_pow(base: int, exp: int, mod: int) -> int:
+          res = 1
+          base %= mod
+          while exp > 0:
+              if exp & 1:
+                  res = res * base % mod
+              base = base * base % mod
+              exp >>= 1
+          return res
+    tests: |
+      def test_small():
+          case(fast_pow, (2, 10, 1000), 24)
+          case(fast_pow, (3, 0, 7), 1)
+          case(fast_pow, (7, 1, 5), 2)
+          case(fast_pow, (3, 13, 1000), 323)
+          case(fast_pow, (0, 5, 13), 0)
+
+
+      def test_big_and_negative():
+          mod = 1_000_000_007
+          case(fast_pow, (2, 10**18, mod), pow(2, 10**18, mod))
+          case(fast_pow, (-3, 5, 7), pow(-3, 5, 7))
+
+
+      def test_matches_builtin():
+          rng = random.Random(4)
+          for _ in range(150):
+              base = rng.randint(-50, 50)
+              exp = rng.randint(0, 100)
+              mod = rng.randint(2, 500)
+              case(fast_pow, (base, exp, mod), pow(base, exp, mod))
+    forbids: [pow, Pow]
+    snippet: algo.math.fast-power
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `res` ends up as `base ** exp % mod`, one bit of `exp` per pass.
+    setup: |
+      base, exp, mod = 3, 13, 1000
+      res = 1
+    answer: |
+      while exp > 0:
+          if exp & 1:
+              res = res * base % mod
+          base = base * base % mod
+          exp >>= 1
+    distractors:
+      - code: res = res * base
+        why: Without `% mod` res grows into the full power, millions of digits for a big exponent; reduce
+          after every product.
+      - code: "if exp % 2 == 0:"
+        why: The low bit is 1 when exp is odd; testing for even multiplies in exactly the wrong bits.
+    indent: user
+    check: res == 323 and rerun(base=2, exp=10, mod=1000, res=1).res == 24
+
+  - id: fx1
+    type: fix
+    symptom: "`fast_pow(2, 3, 1000)` returns 64 instead of 8, and `fast_pow(2, 10, 1000)` returns 576
+      instead of 24."
+    buggy: |
+      def fast_pow(base, exp, mod):
+          res = 1
+          base %= mod
+          while exp > 0:
+              base = base * base % mod
+              if exp & 1:
+                  res = res * base % mod
+              exp >>= 1
+          return res
+    answer: |
+      def fast_pow(base, exp, mod):
+          res = 1
+          base %= mod
+          while exp > 0:
+              if exp & 1:
+                  res = res * base % mod
+              base = base * base % mod
+              exp >>= 1
+          return res
+    tests: |
+      def test_fast_pow():
+          case(fast_pow, (2, 3, 1000), 8)
+          case(fast_pow, (2, 10, 1000), 24)
+          case(fast_pow, (5, 0, 7), 1)
+          case(fast_pow, (7, 1, 5), 2)
+
+
+      def test_matches_builtin():
+          rng = random.Random(8)
+          for _ in range(100):
+              base = rng.randint(-50, 50)
+              exp = rng.randint(0, 80)
+              mod = rng.randint(2, 500)
+              case(fast_pow, (base, exp, mod), pow(base, exp, mod))
+
+  - id: t1
+    type: trace
+    prompt: "`fast_pow(3, 13, 1000)` runs (13 is `0b1101`). What is `res` the 4th time execution reaches
+      the marked line at the top of the loop?"
+    code: |
+      def fast_pow(base, exp, mod):
+          res = 1
+          base %= mod
+          while exp > 0:
+              # @here
+              if exp & 1:
+                  res = res * base % mod
+              base = base * base % mod
+              exp >>= 1
+          return res
+
+
+      fast_pow(3, 13, 1000)
+    ask: res
+    hit: 4
+    answer: "243"
+    notes: Three bits are done by then (1, 0, 1 from the right), so res is 3 to the 1 + 4 = 5.
+
+  - id: c1
+    type: choice
+    prompt: Which loop leaves `res` equal to `3 ** 13 % 1000` (that is, 323)?
+    setup: |
+      base, exp, mod = 3, 13, 1000
+      res = 1
+    options:
+      - code: |
+          while exp > 0:
+              if exp & 1:
+                  res = res * base % mod
+              base = base * base % mod
+              exp >>= 1
+        correct: true
+      - code: |
+          while exp > 0:
+              if exp & 1:
+                  res = res * base % mod
+                  base = base * base % mod
+              exp >>= 1
+        why: base must be squared on every pass, even for a 0 bit; otherwise later bits are multiplied by
+          the wrong power of the base.
+      - code: |
+          while exp > 0:
+              base = base * base % mod
+              if exp & 1:
+                  res = res * base % mod
+              exp >>= 1
+        why: Squaring first means bit k multiplies in base to 2^(k+1) instead of 2^k, which computes
+          base to 2 * exp.
+      - code: |
+          while exp > 0:
+              if exp & 1:
+                  res = res * base % mod
+              base = base * base % mod
+              exp -= 1
+        why: Stepping exp down by one doesn't move to the next bit; the squares and the bits get out of
+          step (and it takes exp passes, not log exp).
+    verify: {check: res == 323}
+
+  - id: pt1
+    type: pattern
+    prompt: A culture of bacteria triples every hour, starting from a single cell. Given a number of hours
+      that can be as large as 10^18, report the population after that time modulo 1,000,000,007.
+      Stepping through the hours one by one is far too slow.
+    answer: fast-power
+    distractors:
+      - pattern: matrix-exponentiation
+        why: One number times a fixed factor needs no matrix; matrices earn their keep when the next value
+          depends on several previous ones.
+      - pattern: dp-1d
+        why: A table with one entry per hour means 10^18 steps.
+      - pattern: simulation
+        why: Simulating hour by hour is the 10^18-step loop the problem rules out.

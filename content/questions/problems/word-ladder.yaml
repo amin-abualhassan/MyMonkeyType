@@ -1,0 +1,145 @@
+id: problem.word-ladder
+title: Word Ladder
+topic: graph
+difficulty: hard
+notes: Bucket the words by wildcard pattern (`c*ld`) so neighbours come from L lookups instead of comparing
+  every pair. Expand one level of the search at a time and mark a word seen when it is queued, not when
+  it is popped.
+snippets:
+- lc.word-ladder
+preamble: |
+  from collections import defaultdict, deque
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Change beginWord into endWord one letter at a time, where every word after the first (endWord
+    included) must be in wordList. Return the number of words in the shortest such chain, counting both
+    ends, or 0 if there is none.
+  answer:
+  - bfs
+  distractors:
+  - pattern: dfs
+    why: Going deep finds some chain first, not the shortest; you would have to explore every chain to
+      be sure.
+  - pattern: multi-source-bfs
+    why: There is a single starting word, so nothing has to be seeded from many places at once.
+  - pattern: shortest-path
+    why: Every change costs the same, so a priority queue adds a log factor without changing which chain
+      is shortest.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n words of length L?
+  code: |
+    class Solution:
+        def ladderLength(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+            if endWord not in wordList:
+                return 0
+            adj = defaultdict(list)
+            for word in wordList:
+                for j in range(len(word)):
+                    pattern = word[:j] + "*" + word[j + 1 :]
+                    adj[pattern].append(word)
+            seen = {beginWord}
+            q = deque([beginWord])
+            res = 1
+            while q:
+                for _ in range(len(q)):
+                    word = q.popleft()
+                    if word == endWord:
+                        return res
+                    for j in range(len(word)):
+                        pattern = word[:j] + "*" + word[j + 1 :]
+                        for nei in adj[pattern]:
+                            if nei not in seen:
+                                seen.add(nei)
+                                q.append(nei)
+                res += 1
+            return 0
+  time: O(n·L²)
+  space: O(n·L²)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def ladderLength(self, beginWord: str, endWord: str, wordList: List[str]) -> int:
+            if endWord not in wordList:
+                return 0
+            adj = defaultdict(list)
+            for word in wordList:
+                for j in range(len(word)):
+                    pattern = {{word[:j] + "*" + word[j + 1 :]}}
+                    adj[pattern].append(word)
+            seen = {beginWord}
+            q = deque([beginWord])
+            res = 1
+            while q:
+                {{for _ in range(len(q)):}}
+                    word = q.popleft()
+                    if word == endWord:
+                        return res
+                    for j in range(len(word)):
+                        pattern = word[:j] + "*" + word[j + 1 :]
+                        for nei in adj[pattern]:
+                            if nei not in seen:
+                                {{seen.add(nei)}}
+                                q.append(nei)
+                res += 1
+            return 0
+  tests: |
+    def test_shortest_chain():
+        s = Solution()
+        words = ["cord", "card", "ward", "warm", "word", "worm", "core"]
+        assert s.ladderLength("cold", "warm", words) == 5
+        assert s.ladderLength("cat", "cot", ["cot"]) == 2
+        detour = ["load", "goad", "gold", "leap", "lean", "loan", "goan"]
+        assert s.ladderLength("lead", "gold", detour) == 4
+
+
+    def test_no_chain():
+        s = Solution()
+        assert s.ladderLength("cold", "warm", ["cord", "card", "ward"]) == 0
+        assert s.ladderLength("abc", "xyz", ["xyz", "abd", "xbd"]) == 0
+        assert s.ladderLength("ab", "cd", []) == 0
+
+
+    def test_word_list_not_changed():
+        s = Solution()
+        words = ["dog", "dig", "fig"]
+        assert s.ladderLength("dot", "fig", words) == 4
+        assert words == ["dog", "dig", "fig"]
+- id: order
+  type: parsons
+  prompt: Order the lines so `buckets(words)` maps every wildcard pattern (one letter replaced by `*`,
+    like `c*ld`) to the list of words that fit it, in input order.
+  answer: |
+    def buckets(words):
+        adj = defaultdict(list)
+        for word in words:
+            for j in range(len(word)):
+                pattern = word[:j] + "*" + word[j + 1 :]
+                adj[pattern].append(word)
+        return adj
+  distractors:
+  - code: pattern = word[:j] + "*" + word[j:]
+    why: word[j:] keeps the letter the star should replace, so "hot" and "dot" get different keys and
+      never meet.
+  - code: adj[word].append(pattern)
+    why: That maps each word to its patterns; finding neighbours needs the reverse, from a pattern to
+      every word that fits it.
+  indent: user
+  tests: |
+    def test_shared_patterns():
+        adj = buckets(["hot", "dot", "dog"])
+        assert adj["*ot"] == ["hot", "dot"]
+        assert adj["do*"] == ["dot", "dog"]
+        assert adj["h*t"] == ["hot"]
+        assert len(adj) == 7
+
+
+    def test_every_position():
+        adj = buckets(["ab"])
+        assert dict(adj) == {"*b": ["ab"], "a*": ["ab"]}
+        assert dict(buckets([])) == {}
+        assert dict(buckets(["a", "b"])) == {"*": ["a", "b"]}

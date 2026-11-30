@@ -1,0 +1,123 @@
+id: problem.add-binary
+title: Add Binary
+topic: string
+difficulty: easy
+notes: Walk both strings from the right with a carry and keep going while either string has digits left
+  or the carry is 1. Collect bits in a list and reverse it once at the end.
+snippets:
+- lc.add-binary
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Two binary numbers arrive as strings of '0' and '1' characters, with no leading zeros except
+    for "0" itself. Return their sum as a binary string, adding digit by digit rather than converting
+    whole strings with int().
+  answer:
+  - two-pointers
+  - simulation
+  distractors:
+  - pattern: bit-manip
+    why: Shifting and masking works on integers, and turning the strings into integers is what the task
+      rules out.
+  - pattern: prefix-sum
+    why: Running totals don't help; each position only needs the carry from the position to its right.
+  - pattern: dp-1d
+    why: The carry is the only thing passed along; there are no overlapping subproblems to store.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for strings of lengths m and n?
+  code: |
+    class Solution:
+        def addBinary(self, a: str, b: str) -> str:
+            res = []
+            i, j = len(a) - 1, len(b) - 1
+            carry = 0
+            while i >= 0 or j >= 0 or carry:
+                total = carry
+                if i >= 0:
+                    total += int(a[i])
+                    i -= 1
+                if j >= 0:
+                    total += int(b[j])
+                    j -= 1
+                res.append(str(total % 2))
+                carry = total // 2
+            return "".join(reversed(res))
+  time: O(m + n)
+  space: O(m + n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `addBinary` returns the binary sum of `a` and `b`.
+  template: |
+    class Solution:
+        def addBinary(self, a: str, b: str) -> str:
+            res = []
+            i, j = len(a) - 1, len(b) - 1
+            carry = 0
+            {{while i >= 0 or j >= 0 or carry:}}
+                total = carry
+                if i >= 0:
+                    total += int(a[i])
+                    i -= 1
+                if j >= 0:
+                    total += int(b[j])
+                    j -= 1
+                res.append(str({{total % 2}}))
+                carry = {{total // 2}}
+            return "".join(reversed(res))
+  tests: |
+    def brute_add_binary(a, b):
+        return bin(int(a, 2) + int(b, 2))[2:]
+
+
+    def random_binary(rng):
+        if rng.random() < 0.1:
+            return "0"
+        return "1" + "".join(rng.choice("011") for _ in range(rng.randint(0, 12)))
+
+
+    def test_add_binary():
+        s = Solution()
+        assert s.addBinary("101", "10") == "111"
+        assert s.addBinary("110", "11") == "1001"
+        assert s.addBinary("1", "1") == "10"
+
+
+    def test_zero_and_carries():
+        s = Solution()
+        assert s.addBinary("0", "0") == "0"
+        assert s.addBinary("0", "1011") == "1011"
+        assert s.addBinary("1111", "1") == "10000"
+        assert s.addBinary("1", "111111") == "1000000"
+        assert s.addBinary("1010", "1010") == "10100"
+- id: order
+  type: parsons
+  prompt: '`i` and `j` point at the last digits of `a` and `b`. Order the lines so `res` collects the
+    bits of the sum, lowest first.'
+  setup: |
+    a = "1011"
+    b = "110"
+    res = []
+    i, j = len(a) - 1, len(b) - 1
+    carry = 0
+  answer: |
+    while i >= 0 or j >= 0 or carry:
+        total = carry
+        if i >= 0:
+            total += int(a[i])
+            i -= 1
+        if j >= 0:
+            total += int(b[j])
+            j -= 1
+        res.append(str(total % 2))
+        carry = total // 2
+  distractors:
+  - code: 'while i >= 0 and j >= 0:'
+    why: Stops when the shorter string runs out, losing its partner's remaining digits and a final carry.
+  - code: carry = total % 2
+    why: The carry is the part that moves left, total // 2; total % 2 is the bit kept here.
+  indent: user
+  check: '"".join(reversed(res)) == "10001" and rerun(a="1", b="1111", res=[], i=0, j=3, carry=0).res
+    == ["0", "0", "0", "0", "1"]'

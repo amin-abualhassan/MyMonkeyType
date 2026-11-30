@@ -1,0 +1,153 @@
+id: problem.number-of-connected-components-in-an-undirected-graph
+title: Number of Connected Components In An Undirected Graph
+topic: graph
+difficulty: medium
+notes: Start from n pieces and subtract one for every union that joins two different roots. An edge inside
+  an existing piece (a cycle) must not be counted.
+snippets:
+- lc.number-of-connected-components-in-an-undirected-graph
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: An undirected graph has n nodes labelled 0..n-1 and a list of edges [a, b]. Return how many
+    separate connected pieces it falls into; a node with no edges is a piece of its own.
+  answer:
+  - union-find
+  - dfs
+  - bfs
+  distractors:
+  - pattern: topo-sort
+    why: Ordering by dependencies needs directed edges without cycles; these edges are undirected and
+      may form cycles.
+  - pattern: shortest-path
+    why: No distance is asked for; all that matters is which nodes can reach each other.
+  - pattern: counting
+    why: n minus the number of edges is only right without cycles; an edge inside a piece joins
+      nothing new.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for V nodes (n) and E edges? Treat union-find's
+    near-constant inverse-Ackermann factor as a constant.
+  code: |
+    class Solution:
+        def countComponents(self, n: int, edges: List[List[int]]) -> int:
+            parent = list(range(n))
+            rank = [0] * n
+
+            def find(x: int) -> int:
+                if parent[x] != x:
+                    parent[x] = find(parent[x])
+                return parent[x]
+
+            def union(a: int, b: int) -> bool:
+                ra, rb = find(a), find(b)
+                if ra == rb:
+                    return False
+                if rank[ra] < rank[rb]:
+                    ra, rb = rb, ra
+                parent[rb] = ra
+                if rank[ra] == rank[rb]:
+                    rank[ra] += 1
+                return True
+
+            res = n
+            for a, b in edges:
+                if union(a, b):
+                    res -= 1
+            return res
+  time: O(V + E)
+  space: O(V)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so an edge inside an existing piece changes nothing, an edge between two
+    pieces joins their roots, and only a real join lowers the count.
+  template: |
+    class Solution:
+        def countComponents(self, n: int, edges: List[List[int]]) -> int:
+            parent = list(range(n))
+            rank = [0] * n
+
+            def find(x: int) -> int:
+                if parent[x] != x:
+                    parent[x] = find(parent[x])
+                return parent[x]
+
+            def union(a: int, b: int) -> bool:
+                ra, rb = find(a), find(b)
+                {{if ra == rb:}}
+                    return False
+                if rank[ra] < rank[rb]:
+                    ra, rb = rb, ra
+                {{parent[rb] = ra}}
+                if rank[ra] == rank[rb]:
+                    rank[ra] += 1
+                return True
+
+            res = n
+            for a, b in edges:
+                {{if union(a, b):}}
+                    res -= 1
+            return res
+  tests: |
+    def brute_components(n, edges):
+        reach = [[i == j for j in range(n)] for i in range(n)]
+        for a, b in edges:
+            reach[a][b] = reach[b][a] = True
+        for k in range(n):
+            for i in range(n):
+                for j in range(n):
+                    if reach[i][k] and reach[k][j]:
+                        reach[i][j] = True
+        return sum(1 for i in range(n) if not any(reach[j][i] for j in range(i)))
+
+
+    def test_counts_pieces():
+        s = Solution()
+        assert s.countComponents(6, [[0, 5], [5, 3], [1, 4]]) == 3
+        assert s.countComponents(4, [[3, 2], [1, 0], [2, 1]]) == 1
+        assert s.countComponents(5, [[0, 1], [1, 2], [2, 0], [3, 4]]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.countComponents(1, []) == 1
+        assert s.countComponents(4, []) == 4
+        assert s.countComponents(2, [[0, 1], [1, 0]]) == 1
+- id: order
+  type: parsons
+  prompt: '`find(parent, x)` (given) returns the root of `x`. Order the lines (and indent them) so
+    `count_pieces(n, edges)` returns how many connected pieces the n nodes form.'
+  setup: |
+    def find(parent, x):
+        while parent[x] != x:
+            x = parent[x]
+        return x
+  answer: |
+    def count_pieces(n, edges):
+        parent = list(range(n))
+        res = n
+        for a, b in edges:
+            ra, rb = find(parent, a), find(parent, b)
+            if ra != rb:
+                parent[rb] = ra
+                res -= 1
+        return res
+  distractors:
+  - code: parent[a] = b
+    why: Linking the nodes instead of their roots can cut `a` off from the piece it was already in, so
+      pieces get split or counted twice.
+  indent: user
+  tests: |
+    def test_count_pieces():
+        case(count_pieces, (6, [[0, 5], [5, 3], [1, 4]]), 3)
+        case(count_pieces, (5, [[0, 1], [1, 2], [2, 0], [3, 4]]), 2)
+        case(count_pieces, (4, [[3, 2], [1, 0], [2, 1]]), 1)
+
+
+    def test_no_edges_and_repeats():
+        case(count_pieces, (4, []), 4)
+        case(count_pieces, (1, []), 1)
+        case(count_pieces, (2, [[0, 1], [1, 0]]), 1)

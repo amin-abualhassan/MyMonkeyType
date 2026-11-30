@@ -1,0 +1,52 @@
+id: py.strings-building.string-keys
+title: Strings as keys (last-index maps and sorted signatures)
+topic: hashing
+tags: [string, dict, set, anagram]
+difficulty: medium
+notes: In a dict comprehension a repeated key is overwritten, so it keeps the last value; setdefault keeps the first. Anagrams share one sorted-letters string, which makes it a grouping key.
+questions:
+  - id: last-index-map
+    type: write
+    prompt: Build `last`, mapping each character of `s` to the index of its last occurrence, with a dict comprehension.
+    setup: |
+      s = "abcab"
+    answer: |
+      last = {c: i for i, c in enumerate(s)}
+    check: "last == {'a': 3, 'b': 4, 'c': 2}"
+    requires: [DictComp]
+    difficulty: medium
+    notes: Later duplicates overwrite earlier keys, so the comprehension keeps the last index; to keep the first, only set a key once.
+
+  - id: sorted-signature
+    type: write
+    prompt: Build `sigs`, the set of the sorted-letters signatures (as strings) of the words in `words`, with a set comprehension.
+    setup: |
+      words = ["eat", "tea", "tan", "ate", "nat"]
+    answer: |
+      sigs = {"".join(sorted(w)) for w in words}
+    check: sigs == {'aet', 'ant'}
+    requires: [SetComp]
+    difficulty: easy
+    notes: Anagrams share one sorted string, so it works as a grouping key; O(k log k) per word of length k.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      first = {}
+      for i, c in enumerate("abca"):
+          first.setdefault(c, i)
+      first, len({"".join(sorted(w)) for w in ["ab", "ba", "abc"]})
+    answer: '({"a": 0, "b": 1, "c": 2}, 2)'
+    notes: setdefault only sets a missing key, so the second "a" leaves 0 in place; "ab" and "ba" share the signature "ab".
+
+  - id: w1
+    type: write
+    prompt: Build `groups`, a dict from each sorted-letters signature (a string) to the list of the words of `words` that have it, in their original order.
+    setup: |
+      words = ["eat", "tea", "tan", "ate", "nat", "b"]
+    answer: |
+      groups = {}
+      for w in words:
+          groups.setdefault("".join(sorted(w)), []).append(w)
+    check: 'groups == {"aet": ["eat", "tea", "ate"], "ant": ["tan", "nat"], "b": ["b"]}'

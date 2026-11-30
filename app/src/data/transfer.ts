@@ -7,6 +7,7 @@
  */
 import { migrateAttempt, migrateUser } from "./migrations.ts";
 import type { AttemptRecord, UserState } from "./schema.ts";
+import { migrateQuestionAttempt, type QuestionAttempt } from "./question-schema.ts";
 
 export const BUNDLE_MARK = "mymonkeytype-data";
 
@@ -16,6 +17,8 @@ export type DataBundle = {
   exportedAt: string;
   user: UserState;
   attempts: AttemptRecord[];
+  /** question track attempts (absent in older exports) */
+  questionAttempts?: QuestionAttempt[];
 };
 
 export type ImportMode = "merge" | "replace";
@@ -24,6 +27,7 @@ export function makeBundle(
   user: UserState,
   attempts: readonly AttemptRecord[],
   now = new Date(),
+  questionAttempts: readonly QuestionAttempt[] = [],
 ): DataBundle {
   return {
     mymonkeytype: BUNDLE_MARK,
@@ -31,12 +35,15 @@ export function makeBundle(
     exportedAt: now.toISOString(),
     user,
     attempts: [...attempts],
+    ...(questionAttempts.length ? { questionAttempts: [...questionAttempts] } : {}),
   };
 }
 
 export type ParsedBundle = {
   user: UserState;
   attempts: AttemptRecord[];
+  /** question track attempts, when the export has them */
+  questionAttempts?: QuestionAttempt[];
   /** attempts that couldn't be read (skipped) */
   skipped: number;
 };
@@ -72,7 +79,20 @@ export function parseBundle(text: string): ParsedBundle {
       skipped++;
     }
   }
-  return { user, attempts, skipped };
+  const questionAttempts: QuestionAttempt[] = [];
+  for (const a of Array.isArray(b.questionAttempts) ? b.questionAttempts : []) {
+    try {
+      questionAttempts.push(migrateQuestionAttempt(a));
+    } catch {
+      skipped++;
+    }
+  }
+  return {
+    user,
+    attempts,
+    ...(Array.isArray(b.questionAttempts) ? { questionAttempts } : {}),
+    skipped,
+  };
 }
 
 const union = (a: readonly string[], b: readonly string[]) => [
@@ -111,6 +131,9 @@ function mergeById(
 export function mergeUser(current: UserState, incoming: UserState): UserState {
   const srEvents = mergeById(current.srEvents, incoming.srEvents, "at");
   const sprints = mergeById(current.sprints, incoming.sprints, "finishedAt");
+  const myVersions = mergeById(current.myVersions, incoming.myVersions, "savedAt") as
+    | UserState["myVersions"]
+    | undefined;
   const recipe =
     current.presets.recipe === undefined &&
     incoming.presets.recipe === undefined
@@ -123,6 +146,7 @@ export function mergeUser(current: UserState, incoming: UserState): UserState {
     ...current,
     ...(srEvents ? { srEvents } : {}),
     ...(sprints ? { sprints } : {}),
+    ...(myVersions ? { myVersions } : {}),
     stars: union(current.stars, incoming.stars),
     flags: union(current.flags, incoming.flags),
     hidden: union(current.hidden, incoming.hidden),

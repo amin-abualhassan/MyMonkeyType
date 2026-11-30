@@ -327,6 +327,8 @@ export function sortSnippets(
 
 // ---- sessions -----------------------------------------------------------------
 
+import type { QuestionSource } from "../practice/question-session.ts";
+
 export type SessionSize =
   | { kind: "count"; n: number }
   | { kind: "minutes"; n: number }
@@ -360,6 +362,8 @@ export type SessionSettings = {
   drill?: DrillSettings;
   /** P2-6 Interview mode: an attempt ends as it is after this many seconds from its first key */
   attemptCap?: number | null;
+  /** question track (practice mode "questions"): which concepts and questions */
+  questions?: QuestionSource;
 };
 
 export const CLOZE_STRATEGIES = ["api", "args", "conditions", "returns", "operators", "lines", "authored"] as const;

@@ -1,0 +1,94 @@
+id: py.dicts.get-default
+title: Defaults for missing keys with get and pop
+topic: hashing
+tags: [dict, counting]
+difficulty: easy
+notes: "`d.get(k, 0)` reads a missing key as 0 without inserting it, and `d.pop(k, None)` removes a key that may be absent. `d[k]`, `del d[k]` and `d.pop(k)` raise KeyError when the key is missing."
+related: [py.dicts.setdefault]
+questions:
+  - id: count-with-get
+    type: write
+    prompt: Count the words in `words` into a plain dict `count`, using `.get`.
+    setup: |
+      words = ["a", "b", "a", "c", "a"]
+    answer: |
+      count = {}
+      for w in words:
+          count[w] = count.get(w, 0) + 1
+    check: "count == {'a': 3, 'b': 1, 'c': 1} and list(count) == ['a', 'b', 'c'] and type(count) is dict and words == ['a', 'b', 'a', 'c', 'a']"
+    requires: [get]
+    difficulty: easy
+    tags: [seed]
+    notes: "`get(k, 0)` reads a missing key as 0 without inserting it; O(n)."
+
+  - id: freq-of-freq
+    type: write
+    prompt: |-
+      Build `freq`, mapping each count in `count` to how many keys have it, by
+      looping over `.values()` with `.get`.
+    setup: |
+      count = {"a": 1, "b": 3, "c": 1, "d": 2}
+    answer: |
+      freq = {}
+      for n in count.values():
+          freq[n] = freq.get(n, 0) + 1
+    check: "list(freq.items()) == [(1, 2), (3, 1), (2, 1)] and count == {'a': 1, 'b': 3, 'c': 1, 'd': 2}"
+    requires: [values, get]
+    difficulty: medium
+    notes: Count the counts; loop over the values, since the keys don't matter here.
+
+  - id: pop-safely
+    type: write
+    prompt: |-
+      Remove the key `'b'` from every dict in `counts` with `pop`, so it also works
+      when `'b'` is missing (the second dict has none).
+    setup: |
+      counts = [{"a": 3, "b": 1, "c": 1}, {"a": 3, "c": 1}]
+    answer: |
+      for d in counts:
+          d.pop("b", None)
+    check: "counts == [{'a': 3, 'c': 1}, {'a': 3, 'c': 1}]"
+    requires: [pop]
+    difficulty: easy
+    tags: [seed]
+    notes: "`pop(k, None)` returns the default for a missing key; `del d[k]` and `pop(k)` raise KeyError."
+
+  - id: p1
+    type: predict
+    prompt: What does this raise?
+    code: |
+      count = {"a": 1}
+      count.get("b", 0) + count["b"]
+    answer_kind: exception
+    answer: KeyError
+    notes: "`get` with a default doesn't insert the key, so `count[\"b\"]` still fails."
+
+  - id: c1
+    type: choice
+    prompt: "`count` is a plain dict. Which line adds one to the count of `w`, whether or not `w` is already a key?"
+    setup: |
+      count = {"a": 1}
+      w = "b"
+    options:
+      - code: count[w] = count.get(w, 0) + 1
+        correct: true
+      - code: count[w] += 1
+        why: The first time `w` is seen there is no value to add to, so it raises KeyError.
+      - code: count[w] = count.get(w) + 1
+        why: Without a default `get` returns None for a new key, and None + 1 raises TypeError.
+      - code: count[w] = count.setdefault(w, 1)
+        why: "`setdefault` stores 1 for a new key but never adds to an existing count."
+    verify: {check: "count == {'a': 1, 'b': 1} and rerun(count={'a': 1}, w='a').count == {'a': 2}"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `totals` maps each name to the sum of its payments.
+    setup: |
+      payments = [("ann", 5), ("bo", 3), ("ann", 2)]
+      totals = {}
+    template: |
+      for name, amount in payments:
+          totals[name] = {{totals.get(name, 0)}} + amount
+    check: "totals == {'ann': 7, 'bo': 3}"
+    blanks:
+      - {requires: [get]}

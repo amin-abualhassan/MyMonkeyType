@@ -1,0 +1,149 @@
+id: pattern.combinatorics.subsets
+title: Backtracking over all subsets
+topic: backtracking
+tags: [backtracking, power-set]
+difficulty: medium
+notes: Every call records a copy of the current path, then tries each next element from start onward (append, recurse with i + 1, pop). Starting at start keeps each subset in index order so none repeats; the copy matters because path keeps changing.
+snippets: [pattern.combinatorics.subsets]
+related: [pattern.combinatorics.combinations, pattern.combinatorics.permutations]
+questions:
+  - id: w1
+    type: write
+    prompt: Write `subsets(nums)` returning every subset of `nums` (distinct values), in any order, each subset keeping the order of `nums`. The empty subset counts. Build them by backtracking, without itertools.
+    answer: |
+      def subsets(nums: list[int]) -> list[list[int]]:
+          res = []
+          path = []
+
+          def backtrack(start: int) -> None:
+              res.append(path[:])
+              for i in range(start, len(nums)):
+                  path.append(nums[i])
+                  backtrack(i + 1)
+                  path.pop()
+
+          backtrack(0)
+          return res
+    tests: |
+      def test_subsets():
+          assert sorted(subsets([1, 2, 3])) == [[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]]
+          assert sorted(subsets([3, 1])) == [[], [1], [3], [3, 1]]
+
+      def test_edges():
+          assert subsets([]) == [[]]
+          assert sorted(subsets([5])) == [[], [5]]
+          assert len(subsets([4, 5, 6, 7])) == 16
+    forbids: [itertools, combinations, product]
+    snippet: pattern.combinatorics.subsets
+
+  - id: fx1
+    type: fix
+    symptom: "`subsets([1, 2])` returns `[[], [], [], []]`: four entries, all empty."
+    buggy: |
+      def subsets(nums: list[int]) -> list[list[int]]:
+          res = []
+          path = []
+
+          def backtrack(start: int) -> None:
+              res.append(path)
+              for i in range(start, len(nums)):
+                  path.append(nums[i])
+                  backtrack(i + 1)
+                  path.pop()
+
+          backtrack(0)
+          return res
+    answer: |
+      def subsets(nums: list[int]) -> list[list[int]]:
+          res = []
+          path = []
+
+          def backtrack(start: int) -> None:
+              res.append(path[:])
+              for i in range(start, len(nums)):
+                  path.append(nums[i])
+                  backtrack(i + 1)
+                  path.pop()
+
+          backtrack(0)
+          return res
+    tests: |
+      def test_subsets():
+          assert sorted(subsets([1, 2])) == [[], [1], [1, 2], [2]]
+          assert sorted(subsets([1, 2, 3])) == [[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]]
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `res` ends up holding every subset of `nums`, each exactly once.
+    setup: |
+      nums = [1, 2, 3]
+      res = []
+      path = []
+    answer: |
+      def backtrack(start):
+          res.append(path[:])
+          for i in range(start, len(nums)):
+              path.append(nums[i])
+              backtrack(i + 1)
+              path.pop()
+      backtrack(0)
+    distractors:
+      - code: backtrack(start + 1)
+        why: The next choices must come after the element just picked (i + 1); start + 1 lets an earlier element follow a later one, so subsets repeat.
+      - code: res.append(path)
+        why: path keeps changing; storing the list itself leaves every entry pointing at the same (finally empty) list.
+    indent: user
+    check: sorted(res) == [[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]] and len(res) == 8
+
+  - id: p1
+    type: predict
+    prompt: In what order are the subsets recorded? What does the last line evaluate to?
+    code: |
+      def subsets(nums):
+          res = []
+          path = []
+
+          def backtrack(start):
+              res.append(path[:])
+              for i in range(start, len(nums)):
+                  path.append(nums[i])
+                  backtrack(i + 1)
+                  path.pop()
+
+          backtrack(0)
+          return res
+
+      subsets([1, 2, 3])
+    answer: "[[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]]"
+
+  - id: pt1
+    type: pattern
+    prompt: A pizza place offers ten toppings. Print every different pizza you could order, from plain (no toppings) to everything, never using a topping twice.
+    answer: backtracking
+    distractors:
+      - pattern: dp-1d
+        why: A table could count the pizzas (2 to the 10th), but printing each one means building every choice anyway.
+      - pattern: greedy
+        why: Nothing is being optimized; every combination has to be produced, not one best choice.
+      - pattern: sliding-window
+        why: The chosen toppings needn't be next to each other on the menu, so there is no stretch to slide.
+
+  - id: cx1
+    type: complexity
+    prompt: Time, and extra space besides the returned list, of this backtracker for n distinct values?
+    code: |
+      def subsets(nums):
+          res = []
+          path = []
+
+          def backtrack(start):
+              res.append(path[:])
+              for i in range(start, len(nums)):
+                  path.append(nums[i])
+                  backtrack(i + 1)
+                  path.pop()
+
+          backtrack(0)
+          return res
+    time: O(n·2ⁿ)
+    space: O(n)

@@ -1,0 +1,114 @@
+id: pattern.prefix-sum-hashmap
+title: Prefix sums with a counter of earlier prefixes
+topic: array
+tags: [prefix-sum, counter]
+difficulty: medium
+notes: "A subarray ending here sums to k exactly when some earlier prefix equals prefix - k, so add count[prefix - k] before recording the current prefix. The seed {0: 1} is the empty prefix, which lets subarrays that start at index 0 count. Unlike a sliding window, it handles negatives."
+snippets: [pattern.prefix-sum-hashmap]
+related: [pattern.complement-map, pattern.sliding-window-variable]
+preamble: |
+  from collections import Counter
+questions:
+  - id: w1
+    type: write
+    prompt: Write `count_subarrays_with_sum(nums, k)` returning how many contiguous, non-empty subarrays of `nums` add up to exactly `k`, in O(n). `nums` may hold negatives and zeros.
+    answer: |
+      def count_subarrays_with_sum(nums: list[int], k: int) -> int:
+          count = Counter({0: 1})
+          prefix = res = 0
+          for x in nums:
+              prefix += x
+              res += count[prefix - k]
+              count[prefix] += 1
+          return res
+    tests: |
+      def test_counts():
+          case(count_subarrays_with_sum, ([2, 1, 3], 3), 2)
+          case(count_subarrays_with_sum, ([1, -1, 1, -1], 0), 4)
+          case(count_subarrays_with_sum, ([3, 4, -7, 3], 3), 3)
+
+      def test_edges():
+          case(count_subarrays_with_sum, ([], 0), 0)
+          case(count_subarrays_with_sum, ([5], 5), 1)
+          case(count_subarrays_with_sum, ([0, 0, 0], 0), 6)
+          case(count_subarrays_with_sum, ([1, 2], 10), 0)
+
+      def test_matches_brute_force():
+          import random
+          rng = random.Random(4)
+          for _ in range(60):
+              nums = [rng.randint(-3, 3) for _ in range(rng.randint(0, 8))]
+              k = rng.randint(-3, 3)
+              n = len(nums)
+              want = sum(1 for i in range(n) for j in range(i + 1, n + 1) if sum(nums[i:j]) == k)
+              case(count_subarrays_with_sum, (nums, k), want)
+    snippet: pattern.prefix-sum-hashmap
+
+  - id: fx1
+    type: fix
+    symptom: With `k = 0` it counts too many subarrays; for `nums = [1, -1, 1, -1]` it returns 8, but only 4 subarrays add up to 0.
+    buggy: |
+      def count_subarrays_with_sum(nums: list[int], k: int) -> int:
+          count = Counter({0: 1})
+          prefix = res = 0
+          for x in nums:
+              prefix += x
+              count[prefix] += 1
+              res += count[prefix - k]
+          return res
+    answer: |
+      def count_subarrays_with_sum(nums: list[int], k: int) -> int:
+          count = Counter({0: 1})
+          prefix = res = 0
+          for x in nums:
+              prefix += x
+              res += count[prefix - k]
+              count[prefix] += 1
+          return res
+    tests: |
+      def test_counts():
+          case(count_subarrays_with_sum, ([1, -1, 1, -1], 0), 4)
+          case(count_subarrays_with_sum, ([0, 0, 0], 0), 6)
+          case(count_subarrays_with_sum, ([2, 1, 3], 3), 2)
+          case(count_subarrays_with_sum, ([5], 5), 1)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `res` counts the subarrays of `nums` that add up to `k`, including those that start at index 0.
+    setup: |
+      nums = [3, 4, -7, 3, 1, 2]
+      k = 3
+    template: |
+      count = Counter()
+      count[0] = {{1}}
+      prefix = res = 0
+      for x in nums:
+          prefix += x
+          res += count[{{prefix - k}}]
+          count[prefix] += 1
+    check: res == 5 and rerun(nums=[1, 2, 3], k=3).res == 2 and rerun(nums=[2, -2, 2], k=0).res == 2
+
+  - id: c1
+    type: choice
+    prompt: "Why does the counter of prefix sums start as `Counter({0: 1})` instead of empty?"
+    options:
+      - text: It stands for the empty prefix before index 0, so a subarray that starts at index 0 and adds up to k is counted.
+        correct: true
+      - text: It avoids a KeyError when prefix - k hasn't been seen yet.
+        why: A Counter already returns 0 for missing keys; the seed changes the answer, not the error handling.
+      - text: It makes the empty subarray count when k is 0.
+        why: The empty subarray never counts, because each lookup happens before the current prefix is recorded.
+      - text: It makes the running prefix start at 1.
+        why: The prefix starts at 0; the seed is a count (one empty prefix whose sum is 0), not a starting value.
+
+  - id: pt1
+    type: pattern
+    prompt: A bank statement lists daily balance changes, some of them negative. Count how many runs of consecutive days had a net change of exactly zero, in linear time.
+    answer: prefix-sum
+    distractors:
+      - pattern: sliding-window
+        why: With negative changes a run's total doesn't grow as it lengthens, so there is no rule for when to shrink it.
+      - pattern: two-pointers
+        why: Nothing is sorted, and moving either end changes the total in no predictable direction.
+      - pattern: greedy
+        why: No local choice decides it; every pair of equal running totals is a zero run, so you must remember how often each total appeared.

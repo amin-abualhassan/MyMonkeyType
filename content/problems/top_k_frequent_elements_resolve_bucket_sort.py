@@ -12,6 +12,7 @@
 # variant_of: lc.top-k-frequent-elements
 # drill_type: resolve
 # recall: true
+# forbids: [heapq, most_common, sorted]
 # prompt: Re-solve Top K Frequent Elements from a blank editor, in this style - a
 #   Counter, then a list of len(nums) + 1 buckets where bucket c holds the values seen
 #   c times; walk the buckets from the highest down and stop once k values are in res.

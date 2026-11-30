@@ -1,0 +1,228 @@
+id: algo.graph.hierholzer
+title: Eulerian path with Hierholzer's stack walk
+topic: graph
+tags: [graph, eulerian, stack]
+difficulty: hard
+notes: Walk unused edges with a stack; when the top node has no unused edge left it is final and moves to the answer, so side loops get spliced in before it. The answer comes out reversed, and the walk must start at the node with one more out-edge than in-edges when there is one.
+snippets: [algo.graph.hierholzer]
+related: [algo.graph.dfs-iterative]
+preamble: |
+  import random
+  from collections import Counter, defaultdict
+  from itertools import permutations
+
+
+  def uses_every_edge_once(path, edges):
+      walked = Counter(zip(path, path[1:]))
+      return len(path) == len(edges) + 1 and walked == Counter(edges)
+
+
+  def brute_has_path(edges):
+      for order in permutations(edges):
+          if all(order[i][1] == order[i + 1][0] for i in range(len(order) - 1)):
+              return True
+      return False
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 4)
+          edges = [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(1, 5))]
+          path = eulerian_path(n, edges)
+          assert bool(path) == brute_has_path(edges), edges
+          if path:
+              assert uses_every_edge_once(path, edges), (edges, path)
+questions:
+  - id: naive-walk
+    type: predict
+    prompt: A naive walk just follows any unused edge until it gets stuck. What is `walk`?
+    code: |
+      from collections import defaultdict
+
+      adj = defaultdict(list)
+      for u, v in [(0, 1), (1, 2), (2, 0), (0, 3)]:
+          adj[u].append(v)
+      walk = [0]
+      while adj[walk[-1]]:
+          walk.append(adj[walk[-1]].pop())
+      walk
+    answer: "[0, 3]"
+    notes: It took 0 → 3 first and got stuck with the loop 0 → 1 → 2 → 0 unused. Hierholzer keeps stuck nodes on the stack and splices such loops in, giving [0, 1, 2, 0, 3].
+
+  - id: trace-stack
+    type: trace
+    prompt: What is `(res, stack)` the second time execution reaches the marked line?
+    code: |
+      from collections import defaultdict
+
+      adj = defaultdict(list)
+      for u, v in [(0, 1), (1, 2), (2, 0), (0, 3)]:
+          adj[u].append(v)
+      stack = [0]
+      res = []
+      while stack:
+          u = stack[-1]
+          if adj[u]:
+              stack.append(adj[u].pop())
+          else:
+              res.append(stack.pop())
+              # @here
+      res.reverse()
+    ask: (res, stack)
+    hit: 2
+    answer: "([3, 0], [0, 1, 2])"
+    notes: The walk first runs into the dead end 3, which becomes the last node of the route. Back at 0 the loop 0 → 1 → 2 → 0 is walked, and the second 0 is final next. Reversed at the end, res is [0, 1, 2, 0, 3].
+
+  - id: pattern
+    type: pattern
+    prompt: A delivery drone has a list of one-way hops, each from one depot to another. Find an order to fly every hop exactly once as a single continuous flight, or say that no such order exists.
+    answer: eulerian-path
+    distractors:
+      - pattern: topo-sort
+        why: Hops may revisit depots and form loops, and the order is over hops rather than depots, so there is no dependency order to sort.
+      - pattern: backtracking
+        why: Trying hop orders works but is exponential; a degree check plus one stack walk is linear.
+      - pattern: bfs
+        why: Exploring depots by distance from the start says nothing about using each hop exactly once.
+
+  - id: fill-walk
+    type: fill
+    prompt: Fill in the test that picks the start, the two moves of the stack walk, and the check that every edge was used.
+    template: |
+      def eulerian_path(n, edges):
+          if not edges:
+              return []
+          adj = defaultdict(list)
+          out_deg = [0] * n
+          in_deg = [0] * n
+          for u, v in edges:
+              adj[u].append(v)
+              out_deg[u] += 1
+              in_deg[v] += 1
+          if sum(abs(out_deg[u] - in_deg[u]) for u in range(n)) > 2:
+              return []
+          start = edges[0][0]
+          for u in range(n):
+              if {{out_deg[u] - in_deg[u] == 1}}:
+                  start = u
+          stack = [start]
+          res = []
+          while stack:
+              u = stack[-1]
+              if adj[u]:
+                  stack.append({{adj[u].pop()}})
+              else:
+                  res.append({{stack.pop()}})
+          res.reverse()
+          return res if {{len(res) == len(edges) + 1}} else []
+    tests: |
+      def test_path_with_start_and_end():
+          edges = [(0, 1), (1, 2), (2, 0), (0, 3)]
+          path = eulerian_path(4, edges)
+          assert path[0] == 0 and path[-1] == 3
+          assert uses_every_edge_once(path, edges)
+          edges = [(1, 2), (0, 1)]
+          assert eulerian_path(3, edges) == [0, 1, 2]
+
+
+      def test_no_path():
+          assert eulerian_path(3, [(0, 1), (0, 2)]) == []
+          assert eulerian_path(4, [(0, 1), (1, 0), (2, 3), (3, 2)]) == []
+          assert eulerian_path(1, [(0, 0)]) == [0, 0]
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(41)
+
+  - id: fix-start
+    type: fix
+    prompt: "`eulerian_path(n, edges)` should return a walk (list of nodes) that uses every directed edge exactly once, or [] if there is none."
+    symptom: For edges [(1, 2), (0, 1)] it returns [], although 0 → 1 → 2 uses both edges.
+    buggy: |
+      def eulerian_path(n, edges):
+          if not edges:
+              return []
+          adj = defaultdict(list)
+          out_deg = [0] * n
+          in_deg = [0] * n
+          for u, v in edges:
+              adj[u].append(v)
+              out_deg[u] += 1
+              in_deg[v] += 1
+          if sum(abs(out_deg[u] - in_deg[u]) for u in range(n)) > 2:
+              return []
+          start = edges[0][0]
+          stack = [start]
+          res = []
+          while stack:
+              u = stack[-1]
+              if adj[u]:
+                  stack.append(adj[u].pop())
+              else:
+                  res.append(stack.pop())
+          res.reverse()
+          return res if len(res) == len(edges) + 1 else []
+    answer: |
+      def eulerian_path(n, edges):
+          if not edges:
+              return []
+          adj = defaultdict(list)
+          out_deg = [0] * n
+          in_deg = [0] * n
+          for u, v in edges:
+              adj[u].append(v)
+              out_deg[u] += 1
+              in_deg[v] += 1
+          if sum(abs(out_deg[u] - in_deg[u]) for u in range(n)) > 2:
+              return []
+          start = edges[0][0]
+          for u in range(n):
+              if out_deg[u] - in_deg[u] == 1:
+                  start = u
+          stack = [start]
+          res = []
+          while stack:
+              u = stack[-1]
+              if adj[u]:
+                  stack.append(adj[u].pop())
+              else:
+                  res.append(stack.pop())
+          res.reverse()
+          return res if len(res) == len(edges) + 1 else []
+    tests: |
+      def test_start_is_the_extra_out_edge():
+          assert eulerian_path(3, [(1, 2), (0, 1)]) == [0, 1, 2]
+          edges = [(2, 0), (1, 2), (0, 1), (3, 1)]
+          path = eulerian_path(4, edges)
+          assert path[0] == 3 and uses_every_edge_once(path, edges)
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(42)
+    notes: Each pass through a node uses one edge in and one edge out. The node with an extra out-edge can only spend it by starting there; a walk started anywhere else strands that edge.
+
+  - id: order-walk
+    type: parsons
+    prompt: Order and indent the lines so `res` ends up as a walk from 0 that uses every edge once.
+    setup: |
+      adj = defaultdict(list)
+      for a, b in [(0, 1), (1, 2), (2, 0), (0, 3)]:
+          adj[a].append(b)
+      stack = [0]
+      res = []
+    answer: |
+      while stack:
+          u = stack[-1]
+          if adj[u]:
+              stack.append(adj[u].pop())
+          else:
+              res.append(stack.pop())
+      res.reverse()
+    distractors:
+      - code: u = stack.pop()
+        why: The node has to stay on the stack until it has no unused edge left; popping it early loses its place in the route.
+      - code: stack.append(adj[u][0])
+        why: Reading an edge without removing it lets the walk use the same edge again and again.
+    indent: user
+    check: res == [0, 1, 2, 0, 3] and stack == []

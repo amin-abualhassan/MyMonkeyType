@@ -25,7 +25,13 @@ export default defineConfig({
     viewport: { width: 1400, height: 900 },
   },
   projects: [
-    { name: "default", testIgnore: /(content|media)[\\/]/ },
+    { name: "default", testIgnore: /(content|media|questions)[\\/]/ },
+    {
+      // every question through /api/answer (`pnpm e2e:questions`)
+      name: "questions",
+      testMatch: /questions[\\/].*\.spec\.ts/,
+      timeout: 120_000,
+    },
     {
       name: "content",
       testMatch: /content[\\/].*\.spec\.ts/,

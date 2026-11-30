@@ -12,6 +12,7 @@
 # variant_of: lc.kth-largest-element-in-an-array
 # drill_type: resolve
 # recall: true
+# requires: [heappush, heappop]
 # prompt: Re-solve Kth Largest Element in an Array from a blank editor, in this style -
 #   push every number onto a min-heap and pop whenever it holds more than k, so the
 #   top is the answer.

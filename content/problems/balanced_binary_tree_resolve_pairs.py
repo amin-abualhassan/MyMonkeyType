@@ -12,6 +12,8 @@
 # variant_of: lc.balanced-binary-tree
 # drill_type: resolve
 # recall: true
+# requires: [Tuple]
+# forbids: [USub]
 # prompt: Re-solve Balanced Binary Tree from a blank editor, in this style - a nested
 #   dfs that returns a (balanced, height) pair, (True, 0) for None. A node is balanced
 #   when both children are and their heights differ by at most 1; return dfs(root)[0].

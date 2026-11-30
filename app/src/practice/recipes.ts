@@ -16,6 +16,7 @@ import {
 import { decodeSetup, withSetup } from "../content/setup-url.ts";
 import type { IndexedSnippet } from "../content/types.ts";
 import type { AttemptRecord, PracticeMode } from "../data/schema.ts";
+import type { QuestionAttempt } from "../data/question-schema.ts";
 import { FADE_STYLES, type FadeStyle } from "../engine/fade-styles.ts";
 import {
   localDay,
@@ -24,6 +25,7 @@ import {
   type Today,
 } from "./srs.ts";
 import { isWholeAttempt } from "./attempt-kinds.ts";
+import type { QuestionSource, SessionItem } from "./question-session.ts";
 import {
   drillSets,
   itemProgress,
@@ -44,6 +46,9 @@ export const RECIPE_MODES = [
   "drill-due",
   "drill-new",
   "recall-easy",
+  // question track (S7)
+  "questions",
+  "solve",
 ] as const;
 export type RecipeMode = (typeof RECIPE_MODES)[number];
 
@@ -59,6 +64,8 @@ export const RECIPE_MODE_LABELS: Record<RecipeMode, string> = {
   "drill-due": "due drills",
   "drill-new": "new drills",
   "recall-easy": "easy problems from memory",
+  questions: "questions",
+  solve: "solve from blank",
 };
 
 /** a count, a time, or (due reviews / new cards) "up to today's limit" (n unused) */
@@ -146,6 +153,11 @@ export const BUILTIN_RECIPES: readonly {
           fade: { style: "lines", level: 0 },
         }),
         step("due-reviews", { size: { kind: "limit", n: 0 } }),
+        // question track (S7): due concepts, up to 10
+        step("questions", {
+          source: "q:qstate=due",
+          size: { kind: "count", n: 10 },
+        }),
         step("new-cards", { size: { kind: "limit", n: 0 } }),
         step("symbol-drill", {
           size: { kind: "seconds", n: 60 },
@@ -218,13 +230,14 @@ export const BUILTIN_RECIPES: readonly {
     builtIn: true,
     data: {
       description:
-        "one hard problem at fade 3, prompt shown, strict, LeetCode editor, 25 minutes",
+        "one hard problem solved from blank, LeetCode editor, 25 minutes from when it is shown, tests at the end",
       steps: [
-        step("normal", {
+        // S5: solve from blank; the 25 minutes count from when the problem
+        // is shown, and the tests run once, at the end
+        step("solve", {
           source: "q:kind=problem&diff=hard&sort=random",
           size: { kind: "count", n: 1 },
           fade: { style: "lines", level: 3 },
-          // the attempt ends as it is 25 minutes after its first key
           options: "mode=strict&preset=leetcode&promptpanel=1&cap=25m",
           skipIfEmpty: false,
         }),
@@ -262,7 +275,61 @@ export const SYNTAX_DRILLS_RECIPE: {
   },
 };
 
+/**
+ * S7: retired recipe ids and what they became. "Syntax drills" (Phase 2.5)
+ * is Concept review now: a default recipe pointing at it and a run of it
+ * saved in user.json keep working.
+ */
+export const RECIPE_REDIRECTS: Readonly<Record<string, string>> = {
+  "syntax-drills": "concept-review",
+};
+
+/**
+ * Question track (S7): "Concept review (15 min)": due concepts, new ones
+ * (the learning flow, up to the day's new-concept budget), then one easy
+ * problem solved from blank. Every step skips if empty. Listed with the
+ * file recipes like Syntax drills (the four built-ins are pinned).
+ */
+export const CONCEPT_REVIEW_RECIPE: {
+  id: string;
+  name: string;
+  builtIn: true;
+  data: RecipeData;
+} = {
+  id: "concept-review",
+  name: "Concept review (15 min)",
+  builtIn: true,
+  data: {
+    description:
+      "due concepts, new concepts (notes, then a recognition and a production question), then 1 easy problem solved from blank",
+    steps: [
+      step("questions", {
+        source: "q:qstate=due",
+        size: { kind: "limit", n: 0 },
+      }),
+      step("questions", {
+        source: "q:qstate=new,learning",
+        size: { kind: "limit", n: 0 },
+      }),
+      step("solve", {
+        source: "q:kind=problem&diff=easy&sort=weighted-random",
+        size: { kind: "count", n: 1 },
+        fade: { style: "lines", level: 3 },
+      }),
+    ],
+  },
+};
+
 // ---- resolving a step ---------------------------------------------------------------
+
+/** What a questions step needs to know (the question track's cards). */
+export type QuestionStepContext = {
+  /** the items a question session would ask (fixed plan, as the session would make it) */
+  plan: (src: QuestionSource, size: number) => SessionItem[];
+  /** due concepts and new concepts left today (estimates) */
+  due: number;
+  newLeft: number;
+};
 
 export type StepContext = {
   snippets: readonly IndexedSnippet[];
@@ -277,6 +344,8 @@ export type StepContext = {
   /** Deep dive: the one snippet every step works on */
   pinned: string | null;
   seed: number;
+  /** question track: absent in contexts made before it (no question steps then) */
+  questions?: QuestionStepContext;
 };
 
 export type ResolvedStep = {
@@ -557,6 +626,34 @@ export function resolveStep(st: RecipeStep, ctx: StepContext): ResolvedStep {
       pin(queue);
       break;
     }
+    case "questions": {
+      // S7: a question session; "up to today's limit" leaves the count to
+      // the plan (due concepts, the new-concept budget)
+      q.set("pmode", "questions");
+      const n = st.size.kind === "count" ? st.size.n : 1000;
+      q.set("size", String(n));
+      q.delete("fade");
+      setup = decodeSetup(q);
+      const items = ctx.questions?.plan(setup.session.questions ?? {}, n) ?? [];
+      queue = [...new Set(items.map((i) => i.conceptId))];
+      break;
+    }
+    case "solve": {
+      // S5: problems solved from blank, graded by their tests
+      q.set("pmode", "solve");
+      if (ctx.pinned) {
+        queue = [ctx.pinned];
+        pin(queue);
+      } else {
+        q.set("size", sizeQuery(st.size));
+        setup = decodeSetup(q);
+        queue = selectSnippets(ctx.snippets, setup, ctx.env).queue.filter(
+          (id) => ctx.snippets.find((s) => s.id === id)?.hasPrefill,
+        );
+        pin(queue);
+      }
+      break;
+    }
     case "chunk-worst": {
       q.set("pmode", "chunk");
       if (!q.has("clean")) q.set("clean", "3");
@@ -658,6 +755,8 @@ export const STEP_PRACTICE_MODE: Record<RecipeMode, PracticeMode> = {
   "drill-due": "normal",
   "drill-new": "normal",
   "recall-easy": "normal",
+  questions: "questions",
+  solve: "solve",
 };
 
 /** The setup the step editor shows: its own filters (a custom source) and its options. */
@@ -788,6 +887,24 @@ export function estimateStepMs(
       return Math.min(n, 25) * 15_000;
     case "recall-easy":
       return st.size.n * perAttempt;
+    case "questions": {
+      // about 40 s a question; a new concept is three of them
+      const due = ctx.questions?.due ?? 0;
+      const fresh = ctx.questions?.newLeft ?? 0;
+      const src = new URLSearchParams(
+        st.source.startsWith("q:") ? st.source.slice(2) : "",
+      );
+      const states = (src.get("qstate") ?? "").split(",");
+      const items =
+        states.includes("due") && !states.includes("new")
+          ? due
+          : states.includes("new")
+            ? fresh * 3
+            : due + fresh * 3;
+      return Math.min(n, items) * 40_000;
+    }
+    case "solve":
+      return st.size.n * 8 * 60_000;
     case "cloze":
       return st.size.n * perAttempt * 0.5;
     case "sprint":
@@ -927,24 +1044,59 @@ export function stepLabel(st: RecipeStep): string {
 }
 
 /** The whole recipe's numbers, from its attempts. */
+/**
+ * The end-of-recipe summary, one row per step. A typing step counts its
+ * attempts with speed and accuracy; a questions step its answered questions
+ * and how many were right on the first submission; a solve step its
+ * solutions and how many passed the tests (the question track).
+ */
 export function recipeSummary(
   run: RecipeRun,
   history: readonly AttemptRecord[],
+  questionAttempts: readonly QuestionAttempt[] = [],
 ) {
   const byId = new Map(history.map((a) => [a.id, a]));
+  const byQuestionId = new Map(questionAttempts.map((a) => [a.id, a]));
   const steps = run.data.steps.map((st, i) => {
     const r = run.results[i];
-    const atts = (r?.attemptIds ?? [])
+    const ids = r?.attemptIds ?? [];
+    const base = { label: stepLabel(st), skipped: r?.skipped ?? true };
+    if (st.mode === "questions") {
+      const answered = ids
+        .map((id) => byQuestionId.get(id))
+        .filter((a): a is QuestionAttempt => !!a && a.kind === "answer");
+      return {
+        ...base,
+        kind: "questions" as const,
+        attempts: answered.length,
+        right: answered.filter((a) => a.ok).length,
+        activeMs: answered.reduce((n, a) => n + a.submitMs, 0),
+        cpm: 0,
+        accuracy: null,
+      };
+    }
+    const atts = ids
       .map((id) => byId.get(id))
       .filter((a): a is AttemptRecord => !!a);
     const ms = atts.reduce((n, a) => n + a.activeMs, 0);
+    if (st.mode === "solve")
+      return {
+        ...base,
+        kind: "solve" as const,
+        attempts: atts.length,
+        right: atts.filter((a) => a.solve?.ok).length,
+        activeMs: ms,
+        cpm: 0,
+        accuracy: null,
+      };
     const chars = atts.reduce((n, a) => n + a.effectiveChars, 0);
     const content = atts.reduce((n, a) => n + a.contentKeystrokes, 0);
     const correct = atts.reduce((n, a) => n + a.correctKeystrokes, 0);
     return {
-      label: stepLabel(st),
-      skipped: r?.skipped ?? true,
+      ...base,
+      kind: "typing" as const,
       attempts: atts.length,
+      right: 0,
       activeMs: ms,
       cpm: ms > 0 ? (chars / ms) * 60_000 : 0,
       accuracy: content > 0 ? correct / content : null,

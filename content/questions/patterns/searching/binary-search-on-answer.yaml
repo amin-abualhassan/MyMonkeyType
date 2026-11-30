@@ -1,0 +1,160 @@
+id: pattern.binary-search-on-answer
+title: Binary search on the answer
+topic: searching
+tags: [binary-search, feasibility]
+difficulty: medium
+notes: When the answer is a number in a known range and a check feasible(x) flips from False to True exactly once, binary-search the range for the first True; hi = mid when mid works (it may be the answer), lo = mid + 1 when it doesn't, loop while lo < hi.
+snippets: [pattern.binary-search-on-answer]
+questions:
+  - id: w1
+    type: write
+    prompt: Loads must go out in the given order, one contiguous run per day, and a day's total may not exceed the capacity. Write `min_capacity(weights, days)` returning the smallest capacity that moves every load within `days` days (`weights` is non-empty), by binary-searching the capacity.
+    answer: |
+      def min_capacity(weights: list[int], days: int) -> int:
+          def feasible(cap: int) -> bool:
+              need, load = 1, 0
+              for w in weights:
+                  load += w
+                  if load > cap:
+                      need += 1
+                      load = w
+              return need <= days
+
+          lo, hi = max(weights), sum(weights)
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if feasible(mid):
+                  hi = mid
+              else:
+                  lo = mid + 1
+          return lo
+    tests: |
+      def test_min_capacity():
+          case(min_capacity, ([5, 1, 4, 2, 3], 2), 9)
+          case(min_capacity, ([6, 3, 8, 2, 7], 2), 17)
+          case(min_capacity, ([4, 1, 1, 4], 3), 4)
+          case(min_capacity, ([4, 7, 1, 9], 2), 11)
+
+      def test_edges():
+          case(min_capacity, ([6], 1), 6)
+          case(min_capacity, ([2, 2, 2, 2], 1), 8)
+          case(min_capacity, ([2, 2, 2, 2], 4), 2)
+          case(min_capacity, ([3, 9, 1], 10), 9)
+    snippet: pattern.binary-search-on-answer
+
+  - id: fx1
+    type: fix
+    symptom: For weights `[6, 3, 8, 2, 7]` and 2 days it returns 16, a capacity that needs 3 days.
+    buggy: |
+      def min_capacity(weights: list[int], days: int) -> int:
+          def feasible(cap: int) -> bool:
+              need, load = 1, 0
+              for w in weights:
+                  load += w
+                  if load > cap:
+                      need += 1
+                      load = w
+              return need <= days
+
+          lo, hi = max(weights), sum(weights)
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if feasible(mid):
+                  hi = mid - 1
+              else:
+                  lo = mid + 1
+          return lo
+    answer: |
+      def min_capacity(weights: list[int], days: int) -> int:
+          def feasible(cap: int) -> bool:
+              need, load = 1, 0
+              for w in weights:
+                  load += w
+                  if load > cap:
+                      need += 1
+                      load = w
+              return need <= days
+
+          lo, hi = max(weights), sum(weights)
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if feasible(mid):
+                  hi = mid
+              else:
+                  lo = mid + 1
+          return lo
+    tests: |
+      def test_min_capacity():
+          case(min_capacity, ([6, 3, 8, 2, 7], 2), 17)
+          case(min_capacity, ([4, 7, 1, 9], 2), 11)
+          case(min_capacity, ([5, 1, 4, 2, 3], 2), 9)
+          case(min_capacity, ([3, 9, 1], 10), 9)
+
+  - id: f1
+    type: fill
+    prompt: Each hour you may water at most `speed` liters of a single bed (a bed needing less still takes the whole hour). Fill in the blanks so `speed` ends up as the smallest whole speed that finishes every bed in `h` hours.
+    setup: |
+      piles = [30, 11, 23, 4, 20]
+      h = 6
+    template: |
+      lo, hi = 1, max(piles)
+      while lo < hi:
+          mid = (lo + hi) // 2
+          if sum((p + mid - 1) // mid for p in piles) <= h:
+              hi = {{mid}}
+          else:
+              lo = {{mid + 1}}
+      speed = lo
+    check: speed == 23 and rerun(piles=[9, 4, 7], h=9).speed == 3 and rerun(piles=[1000], h=7).speed == 143
+
+  - id: c1
+    type: choice
+    prompt: Binary search on the answer needs one property of `feasible(x)`. Which?
+    options:
+      - text: Once it is true for some value, it stays true for every larger value (it flips from False to True exactly once).
+        correct: true
+      - text: It must run in O(1).
+        why: It may cost O(n); the total is then O(n log range). Only its one-way flip matters.
+      - text: The input list must be sorted.
+        why: The search runs over candidate answers, not over the input; the loads keep their given order.
+      - text: It must be true for exactly one value.
+        why: Many values work; you want the first of them, so it has to stay true from there on.
+
+  - id: t1
+    type: trace
+    prompt: What is `(lo, hi)` the third time execution reaches the marked line?
+    code: |
+      weights, days = [5, 1, 4, 2, 3], 2
+
+      def feasible(cap):
+          need, load = 1, 0
+          for w in weights:
+              load += w
+              if load > cap:
+                  need += 1
+                  load = w
+          return need <= days
+
+      lo, hi = max(weights), sum(weights)
+      while lo < hi:
+          # @here
+          mid = (lo + hi) // 2
+          if feasible(mid):
+              hi = mid
+          else:
+              lo = mid + 1
+    ask: (lo, hi)
+    hit: 3
+    answer: "(8, 10)"
+
+  - id: pt1
+    type: pattern
+    prompt: Routers must go at some of the given positions along a street, c routers in all. Place them so that the smallest gap between two neighbouring routers is as large as possible, and report that gap.
+    answer: binary-search-on-answer
+    distractors:
+      - pattern: greedy
+        why: Placing routers left to right as early as allowed only answers "does gap d work?"; you still need to home in on the largest d.
+      - pattern: binary-search
+        why: A plain search looks for a value in the positions; here you search over the gap itself, checking each guess.
+      - pattern: dp-2d
+        why: A table over positions and router counts is far slower, and it ignores that "gap d works" flips only once as d grows.

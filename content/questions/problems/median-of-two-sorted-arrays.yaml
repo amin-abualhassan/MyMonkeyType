@@ -1,0 +1,130 @@
+id: problem.median-of-two-sorted-arrays
+title: Median of Two Sorted Arrays
+topic: array
+difficulty: hard
+notes: Binary search how many items the shorter array gives to the left half; the split is right when
+  a_left <= b_right and b_left <= a_right. Use -inf and inf for positions past either end.
+snippets:
+- lc.median-of-two-sorted-arrays
+preamble: |
+  import statistics
+  from random import Random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: nums1 and nums2 each hold numbers in ascending order (one of them may be empty, but not both).
+    Return the median of all their values taken together in O(log(m + n)) time, so merging them is not
+    allowed.
+  answer:
+  - binary-search
+  - divide-and-conquer
+  distractors:
+  - pattern: binary-search-on-answer
+    why: Guessing the median's value means counting the smaller items in both arrays at every guess,
+      and the values needn't be integers in a small range.
+  - pattern: two-pointers
+    why: Walking both arrays up to the middle is a merge in disguise and costs O(m + n), over the
+      required bound.
+  - pattern: sliding-window
+    why: The median depends on how the two arrays interleave, not on any run of neighbouring items.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, where n is the length of the shorter array?
+  code: |
+    class Solution:
+        def findMedianSortedArrays(self, nums1: List[int], nums2: List[int]) -> float:
+            a, b = nums1, nums2
+            if len(a) > len(b):
+                a, b = b, a
+            total = len(a) + len(b)
+            half = total // 2
+            lo, hi = 0, len(a)
+            while lo <= hi:
+                i = (lo + hi) // 2
+                j = half - i
+                a_left = a[i - 1] if i > 0 else -float("inf")
+                a_right = a[i] if i < len(a) else float("inf")
+                b_left = b[j - 1] if j > 0 else -float("inf")
+                b_right = b[j] if j < len(b) else float("inf")
+                if a_left <= b_right and b_left <= a_right:
+                    if total % 2:
+                        return min(a_right, b_right)
+                    return (max(a_left, b_left) + min(a_right, b_right)) / 2
+                if a_left > b_right:
+                    hi = i - 1
+                else:
+                    lo = i + 1
+  time: O(log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `i` items of the shorter array and `j` of the other make up the left
+    half, the split is tested, and an even total returns the mean of the two middle values.
+  template: |
+    class Solution:
+        def findMedianSortedArrays(self, nums1: List[int], nums2: List[int]) -> float:
+            a, b = nums1, nums2
+            if len(a) > len(b):
+                a, b = b, a
+            total = len(a) + len(b)
+            half = total // 2
+            lo, hi = 0, len(a)
+            while lo <= hi:
+                i = (lo + hi) // 2
+                {{j = half - i}}
+                a_left = a[i - 1] if i > 0 else -float("inf")
+                a_right = a[i] if i < len(a) else float("inf")
+                b_left = b[j - 1] if j > 0 else -float("inf")
+                b_right = b[j] if j < len(b) else float("inf")
+                if {{a_left <= b_right and b_left <= a_right}}:
+                    if total % 2:
+                        return min(a_right, b_right)
+                    return {{(max(a_left, b_left) + min(a_right, b_right)) / 2}}
+                if a_left > b_right:
+                    hi = i - 1
+                else:
+                    lo = i + 1
+  tests: |
+    def test_odd_and_even_totals():
+        s = Solution()
+        assert s.findMedianSortedArrays([1, 4, 9], [2, 3]) == 3
+        assert s.findMedianSortedArrays([5, 6], [1, 2]) == 3.5
+        assert s.findMedianSortedArrays([-5, -1], [-3]) == -3
+        assert s.findMedianSortedArrays([2, 2, 2], [2, 2]) == 2
+
+
+    def test_empty_and_uneven():
+        s = Solution()
+        assert s.findMedianSortedArrays([], [7]) == 7
+        assert s.findMedianSortedArrays([10, 20], []) == 15
+        assert s.findMedianSortedArrays([1, 2, 3, 4, 5, 6, 7, 8], [100]) == 5
+        assert s.findMedianSortedArrays([100], [1, 2, 3, 4, 5, 6, 7, 8]) == 5
+        assert s.findMedianSortedArrays([0], [0]) == 0
+
+
+    def test_ties_and_one_sided_splits():
+        s = Solution()
+        assert s.findMedianSortedArrays([0, 3, 5], [3, 4]) == 3
+        assert s.findMedianSortedArrays([4], [5, 5]) == 5
+        assert s.findMedianSortedArrays([1, 2], [3, 4, 5, 6]) == 3.5
+- id: order
+  type: parsons
+  prompt: The split is valid, `a_left` and `b_left` end the left half and `a_right` and `b_right` start
+    the right half, which holds the extra value when `total` is odd. Order the lines (and indent them)
+    so `median` is the median of all the values.
+  setup: |
+    a_left, a_right = 1, 4
+    b_left, b_right = 2, 3
+    total = 4
+  answer: |
+    if total % 2:
+        median = min(a_right, b_right)
+    else:
+        median = (max(a_left, b_left) + min(a_right, b_right)) / 2
+  distractors:
+  - code: median = max(a_left, b_left)
+    why: The left half holds `total // 2` values, so with an odd total the middle value is the smallest
+      on the right, not the largest on the left.
+  indent: user
+  check: median == 2.5 and rerun(total=5, a_left=1, a_right=4, b_left=2, b_right=3).median == 3

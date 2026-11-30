@@ -1,0 +1,144 @@
+id: pattern.combinatorics.permutations
+title: Backtracking over all orderings (used flags)
+topic: backtracking
+tags: [backtracking, permutations]
+difficulty: medium
+notes: Each level may pick any element not used yet; mark it, append, recurse, then pop and unmark so the next choice starts clean. The loop starts at 0 every time because order matters; the used flags, not the loop start, keep an element from appearing twice.
+snippets: [pattern.combinatorics.permutations]
+related: [pattern.combinatorics.subsets, pattern.combinatorics.combinations]
+questions:
+  - id: w1
+    type: write
+    prompt: Write `permutations(nums)` returning every ordering of `nums` (distinct values), in any order, by backtracking with a list of used flags. Don't use itertools.
+    answer: |
+      def permutations(nums: list[int]) -> list[list[int]]:
+          res = []
+          path = []
+          used = [False] * len(nums)
+
+          def backtrack() -> None:
+              if len(path) == len(nums):
+                  res.append(path[:])
+                  return
+              for i in range(len(nums)):
+                  if used[i]:
+                      continue
+                  used[i] = True
+                  path.append(nums[i])
+                  backtrack()
+                  path.pop()
+                  used[i] = False
+
+          backtrack()
+          return res
+    tests: |
+      def test_permutations():
+          assert sorted(permutations([1, 2, 3])) == [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+          four = permutations([4, 5, 6, 7])
+          assert len(four) == 24 and len({tuple(p) for p in four}) == 24
+
+      def test_edges():
+          assert permutations([]) == [[]]
+          assert permutations([7]) == [[7]]
+          assert sorted(permutations([2, 1])) == [[1, 2], [2, 1]]
+    forbids: [itertools]
+    snippet: pattern.combinatorics.permutations
+
+  - id: fx1
+    type: fix
+    symptom: "`permutations([1, 2, 3])` returns only `[[1, 2, 3]]`."
+    buggy: |
+      def permutations(nums: list[int]) -> list[list[int]]:
+          res = []
+          path = []
+          used = [False] * len(nums)
+
+          def backtrack() -> None:
+              if len(path) == len(nums):
+                  res.append(path[:])
+                  return
+              for i in range(len(nums)):
+                  if used[i]:
+                      continue
+                  used[i] = True
+                  path.append(nums[i])
+                  backtrack()
+                  path.pop()
+
+          backtrack()
+          return res
+    answer: |
+      def permutations(nums: list[int]) -> list[list[int]]:
+          res = []
+          path = []
+          used = [False] * len(nums)
+
+          def backtrack() -> None:
+              if len(path) == len(nums):
+                  res.append(path[:])
+                  return
+              for i in range(len(nums)):
+                  if used[i]:
+                      continue
+                  used[i] = True
+                  path.append(nums[i])
+                  backtrack()
+                  path.pop()
+                  used[i] = False
+
+          backtrack()
+          return res
+    tests: |
+      def test_permutations():
+          assert sorted(permutations([1, 2, 3])) == [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+          assert sorted(permutations([2, 1])) == [[1, 2], [2, 1]]
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `res` collects every ordering of `nums`, each exactly once.
+    setup: |
+      nums = [1, 2, 3]
+      res = []
+      path = []
+      used = [False] * len(nums)
+    template: |
+      def backtrack():
+          if len(path) == len(nums):
+              res.append(path[:])
+              return
+          for i in range(len(nums)):
+              if {{used[i]}}:
+                  continue
+              used[i] = True
+              path.append(nums[i])
+              backtrack()
+              {{path.pop()}}
+              used[i] = False
+
+      backtrack()
+    check: sorted(res) == [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]] and len(res) == 6
+
+  - id: c1
+    type: choice
+    prompt: The subsets backtracker loops `for i in range(start, len(nums))`, but the permutations one loops `for i in range(len(nums))`. Why?
+    options:
+      - text: In an ordering any unused element may come next, including earlier ones; the used flags, not the loop start, prevent repeats.
+        correct: true
+      - text: Starting at 0 is what records the empty ordering.
+        why: Only full paths are recorded (len(path) == len(nums)); the loop start has nothing to do with it.
+      - text: Either loop works; starting at start would also give every ordering.
+        why: Starting at start only builds index-increasing paths, which gives each set once (combinations), not every ordering.
+      - text: Starting at 0 makes the used flags unnecessary.
+        why: The opposite; because the loop starts at 0, the flags are the only thing stopping an element from being picked twice.
+
+  - id: pt1
+    type: pattern
+    prompt: Five friends will sit on five numbered seats in a row. Print every possible seating plan.
+    answer: backtracking
+    distractors:
+      - pattern: greedy
+        why: Nothing is optimized; every plan must be produced, not one good one.
+      - pattern: dp-1d
+        why: A formula or table counts the plans (5!), but printing them means building each one.
+      - pattern: bitmask-dp
+        why: A table over sets of seated friends can count or optimize plans, but listing them all is n! work no table saves.

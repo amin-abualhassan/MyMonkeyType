@@ -13,6 +13,7 @@
 # variant_of: lc.majority-element
 # drill_type: resolve
 # recall: true
+# forbids: [Counter, sort, sorted]
 # prompt: Re-solve Majority Element from a blank editor, in this style - Boyer-Moore
 #   voting with a candidate res and a counter: take the current number as the new
 #   candidate when the counter is zero, then add one for a match and subtract one

@@ -3,6 +3,7 @@
  * Every record carries `v`; migrations.ts upgrades older versions.
  */
 import { z } from "zod";
+import { myVersionSchema } from "./question-schema.ts";
 
 export const ATTEMPT_VERSION = 1;
 
@@ -13,6 +14,10 @@ export const PRACTICE_MODES = [
   "cloze",
   "sprint",
   "symbol-drill",
+  // question track: a session of questions (no attempt is recorded with this
+  // mode), and a solution written from blank, graded by the snippet's tests
+  "questions",
+  "solve",
 ] as const;
 export type PracticeMode = (typeof PRACTICE_MODES)[number];
 export const USER_VERSION = 1;
@@ -96,6 +101,19 @@ export const attemptSchema = z.object({
   revealed: z.literal(true).optional(),
   /** which accepted alternative was typed (absent = the canonical answer) */
   alt: z.number().int().min(1).max(4).optional(),
+  // ---- question track (optional) ----
+  /** solve from blank (mode "solve"): the tests' verdict and the code */
+  solve: z
+    .object({
+      ok: z.boolean(),
+      verdict: z.string(),
+      reason: z.string(),
+      code: z.string(),
+      firstInputMs: z.number().min(0).nullable(),
+      submitMs: z.number().min(0),
+      hints: z.number().int().min(0),
+    })
+    .optional(),
 });
 
 export type AttemptRecord = z.infer<typeof attemptSchema>;
@@ -126,6 +144,9 @@ export const userSchema = z.object({
   srEvents: z.array(z.unknown()).optional(),
   /** P2-4.1: one summary per sprint or symbol drill (kind "sprint") */
   sprints: z.array(z.unknown()).optional(),
+  // ---- question track (optional) ----
+  /** S2.3 Save my version: personal alternatives (also accepted by the typing track) */
+  myVersions: z.array(myVersionSchema).optional(),
 });
 
 /** P2-4.1: the summary of one sprint (its items are attempts with its sprintId). */

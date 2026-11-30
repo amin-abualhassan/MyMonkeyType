@@ -12,6 +12,7 @@
 # variant_of: lc.maximum-depth-of-binary-tree
 # drill_type: resolve
 # recall: true
+# requires: [While, pop]
 # prompt: Re-solve Maximum Depth of Binary Tree from a blank editor, in this style -
 #   iterative DFS with a stack of (node, depth) pairs, starting from (root, 1). Pop a
 #   pair; if the node exists, update res with its depth and push both children at

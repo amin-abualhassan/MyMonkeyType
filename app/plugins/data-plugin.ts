@@ -3,12 +3,15 @@ import type { Plugin } from "vite";
 import { API_PATHS } from "../src/data/api-paths.ts";
 import { DataStore } from "./data-store.ts";
 import { MissesStore } from "./misses-store.ts";
+import { refuseForeign } from "./request-guard.ts";
 
 export type DataPluginOptions = {
   /** Folder holding history.jsonl, user.json and backups/. */
   dataDir: string;
   /** content/ (Phase 2.5: the misses inbox lives in content/_inbox/) */
   contentDir?: string;
+  /** extra fields for /api/health (the grader's workers) */
+  health?: () => Record<string, unknown>;
 };
 
 /** Marker the start script checks, so it never mistakes another app on 4545 for us. */
@@ -55,6 +58,10 @@ function route(handlers: Partial<Record<string, Handler>>): Handler {
     const handler = handlers[req.method ?? "GET"];
     if (!handler)
       return send(res, 405, { error: `method ${req.method} not allowed` });
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      const refused = refuseForeign(req);
+      if (refused) return send(res, refused.status, { error: refused.error });
+    }
     try {
       await handler(req, res);
     } catch (e) {
@@ -80,6 +87,7 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
               ok: true,
               app: HEALTH_APP_ID,
               dataDir: options.dataDir,
+              ...(options.health ? options.health() : {}),
             }),
         }),
       );
@@ -97,6 +105,18 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
           GET: (_req, res) => send(res, 200, store.readAttempts()),
           POST: async (req, res) => {
             const { attempt, duplicate } = store.appendAttempt(
+              await readBody(req),
+            );
+            send(res, duplicate ? 200 : 201, { id: attempt.id, duplicate });
+          },
+        }),
+      );
+      server.middlewares.use(
+        API_PATHS.questionAttempts,
+        route({
+          GET: (_req, res) => send(res, 200, store.readQuestionAttempts()),
+          POST: async (req, res) => {
+            const { attempt, duplicate } = store.appendQuestionAttempt(
               await readBody(req),
             );
             send(res, duplicate ? 200 : 201, { id: attempt.id, duplicate });
@@ -132,6 +152,7 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
               mode?: unknown;
               user?: unknown;
               attempts?: unknown;
+              questionAttempts?: unknown;
             };
             if (body.mode !== "merge" && body.mode !== "replace")
               throw new Error("mode must be merge or replace");
@@ -140,7 +161,14 @@ export function dataPlugin(options: DataPluginOptions): Plugin {
             send(
               res,
               200,
-              store.importData(body.mode, body.user, body.attempts),
+              store.importData(
+                body.mode,
+                body.user,
+                body.attempts,
+                Array.isArray(body.questionAttempts)
+                  ? body.questionAttempts
+                  : [],
+              ),
             );
           },
         }),

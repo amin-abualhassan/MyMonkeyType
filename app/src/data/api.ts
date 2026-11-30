@@ -3,6 +3,7 @@ import { API_PATHS } from "./api-paths.ts";
 import type { AttemptRecord, UserState } from "./schema.ts";
 import type { ImportMode } from "./transfer.ts";
 import type { MissEntry } from "./misses.ts";
+import type { QuestionAttempt } from "./question-schema.ts";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -27,10 +28,22 @@ export const api = {
       method: "POST",
       body: JSON.stringify(a),
     }),
-  importData: (mode: ImportMode, user: UserState, attempts: AttemptRecord[]) =>
+  importData: (
+    mode: ImportMode,
+    user: UserState,
+    attempts: AttemptRecord[],
+    questionAttempts: QuestionAttempt[] = [],
+  ) =>
     fetchJson<{ attempts: number; added: number }>(API_PATHS.dataImport, {
       method: "POST",
-      body: JSON.stringify({ mode, user, attempts }),
+      body: JSON.stringify({ mode, user, attempts, questionAttempts }),
+    }),
+  getQuestionAttempts: () =>
+    fetchJson<{ attempts: QuestionAttempt[]; skipped: number }>(API_PATHS.questionAttempts),
+  postQuestionAttempt: (a: QuestionAttempt) =>
+    fetchJson<{ id: string; duplicate: boolean }>(API_PATHS.questionAttempts, {
+      method: "POST",
+      body: JSON.stringify(a),
     }),
   // Phase 2.5: "my misses" (content/_inbox/misses.md)
   getMisses: () => fetchJson<{ entries: MissEntry[] }>(API_PATHS.misses),

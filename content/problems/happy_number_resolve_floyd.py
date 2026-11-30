@@ -11,6 +11,7 @@
 # variant_of: lc.happy-number
 # drill_type: resolve
 # recall: true
+# forbids: [set]
 # prompt: Re-solve Happy Number from a blank editor, in this style - Floyd's cycle
 #   check, a slow number taking one digit-square step and a fast one taking two.
 # notes: If the sequence cycles, fast laps slow and they meet; if it reaches 1, fast

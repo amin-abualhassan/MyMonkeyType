@@ -6,7 +6,7 @@
  */
 import type { IndexedSnippet } from "../../content/types.ts";
 import type { AttemptRecord } from "../../data/schema.ts";
-import type { RecipeData } from "../../practice/recipes.ts";
+import { RECIPE_REDIRECTS, type RecipeData } from "../../practice/recipes.ts";
 import { worstLines } from "../../practice/worst-lines.ts";
 import {
   defaultPresetId,
@@ -21,7 +21,8 @@ export function defaultRecipe(
   store: PresetStore,
   fileRecipes: readonly Preset<RecipeData>[],
 ): Preset<RecipeData> {
-  const id = defaultPresetId(store, "recipe");
+  const saved = defaultPresetId(store, "recipe");
+  const id = saved ? (RECIPE_REDIRECTS[saved] ?? saved) : saved;
   return (findPreset(store, "recipe", id, fileRecipes) ??
     findPreset(store, "recipe", "daily"))! as Preset<RecipeData>;
 }

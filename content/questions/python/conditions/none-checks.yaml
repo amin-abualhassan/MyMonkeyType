@@ -1,0 +1,70 @@
+id: py.conditions.none-checks
+title: Testing for None with is
+topic: truthiness
+tags: [truthiness, gotcha]
+difficulty: medium
+notes: "When only a missing value should count, test `x is None`: `is` compares identity and can't be overridden, while `== None` asks the object's `__eq__` and `not x` / `x or default` also fire for 0, '' and []."
+preamble: |
+  import io
+
+
+  class Node:
+      def __eq__(self, other):
+          return True
+
+      def __bool__(self):
+          return False
+questions:
+  - id: is-none
+    type: write
+    prompt: Check whether `node` is `None`, the right way; its class makes `==` always true and `bool(node)` false.
+    setup: |
+      node = Node()
+    answer: |
+      node is None
+    expect: "False"
+    check: rerun(node=None) is True
+    requires: [Is]
+    difficulty: easy
+    tags: [seed]
+    notes: "`is` compares identity and can't be overridden; `== None` calls `__eq__` and `not node` calls `__bool__`, both up to the class (and `not` also fires for 0 or an empty list)."
+
+  - id: or-zero-trap
+    type: fix
+    prompt: |-
+      `pick` should fall back to `default` only when `x` is `None`, but
+      `pick(0, 5)` returns 5. Fix it.
+    symptom: A real value that happens to be falsy (0, an empty string, an empty list) is thrown away and replaced by the default.
+    buggy: |
+      def pick(x, default):
+          return x or default
+    answer: |
+      def pick(x, default):
+          return default if x is None else x
+    check: pick(0, 5) == 0 and pick(None, 5) == 5 and pick('', 'z') == '' and pick([], [1]) == [] and pick(3, 5) == 3
+    difficulty: hard
+    notes: "`x or default` replaces every falsy value, so 0, '' and [] are lost; test `is None` when only a missing value should fall back."
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      x = 0
+      (x or 5, 5 if x is None else x, x is not None)
+    answer: (5, 0, True)
+
+  - id: c1
+    type: choice
+    prompt: "Which expression flags exactly the `None` entries of `vals`? (`Node`'s `==` always says True and its `bool()` is False.)"
+    setup: |
+      vals = [0, None, Node(), ""]
+    options:
+      - code: "[v is None for v in vals]"
+        correct: true
+      - code: "[not v for v in vals]"
+        why: "`not` is true for every falsy value, so 0, the empty string and the Node are flagged too."
+      - code: "[v == None for v in vals]"
+        why: "`==` asks the object's `__eq__`, and Node's says True to anything."
+      - code: "[v in (None,) for v in vals]"
+        why: "`in` checks identity first but then falls back to `==`, so the Node matches as well."
+    verify: {expect: "[False, True, False, False]"}

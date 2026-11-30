@@ -5,8 +5,9 @@
  */
 import { create } from "zustand";
 import { api } from "./api.ts";
-import { offlineQueue } from "./offline-queue.ts";
+import { offlineQuestionQueue, offlineQueue } from "./offline-queue.ts";
 import { defaultUser, type AttemptRecord, type UserState } from "./schema.ts";
+import type { QuestionAttempt } from "./question-schema.ts";
 
 export const FLUSH_INTERVAL_MS = 10_000;
 
@@ -25,6 +26,8 @@ type DataState = {
   unsynced: number;
   /** user.json changes that didn't reach the server yet */
   userDirty: boolean;
+  /** question track attempts (data/question-history.jsonl plus unsent ones), oldest first */
+  questionAttempts: QuestionAttempt[];
 };
 
 export const useData = create<DataState>(() => ({
@@ -36,6 +39,7 @@ export const useData = create<DataState>(() => ({
   user: defaultUser(),
   unsynced: 0,
   userDirty: false,
+  questionAttempts: [],
 }));
 
 const byFinished = (a: AttemptRecord, b: AttemptRecord) => a.finishedAt.localeCompare(b.finishedAt);
@@ -46,9 +50,15 @@ function merge(a: AttemptRecord[], b: AttemptRecord[]): AttemptRecord[] {
   return [...seen.values()].sort(byFinished);
 }
 
+function mergeQuestions(a: QuestionAttempt[], b: QuestionAttempt[]): QuestionAttempt[] {
+  const seen = new Map<string, QuestionAttempt>();
+  for (const x of [...a, ...b]) seen.set(x.id, x);
+  return [...seen.values()].sort((x, y) => x.finishedAt.localeCompare(y.finishedAt));
+}
+
 async function queuedCount(): Promise<number> {
   try {
-    return (await offlineQueue.all()).length;
+    return (await offlineQueue.all()).length + (await offlineQuestionQueue.all()).length;
   } catch {
     return 0;
   }
@@ -59,19 +69,55 @@ async function queuedCount(): Promise<number> {
  * read doesn't block settings, and a user.json that can't be read is never
  * overwritten with defaults (DECISIONS #110).
  */
+const settle = <T,>(p: Promise<T>): Promise<PromiseSettledResult<T>> =>
+  p.then(
+    (value) => ({ status: "fulfilled" as const, value }),
+    (reason: unknown) => ({ status: "rejected" as const, reason }),
+  );
+
 export async function loadData(): Promise<void> {
-  const queued = await offlineQueue.all().catch(() => [] as AttemptRecord[]);
-  const [history, user] = await Promise.allSettled([api.getAttempts(), api.getUser()]);
+  // everything at once: a slow first load widens the window in which a
+  // change can be made before user.json is in (see pendingChanges)
+  const [queued, queuedQ, history, user, questions] = await Promise.all([
+    offlineQueue.all().catch(() => [] as AttemptRecord[]),
+    offlineQuestionQueue.all().catch(() => [] as QuestionAttempt[]),
+    settle(api.getAttempts()),
+    settle(api.getUser()),
+    settle(api.getQuestionAttempts()),
+  ]);
+  // changes made before user.json was read are applied to it and saved
+  const replay = user.status === "fulfilled" ? pendingChanges.splice(0) : [];
+  const loadedUser =
+    user.status === "fulfilled" ? replay.reduce((u, change) => change(u), user.value) : null;
   useData.setState((s) => ({
     loaded: true,
+    questionAttempts: mergeQuestions(
+      questions.status === "fulfilled" ? questions.value.attempts : s.questionAttempts,
+      queuedQ,
+    ),
     attempts: merge(history.status === "fulfilled" ? history.value.attempts : s.attempts, queued),
     historyError: history.status === "rejected" ? String((history.reason as Error).message) : null,
-    ...(user.status === "fulfilled"
-      ? { user: user.value, userLoaded: true, userError: null }
-      : { userError: String((user.reason as Error).message) }),
-    unsynced: queued.length,
+    ...(loadedUser
+      ? { user: loadedUser, userLoaded: true, userError: null, userDirty: replay.length > 0 }
+      : { userError: String(((user as PromiseRejectedResult).reason as Error).message) }),
+    unsynced: queued.length + queuedQ.length,
   }));
+  if (loadedUser && replay.length) {
+    api
+      .putUser(loadedUser)
+      .then(() => {
+        if (useData.getState().user === loadedUser) useData.setState({ userDirty: false });
+      })
+      .catch(() => undefined);
+  }
 }
+
+/**
+ * Changes made before user.json was read (a setting picked while the page
+ * loads): kept in this tab and replayed on the user.json that arrives, so
+ * they are neither lost nor written over an unreadable file (DECISIONS #110).
+ */
+const pendingChanges: ((u: UserState) => UserState)[] = [];
 
 /**
  * Another tab (or a hand edit) may have changed user.json: read it again
@@ -102,6 +148,19 @@ export async function addAttempt(a: AttemptRecord): Promise<"saved" | "queued"> 
   }
 }
 
+/** Stores a question track attempt (API, else the offline queue). */
+export async function addQuestionAttempt(a: QuestionAttempt): Promise<"saved" | "queued"> {
+  useData.setState((s) => ({ questionAttempts: mergeQuestions(s.questionAttempts, [a]) }));
+  try {
+    await api.postQuestionAttempt(a);
+    return "saved";
+  } catch {
+    await offlineQuestionQueue.add(a);
+    useData.setState({ unsynced: await queuedCount() });
+    return "queued";
+  }
+}
+
 /** Sends queued attempts and unsaved user state; safe to call any time. */
 export async function flush(): Promise<void> {
   const queued = await offlineQueue.all().catch(() => [] as AttemptRecord[]);
@@ -109,6 +168,15 @@ export async function flush(): Promise<void> {
     try {
       await api.postAttempt(a);
       await offlineQueue.remove(a.id);
+    } catch {
+      break;
+    }
+  }
+  const queuedQ = await offlineQuestionQueue.all().catch(() => [] as QuestionAttempt[]);
+  for (const a of queuedQ) {
+    try {
+      await api.postQuestionAttempt(a);
+      await offlineQuestionQueue.remove(a.id);
     } catch {
       break;
     }
@@ -132,6 +200,7 @@ export async function flush(): Promise<void> {
 export function updateUser(change: (u: UserState) => UserState): void {
   const user = change(useData.getState().user);
   if (!useData.getState().userLoaded) {
+    pendingChanges.push(change);
     useData.setState({ user });
     return;
   }

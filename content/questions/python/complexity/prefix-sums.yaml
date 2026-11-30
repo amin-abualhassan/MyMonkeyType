@@ -1,0 +1,78 @@
+id: py.complexity.prefix-sums
+title: Prefix sums for O(1) range sums
+topic: complexity
+tags: [prefix-sum]
+difficulty: medium
+notes: One O(n) pass builds `prefix` with a leading 0, so `prefix[i]` is the sum of the first i values; any range sum is then the difference of two entries, O(1) per query.
+questions:
+  - id: prefix-sums
+    type: write
+    prompt: Build `prefix` of length `len(nums) + 1`, where `prefix[i]` is the sum of the first i values, with a loop over `enumerate(nums)`.
+    setup: |
+      nums = [3, 1, 4, 1, 5]
+    answer: |
+      prefix = [0] * (len(nums) + 1)
+      for i, x in enumerate(nums):
+          prefix[i + 1] = prefix[i] + x
+    check: prefix == [0, 3, 4, 8, 9, 14] and nums == [3, 1, 4, 1, 5]
+    requires: [enumerate]
+    difficulty: medium
+    notes: One O(n) pass, then any range sum is O(1); prefix[0] is the empty prefix.
+
+  - id: range-sum
+    type: write
+    prompt: Write `range_sum(l, r)`, the sum of `nums[l]` through `nums[r]` inclusive, in O(1) from `prefix`.
+    setup: |
+      nums = [3, 1, 4, 1, 5]
+      prefix = [0, 3, 4, 8, 9, 14]
+    answer: |
+      def range_sum(l: int, r: int) -> int:
+          return prefix[r + 1] - prefix[l]
+    check: 'all(range_sum(l, r) == sum(nums[l : r + 1]) for l in range(5) for r in range(l, 5))'
+    forbids: [sum, For, While]
+    difficulty: easy
+    notes: prefix[r + 1] holds the first r + 1 values; taking away the first l leaves exactly l..r.
+
+  - id: t1
+    type: trace
+    prompt: What is `prefix` the third time execution reaches the marked line?
+    code: |
+      nums = [2, 5, 1, 4]
+      prefix = [0] * (len(nums) + 1)
+      for i, x in enumerate(nums):
+          prefix[i + 1] = prefix[i] + x
+          # @here
+    ask: prefix
+    hit: 3
+    answer: "[0, 2, 7, 8, 0]"
+    notes: Each step writes one entry ahead of i; after three values, entries 1 to 3 hold running totals and the last slot is still 0.
+
+  - id: p1
+    type: predict
+    prompt: '`prefix` was built from `nums = [3, 1, 4, 1, 5]`. What does this evaluate to?'
+    code: |
+      prefix = [0, 3, 4, 8, 9, 14]
+      prefix[4] - prefix[1]
+    answer: "6"
+    notes: The first 4 values minus the first 1 leaves nums[1] + nums[2] + nums[3] = 1 + 4 + 1.
+
+  - id: cx1
+    type: complexity
+    approach: Answer k range-sum queries on a list of n numbers by building prefix sums once, then subtracting two entries per query.
+    time: O(n + k)
+    space: O(n)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `prefix` holds the running totals of `nums` and `range_sum(l, r)` returns the sum of `nums[l]` through `nums[r]` inclusive.
+    setup: |
+      nums = [2, 5, 1, 4]
+    template: |
+      prefix = [0] * (len(nums) + 1)
+      for i, x in enumerate(nums):
+          prefix[i + 1] = {{prefix[i] + x}}
+
+
+      def range_sum(l: int, r: int) -> int:
+          return prefix[{{r + 1}}] - prefix[{{l}}]
+    check: 'prefix == [0, 2, 7, 8, 12] and all(range_sum(l, r) == sum(nums[l : r + 1]) for l in range(4) for r in range(l, 4))'

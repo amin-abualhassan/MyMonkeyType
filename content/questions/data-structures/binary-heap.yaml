@@ -1,0 +1,236 @@
+id: ds.binary-heap
+title: Binary min-heap in a list
+topic: heap
+tags: [heap, data-structure]
+difficulty: medium
+notes: A complete tree stored in a list - the children of slot i are 2i+1 and 2i+2, its parent is (i-1)//2. push appends and sifts the new value up; pop moves the last value to the root, removes the old root from the end and sifts the moved value down toward its smaller child.
+snippets: [ds.binary-heap]
+questions:
+  - id: t1
+    type: trace
+    prompt: What is `h.heap` the fourth time execution reaches the marked line?
+    setup: |
+      class MinHeap:
+          def __init__(self) -> None:
+              self.heap: list[int] = []
+
+          def push(self, val: int) -> None:
+              self.heap.append(val)
+              self._sift_up(len(self.heap) - 1)
+
+          def _sift_up(self, i: int) -> None:
+              while i > 0:
+                  parent = (i - 1) // 2
+                  if self.heap[parent] <= self.heap[i]:
+                      break
+                  self.heap[parent], self.heap[i] = self.heap[i], self.heap[parent]
+                  i = parent
+    code: |
+      h = MinHeap()
+      for x in [5, 3, 8, 1, 4]:
+          h.push(x)
+          # @here
+    ask: h.heap
+    hit: 4
+    answer: "[1, 3, 8, 5]"
+    notes: The 1 lands in slot 3, swaps with its parent 5 (slot 1), then with the root 3. The list is heap-ordered, not sorted.
+
+  - id: c1
+    type: choice
+    prompt: "`heap = [9, 2, 1]`: the root is too big and both children are smaller. Which single step restores the min-heap, as sift-down does?"
+    setup: |
+      heap = [9, 2, 1]
+    options:
+      - code: heap[0], heap[2] = heap[2], heap[0]
+        correct: true
+      - code: heap[0], heap[1] = heap[1], heap[0]
+        why: Swapping with the first child that is smaller puts 2 above 1; sift-down must swap with the smaller of the two children.
+      - code: heap[0] = min(heap[1], heap[2])
+        why: Copying the smaller child up loses the 9 and leaves the 1 twice; a sift moves values by swapping.
+      - code: heap.append(heap.pop(0))
+        why: Removing slot 0 shifts every other value one slot left, scrambling who is whose parent (2 ends up above 1).
+    verify: {check: "sorted(heap) == [1, 2, 9] and heap[0] <= heap[1] and heap[0] <= heap[2]"}
+
+  - id: cx1
+    type: complexity
+    prompt: Time of one `pop` on a heap of n values, and the extra space it needs beyond the list itself?
+    code: |
+      def pop(self) -> int:
+          self.heap[0], self.heap[-1] = self.heap[-1], self.heap[0]
+          top = self.heap.pop()
+          self._sift_down(0)
+          return top
+
+      def _sift_down(self, i: int) -> None:
+          n = len(self.heap)
+          while True:
+              smallest = i
+              l, r = 2 * i + 1, 2 * i + 2
+              if l < n and self.heap[l] < self.heap[smallest]:
+                  smallest = l
+              if r < n and self.heap[r] < self.heap[smallest]:
+                  smallest = r
+              if smallest == i:
+                  return
+              self.heap[i], self.heap[smallest] = self.heap[smallest], self.heap[i]
+              i = smallest
+    time: O(log n)
+    space: O(1)
+
+  - id: w1
+    type: write
+    prompt: Write `sift_up(heap, i)`. The list `heap` is a valid min-heap except that the value in slot `i` may be smaller than its parent. Move it up, in place, until the heap is valid again.
+    answer: |
+      def sift_up(heap, i):
+          while i > 0:
+              parent = (i - 1) // 2
+              if heap[parent] <= heap[i]:
+                  break
+              heap[parent], heap[i] = heap[i], heap[parent]
+              i = parent
+    tests: |
+      import random
+
+
+      def is_heap(a):
+          return all(a[(i - 1) // 2] <= a[i] for i in range(1, len(a)))
+
+
+      def test_new_minimum_rises_to_the_root():
+          a = [2, 4, 3, 9, 5, 1]
+          sift_up(a, 5)
+          assert a == [1, 4, 2, 9, 5, 3]
+
+
+      def test_stops_below_a_smaller_parent():
+          a = [1, 4, 2, 9, 5, 3, 7, 2]
+          sift_up(a, 7)
+          assert a == [1, 2, 2, 4, 5, 3, 7, 9]
+          b = [1, 4, 2, 9]
+          sift_up(b, 3)
+          assert b == [1, 4, 2, 9]
+
+
+      def test_push_many():
+          rng = random.Random(3)
+          for _ in range(30):
+              values = [rng.randint(-9, 9) for _ in range(rng.randint(1, 15))]
+              a = []
+              for v in values:
+                  a.append(v)
+                  sift_up(a, len(a) - 1)
+                  assert is_heap(a)
+              assert sorted(a) == sorted(values)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `sift_down(heap, i)` sinks the value in slot `i` until neither child is smaller.
+    template: |
+      def sift_down(heap, i):
+          n = len(heap)
+          while True:
+              smallest = i
+              l, r = {{2 * i + 1}}, {{2 * i + 2}}
+              if l < n and heap[l] < heap[smallest]:
+                  smallest = l
+              if r < n and heap[r] < heap[smallest]:
+                  smallest = r
+              if {{smallest == i}}:
+                  return
+              heap[i], heap[smallest] = heap[smallest], heap[i]
+              i = {{smallest}}
+    tests: |
+      import heapq
+      import random
+
+
+      def is_heap(a):
+          return all(a[(i - 1) // 2] <= a[i] for i in range(1, len(a)))
+
+
+      def test_root_sinks_two_levels():
+          a = [9, 2, 3, 4, 5]
+          sift_down(a, 0)
+          assert a == [2, 4, 3, 9, 5]
+
+
+      def test_right_child_smaller():
+          a = [7, 5, 1, 6]
+          sift_down(a, 0)
+          assert a == [1, 5, 7, 6]
+
+
+      def test_valid_heap_and_tiny_lists_unchanged():
+          a = [1, 3, 2, 7]
+          sift_down(a, 0)
+          assert a == [1, 3, 2, 7]
+          b = [4]
+          sift_down(b, 0)
+          assert b == [4]
+
+
+      def test_random_big_roots():
+          rng = random.Random(8)
+          for _ in range(40):
+              a = [rng.randint(-9, 9) for _ in range(rng.randint(1, 15))]
+              heapq.heapify(a)
+              a[0] = rng.randint(-9, 20)
+              before = sorted(a)
+              sift_down(a, 0)
+              assert is_heap(a)
+              assert sorted(a) == before
+
+  - id: fx1
+    type: fix
+    symptom: Popping works while the heap holds two or more values, but popping the last remaining value raises IndexError.
+    setup: |
+      def sift_down(heap, i):
+          n = len(heap)
+          while True:
+              smallest = i
+              l, r = 2 * i + 1, 2 * i + 2
+              if l < n and heap[l] < heap[smallest]:
+                  smallest = l
+              if r < n and heap[r] < heap[smallest]:
+                  smallest = r
+              if smallest == i:
+                  return
+              heap[i], heap[smallest] = heap[smallest], heap[i]
+              i = smallest
+    buggy: |
+      def pop(heap):
+          top = heap[0]
+          heap[0] = heap.pop()
+          sift_down(heap, 0)
+          return top
+    answer: |
+      def pop(heap):
+          heap[0], heap[-1] = heap[-1], heap[0]
+          top = heap.pop()
+          sift_down(heap, 0)
+          return top
+    tests: |
+      import heapq
+      import random
+
+
+      def test_last_value():
+          heap = [4]
+          assert pop(heap) == 4
+          assert heap == []
+
+
+      def test_pops_in_order():
+          heap = [1, 3, 2, 7, 4]
+          assert [pop(heap) for _ in range(5)] == [1, 2, 3, 4, 7]
+          assert heap == []
+
+
+      def test_random_heaps():
+          rng = random.Random(4)
+          for _ in range(50):
+              values = [rng.randint(-9, 9) for _ in range(rng.randint(1, 12))]
+              heap = list(values)
+              heapq.heapify(heap)
+              assert [pop(heap) for _ in values] == sorted(values)
+    notes: Swapping the root with the last slot first means the list's own pop removes the old root in O(1), and it works the same when only one value is left.

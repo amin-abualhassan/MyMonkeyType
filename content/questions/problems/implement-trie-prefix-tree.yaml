@@ -1,0 +1,165 @@
+id: problem.implement-trie-prefix-tree
+title: Implement Trie Prefix Tree
+topic: trie
+difficulty: medium
+notes: Every node maps a letter to a child and flags where a stored word ends. search and startsWith walk
+  the same path; only search also needs the end flag.
+snippets:
+- lc.implement-trie-prefix-tree
+preamble: |
+  import random
+
+
+  class TrieNode:
+      def __init__(self):
+          self.children = {}
+          self.is_end = False
+questions:
+- id: pattern
+  type: pattern
+  prompt: Build a store for lowercase words. insert(word) stores a word, search(word) answers whether
+    that exact word was stored, and startsWith(p) answers whether some stored word begins with the letters
+    p.
+  answer:
+  - design
+  distractors:
+  - pattern: hashing
+    why: A set of whole words answers exact lookups, but asking whether any word begins with some letters
+      then means scanning every word.
+  - pattern: binary-search
+    why: Bisecting a sorted list of words finds a word with that beginning, but every insert shifts the
+      list in O(n).
+  - pattern: two-heaps
+    why: Heaps give quick access to a smallest or largest value; they can't say which words begin with
+      given letters.
+- id: complexity
+  type: complexity
+  prompt: Time of one insert, search or startsWith call on a word of length L, and the space after inserting
+    n words of length at most L?
+  code: |
+    class Trie:
+        def __init__(self):
+            self.root = TrieNode()
+
+        def insert(self, word: str) -> None:
+            node = self.root
+            for ch in word:
+                if ch not in node.children:
+                    node.children[ch] = TrieNode()
+                node = node.children[ch]
+            node.is_end = True
+
+        def search(self, word: str) -> bool:
+            node = self.root
+            for ch in word:
+                if ch not in node.children:
+                    return False
+                node = node.children[ch]
+            return node.is_end
+
+        def startsWith(self, prefix: str) -> bool:
+            node = self.root
+            for ch in prefix:
+                if ch not in node.children:
+                    return False
+                node = node.children[ch]
+            return True
+  time: O(L)
+  space: O(n·L)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so insert grows the missing path and search tells a stored word from a mere
+    beginning of one.
+  template: |
+    class Trie:
+        def __init__(self):
+            self.root = TrieNode()
+
+        def insert(self, word: str) -> None:
+            node = self.root
+            for ch in word:
+                if ch not in node.children:
+                    {{node.children[ch] = TrieNode()}}
+                node = node.children[ch]
+            node.is_end = True
+
+        def search(self, word: str) -> bool:
+            node = self.root
+            for ch in word:
+                if ch not in node.children:
+                    return False
+                node = node.children[ch]
+            {{return node.is_end}}
+
+        def startsWith(self, prefix: str) -> bool:
+            node = self.root
+            for ch in prefix:
+                if ch not in node.children:
+                    return False
+                node = node.children[ch]
+            return True
+  tests: |
+    def test_words_and_prefixes():
+        t = Trie()
+        t.insert("tree")
+        t.insert("trie")
+        assert t.search("tree") is True
+        assert t.search("tr") is False
+        assert t.startsWith("tr") is True
+        assert t.startsWith("tri") is True
+        assert t.startsWith("trex") is False
+
+
+    def test_prefix_becomes_word():
+        t = Trie()
+        t.insert("cart")
+        assert t.search("car") is False
+        t.insert("car")
+        assert t.search("car") is True
+        assert t.search("cart") is True
+        assert t.search("carts") is False
+
+
+    def test_empty_and_repeats():
+        t = Trie()
+        assert t.search("a") is False
+        assert t.startsWith("a") is False
+        t.insert("a")
+        t.insert("a")
+        assert t.search("a") is True
+        assert t.startsWith("a") is True
+        assert t.search("b") is False
+
+
+    def brute_answer(words, op, s):
+        if op == "search":
+            return s in words
+        return any(w.startswith(s) for w in words)
+- id: order
+  type: parsons
+  prompt: Order the lines of `insert`, which stores `word` under `root`, creating only the nodes that
+    are missing and marking where the word ends.
+  answer: |
+    def insert(root, word):
+        node = root
+        for ch in word:
+            if ch not in node.children:
+                node.children[ch] = TrieNode()
+            node = node.children[ch]
+        node.is_end = True
+  distractors:
+  - code: 'node.children = {ch: TrieNode()}'
+    why: This replaces every existing child of the node, wiping out the words that share the path so far.
+  tests: |
+    def test_insert_shares_paths():
+        root = TrieNode()
+        insert(root, "car")
+        insert(root, "cat")
+        a = root.children["c"].children["a"]
+        assert sorted(a.children) == ["r", "t"]
+        assert a.children["r"].is_end and a.children["t"].is_end
+        assert not a.is_end
+        insert(root, "ca")
+        assert a.is_end
+        assert list(root.children) == ["c"]
+        assert a.children["r"].children == {}

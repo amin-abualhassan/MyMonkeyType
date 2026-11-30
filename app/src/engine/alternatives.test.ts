@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fc from "fast-check";
@@ -7,7 +8,8 @@ import {
   cursorAtEnd,
   snippet,
 } from "../../../tests/support/python-gen.ts";
-import { buildIndex } from "../content/indexer.ts";
+import { buildIndex, listSnippetFiles, loadVocab } from "../content/indexer.ts";
+import { parseSnippetFile } from "../content/parser.ts";
 import {
   adaptQuotes,
   evaluateAlternatives,
@@ -403,9 +405,27 @@ describe("alternatives of every content unit", () => {
     path.dirname(fileURLToPath(import.meta.url)),
     "../../..",
   );
-  const withAlts = buildIndex(path.join(repoRoot, "content")).snippets.filter(
-    (s) => (s.alternatives ?? []).length > 0,
-  );
+  // the drills carried most alternatives; since the question track (S6) they
+  // live on as e2e fixtures, which are content units like any other
+  const contentDir = path.join(repoRoot, "content");
+  const fixtureDir = path.join(repoRoot, "e2e", "fixtures", "content");
+  const vocab = loadVocab(contentDir);
+  const units = [
+    ...buildIndex(contentDir).snippets,
+    ...listSnippetFiles(fixtureDir).flatMap(
+      (f) =>
+        parseSnippetFile(
+          readFileSync(path.join(fixtureDir, f), "utf8"),
+          f,
+          vocab,
+        ).units,
+    ),
+  ];
+  const withAlts = units.filter((s) => (s.alternatives ?? []).length > 0);
+
+  it("has units with alternatives to check", () => {
+    expect(withAlts.length).toBeGreaterThan(10);
+  });
 
   it.each(withAlts.map((s) => [s.id, s] as const))("%s", (_id, s) => {
     const targets = [s.target, ...(s.alternatives ?? [])];

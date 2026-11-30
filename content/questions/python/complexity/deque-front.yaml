@@ -1,0 +1,94 @@
+id: py.complexity.deque-front
+title: Take from the front of a deque
+topic: complexity
+tags: [deque, queue]
+difficulty: easy
+notes: A deque adds and removes at either end in O(1), while `list.pop(0)` shifts every remaining item, O(n) per call. A queue takes from the front (`popleft`), a stack from the back (`pop`).
+preamble: |
+  import heapq
+  from bisect import bisect_right
+  from collections import deque
+questions:
+  - id: deque-popleft
+    type: write
+    prompt: Make `q` a deque of `nums`, then take its front value into `first` in O(1).
+    setup: |
+      nums = [3, 1, 2]
+    answer: |
+      q = deque(nums)
+      first = q.popleft()
+    check: first == 3 and list(q) == [1, 2] and nums == [3, 1, 2]
+    requires: [deque, popleft]
+    difficulty: easy
+    notes: popleft() is O(1); list.pop(0) shifts every remaining item left, O(n) per call.
+
+  - id: bfs-popleft
+    type: fix
+    prompt: |-
+      This should visit the nodes level by level (1, 2, 3, 4, 5) but goes deep first.
+      Fix it.
+    symptom: The nodes come out as 1, 3, 5, 2, 4, following one branch to the bottom before the other child of the start is visited.
+    setup: |
+      adj = {1: [2, 3], 2: [4], 3: [5], 4: [], 5: []}
+    buggy: |
+      q = deque([1])
+      order = []
+      while q:
+          node = q.pop()
+          order.append(node)
+          q.extend(adj[node])
+    answer: |
+      q = deque([1])
+      order = []
+      while q:
+          node = q.popleft()
+          order.append(node)
+          q.extend(adj[node])
+    check: order == [1, 2, 3, 4, 5]
+    difficulty: medium
+    notes: A queue takes from the front; pop() takes from the back and turns BFS into DFS. Both ends are O(1) on a deque.
+
+  - id: cx1
+    type: complexity
+    prompt: Time and space for a list of n values?
+    code: |
+      def drain(nums: list[int]) -> list[int]:
+          out = []
+          while nums:
+              out.append(nums.pop(0))
+          return out
+    time: O(n²)
+    space: O(n)
+    notes: Each pop(0) moves every remaining item one place left, so n pops cost n + (n - 1) + … steps.
+
+  - id: c1
+    type: choice
+    prompt: '`q` is a queue (oldest item at the front). Which line takes the oldest item off it, into `first`, in O(1)?'
+    setup: |
+      q = deque([1, 2, 3])
+    options:
+      - code: first = q.popleft()
+        correct: true
+      - code: first = q.pop()
+        why: pop() takes the newest item, from the back, which treats the deque as a stack.
+      - code: first = q[0]
+        why: Indexing reads the front item but leaves it in the queue.
+      - code: first = list(q).pop(0)
+        why: That copies the whole queue (O(n)) and removes the item from the copy, so `q` keeps it.
+    verify: {check: "first == 1 and list(q) == [2, 3]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so the nodes are visited level by level and `depth` maps each node to its distance from node 1.
+    setup: |
+      adj = {1: [2, 3], 2: [4], 3: [5, 6], 4: [], 5: [], 6: []}
+    template: |
+      q = deque([(1, 0)])
+      order, depth = [], {}
+      while q:
+          node, d = {{q.popleft()}}
+          order.append(node)
+          depth[node] = d
+          for nei in adj[node]:
+              q.append({{(nei, d + 1)}})
+    check: 'order == [1, 2, 3, 4, 5, 6] and depth == {1: 0, 2: 1, 3: 1, 4: 2, 5: 2, 6: 2}'

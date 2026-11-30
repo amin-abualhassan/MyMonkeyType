@@ -1,0 +1,134 @@
+id: problem.powx-n
+title: Pow(x, n)
+topic: math
+difficulty: medium
+notes: Binary exponentiation. For a negative n switch to 1 / x and -n first; then square x and halve n
+  each round, multiplying x into res when n's low bit is 1.
+snippets:
+- lc.powx-n
+preamble: |
+  import math
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Raise a floating-point base x to an integer power n, where n may be zero or negative, using
+    O(log |n|) multiplications instead of ** or pow.
+  answer:
+  - fast-power
+  - bit-manip
+  - divide-and-conquer
+  distractors:
+  - pattern: matrix-exponentiation
+    why: Raising a matrix speeds up a linear recurrence; here the base is a single number, so squaring
+      the number itself is enough.
+  - pattern: simulation
+    why: Multiplying x in |n| times takes O(|n|) steps, far too slow for exponents near two billion.
+  - pattern: dp-1d
+    why: A table of x to every power up to n costs O(n) time and memory; repeated squaring skips
+      almost all of those powers.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this loop, where n is the absolute value of the exponent?
+  code: |
+    class Solution:
+        def myPow(self, x: float, n: int) -> float:
+            if n < 0:
+                x = 1 / x
+                n = -n
+            res = 1.0
+            while n:
+                if n & 1:
+                    res *= x
+                x *= x
+                n >>= 1
+            return res
+  time: O(log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `myPow` handles a negative exponent and multiplies in x to the right
+    powers of two.
+  template: |
+    class Solution:
+        def myPow(self, x: float, n: int) -> float:
+            if n < 0:
+                {{x = 1 / x}}
+                n = -n
+            res = 1.0
+            while n:
+                if {{n & 1}}:
+                    res *= x
+                {{x *= x}}
+                n >>= 1
+            return res
+  tests: |
+    def brute_pow(x, n):
+        res = 1.0
+        for _ in range(abs(n)):
+            res *= x
+        return 1 / res if n < 0 else res
+
+
+    def test_my_pow():
+        s = Solution()
+        assert s.myPow(2.0, 10) == 1024.0
+        assert s.myPow(3.0, 5) == 243.0
+        assert s.myPow(2.0, -3) == 0.125
+        assert math.isclose(s.myPow(1.5, 3), 3.375)
+
+
+    def test_zero_and_extreme_exponents():
+        s = Solution()
+        assert s.myPow(7.5, 0) == 1.0
+        assert s.myPow(0.0, 9) == 0.0
+        assert s.myPow(-2.0, 3) == -8.0
+        assert s.myPow(-2.0, -2) == 0.25
+        assert s.myPow(1.0, -(2**31)) == 1.0
+        assert s.myPow(-1.0, -(2**31)) == 1.0
+        assert s.myPow(-1.0, 2**31 - 1) == -1.0
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `myPow` returns x to the power n in O(log |n|) multiplications.
+  answer: |
+    class Solution:
+        def myPow(self, x: float, n: int) -> float:
+            if n < 0:
+                x = 1 / x
+                n = -n
+            res = 1.0
+            while n:
+                if n & 1:
+                    res *= x
+                x *= x
+                n >>= 1
+            return res
+  distractors:
+  - code: "if n % 2 == 0:"
+    why: That multiplies x in on the 0 bits instead of the 1 bits, so x to the 10th comes out as x
+      to the 5th.
+  tests: |
+    def brute_pow(x, n):
+        res = 1.0
+        for _ in range(abs(n)):
+            res *= x
+        return 1 / res if n < 0 else res
+
+
+    def test_my_pow():
+        s = Solution()
+        assert s.myPow(2.0, 10) == 1024.0
+        assert s.myPow(3.0, 5) == 243.0
+        assert s.myPow(2.0, -3) == 0.125
+        assert math.isclose(s.myPow(1.5, 3), 3.375)
+
+
+    def test_zero_and_extreme_exponents():
+        s = Solution()
+        assert s.myPow(7.5, 0) == 1.0
+        assert s.myPow(0.0, 9) == 0.0
+        assert s.myPow(-2.0, 3) == -8.0
+        assert s.myPow(-2.0, -2) == 0.25
+        assert s.myPow(1.0, -(2**31)) == 1.0
+        assert s.myPow(-1.0, -(2**31)) == 1.0
+        assert s.myPow(-1.0, 2**31 - 1) == -1.0

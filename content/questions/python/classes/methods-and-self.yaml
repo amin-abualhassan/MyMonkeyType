@@ -1,0 +1,114 @@
+id: py.classes.methods-and-self
+title: Instance state through self
+topic: oop
+tags: [oop]
+difficulty: easy
+notes: "Everything an instance remembers lives on `self`: `__init__` sets `self.count = 0`, a method calls another as `self.inc()`, and `@property` computes an attribute from `self` on every read."
+questions:
+  - id: clicker
+    type: write
+    prompt: |-
+      Class `Clicker`: `count` starts at 0; `inc()` adds 1 and returns it;
+      `twice()` calls `inc()` twice and returns the last result.
+    answer: |
+      class Clicker:
+          def __init__(self):
+              self.count = 0
+
+          def inc(self):
+              self.count += 1
+              return self.count
+
+          def twice(self):
+              self.inc()
+              return self.inc()
+    check: Clicker().twice() == 2 and (c := Clicker()).inc() == 1 and c.inc() == 2 and c.twice() == 4 and c.count == 4 and Clicker().count == 0
+    difficulty: easy
+    tags: [seed]
+    notes: Instance state lives on `self`; one method calls another as `self.inc()`, never a bare `inc()`.
+
+  - id: forgot-self
+    type: fix
+    prompt: "`Tally` should count up from 0, but `inc()` raises `AttributeError`. Fix it."
+    symptom: The first `inc()` on a new Tally fails with AttributeError, because the object has no `count` to add to.
+    buggy: |
+      class Tally:
+          def __init__(self):
+              count = 0
+          def inc(self):
+              self.count += 1
+              return self.count
+    answer: |
+      class Tally:
+          def __init__(self):
+              self.count = 0
+
+          def inc(self):
+              self.count += 1
+              return self.count
+    check: (t := Tally()).inc() == 1 and t.inc() == 2 and Tally().count == 0
+    difficulty: easy
+    tags: [gotcha]
+    notes: A bare `count = 0` in `__init__` is a local variable that vanishes when the method returns; attributes need `self.`.
+
+  - id: property
+    type: write
+    prompt: |-
+      Write `Rect` with `__init__(self, w, h)` and an `area` property, read as
+      `r.area` without parentheses.
+    answer: |
+      class Rect:
+          def __init__(self, w, h):
+              self.w = w
+              self.h = h
+
+          @property
+          def area(self):
+              return self.w * self.h
+    check: Rect(3, 4).area == 12 and Rect(5, 1).area == 5 and isinstance(Rect.__dict__['area'], property)
+    requires: [property]
+    difficulty: medium
+    notes: "`@property` turns a method into a read-only attribute that is recomputed on every access, so it never goes stale."
+
+  - id: c1
+    type: choice
+    prompt: "`Rect.area` is defined with `@property`. Which expression gives the area of `r`?"
+    setup: |
+      class Rect:
+          def __init__(self, w, h):
+              self.w = w
+              self.h = h
+
+          @property
+          def area(self):
+              return self.w * self.h
+
+
+      r = Rect(3, 4)
+    options:
+      - code: r.area
+        correct: true
+      - code: r.area()
+        why: Reading the property already gives the number 12; calling that raises TypeError ('int' object is not callable).
+      - code: Rect.area
+        why: Looked up on the class you get the property object itself, not an area.
+      - code: area(r)
+        why: "`area` lives on the class, not as a global function, so this is a NameError."
+    verify: {expect: "12"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so an `Account` starts with a balance of 0, `deposit` adds to it, and `deposit_twice` reuses `deposit`.
+    template: |
+      class Account:
+          def __init__(self):
+              {{self.balance}} = 0
+
+          def deposit(self, x):
+              self.balance += x
+              return self.balance
+
+          def deposit_twice(self, x):
+              {{self.deposit(x)}}
+              return self.deposit(x)
+    check: (a := Account()).deposit_twice(5) == 10 and a.balance == 10 and Account().balance == 0

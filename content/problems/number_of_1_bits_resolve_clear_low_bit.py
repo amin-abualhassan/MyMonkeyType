@@ -11,6 +11,7 @@
 # variant_of: lc.number-of-1-bits
 # drill_type: resolve
 # recall: true
+# requires: [BitAnd]
 # prompt: Re-solve Number of 1 Bits from a blank editor, in this style - a loop that
 #   clears the lowest set bit with n &= n - 1 and counts the rounds until n is 0.
 # notes: n - 1 flips the lowest 1 and the zeros below it, so the & removes exactly that

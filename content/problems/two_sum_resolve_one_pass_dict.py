@@ -12,6 +12,7 @@
 # variant_of: lc.two-sum
 # drill_type: resolve
 # recall: true
+# requires: [Dict, enumerate]
 # prompt: Re-solve Two Sum from a blank editor, in this style - one enumerate loop
 #   with a dict from value to index; look up target - num first, and only then store
 #   num.

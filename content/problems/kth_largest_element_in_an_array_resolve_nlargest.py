@@ -12,6 +12,7 @@
 # variant_of: lc.kth-largest-element-in-an-array
 # drill_type: resolve
 # recall: true
+# requires: [nlargest]
 # prompt: Re-solve Kth Largest Element in an Array from a blank editor, in this style -
 #   one line with heapq.nlargest, taking the last of the k values it returns.
 # notes: nlargest(k, nums) returns the k largest in descending order, so [-1] is the

@@ -1,0 +1,100 @@
+id: py.sets-tuples.set-operators
+title: "Set operators: & | - ^ and <="
+topic: hashing
+tags: [set]
+difficulty: easy
+notes: "`&` is intersection, `|` union, `-` difference (one-sided: `a - b` keeps what only `a` has), `^` symmetric difference and `<=` subset. The operators need sets on both sides, so convert lists with `set()` first."
+questions:
+  - id: common-elements
+    type: write
+    prompt: The elements in both `a` and `b`, as a set, with a set operator.
+    setup: |
+      a = [1, 2, 3]
+      b = [2, 3, 4]
+    answer: |
+      set(a) & set(b)
+    expect: "{2, 3}"
+    requires: [BitAnd]
+    difficulty: easy
+    tags: [seed]
+    notes: "`&` is intersection; convert the lists with `set()` first, since `&` needs sets on both sides."
+
+  - id: only-in-first
+    type: write
+    prompt: The elements of `a` that are not in `b`, as a set, with a set operator.
+    setup: |
+      a = [1, 2, 3]
+      b = [2, 3, 4]
+    answer: |
+      set(a) - set(b)
+    expect: "{1}"
+    requires: [Sub]
+    difficulty: easy
+    tags: [seed]
+    notes: "`-` is difference and is not symmetric: `set(b) - set(a)` gives `{4}`."
+
+  - id: union-and-xor
+    type: write
+    prompt: |-
+      As a tuple, with set operators: every value in `a` or `b`, and the values in
+      exactly one of them.
+    setup: |
+      a = {1, 2, 3}
+      b = {3, 4}
+    answer: |
+      (a | b, a ^ b)
+    expect: ({1, 2, 3, 4}, {1, 2, 4})
+    requires: [BitOr, BitXor]
+    difficulty: medium
+    notes: "`|` is union, `^` symmetric difference (in one side only); `&` and `-` complete the four."
+
+  - id: is-subset
+    type: write
+    prompt: |-
+      For each word in `words`, are all its letters in the set `have`? A list of
+      booleans, one set comparison per word.
+    setup: |
+      words = ["dab", "ab", "cab"]
+      have = set("badbad")
+    answer: |
+      [set(w) <= have for w in words]
+    expect: "[True, True, False]"
+    difficulty: easy
+    notes: "`<=` is subset (equal sets count); `<` is a proper subset, so `'dab'` would fail it."
+
+  - id: p1
+    type: predict
+    code: |
+      a = {1, 2, 3}
+      b = {2, 3, 4}
+      (a - b, b - a, a ^ b)
+    answer: ({1}, {4}, {1, 4})
+    notes: Difference is one-sided; symmetric difference is both one-sided differences together.
+
+  - id: c1
+    type: choice
+    prompt: Which expression gives the values that are in exactly one of the sets `a` and `b`?
+    setup: |
+      a = {1, 2, 3}
+      b = {2, 3, 4}
+    options:
+      - code: a ^ b
+        correct: true
+      - code: a | b
+        why: Union keeps the shared values 2 and 3 as well.
+      - code: a - b
+        why: Difference keeps only what `a` alone has, so 4 is missing.
+      - code: a & b
+        why: Intersection is the shared values, the exact opposite.
+    verify: {expect: "{1, 4}"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `missing` holds the required skills the candidate lacks and `ok` says whether they have all of them.
+    setup: |
+      required = {"py", "sql", "git"}
+      have = {"py", "git", "css"}
+    template: |
+      missing = {{required - have}}
+      ok = {{required <= have}}
+    check: missing == {"sql"} and ok is False and rerun(required={"py"}, have={"py", "go"}).ok is True and rerun(required={"py", "go"}, have={"go", "py"}).ok is True

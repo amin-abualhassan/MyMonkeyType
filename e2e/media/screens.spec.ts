@@ -8,8 +8,12 @@
  * drill, a card's detail drawer and the weak-symbols panel.
  *
  * Phase 2.5 adds a fix drill (code in its prompt, setup locked), a predict
- * drill and its results, the note-a-miss box, Library → drill sets and the
- * Stats drill panel.
+ * drill and its results and the note-a-miss box (Library → drill sets and
+ * the Stats drill panel were retired with the drills: question track S6).
+ *
+ * The question track adds every question type unanswered, wrong and right,
+ * a new concept's intro card, solve from blank, Library → Concepts with its
+ * drawer and Stats → Questions.
  */
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -53,6 +57,129 @@ async function chooseLook(page: Page, look: string, theme: string) {
  * @param fullPage false for very long pages: Chromium repeats a full-page
  *   capture past 16,384 px (the 330-row library table is longer than that)
  */
+/** One question per type (the sample concepts), with a wrong and a right answer. */
+const QUESTION_SHOTS: {
+  type: string;
+  id: string;
+  answer: (page: Page, right: boolean) => Promise<void>;
+}[] = [
+  {
+    type: "choice",
+    id: "py.heapq.max-heap.c1",
+    answer: (p, right) => pickOption(p, right ? "-heapq.heappop(h)" : "max(h)"),
+  },
+  {
+    type: "write",
+    id: "py.heapq.max-heap.w2",
+    answer: (p, right) =>
+      setCode(
+        p,
+        right
+          ? "mh = []\nfor x in (8, 1, 5):\n    heapq.heappush(mh, -x)\nlargest = -heapq.heappop(mh)"
+          : "mh = [5, 1, 8]\nlargest = max(mh)",
+      ),
+  },
+  {
+    type: "fill",
+    id: "py.heapq.max-heap.f1",
+    answer: async (p, right) => {
+      await p.getByTestId("q-blank-1").fill(right ? "-x" : "x");
+      await p.getByTestId("q-blank-2").fill("-heapq.heappop(h)");
+      await p.getByTestId("q-blank-2").press("Enter");
+    },
+  },
+  {
+    type: "predict",
+    id: "py.heapq.max-heap.p1",
+    answer: async (p, right) => {
+      await p.getByTestId("q-value").fill(right ? "-8" : "8");
+      await p.getByTestId("q-value").press("Enter");
+    },
+  },
+  {
+    type: "trace",
+    id: "py.heapq.max-heap.t1",
+    answer: async (p, right) => {
+      await p.getByTestId("q-value").fill(right ? "8" : "5");
+      await p.getByTestId("q-value").press("Enter");
+    },
+  },
+  {
+    type: "parsons",
+    id: "py.heapq.max-heap.s1",
+    answer: async (p, right) => {
+      const rows = p.locator("[data-testid^='q-line-']");
+      if (right) {
+        // exclude the distractor (the line without the minus)
+        const n = await rows.count();
+        for (let k = 0; k < n; k++)
+          if ((await rows.nth(k).innerText()).includes("top = heapq")) {
+            await rows.nth(k).focus();
+            await p.keyboard.press("x");
+          }
+        // the pop goes last
+        for (let k = 0; k < n; k++)
+          if ((await rows.nth(k).innerText()).includes("top = -heapq")) {
+            await rows.nth(k).focus();
+            for (let m = k; m < n - 1; m++)
+              await p.keyboard.press("Alt+ArrowDown");
+          }
+      }
+      await p.keyboard.press("Control+Enter");
+    },
+  },
+  {
+    type: "fix",
+    id: "pattern.complement-map.fx1",
+    answer: (p, right) =>
+      setCode(
+        p,
+        right
+          ? "def two_sum(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        if target - num in seen:\n            return [seen[target - num], i]\n        seen[num] = i\n    return []"
+          : "def two_sum(nums, target):\n    return []",
+      ),
+  },
+  {
+    type: "pattern",
+    id: "pattern.complement-map.pt1",
+    answer: (p, right) => pickOption(p, right ? "hashing" : "two pointers"),
+  },
+  {
+    type: "complexity",
+    id: "pattern.complement-map.cx1",
+    answer: async (p, right) => {
+      await p.getByTestId("q-time-3").click();
+      await p.getByTestId(right ? "q-space-3" : "q-space-1").click();
+      await p.getByTestId("q-submit").click();
+    },
+  },
+];
+
+async function pickOption(page: Page, label: string) {
+  const opts = page.locator("[data-testid^='q-option-']");
+  const n = await opts.count();
+  for (let k = 0; k < n; k++)
+    if (
+      (await opts.nth(k).innerText()).replace(/^\d+\s*/, "").trim() === label
+    ) {
+      await opts.nth(k).click();
+      break;
+    }
+  await page.getByTestId("q-submit").click();
+}
+
+/** Screenshots only: the answer is set through the dev handle, then submitted. */
+async function setCode(page: Page, code: string) {
+  await page.evaluate((c) => {
+    (
+      window as unknown as {
+        __mmt: { answerEditor: { setValue: (v: string) => void } };
+      }
+    ).__mmt.answerEditor.setValue(c);
+  }, code);
+  await page.getByTestId("q-submit").click();
+}
+
 async function shoot(page: Page, name: string, fullPage = true) {
   // let caret glides, fades and charts settle
   await page.waitForTimeout(400);
@@ -208,17 +335,60 @@ for (const { look, themes } of LOOKS) {
       await page.getByTestId("miss-text").fill("how // rounds negatives");
       await shoot(page, name("miss-box"));
       await page.keyboard.press("Escape");
-      // Library → drill sets, Stats → drills
-      await page.goto("/library?view=sets");
-      await expect(page.getByTestId("drill-sets")).toBeVisible();
-      await shoot(page, name("drill-sets"));
+
+      // ---- question track ----
+      for (const q of QUESTION_SHOTS) {
+        await page.goto(`/?pmode=questions&qid=${q.id}`);
+        await expect(page.getByTestId("question")).toBeVisible();
+        await shoot(page, name(`q-${q.type}`));
+        await q.answer(page, false);
+        await expect(page.getByTestId("q-feedback")).toHaveAttribute(
+          "data-ok",
+          "false",
+        );
+        await shoot(page, name(`q-${q.type}-wrong`));
+        await page.getByTestId("q-retry").click();
+        await q.answer(page, true);
+        await expect(page.getByTestId("q-feedback")).toHaveAttribute(
+          "data-ok",
+          "true",
+        );
+        await shoot(page, name(`q-${q.type}-right`));
+      }
+      // a new concept's intro: notes and a worked example
+      await page.goto("/?pmode=questions&qconcept=e2e.learn&size=1");
+      await expect(page.getByTestId("q-intro")).toBeVisible();
+      await shoot(page, name("q-intro"));
+      // solve from blank, then its failing test
+      await page.goto(
+        "/?pmode=solve&ids=lc.contains-duplicate&size=all&preset=leetcode",
+      );
+      await expect(page.getByTestId("solve")).toBeVisible();
+      await shoot(page, name("solve"));
+      await page.evaluate(() => {
+        (
+          window as unknown as {
+            __mmt: { answerEditor: { setValue: (v: string) => void } };
+          }
+        ).__mmt.answerEditor.setValue("        return False");
+      });
+      await page.getByTestId("solve-submit").click();
+      await expect(page.getByTestId("solve-feedback")).toBeVisible();
+      await shoot(page, name("solve-feedback"));
+      // Library → Concepts and a concept's drawer
+      await page.goto("/library?view=concepts");
+      await expect(page.getByTestId("concepts-view")).toBeVisible();
+      await page.locator('[data-concept="py.heapq.max-heap"]').click();
+      await expect(page.getByTestId("concept-drawer")).toBeVisible();
+      await shoot(page, name("concepts"));
+      // Stats → Questions
       await page.goto("/stats");
-      const drills = page.getByTestId("stats-drills");
-      await expect(drills).toBeVisible();
-      await drills.scrollIntoViewIfNeeded();
+      const qpanel = page.getByTestId("stats-questions");
+      await expect(qpanel).toBeVisible();
+      await qpanel.scrollIntoViewIfNeeded();
       await page.waitForTimeout(400);
-      await drills.screenshot({
-        path: path.join(OUT, `${name("stats-drills")}.png`),
+      await qpanel.screenshot({
+        path: path.join(OUT, `${name("stats-questions")}.png`),
       });
 
       expect(errors, errors.join("\n")).toEqual([]);

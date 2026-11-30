@@ -1,0 +1,186 @@
+id: problem.rotting-oranges
+title: Rotting Oranges
+topic: graph
+difficulty: medium
+notes: Queue every rotten orange at minute 0 and count the fresh ones, then spread one whole level per
+  minute. Loop only while fresh oranges remain, or the last level adds one minute too many.
+snippets:
+- lc.rotting-oranges
+preamble: |
+  import random
+  from collections import deque
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Grid cells are 0 (empty), 1 (fresh orange) or 2 (rotten orange). Every minute, each fresh orange
+    directly above, below, left or right of a rotten one rots too. Return the minutes until no fresh orange
+    is left, or -1 if some can never rot.
+  answer:
+  - multi-source-bfs
+  - bfs
+  - level-order
+  distractors:
+  - pattern: dfs
+    why: Going deep from one rotten orange reaches cells by long detours, so a cell's first visit isn't
+      the minute it actually rots.
+  - pattern: shortest-path
+    why: A weighted shortest-path search with a priority queue would work but adds a log factor for nothing,
+      since every step costs exactly one minute.
+  - pattern: union-find
+    why: Grouping cells into components tells which fresh oranges can be reached, but not how many minutes
+      it takes.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for an m x n grid?
+  code: |
+    class Solution:
+        def orangesRotting(self, grid: List[List[int]]) -> int:
+            rows, cols = len(grid), len(grid[0])
+            q = deque()
+            fresh = 0
+            for r in range(rows):
+                for c in range(cols):
+                    if grid[r][c] == 2:
+                        q.append((r, c))
+                    elif grid[r][c] == 1:
+                        fresh += 1
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            minutes = 0
+            while q and fresh > 0:
+                for _ in range(len(q)):
+                    r, c = q.popleft()
+                    for dr, dc in dirs:
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                            grid[nr][nc] = 2
+                            fresh -= 1
+                            q.append((nr, nc))
+                minutes += 1
+            return minutes if fresh == 0 else -1
+  time: O(m·n)
+  space: O(m·n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def orangesRotting(self, grid: List[List[int]]) -> int:
+            rows, cols = len(grid), len(grid[0])
+            q = deque()
+            fresh = 0
+            for r in range(rows):
+                for c in range(cols):
+                    if grid[r][c] == 2:
+                        q.append((r, c))
+                    elif grid[r][c] == 1:
+                        fresh += 1
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            minutes = 0
+            {{while q and fresh > 0:}}
+                for _ in range(len(q)):
+                    r, c = q.popleft()
+                    for dr, dc in dirs:
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                            grid[nr][nc] = 2
+                            fresh -= 1
+                            q.append((nr, nc))
+                minutes += 1
+            {{return minutes if fresh == 0 else -1}}
+  tests: |
+    def brute_rotting(grid):
+        grid = [row[:] for row in grid]
+        rows, cols = len(grid), len(grid[0])
+        minutes = 0
+        while True:
+            to_rot = []
+            for r in range(rows):
+                for c in range(cols):
+                    if grid[r][c] != 1:
+                        continue
+                    for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                        if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 2:
+                            to_rot.append((r, c))
+                            break
+            if not to_rot:
+                break
+            for r, c in to_rot:
+                grid[r][c] = 2
+            minutes += 1
+        return -1 if any(1 in row for row in grid) else minutes
+
+
+    def test_spreads_each_minute():
+        s = Solution()
+        assert s.orangesRotting([[2, 1, 1, 0], [0, 0, 1, 1], [1, 0, 0, 1]]) == -1
+        assert s.orangesRotting([[2, 1, 1, 1], [0, 0, 0, 1], [1, 1, 1, 1]]) == 8
+        assert s.orangesRotting([[2, 1, 1], [1, 1, 1], [1, 1, 2]]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.orangesRotting([[0]]) == 0
+        assert s.orangesRotting([[2]]) == 0
+        assert s.orangesRotting([[1]]) == -1
+        assert s.orangesRotting([[2, 0, 2], [0, 0, 0]]) == 0
+        assert s.orangesRotting([[2, 0, 1]]) == -1
+- id: order
+  type: parsons
+  prompt: '`spread(grid, q)` (shown) rots every fresh neighbour of the oranges in `q`, queues them and
+    returns how many it rotted. Order the lines of `minutes_to_rot(grid, q, fresh)`: the minutes until
+    no fresh orange is left, or -1 if some never rot.'
+  setup: |
+    def spread(grid, q):
+        rows, cols = len(grid), len(grid[0])
+        rotted = 0
+        for _ in range(len(q)):
+            r, c = q.popleft()
+            for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                    grid[nr][nc] = 2
+                    rotted += 1
+                    q.append((nr, nc))
+        return rotted
+  answer: |
+    def minutes_to_rot(grid, q, fresh):
+        minutes = 0
+        while q and fresh > 0:
+            fresh -= spread(grid, q)
+            minutes += 1
+        return minutes if fresh == 0 else -1
+  distractors:
+  - code: 'while q:'
+    why: Without the fresh check the last level, which rots nothing new, still counts a minute, so the
+      answer comes out one too high.
+  - code: return minutes
+    why: Fresh oranges that no rotten one can reach must give -1, not the minutes counted so far.
+  indent: user
+  tests: |
+    def start(grid):
+        q = deque()
+        fresh = 0
+        for r, row in enumerate(grid):
+            for c, v in enumerate(row):
+                if v == 2:
+                    q.append((r, c))
+                elif v == 1:
+                    fresh += 1
+        return grid, q, fresh
+
+
+    def test_spreads():
+        case(minutes_to_rot, start([[2, 1, 1], [1, 1, 0], [0, 1, 1]]), 4)
+        case(minutes_to_rot, start([[2, 2], [1, 1]]), 1)
+        case(minutes_to_rot, start([[1, 1, 2, 1, 1]]), 2)
+
+
+    def test_unreachable():
+        case(minutes_to_rot, start([[2, 1, 1], [0, 1, 1], [1, 0, 1]]), -1)
+        case(minutes_to_rot, start([[1]]), -1)
+
+
+    def test_nothing_fresh():
+        case(minutes_to_rot, start([[0, 2]]), 0)
+        case(minutes_to_rot, start([[0]]), 0)

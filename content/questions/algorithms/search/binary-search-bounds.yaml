@@ -1,0 +1,183 @@
+id: algo.binary-search-bounds
+title: Binary search lower and upper bound
+topic: searching
+tags: [binary-search, bisect, off-by-one]
+difficulty: medium
+notes: Keep the answer inside the half-open range [lo, hi) with while lo < hi; move lo = mid + 1 past values
+  that can't be the answer and hi = mid onto ones that still can. Lower and upper bound differ only in
+  < versus <=, and the answer can be len(nums).
+snippets: [algo.search.binary-search-bounds.lower-bound, algo.search.binary-search-bounds.upper-bound]
+preamble: |
+  import bisect
+  import random
+questions:
+  - id: w1
+    type: write
+    prompt: Write `lower_bound(nums, target)` for a sorted list, returning the first index whose value is
+      at least `target` (`len(nums)` if there is none) in O(log n), without the bisect module.
+    answer: |
+      def lower_bound(nums: list[int], target: int) -> int:
+          lo, hi = 0, len(nums)
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if nums[mid] < target:
+                  lo = mid + 1
+              else:
+                  hi = mid
+          return lo
+    tests: |
+      def test_duplicates_and_ends():
+          nums = [1, 3, 3, 3, 7, 9]
+          case(lower_bound, (nums, 3), 1)
+          case(lower_bound, (nums, 4), 4)
+          case(lower_bound, (nums, 0), 0)
+          case(lower_bound, (nums, 9), 5)
+          case(lower_bound, (nums, 10), 6)
+          case(lower_bound, ([], 5), 0)
+
+
+      def test_matches_bisect():
+          rng = random.Random(7)
+          for _ in range(150):
+              nums = sorted(rng.randint(-5, 5) for _ in range(rng.randint(0, 12)))
+              target = rng.randint(-7, 7)
+              case(lower_bound, (nums, target), bisect.bisect_left(nums, target))
+    forbids: [bisect, bisect_left]
+    snippet: algo.search.binary-search-bounds.lower-bound
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `upper_bound` returns the first index whose value is greater than
+      `target` (`len(nums)` if there is none), like `bisect_right`.
+    template: |
+      def upper_bound(nums, target):
+          lo, hi = 0, len(nums)
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if {{nums[mid] <= target}}:
+                  lo = mid + 1
+              else:
+                  {{hi = mid}}
+          return lo
+    tests: |
+      def test_duplicates_and_ends():
+          nums = [1, 3, 3, 3, 7, 9]
+          case(upper_bound, (nums, 3), 4)
+          case(upper_bound, (nums, 9), 6)
+          case(upper_bound, (nums, 0), 0)
+          case(upper_bound, (nums, 1), 1)
+          case(upper_bound, ([], 5), 0)
+
+
+      def test_matches_bisect():
+          rng = random.Random(17)
+          for _ in range(150):
+              nums = sorted(rng.randint(-5, 5) for _ in range(rng.randint(0, 12)))
+              target = rng.randint(-7, 7)
+              case(upper_bound, (nums, target), bisect.bisect_right(nums, target))
+
+  - id: fx1
+    type: fix
+    symptom: "`lower_bound([1, 3, 5], 3)` never returns, and `lower_bound([1, 3, 5], 9)` raises
+      IndexError."
+    buggy: |
+      def lower_bound(nums, target):
+          lo, hi = 0, len(nums)
+          while lo <= hi:
+              mid = (lo + hi) // 2
+              if nums[mid] < target:
+                  lo = mid + 1
+              else:
+                  hi = mid
+          return lo
+    answer: |
+      def lower_bound(nums, target):
+          lo, hi = 0, len(nums)
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if nums[mid] < target:
+                  lo = mid + 1
+              else:
+                  hi = mid
+          return lo
+    tests: |
+      def test_lower_bound():
+          case(lower_bound, ([1, 3, 5], 3), 1)
+          case(lower_bound, ([1, 3, 5], 9), 3)
+          case(lower_bound, ([1, 3, 3, 3, 7], 3), 1)
+          case(lower_bound, ([], 4), 0)
+
+
+      def test_matches_bisect():
+          rng = random.Random(27)
+          for _ in range(100):
+              nums = sorted(rng.randint(-5, 5) for _ in range(rng.randint(0, 10)))
+              target = rng.randint(-7, 7)
+              case(lower_bound, (nums, target), bisect.bisect_left(nums, target))
+
+  - id: w2
+    type: write
+    prompt: "`nums` is sorted. Write `count_between(nums, a, b)` returning how many values `x` satisfy
+      `a <= x <= b` (with `a <= b`) in O(log n), using `bisect_left` and `bisect_right`."
+    setup: |
+      import bisect
+    answer: |
+      def count_between(nums, a, b):
+          return bisect.bisect_right(nums, b) - bisect.bisect_left(nums, a)
+    tests: |
+      def test_counts():
+          nums = [1, 3, 3, 3, 7, 9, 9]
+          case(count_between, (nums, 3, 7), 4)
+          case(count_between, (nums, 3, 3), 3)
+          case(count_between, (nums, 4, 6), 0)
+          case(count_between, (nums, 9, 20), 2)
+          case(count_between, (nums, -5, 1), 1)
+          case(count_between, ([], 0, 10), 0)
+    requires: [bisect_left, bisect_right]
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      import bisect
+
+      nums = [1, 3, 3, 3, 7]
+      (bisect.bisect_left(nums, 3), bisect.bisect_right(nums, 3))
+    answer: (1, 4)
+
+  - id: t1
+    type: trace
+    prompt: What is `(lo, hi)` the 3rd time execution reaches the marked line at the top of the loop?
+    code: |
+      def lower_bound(nums, target):
+          lo, hi = 0, len(nums)
+          while lo < hi:
+              # @here
+              mid = (lo + hi) // 2
+              if nums[mid] < target:
+                  lo = mid + 1
+              else:
+                  hi = mid
+          return lo
+
+
+      lower_bound([1, 3, 3, 3, 7, 9], 3)
+    ask: (lo, hi)
+    hit: 3
+    answer: (0, 1)
+    notes: (0, 6) has mid 3, a 3, so hi = 3; (0, 3) has mid 1, also a 3, so hi = 1; then (0, 1).
+
+  - id: pt1
+    type: pattern
+    prompt: Log entries are stored sorted by timestamp. Answer many queries of the form "how many entries
+      fall between time a and time b, inclusive?", each in time logarithmic in the number of entries.
+    answer: binary-search
+    distractors:
+      - pattern: two-pointers
+        why: Walking pointers in from the ends finds the range for one query, but costs O(n) per query.
+      - pattern: sliding-window
+        why: The range is set by timestamp values, not positions, and moving a window for each query is
+          linear time again.
+      - pattern: binary-search-on-answer
+        why: There is no numeric answer to guess and test for feasibility; you're locating two positions in
+          a sorted list.

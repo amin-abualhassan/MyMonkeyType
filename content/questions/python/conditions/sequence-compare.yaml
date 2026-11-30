@@ -1,0 +1,54 @@
+id: py.conditions.sequence-compare
+title: Comparing sequences item by item
+topic: sorting
+tags: [comparison]
+difficulty: medium
+notes: Lists and tuples compare item by item and the first difference decides (a prefix is smaller), so a tuple key sorts by several fields at once and version strings sort right as tuples of ints.
+questions:
+  - id: compare-sequences
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      ([1, 2, 3] < [1, 3], [1, 2] < [1, 2, 0], (2, "b") < (2, "a"), (1, 2) == [1, 2])
+    answer: (True, True, False, False)
+    difficulty: hard
+    notes: Sequences compare item by item and the first difference decides; a prefix is smaller. A tuple never equals a list, and `<` between them raises TypeError.
+
+  - id: sort-versions
+    type: write
+    prompt: |-
+      Make a sorted copy of `versions`, ordered by their numeric parts compared
+      as tuples of ints, so `'1.9'` < `'1.9.3'` < `'1.10.0'`.
+    setup: |
+      versions = ["1.10.0", "1.9.3", "2.0", "1.9"]
+    answer: |
+      sorted(versions, key=lambda v: tuple(map(int, v.split("."))))
+    expect: "['1.9', '1.9.3', '1.10.0', '2.0']"
+    requires: [tuple]
+    difficulty: medium
+    notes: As strings `'1.10.0'` sorts before `'1.9'` because `'1' < '9'`; as tuples `(1, 9) < (1, 9, 3) < (1, 10, 0)`, since a prefix comes first.
+
+  - id: c1
+    type: choice
+    prompt: Which call sorts `versions` from the oldest to the newest?
+    setup: |
+      versions = ["1.10", "1.9", "2.0"]
+    options:
+      - code: 'sorted(versions, key=lambda v: tuple(map(int, v.split("."))))'
+        correct: true
+      - code: sorted(versions)
+        why: Strings compare character by character, so "1.10" comes before "1.9" because "1" < "9".
+      - code: 'sorted(versions, key=lambda v: v.split("."))'
+        why: The parts are still strings, so "10" sorts before "9".
+      - code: sorted(versions, key=float)
+        why: As a decimal 1.10 is 1.1, which is less than 1.9 (and "1.9.3" is not a float at all).
+    verify: {expect: "['1.9', '1.10', '2.0']"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the key so `ranked` lists the players by score, highest first, and by name from A to Z among equal scores.
+    setup: |
+      players = [("cy", 7), ("ann", 9), ("bo", 7)]
+    template: |
+      ranked = sorted(players, key=lambda p: {{(-p[1], p[0])}})
+    check: ranked == [("ann", 9), ("bo", 7), ("cy", 7)]

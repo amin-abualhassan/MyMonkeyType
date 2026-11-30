@@ -1,0 +1,198 @@
+id: ds.linked-list
+title: Linked list pointer moves
+topic: linked-list
+tags: [linked-list, pointers, data-structure]
+difficulty: easy
+notes: Every move on a singly linked list is about not losing a node - save `nxt` before flipping `cur.next`, build new lists behind a dummy head, and let a fast pointer run two steps per slow step to find the middle or a loop.
+snippets: [ds.linked-list.reverse, ds.linked-list.merge-two-sorted, ds.linked-list.middle, ds.linked-list.has-cycle]
+preamble: |
+  class ListNode:
+      def __init__(self, val=0, next=None):
+          self.val = val
+          self.next = next
+
+
+  def build(values):
+      dummy = cur = ListNode()
+      for v in values:
+          cur.next = ListNode(v)
+          cur = cur.next
+      return dummy.next
+
+
+  def to_list(head):
+      out = []
+      while head:
+          out.append(head.val)
+          head = head.next
+      return out
+questions:
+  - id: t1
+    type: trace
+    prompt: "`build` makes a linked list from a Python list and `to_list` reads one back. What is `(to_list(prev), to_list(cur))` the second time execution reaches the marked line?"
+    code: |
+      prev, cur = None, build([1, 2, 3, 4])
+      while cur:
+          nxt = cur.next
+          cur.next = prev
+          prev, cur = cur, nxt
+          # @here
+    ask: (to_list(prev), to_list(cur))
+    hit: 2
+    answer: "([2, 1], [3, 4])"
+    notes: After two steps the first two nodes are reversed behind prev, and cur still heads the untouched rest.
+
+  - id: c1
+    type: choice
+    prompt: Merging two sorted lists starts with `dummy = cur = ListNode()` and returns `dummy.next`. What does the dummy node buy?
+    options:
+      - text: The first node is attached like every other one (`cur.next = ...`), so there is no special case for choosing the head or for an empty input.
+        correct: true
+      - text: It holds the smallest value, so comparisons always have something to start from.
+        why: Its value is never read; it only gives `cur` a node to hang the first real node on.
+      - text: It keeps the merge from creating a cycle.
+        why: Nothing in the merge can create a cycle; each node is attached exactly once.
+      - text: It copies the inputs, so the original lists aren't modified.
+        why: The merge splices the original nodes together; the dummy copies nothing.
+
+  - id: pt1
+    type: pattern
+    prompt: You get the head of a chain where each element points to the next one. Decide whether following the pointers ever comes back to an element already visited, using only a constant amount of extra memory.
+    answer: fast-slow-pointers
+    distractors:
+      - pattern: hashing
+        why: A set of visited elements works, but it grows with the chain, which the memory limit rules out.
+      - pattern: two-pointers
+        why: Pointers that start at both ends need a known end, and a chain that loops has none.
+      - pattern: dfs
+        why: There is only one way to go from each element, so there is nothing to explore; the question is whether the single path repeats.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `reverse_list(head)` reverses the list in place and returns the new head.
+    template: |
+      def reverse_list(head):
+          prev, cur = None, head
+          while cur:
+              nxt = {{cur.next}}
+              cur.next = {{prev}}
+              prev, cur = {{cur, nxt}}
+          return {{prev}}
+    tests: |
+      def test_reverse():
+          assert to_list(reverse_list(build([1, 2, 3, 4]))) == [4, 3, 2, 1]
+          assert to_list(reverse_list(build([7]))) == [7]
+          assert reverse_list(None) is None
+
+
+      def test_reuses_the_nodes():
+          head = build([1, 2, 3])
+          tail = head.next.next
+          assert reverse_list(head) is tail
+          assert head.next is None
+
+  - id: fx1
+    type: fix
+    symptom: Merging [1, 4, 6] with [2, 4, 9, 10] returns [1, 2, 4, 4, 6]; the 9 and the 10 are lost.
+    buggy: |
+      def merge_two_lists(l1, l2):
+          dummy = cur = ListNode()
+          while l1 and l2:
+              if l1.val <= l2.val:
+                  cur.next = l1
+                  l1 = l1.next
+              else:
+                  cur.next = l2
+                  l2 = l2.next
+              cur = cur.next
+          return dummy.next
+    answer: |
+      def merge_two_lists(l1, l2):
+          dummy = cur = ListNode()
+          while l1 and l2:
+              if l1.val <= l2.val:
+                  cur.next = l1
+                  l1 = l1.next
+              else:
+                  cur.next = l2
+                  l2 = l2.next
+              cur = cur.next
+          cur.next = l1 or l2
+          return dummy.next
+    tests: |
+      def test_merge():
+          merged = merge_two_lists(build([1, 4, 6]), build([2, 4, 9, 10]))
+          assert to_list(merged) == [1, 2, 4, 4, 6, 9, 10]
+          assert to_list(merge_two_lists(build([5, 8]), build([1]))) == [1, 5, 8]
+
+
+      def test_empty_inputs():
+          assert merge_two_lists(None, None) is None
+          assert to_list(merge_two_lists(None, build([3, 5]))) == [3, 5]
+          assert to_list(merge_two_lists(build([2]), None)) == [2]
+
+
+      def test_ties_take_the_first_list():
+          a, b = build([2]), build([2])
+          head = merge_two_lists(a, b)
+          assert head is a and head.next is b
+    notes: When one list runs out, the rest of the other is already sorted, so one assignment attaches all of it.
+
+  - id: w1
+    type: write
+    prompt: Write `middle_node(head)` returning the middle node of a linked list (for an even length, the second of the two middle nodes, and None for an empty list), in a single pass.
+    answer: |
+      def middle_node(head):
+          slow = fast = head
+          while fast and fast.next:
+              slow = slow.next
+              fast = fast.next.next
+          return slow
+    tests: |
+      def test_odd_and_even():
+          head = build([1, 2, 3, 4, 5])
+          assert middle_node(head) is head.next.next
+          head = build([1, 2, 3, 4])
+          assert middle_node(head) is head.next.next
+          head = build([1, 2])
+          assert middle_node(head) is head.next
+
+
+      def test_tiny():
+          head = build([8])
+          assert middle_node(head) is head
+          assert middle_node(None) is None
+
+  - id: ps1
+    type: parsons
+    prompt: Order and indent the lines of `has_cycle(head)` so it reports whether following `next` from `head` ever loops back, using O(1) extra memory.
+    answer: |
+      def has_cycle(head):
+          slow = fast = head
+          while fast and fast.next:
+              slow = slow.next
+              fast = fast.next.next
+              if slow is fast:
+                  return True
+          return False
+    distractors:
+      - code: "if slow.val == fast.val:"
+        why: Different nodes can hold equal values; only meeting at the same node (`is`) proves there is a loop.
+      - code: "while fast.next:"
+        why: On a list of even length fast becomes None, and None.next raises AttributeError; check fast itself first.
+    indent: user
+    tests: |
+      def test_no_loop():
+          assert has_cycle(None) is False
+          assert has_cycle(build([1, 2, 3])) is False
+          assert has_cycle(build([1, 2])) is False
+          assert has_cycle(build([5, 5, 5])) is False
+
+
+      def test_loops():
+          head = build([1, 2, 3, 4])
+          head.next.next.next.next = head.next
+          assert has_cycle(head) is True
+          solo = ListNode(1)
+          solo.next = solo
+          assert has_cycle(solo) is True

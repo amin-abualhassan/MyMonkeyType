@@ -11,6 +11,7 @@
 # variant_of: lc.climbing-stairs
 # drill_type: resolve
 # recall: true
+# forbids: [List, FunctionDef]
 # prompt: Re-solve Climbing Stairs from a blank editor, in this style - two rolling
 #   variables instead of a list, shifted forward once per extra step.
 # notes: Each step needs only the two counts before it, so prev, cur = cur, prev + cur

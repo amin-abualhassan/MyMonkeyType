@@ -1,0 +1,50 @@
+id: py.grids.nested-comprehensions
+title: Nested comprehensions over a grid
+topic: comprehension
+tags: [grid, comprehension]
+difficulty: medium
+notes: In one flat comprehension the `for` clauses read like nested loops, outer first (`for row in grid for x in row`); a comprehension inside a comprehension builds one list per row.
+questions:
+  - id: flatten-fix
+    type: fix
+    prompt: |-
+      This should flatten `grid` row by row into `flat`, but it raises NameError.
+      Fix it.
+    symptom: It raises NameError (`row` is not defined) before building anything.
+    setup: |
+      grid = [[1, 2], [3, 4], [5, 6]]
+    buggy: |
+      flat = [x for x in row for row in grid]
+    answer: |
+      flat = [x for row in grid for x in row]
+    check: flat == [1, 2, 3, 4, 5, 6] and grid == [[1, 2], [3, 4], [5, 6]]
+    difficulty: medium
+    notes: "The `for` clauses read in the same order as nested loops: the outer loop comes first."
+
+  - id: grid-from-strings
+    type: write
+    prompt: Turn `lines` into `grid`, a list of rows of ints, one int per character.
+    setup: |
+      lines = ["101", "011"]
+    answer: |
+      grid = [[int(ch) for ch in line] for line in lines]
+    check: grid == [[1, 0, 1], [0, 1, 1]] and lines == ['101', '011']
+    difficulty: medium
+    notes: A string iterates over its characters, so each line converts char by char.
+
+  - id: p1
+    type: predict
+    code: |
+      grid = [[1, 2], [3, 4]]
+      [[x * 10 for x in row] for row in grid], [x * 10 for row in grid for x in row]
+    answer: ([[10, 20], [30, 40]], [10, 20, 30, 40])
+    notes: The inner comprehension makes one list per row; two `for` clauses in one comprehension make a single flat list.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `walls` lists the `(r, c)` position of every `"#"` in `lines`, row by row.
+    setup: |
+      lines = ["#.#", ".#."]
+    template: |
+      walls = [{{(r, c)}} for r, row in enumerate(lines) for c, ch in {{enumerate(row)}} if ch == "#"]
+    check: walls == [(0, 0), (0, 2), (1, 1)]

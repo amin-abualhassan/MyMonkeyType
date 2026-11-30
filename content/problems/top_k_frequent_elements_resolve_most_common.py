@@ -12,6 +12,7 @@
 # variant_of: lc.top-k-frequent-elements
 # drill_type: resolve
 # recall: true
+# requires: [most_common]
 # prompt: Re-solve Top K Frequent Elements from a blank editor, in this style - build
 #   a Counter and return the values from its most_common(k) pairs.
 # notes: most_common(k) returns (value, count) pairs, so keep only the values. It uses

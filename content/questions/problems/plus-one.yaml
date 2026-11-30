@@ -1,0 +1,107 @@
+id: problem.plus-one
+title: Plus One
+topic: array
+difficulty: easy
+notes: Walk from the last digit. A digit below 9 goes up by one and you are done; a 9 turns into 0 and
+  carries. If every digit was 9, put a 1 in front.
+snippets:
+- lc.plus-one
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A non-negative integer is stored as a list of its decimal digits, most significant first, with
+    no leading zeros. Add one to it and return the digit list of the result.
+  answer:
+  - simulation
+  distractors:
+  - pattern: greedy
+    why: There is no choice to weigh; the carry rule fixes every step, so nothing is being optimised.
+  - pattern: two-pointers
+    why: Only one end matters; the carry moves left from the last digit with nothing to pair it
+      against.
+  - pattern: dp-1d
+    why: Each digit only needs the carry from its right neighbour, used once, so there are no
+      overlapping subproblems to store.
+- id: complexity
+  type: complexity
+  prompt: Worst-case time and space of this solution for n digits, counting the new list it builds
+    when every digit is 9?
+  code: |
+    class Solution:
+        def plusOne(self, digits: List[int]) -> List[int]:
+            for i in range(len(digits) - 1, -1, -1):
+                if digits[i] < 9:
+                    digits[i] += 1
+                    return digits
+                digits[i] = 0
+            return [1] + digits
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so a 9 rolls over and carries, and a number made of nines grows by one
+    digit.
+  template: |
+    class Solution:
+        def plusOne(self, digits: List[int]) -> List[int]:
+            for i in range(len(digits) - 1, -1, -1):
+                if digits[i] < 9:
+                    digits[i] += 1
+                    return digits
+                {{digits[i] = 0}}
+            {{return [1] + digits}}
+  tests: |
+    def brute_plus_one(digits):
+        return [int(ch) for ch in str(int("".join(map(str, digits))) + 1)]
+
+
+    def test_plus_one():
+        s = Solution()
+        assert s.plusOne([4, 0, 7]) == [4, 0, 8]
+        assert s.plusOne([2, 9, 9]) == [3, 0, 0]
+        assert s.plusOne([8, 9]) == [9, 0]
+
+
+    def test_carries_and_zero():
+        s = Solution()
+        assert s.plusOne([0]) == [1]
+        assert s.plusOne([9]) == [1, 0]
+        assert s.plusOne([9, 9, 9, 9]) == [1, 0, 0, 0, 0]
+        assert s.plusOne([1, 0, 9, 0, 9]) == [1, 0, 9, 1, 0]
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `plusOne` adds one to the number whose digits are in `digits`.
+  answer: |
+    class Solution:
+        def plusOne(self, digits: List[int]) -> List[int]:
+            for i in range(len(digits) - 1, -1, -1):
+                if digits[i] < 9:
+                    digits[i] += 1
+                    return digits
+                digits[i] = 0
+            return [1] + digits
+  distractors:
+  - code: "for i in range(len(digits) - 1, 0, -1):"
+    why: The range stops before index 0, so the first digit never takes the carry and [2, 9, 9]
+      comes out as [1, 2, 0, 0].
+  tests: |
+    def brute_plus_one(digits):
+        return [int(ch) for ch in str(int("".join(map(str, digits))) + 1)]
+
+
+    def test_plus_one():
+        s = Solution()
+        assert s.plusOne([4, 0, 7]) == [4, 0, 8]
+        assert s.plusOne([2, 9, 9]) == [3, 0, 0]
+        assert s.plusOne([8, 9]) == [9, 0]
+
+
+    def test_carries_and_zero():
+        s = Solution()
+        assert s.plusOne([0]) == [1]
+        assert s.plusOne([9]) == [1, 0]
+        assert s.plusOne([9, 9, 9, 9]) == [1, 0, 0, 0, 0]
+        assert s.plusOne([1, 0, 9, 0, 9]) == [1, 0, 9, 1, 0]

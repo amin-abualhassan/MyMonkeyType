@@ -12,6 +12,7 @@
 # variant_of: lc.same-tree
 # drill_type: resolve
 # recall: true
+# forbids: [While]
 # prompt: Re-solve Same Tree from a blank editor, in this style - recursively. Two empty
 #   trees match; one empty tree or different root values do not; otherwise both the
 #   left pair and the right pair must match, checked by calling isSameTree.

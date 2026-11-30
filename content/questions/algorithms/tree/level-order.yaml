@@ -1,0 +1,204 @@
+id: algo.level-order
+title: Level-order traversal (BFS by level)
+topic: binary-tree
+tags: [tree, queue, bfs]
+difficulty: easy
+notes: A queue hands out nodes in the order they were found, so depth by depth. Freeze the level's size
+  with range(len(q)) before popping; children appended during that loop belong to the next level.
+snippets: [algo.tree.level-order]
+related: [algo.iterative-traversals]
+preamble: |
+  from collections import deque
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+
+
+  def build(values):
+      """A tree from a level-order list with None for missing children."""
+      if not values:
+          return None
+      nodes = [None if v is None else TreeNode(v) for v in values]
+      kids = iter(nodes[1:])
+      for node in nodes:
+          if node is None:
+              continue
+          node.left = next(kids, None)
+          node.right = next(kids, None)
+      return nodes[0]
+
+
+  #        1
+  #       / \
+  #      2   3
+  #     / \   \
+  #    4   5   6
+  #       /
+  #      7
+  TREE = [1, 2, 3, 4, 5, None, 6, None, None, 7]
+questions:
+  - id: w1
+    type: write
+    prompt: Write `level_order(root)` returning the values of a binary tree level by level, top to bottom
+      and left to right within a level, as a list of lists (`[]` for an empty tree).
+    answer: |
+      def level_order(root: TreeNode | None) -> list[list[int]]:
+          if not root:
+              return []
+          res = []
+          q = deque([root])
+          while q:
+              level = []
+              for _ in range(len(q)):
+                  node = q.popleft()
+                  level.append(node.val)
+                  if node.left:
+                      q.append(node.left)
+                  if node.right:
+                      q.append(node.right)
+              res.append(level)
+          return res
+    tests: |
+      def test_levels():
+          case(level_order, (build(TREE),), [[1], [2, 3], [4, 5, 6], [7]])
+          case(level_order, (build([3, 9, 20, None, None, 15, 8]),), [[3], [9, 20], [15, 8]])
+
+
+      def test_empty_single_skewed():
+          case(level_order, (None,), [])
+          case(level_order, (build([9]),), [[9]])
+          case(level_order, (build([1, None, 2, None, 3]),), [[1], [2], [3]])
+          case(level_order, (build([1, 2, None, 3]),), [[1], [2], [3]])
+    snippet: algo.tree.level-order
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so each inner list holds exactly one level, left to right.
+    template: |
+      def level_order(root):
+          if not root:
+              return []
+          res = []
+          q = deque([root])
+          while q:
+              level = []
+              for _ in range({{len(q)}}):
+                  node = {{q.popleft()}}
+                  level.append(node.val)
+                  if node.left:
+                      q.append(node.left)
+                  if node.right:
+                      q.append(node.right)
+              res.append(level)
+          return res
+    tests: |
+      def test_levels():
+          case(level_order, (build(TREE),), [[1], [2, 3], [4, 5, 6], [7]])
+          case(level_order, (build([3, 9, 20, None, None, 15, 8]),), [[3], [9, 20], [15, 8]])
+          case(level_order, (build([1, 2, 3, 4, 5, 6, 7]),), [[1], [2, 3], [4, 5, 6, 7]])
+          case(level_order, (None,), [])
+
+  - id: fx1
+    type: fix
+    symptom: For a tree whose levels are 1, then 2 3, then 4 5 6, then 7, it returns
+      `[[1, 2, 3, 4, 5, 6, 7]]` instead of `[[1], [2, 3], [4, 5, 6], [7]]`.
+    buggy: |
+      def level_order(root):
+          if not root:
+              return []
+          res = []
+          q = deque([root])
+          while q:
+              level = []
+              while q:
+                  node = q.popleft()
+                  level.append(node.val)
+                  if node.left:
+                      q.append(node.left)
+                  if node.right:
+                      q.append(node.right)
+              res.append(level)
+          return res
+    answer: |
+      def level_order(root):
+          if not root:
+              return []
+          res = []
+          q = deque([root])
+          while q:
+              level = []
+              for _ in range(len(q)):
+                  node = q.popleft()
+                  level.append(node.val)
+                  if node.left:
+                      q.append(node.left)
+                  if node.right:
+                      q.append(node.right)
+              res.append(level)
+          return res
+    tests: |
+      def test_levels():
+          case(level_order, (build(TREE),), [[1], [2, 3], [4, 5, 6], [7]])
+          case(level_order, (build([1, None, 2, None, 3]),), [[1], [2], [3]])
+          case(level_order, (build([9]),), [[9]])
+          case(level_order, (None,), [])
+
+  - id: c1
+    type: choice
+    prompt: Why does level-order use a `deque` with `popleft()` rather than a list?
+    options:
+      - text: popleft() is O(1), while list.pop(0) shifts every remaining element, which makes the
+          traversal O(n²) on wide trees.
+        correct: true
+      - text: list.pop(0) would return the nodes in the wrong order.
+        why: It returns the same front element; it's only slow, because every other element moves down
+          one place.
+      - text: A list with pop() would work just as well.
+        why: pop() takes from the back, which makes it a stack, and the walk turns depth-first.
+      - text: The deque keeps track of where each level ends.
+        why: The deque knows nothing about levels; freezing len(q) before the inner loop is what separates
+          them.
+
+  - id: cx1
+    type: complexity
+    prompt: For a tree of n nodes whose widest level has w nodes, what are the time and the extra space
+      used by the queue (not counting the returned lists)?
+    code: |
+      def level_order(root):
+          if not root:
+              return []
+          res = []
+          q = deque([root])
+          while q:
+              level = []
+              for _ in range(len(q)):
+                  node = q.popleft()
+                  level.append(node.val)
+                  if node.left:
+                      q.append(node.left)
+                  if node.right:
+                      q.append(node.right)
+              res.append(level)
+          return res
+    time: O(n)
+    space: O(w)
+
+  - id: pt1
+    type: pattern
+    prompt: A huge, very lopsided binary tree has a long chain on one side and a leaf close to the root on
+      the other. Find the depth of the shallowest leaf, and stop as soon as it is found without exploring
+      deeper parts of the tree.
+    answer: [level-order, bfs]
+    distractors:
+      - pattern: dfs
+        why: Going deep first may walk the whole long chain before it ever reaches the shallow leaf, and it
+          can't stop at the first leaf it finds.
+      - pattern: iterative-traversal
+        why: A stack-based preorder or inorder is still depth-first, so the same long chain gets explored
+          first.
+      - pattern: recursion
+        why: A recursive walk is depth-first too, and on a long chain it also risks the recursion limit.

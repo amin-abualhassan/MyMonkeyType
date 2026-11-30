@@ -1,0 +1,120 @@
+id: py.heapq.max-heap
+title: Max-heap via negation
+topic: heap
+tags: [heap, gotcha]
+difficulty: medium
+notes: heapq is a min-heap; push -x and negate on pop to get the largest first.
+snippets: [py.heapq.max-heap]
+preamble: |
+  import heapq
+  from itertools import count
+questions:
+  - id: w1
+    type: write
+    prompt: Push 5, 1 and 8 onto `h` so the largest pops first, then pop it into `top`.
+    setup: |
+      import heapq
+      h = []
+    answer: |
+      for x in (5, 1, 8):
+          heapq.heappush(h, -x)
+      top = -heapq.heappop(h)
+    check: top == 8 and sorted(-v for v in h) == [1, 5]
+    requires: [heappush, heappop]
+
+  - id: w2
+    type: write
+    prompt: Build `mh` as a max-heap of 5, 1 and 8 (heapq keeps the smallest first), then take the largest into `largest`.
+    setup: |
+      import heapq
+    answer: |
+      mh = []
+      for x in [5, 1, 8]:
+          heapq.heappush(mh, -x)
+      largest = -heapq.heappop(mh)
+    check: largest == 8 and sorted(mh) == [-5, -1]
+    requires: [heappush, heappop]
+    snippet: py.heapq.max-heap
+
+  - id: s1
+    type: parsons
+    prompt: Order the lines so `top` ends up as the largest of the three numbers and the other two stay in the heap.
+    setup: |
+      import heapq
+      h = []
+    answer: |
+      heapq.heappush(h, -5)
+      heapq.heappush(h, -1)
+      heapq.heappush(h, -8)
+      top = -heapq.heappop(h)
+    distractors:
+      - code: top = heapq.heappop(h)
+        why: The heap stores negatives; without the minus `top` is -8.
+    check: top == 8 and sorted(h) == [-5, -1]
+
+  - id: c1
+    type: choice
+    prompt: "`h` is a max-heap stored as negatives. Which expression pops the largest value?"
+    setup: |
+      import heapq
+      h = [-8, -5, -1]
+    options:
+      - code: -heapq.heappop(h)
+        correct: true
+      - code: heapq.heappop(h)
+        why: Returns the stored negative (-8), not the value.
+      - code: max(h)
+        why: Looks at the stored negatives, so it returns -1, and it doesn't pop.
+      - code: -h.pop()
+        why: list.pop() takes the last element, which is not the heap's top (here 1).
+    verify: {expect: 8}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `largest` ends up as the biggest number and it leaves the heap.
+    setup: |
+      import heapq
+      nums = [4, 9, 2]
+      h = []
+    template: |
+      for x in nums:
+          heapq.heappush(h, {{-x}})
+      largest = {{-heapq.heappop(h)}}
+    check: largest == 9 and sorted(h) == [-4, -2]
+
+  - id: p1
+    type: predict
+    prompt: What is `h[0]` after this runs?
+    code: |
+      import heapq
+      h = []
+      for x in [5, 1, 8]:
+          heapq.heappush(h, -x)
+      h[0]
+    answer: "-8"
+
+  - id: t1
+    type: trace
+    prompt: What is `-h[0]` the third time execution reaches the marked line?
+    code: |
+      import heapq
+      h = []
+      for x in [5, 1, 8, 3]:
+          heapq.heappush(h, -x)
+          # @here
+    ask: -h[0]
+    hit: 3
+    answer: "8"
+
+  - id: max-heap-negation
+    type: write
+    prompt: Build a max-heap `heap` from `nums` by negating the values, then pop the largest value into `largest` as a positive number.
+    setup: |
+      nums = [4, 9, 2, 7]
+    answer: |
+      heap = [-x for x in nums]
+      heapq.heapify(heap)
+      largest = -heapq.heappop(heap)
+    check: largest == 9 and sorted(heap) == [-7, -4, -2] and heap[0] == -7 and nums == [4, 9, 2, 7]
+    difficulty: medium
+    notes: heapq has no max-heap; store -x and negate again on the way out.

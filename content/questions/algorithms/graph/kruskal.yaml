@@ -1,0 +1,249 @@
+id: algo.graph.kruskal
+title: Kruskal's minimum spanning tree
+topic: mst
+tags: [graph, greedy, union-find, sorting]
+difficulty: medium
+notes: Take edges from cheapest to dearest and keep one only when its ends have different roots; an edge inside one component would close a cycle. The graph is connected exactly when one component is left at the end.
+snippets: [algo.graph.kruskal]
+related: [algo.graph.prim]
+preamble: |
+  import random
+
+
+  def mst_brute(n, edges):
+      best = None
+      m = len(edges)
+      for mask in range(1 << m):
+          chosen = [edges[i] for i in range(m) if mask >> i & 1]
+          if len(chosen) != n - 1:
+              continue
+          parent = list(range(n))
+
+          def root(x):
+              while parent[x] != x:
+                  x = parent[x]
+              return x
+
+          ok = True
+          for u, v, _ in chosen:
+              ru, rv = root(u), root(v)
+              if ru == rv:
+                  ok = False
+                  break
+              parent[ru] = rv
+          if ok:
+              total = sum(w for _, _, w in chosen)
+              best = total if best is None else min(best, total)
+      return -1 if best is None else best
+
+
+  def check_against_brute_force(seed):
+      rng = random.Random(seed)
+      for _ in range(40):
+          n = rng.randint(1, 4)
+          edges = [
+              (rng.randrange(n), rng.randrange(n), rng.randint(-2, 9))
+              for _ in range(rng.randint(0, 6))
+          ]
+          assert kruskal(n, edges) == mst_brute(n, edges), (n, edges)
+questions:
+  - id: same-root
+    type: choice
+    prompt: Why is it safe for Kruskal to skip an edge whose two ends already have the same root?
+    options:
+      - text: The ends are already joined by edges taken earlier, all no heavier than this one, so it would close a cycle and is never needed.
+        correct: true
+      - text: Because a heavier edge can never be part of a minimum spanning tree.
+        why: Heavier edges are taken all the time, whenever their ends are still in different components.
+      - text: Because such an edge must be a self-loop.
+        why: Only some same-root edges are self-loops; most join two different nodes already connected through other edges.
+      - text: Because find() would loop forever on it.
+        why: find() just follows parents to the root; it is the cycle in the tree, not in find, that the skip avoids.
+
+  - id: trace-taken
+    type: trace
+    prompt: The marked line runs each time an edge is taken. What is `(u, v, w)` the fourth time?
+    code: |
+      def kruskal(n, edges):
+          parent = list(range(n))
+
+          def find(x):
+              if parent[x] != x:
+                  parent[x] = find(parent[x])
+              return parent[x]
+
+          res = 0
+          components = n
+          for u, v, w in sorted(edges, key=lambda e: e[2]):
+              ru, rv = find(u), find(v)
+              if ru == rv:
+                  continue
+              parent[ru] = rv
+              res += w
+              components -= 1
+              # @here
+          return res if components == 1 else -1
+
+
+      kruskal(5, [(0, 1, 4), (0, 2, 1), (1, 2, 2), (1, 3, 5), (2, 3, 8), (3, 4, 3)])
+    ask: (u, v, w)
+    hit: 4
+    answer: "(1, 3, 5)"
+    notes: Sorted by weight, the edges come as 1, 2, 3, 4, 5, 8. The edge of weight 4, (0, 1), is skipped because 0 and 1 are already joined through 2, so the fourth edge taken weighs 5.
+
+  - id: complexity
+    type: complexity
+    prompt: Time and space for V nodes and E edges (find uses path compression)?
+    code: |
+      def kruskal(n, edges):
+          parent = list(range(n))
+
+          def find(x):
+              if parent[x] != x:
+                  parent[x] = find(parent[x])
+              return parent[x]
+
+          res = 0
+          components = n
+          for u, v, w in sorted(edges, key=lambda e: e[2]):
+              ru, rv = find(u), find(v)
+              if ru == rv:
+                  continue
+              parent[ru] = rv
+              res += w
+              components -= 1
+          return res if components == 1 else -1
+    time: O(E log E)
+    space: O(V)
+    notes: The sort dominates. The parent array is O(V); sorted() also builds an O(E) copy of the edge list, which is input-sized.
+
+  - id: pattern
+    type: pattern
+    prompt: Villages are to be linked by fibre cable. For each pair that can be linked directly you know the cost of the cable. Choose links so every village can reach every other one, for the least total cost.
+    answer: [union-find, greedy]
+    distractors:
+      - pattern: shortest-path
+        why: Cheapest routes from one village don't add up to the cheapest network; the goal is a total over links, not a distance.
+      - pattern: bfs
+        why: A search ignores the costs; it finds some set of links that connects everything, not the cheapest.
+      - pattern: dfs
+        why: A depth-first walk also builds a spanning tree, but not the cheapest one.
+
+  - id: fill-kruskal
+    type: fill
+    prompt: Fill in the sort key, the test that skips an edge, and the union of the two roots.
+    template: |
+      def kruskal(n, edges):
+          parent = list(range(n))
+
+          def find(x):
+              if parent[x] != x:
+                  parent[x] = find(parent[x])
+              return parent[x]
+
+          res = 0
+          components = n
+          for u, v, w in sorted(edges, key={{lambda e: e[2]}}):
+              ru, rv = find(u), find(v)
+              if {{ru == rv}}:
+                  continue
+              parent[ru] = {{rv}}
+              res += w
+              components -= 1
+          return res if components == 1 else -1
+    tests: |
+      def test_mst():
+          edges = [(0, 1, 4), (0, 2, 1), (1, 2, 2), (1, 3, 5), (2, 3, 8), (3, 4, 3)]
+          case(kruskal, (5, edges), 11)
+          case(kruskal, (3, [(0, 1, 7), (0, 1, 3), (1, 1, 0), (1, 2, 4)]), 7)
+
+
+      def test_disconnected():
+          case(kruskal, (4, [(0, 1, 1), (2, 3, 1)]), -1)
+          case(kruskal, (1, []), 0)
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(61)
+
+  - id: fix-union-roots
+    type: fix
+    prompt: "`kruskal(n, edges)` should return the total weight of a minimum spanning tree of the undirected graph, or -1 if it is not connected."
+    symptom: With 4 nodes and edges [(0, 1, 1), (0, 2, 2), (1, 2, 3), (2, 3, 4)] it returns -1, although the graph is connected and its tree costs 7.
+    buggy: |
+      def kruskal(n, edges):
+          parent = list(range(n))
+
+          def find(x):
+              if parent[x] != x:
+                  parent[x] = find(parent[x])
+              return parent[x]
+
+          res = 0
+          components = n
+          for u, v, w in sorted(edges, key=lambda e: e[2]):
+              if find(u) == find(v):
+                  continue
+              parent[u] = v
+              res += w
+              components -= 1
+          return res if components == 1 else -1
+    answer: |
+      def kruskal(n, edges):
+          parent = list(range(n))
+
+          def find(x):
+              if parent[x] != x:
+                  parent[x] = find(parent[x])
+              return parent[x]
+
+          res = 0
+          components = n
+          for u, v, w in sorted(edges, key=lambda e: e[2]):
+              ru, rv = find(u), find(v)
+              if ru == rv:
+                  continue
+              parent[ru] = rv
+              res += w
+              components -= 1
+          return res if components == 1 else -1
+    tests: |
+      def test_union_joins_whole_components():
+          case(kruskal, (4, [(0, 1, 1), (0, 2, 2), (1, 2, 3), (2, 3, 4)]), 7)
+          case(kruskal, (3, [(0, 1, 1), (1, 2, 1), (0, 2, 1)]), 2)
+
+
+      def test_matches_brute_force():
+          check_against_brute_force(62)
+    notes: "`parent[u] = v` re-points u alone and throws away u's old link, splitting its component. Link the roots: `parent[find(u)] = find(v)`."
+
+  - id: write-redundant
+    type: write
+    prompt: Edges of an undirected graph arrive one at a time. Write `first_redundant(n, edges)` returning the first edge (as given) whose two ends were already connected by earlier edges, or None if no edge closes a cycle. Use a parent array (union-find).
+    answer: |
+      def first_redundant(n, edges):
+          parent = list(range(n))
+
+          def find(x):
+              if parent[x] != x:
+                  parent[x] = find(parent[x])
+              return parent[x]
+
+          for u, v in edges:
+              ru, rv = find(u), find(v)
+              if ru == rv:
+                  return (u, v)
+              parent[ru] = rv
+          return None
+    tests: |
+      def test_redundant():
+          case(first_redundant, (3, [(0, 1), (1, 2), (0, 2)]), (0, 2))
+          case(first_redundant, (5, [(0, 1), (2, 3), (1, 2), (3, 4), (0, 3), (1, 4)]), (0, 3))
+          case(first_redundant, (2, [(1, 1)]), (1, 1))
+          case(first_redundant, (2, [(0, 1), (1, 0)]), (1, 0))
+
+
+      def test_no_cycle():
+          case(first_redundant, (4, [(0, 1), (2, 3)]), None)
+          case(first_redundant, (4, [(3, 2), (1, 0), (0, 3)]), None)
+    notes: This is Kruskal's skip test on its own; the same `find(u) == find(v)` check is what keeps Kruskal's chosen edges a forest.

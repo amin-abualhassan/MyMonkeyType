@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
-import { buildIndex } from "../src/content/indexer.ts";
-import type { ContentIndex } from "../src/content/types.ts";
+import { buildIndex, clientIndex } from "../src/content/indexer.ts";
+import type { ServerContentIndex } from "../src/content/types.ts";
 
 export const VIRTUAL_ID = "virtual:snippets";
 const RESOLVED_ID = `\0${VIRTUAL_ID}`;
@@ -15,9 +15,12 @@ export type ContentPluginOptions = { contentDir: string };
  * change under content/ rebuilds the index and pushes it to open pages
  * without a reload. Broken files become "content problems", never crashes.
  */
-export function contentPlugin({ contentDir }: ContentPluginOptions): Plugin {
+export function contentPlugin({ contentDir }: ContentPluginOptions): Plugin & {
+  /** the server's index (question grading specs included) */
+  getIndex: () => ServerContentIndex;
+} {
   const dir = path.resolve(contentDir);
-  let index: ContentIndex = buildIndex(dir);
+  let index: ServerContentIndex = buildIndex(dir);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const isContent = (file: string) => {
@@ -35,18 +38,23 @@ export function contentPlugin({ contentDir }: ContentPluginOptions): Plugin {
       index = buildIndex(dir);
       const mod = server.moduleGraph.getModuleById(RESOLVED_ID);
       if (mod) server.moduleGraph.invalidateModule(mod);
-      server.ws.send({ type: "custom", event: CONTENT_EVENT, data: index });
+      server.ws.send({
+        type: "custom",
+        event: CONTENT_EVENT,
+        data: clientIndex(index),
+      });
     }, 60);
   };
 
   return {
     name: "mmt-content",
+    getIndex: () => index,
     resolveId(id) {
       return id === VIRTUAL_ID ? RESOLVED_ID : undefined;
     },
     load(id) {
       if (id !== RESOLVED_ID) return undefined;
-      return `export default ${JSON.stringify(index)};`;
+      return `export default ${JSON.stringify(clientIndex(index))};`;
     },
     configureServer(server) {
       server.watcher.add(dir);

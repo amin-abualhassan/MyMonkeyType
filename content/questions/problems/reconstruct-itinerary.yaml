@@ -1,0 +1,177 @@
+id: problem.reconstruct-itinerary
+title: Reconstruct Itinerary
+topic: graph
+difficulty: hard
+notes: Hierholzer's algorithm. Sort tickets in reverse so pop() hands out the smallest destination, DFS
+  until an airport has no tickets left, then append it. The reversed post-order is the trip; a dead end
+  taken early simply lands at the end.
+snippets:
+- lc.reconstruct-itinerary
+preamble: |
+  import random
+  from collections import defaultdict
+  from itertools import permutations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Each ticket [from, to] is one flight between two airport codes. Starting at JFK, chain all the
+    tickets into one trip that uses every ticket exactly once (one always exists). If several trips work,
+    return the one whose list of airports comes first in lexicographic order.
+  answer:
+  - eulerian-path
+  - dfs
+  distractors:
+  - pattern: topo-sort
+    why: An ordering of airports needs an acyclic graph and visits each airport once, but a trip may
+      pass through an airport many times and must use each ticket once.
+  - pattern: backtracking
+    why: Trying the smallest destination first and undoing dead ends works but can take exponential
+      time; the post-order walk never has to undo anything.
+  - pattern: bfs
+    why: Spreading out level by level doesn't follow one continuous chain of flights, so it can't
+      lay out a single trip that uses every ticket.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for E tickets?
+  code: |
+    class Solution:
+        def findItinerary(self, tickets: List[List[str]]) -> List[str]:
+            adj = defaultdict(list)
+            for src, dst in sorted(tickets, reverse=True):
+                adj[src].append(dst)
+            res = []
+
+            def dfs(airport: str) -> None:
+                while adj[airport]:
+                    dfs(adj[airport].pop())
+                res.append(airport)
+
+            dfs("JFK")
+            return res[::-1]
+  time: O(E log E)
+  space: O(E)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `pop()` hands out each airport's smallest destination first and an
+    airport joins the trip only once its tickets are used up.
+  template: |
+    class Solution:
+        def findItinerary(self, tickets: List[List[str]]) -> List[str]:
+            adj = defaultdict(list)
+            {{for src, dst in sorted(tickets, reverse=True):}}
+                adj[src].append(dst)
+            res = []
+
+            def dfs(airport: str) -> None:
+                while adj[airport]:
+                    dfs(adj[airport].pop())
+                {{res.append(airport)}}
+
+            dfs("JFK")
+            return res[::-1]
+  tests: |
+    def brute_itinerary(tickets):
+        best = None
+        for order in permutations(tickets):
+            trip = ["JFK"]
+            for src, dst in order:
+                if src != trip[-1]:
+                    break
+                trip.append(dst)
+            else:
+                if best is None or trip < best:
+                    best = trip
+        return best
+
+
+    def random_tickets(rng):
+        airports = ["JFK", "BOS", "DEN", "ORD"]
+        trip = ["JFK"]
+        for _ in range(rng.randint(1, 6)):
+            trip.append(rng.choice([a for a in airports if a != trip[-1]]))
+        tickets = [[a, b] for a, b in zip(trip, trip[1:])]
+        rng.shuffle(tickets)
+        return tickets
+
+
+    def test_find_itinerary():
+        s = Solution()
+        tickets = [["JFK", "SEA"], ["SEA", "BOS"], ["BOS", "JFK"], ["JFK", "MIA"]]
+        assert s.findItinerary(tickets) == ["JFK", "SEA", "BOS", "JFK", "MIA"]
+        assert s.findItinerary([["BOS", "DEN"], ["JFK", "BOS"]]) == ["JFK", "BOS", "DEN"]
+        tickets = [["JFK", "ATL"], ["ATL", "JFK"], ["JFK", "ORD"], ["ORD", "JFK"]]
+        assert s.findItinerary(tickets) == ["JFK", "ATL", "JFK", "ORD", "JFK"]
+
+
+    def test_dead_end_and_repeats():
+        s = Solution()
+        tickets = [["JFK", "AUS"], ["JFK", "DEN"], ["DEN", "JFK"]]
+        assert s.findItinerary(tickets) == ["JFK", "DEN", "JFK", "AUS"]
+        tickets = [["JFK", "LAX"], ["LAX", "JFK"], ["JFK", "LAX"]]
+        assert s.findItinerary(tickets) == ["JFK", "LAX", "JFK", "LAX"]
+        assert s.findItinerary([["JFK", "SFO"]]) == ["JFK", "SFO"]
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `findItinerary` returns the smallest trip from JFK that uses every
+    ticket once.
+  answer: |
+    class Solution:
+        def findItinerary(self, tickets: List[List[str]]) -> List[str]:
+            adj = defaultdict(list)
+            for src, dst in sorted(tickets, reverse=True):
+                adj[src].append(dst)
+            res = []
+
+            def dfs(airport: str) -> None:
+                while adj[airport]:
+                    dfs(adj[airport].pop())
+                res.append(airport)
+
+            dfs("JFK")
+            return res[::-1]
+  distractors:
+  - code: "for src, dst in sorted(tickets):"
+    why: In ascending order `pop()` hands out the largest destination first, so the trip found is
+      not the smallest one.
+  tests: |
+    def brute_itinerary(tickets):
+        best = None
+        for order in permutations(tickets):
+            trip = ["JFK"]
+            for src, dst in order:
+                if src != trip[-1]:
+                    break
+                trip.append(dst)
+            else:
+                if best is None or trip < best:
+                    best = trip
+        return best
+
+
+    def random_tickets(rng):
+        airports = ["JFK", "BOS", "DEN", "ORD"]
+        trip = ["JFK"]
+        for _ in range(rng.randint(1, 6)):
+            trip.append(rng.choice([a for a in airports if a != trip[-1]]))
+        tickets = [[a, b] for a, b in zip(trip, trip[1:])]
+        rng.shuffle(tickets)
+        return tickets
+
+
+    def test_find_itinerary():
+        s = Solution()
+        tickets = [["JFK", "SEA"], ["SEA", "BOS"], ["BOS", "JFK"], ["JFK", "MIA"]]
+        assert s.findItinerary(tickets) == ["JFK", "SEA", "BOS", "JFK", "MIA"]
+        assert s.findItinerary([["BOS", "DEN"], ["JFK", "BOS"]]) == ["JFK", "BOS", "DEN"]
+        tickets = [["JFK", "ATL"], ["ATL", "JFK"], ["JFK", "ORD"], ["ORD", "JFK"]]
+        assert s.findItinerary(tickets) == ["JFK", "ATL", "JFK", "ORD", "JFK"]
+
+
+    def test_dead_end_and_repeats():
+        s = Solution()
+        tickets = [["JFK", "AUS"], ["JFK", "DEN"], ["DEN", "JFK"]]
+        assert s.findItinerary(tickets) == ["JFK", "DEN", "JFK", "AUS"]
+        tickets = [["JFK", "LAX"], ["LAX", "JFK"], ["JFK", "LAX"]]
+        assert s.findItinerary(tickets) == ["JFK", "LAX", "JFK", "LAX"]
+        assert s.findItinerary([["JFK", "SFO"]]) == ["JFK", "SFO"]

@@ -93,6 +93,7 @@ export function lineScores(
     if (
       a.contentHash !== snippet.hash ||
       modeOf(a) === "symbol-drill" ||
+      modeOf(a) === "solve" ||
       (a.alt ?? 0) > 0
     )
       continue;

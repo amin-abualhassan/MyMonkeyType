@@ -1,0 +1,145 @@
+id: pattern.dp.interval-dp
+title: Interval DP (best split of every stretch)
+topic: dp
+tags: [interval-dp, dp-2d, matrix-chain]
+difficulty: hard
+notes: dp[i][j] is the best cost of combining everything between boundaries i and j; try every last split k between them (dp[i][k] + dp[k][j] + the cost of joining the two halves). Fill by growing length (gap) so both halves are already solved when a stretch needs them.
+snippets: [pattern.dp.interval-dp]
+related: [pattern.dp.lcs]
+questions:
+  - id: w1
+    type: write
+    prompt: Matrix i has shape `dims[i] x dims[i + 1]` (len(dims) >= 1), and multiplying an a x b matrix by a b x c one costs a * b * c. Write `matrix_chain(dims)` returning the cheapest total cost of multiplying the whole chain, choosing where the brackets go, bottom-up.
+    answer: |
+      def matrix_chain(dims: list[int]) -> int:
+          n = len(dims)
+          dp = [[0] * n for _ in range(n)]
+          for gap in range(2, n):
+              for i in range(n - gap):
+                  j = i + gap
+                  dp[i][j] = float("inf")
+                  for k in range(i + 1, j):
+                      cost = dp[i][k] + dp[k][j] + dims[i] * dims[k] * dims[j]
+                      dp[i][j] = min(dp[i][j], cost)
+          return dp[0][n - 1]
+    tests: |
+      def test_chain():
+          case(matrix_chain, ([10, 20, 30],), 6000)
+          case(matrix_chain, ([10, 20, 30, 40],), 18000)
+          case(matrix_chain, ([5, 1, 6, 2, 4],), 40)
+
+      def test_edges():
+          case(matrix_chain, ([5],), 0)
+          case(matrix_chain, ([5, 10],), 0)
+
+      def test_matches_brute_force():
+          import random
+
+          def brute(dims):
+              def best(i, j):
+                  if j - i < 2:
+                      return 0
+                  return min(best(i, k) + best(k, j) + dims[i] * dims[k] * dims[j] for k in range(i + 1, j))
+
+              return best(0, len(dims) - 1)
+
+          rng = random.Random(8)
+          for _ in range(25):
+              dims = [rng.randint(1, 9) for _ in range(rng.randint(1, 6))]
+              case(matrix_chain, (dims,), brute(dims))
+    snippet: pattern.dp.interval-dp
+
+  - id: fx1
+    type: fix
+    symptom: For dims `[10, 20, 30, 40]` it returns 8000, less than any real bracketing costs (the best is 18000).
+    buggy: |
+      def matrix_chain(dims: list[int]) -> int:
+          n = len(dims)
+          dp = [[0] * n for _ in range(n)]
+          for i in range(n):
+              for j in range(i + 2, n):
+                  dp[i][j] = float("inf")
+                  for k in range(i + 1, j):
+                      cost = dp[i][k] + dp[k][j] + dims[i] * dims[k] * dims[j]
+                      dp[i][j] = min(dp[i][j], cost)
+          return dp[0][n - 1]
+    answer: |
+      def matrix_chain(dims: list[int]) -> int:
+          n = len(dims)
+          dp = [[0] * n for _ in range(n)]
+          for gap in range(2, n):
+              for i in range(n - gap):
+                  j = i + gap
+                  dp[i][j] = float("inf")
+                  for k in range(i + 1, j):
+                      cost = dp[i][k] + dp[k][j] + dims[i] * dims[k] * dims[j]
+                      dp[i][j] = min(dp[i][j], cost)
+          return dp[0][n - 1]
+    tests: |
+      def test_chain():
+          case(matrix_chain, ([10, 20, 30, 40],), 18000)
+          case(matrix_chain, ([5, 1, 6, 2, 4],), 40)
+          case(matrix_chain, ([10, 20, 30],), 6000)
+          case(matrix_chain, ([5],), 0)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `dp[0][n - 1]` is the cheapest cost of multiplying the whole chain, trying every last split `k` of each stretch.
+    setup: |
+      dims = [10, 20, 30, 40]
+    template: |
+      n = len(dims)
+      dp = [[0] * n for _ in range(n)]
+      for gap in range(2, n):
+          for i in range(n - gap):
+              j = i + gap
+              dp[i][j] = float("inf")
+              for k in range({{i + 1, j}}):
+                  cost = {{dp[i][k] + dp[k][j] + dims[i] * dims[k] * dims[j]}}
+                  dp[i][j] = min(dp[i][j], cost)
+      best = dp[0][n - 1]
+    check: best == 18000 and rerun(dims=[5, 1, 6, 2, 4]).best == 40 and rerun(dims=[10, 20, 30]).best == 6000
+
+  - id: c1
+    type: choice
+    prompt: "Why does the matrix-chain DP loop over `gap` (the stretch length) outermost instead of simply `for i in range(n): for j in range(i + 2, n)`?"
+    options:
+      - text: dp[i][j] reads dp[i][k] and dp[k][j], which are shorter stretches; growing the length guarantees they are already final.
+        correct: true
+      - text: Both orders fill the same table; the gap loop is only faster.
+        why: With i going upwards, dp[k][j] for k > i belongs to a row not filled yet, so it reads 0, a free product.
+      - text: The matrices must be multiplied left to right, so the loops follow the chain.
+        why: The loops go over stretches, not over the input; i downwards with j upwards is another valid order.
+      - text: It avoids splitting at the ends of a stretch.
+        why: That's what range(i + 1, j) for k does; the outer order is about which cells are ready.
+
+  - id: t1
+    type: trace
+    prompt: What is `(i, j, dp[i][j])` the third time execution reaches the marked line?
+    code: |
+      dims = [2, 3, 4, 5]
+      n = len(dims)
+      dp = [[0] * n for _ in range(n)]
+      for gap in range(2, n):
+          for i in range(n - gap):
+              j = i + gap
+              dp[i][j] = float("inf")
+              for k in range(i + 1, j):
+                  cost = dp[i][k] + dp[k][j] + dims[i] * dims[k] * dims[j]
+                  dp[i][j] = min(dp[i][j], cost)
+              # @here
+    ask: (i, j, dp[i][j])
+    hit: 3
+    answer: "(0, 3, 64)"
+
+  - id: pt1
+    type: pattern
+    prompt: A row of numbered cards lies on a table. Repeatedly remove a card that is not at either end, scoring its number times the numbers of its two current neighbours, until only the two end cards remain. Find the smallest possible total score.
+    answer: interval-dp
+    distractors:
+      - pattern: greedy
+        why: Removing the cheapest card first changes its neighbours' later costs; a cheap move now can force an expensive one later.
+      - pattern: backtracking
+        why: Trying every removal order is factorial; the best score of each stretch between two kept cards is reused many times.
+      - pattern: dp-1d
+        why: A stretch's cost depends on both of its end cards, so the state needs two indexes, not one.

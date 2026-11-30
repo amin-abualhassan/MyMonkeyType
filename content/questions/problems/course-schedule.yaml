@@ -1,0 +1,156 @@
+id: problem.course-schedule
+title: Course Schedule
+topic: graph
+difficulty: medium
+notes: Only a cycle blocks the schedule. Search depth-first with three colours, 1 on the current path
+  (meeting a 1 again closes a cycle) and 2 already proven fine, which keeps the whole search O(V + E).
+snippets:
+- lc.course-schedule
+preamble: |
+  import random
+  from collections import defaultdict
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Courses are numbered 0..numCourses-1, and a pair [a, b] says course b has to be done before
+    course a. Decide whether all the courses can be completed, which fails only when the requirements
+    loop back on themselves.
+  answer:
+  - dfs
+  - topo-sort
+  - bfs
+  distractors:
+  - pattern: backtracking
+    why: Trying course orders is exponential, while finding a cycle answers the question in linear time.
+  - pattern: union-find
+    why: It finds cycles in undirected graphs; with one-way requirements, two paths into one course would
+      look like a loop.
+  - pattern: shortest-path
+    why: No distances matter, only whether the requirements loop back on themselves.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for V courses and E prerequisite pairs?
+  code: |
+    class Solution:
+        def canFinish(self, numCourses: int, prerequisites: List[List[int]]) -> bool:
+            adj = defaultdict(list)
+            for crs, pre in prerequisites:
+                adj[crs].append(pre)
+            color = [0] * numCourses
+
+            def dfs(crs: int) -> bool:
+                if color[crs] == 1:
+                    return False
+                if color[crs] == 2:
+                    return True
+                color[crs] = 1
+                for pre in adj[crs]:
+                    if not dfs(pre):
+                        return False
+                color[crs] = 2
+                return True
+
+            return all(dfs(crs) for crs in range(numCourses))
+  time: O(V + E)
+  space: O(V + E)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `dfs` reports a course met again on the current path, and never re-checks
+    a course already proven fine.
+  template: |
+    class Solution:
+        def canFinish(self, numCourses: int, prerequisites: List[List[int]]) -> bool:
+            adj = defaultdict(list)
+            for crs, pre in prerequisites:
+                adj[crs].append(pre)
+            color = [0] * numCourses
+
+            def dfs(crs: int) -> bool:
+                {{if color[crs] == 1:}}
+                    return False
+                if color[crs] == 2:
+                    return True
+                color[crs] = 1
+                for pre in adj[crs]:
+                    if not dfs(pre):
+                        return False
+                {{color[crs] = 2}}
+                return True
+
+            return all(dfs(crs) for crs in range(numCourses))
+  tests: |
+    def brute_can_finish(n, prerequisites):
+        reach = [[False] * n for _ in range(n)]
+        for crs, pre in prerequisites:
+            reach[pre][crs] = True
+        for k in range(n):
+            for i in range(n):
+                for j in range(n):
+                    if reach[i][k] and reach[k][j]:
+                        reach[i][j] = True
+        return not any(reach[i][i] for i in range(n))
+
+
+    def test_possible():
+        s = Solution()
+        assert s.canFinish(1, []) is True
+        assert s.canFinish(4, [[1, 0], [2, 1], [3, 2]]) is True
+        diamond = [[1, 0], [2, 0], [3, 1], [3, 2]]
+        assert s.canFinish(4, diamond) is True
+        assert s.canFinish(3, [[1, 0], [1, 0]]) is True
+
+
+    def test_cycles_block():
+        s = Solution()
+        assert s.canFinish(2, [[0, 1], [1, 0]]) is False
+        assert s.canFinish(2, [[1, 1]]) is False
+        assert s.canFinish(6, [[1, 0], [3, 2], [4, 3], [2, 4], [5, 0]]) is False
+
+
+    def test_proven_courses_are_not_searched_again():
+        n = 60
+        pairs = []
+        for crs in range(2, n):
+            pairs.append([crs, crs - 1])
+            pairs.append([crs, crs - 2])
+        assert Solution().canFinish(n, pairs) is True
+- id: order
+  type: parsons
+  prompt: '`adj[c]` lists the requirements of course `c`, and `color` starts all 0. Order the lines of
+    `dfs` so `dfs(c)` is False exactly when a loop of requirements is reachable from `c`.'
+  setup: |
+    adj = defaultdict(list)
+    color = [0] * 4
+  answer: |
+    def dfs(crs):
+        if color[crs] == 1:
+            return False
+        if color[crs] == 2:
+            return True
+        color[crs] = 1
+        for pre in adj[crs]:
+            if not dfs(pre):
+                return False
+        color[crs] = 2
+        return True
+  distractors:
+  - code: 'if dfs(pre):'
+    why: The search stops when a requirement fails; this gives up as soon as one is fine.
+  - code: color[crs] = 0
+    why: Resetting a finished course to unvisited makes it searched again and again, exponential in the
+      worst case.
+  tests: |
+    def test_no_loop():
+        adj.clear()
+        adj.update({1: [0], 2: [1], 3: [2, 0]})
+        color[:] = [0] * 4
+        assert all(dfs(c) for c in range(4)) is True
+        assert color == [2, 2, 2, 2]
+
+
+    def test_loop():
+        adj.clear()
+        adj.update({1: [0], 2: [1], 0: [2], 3: [0]})
+        color[:] = [0] * 4
+        assert dfs(3) is False

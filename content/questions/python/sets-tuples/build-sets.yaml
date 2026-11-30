@@ -1,0 +1,77 @@
+id: py.sets-tuples.build-sets
+title: Set comprehensions and set literals
+topic: comprehension
+tags: [set, comprehension, gotcha]
+difficulty: medium
+notes: "`{x for x in ...}` is a set comprehension and `{a, b}` a set literal, but `{}` is an empty dict: an empty set is `set()`. `set(\"abc\")` splits a string into its characters, while `{\"abc\"}` holds the whole string."
+questions:
+  - id: grid-cells
+    type: write
+    prompt: The set of `(r, c)` positions in `grid` that hold 1, with a set comprehension.
+    setup: |
+      grid = [[1, 0], [0, 1], [1, 1]]
+      rows, cols = 3, 2
+    answer: |
+      {(r, c) for r in range(rows) for c in range(cols) if grid[r][c] == 1}
+    expect: "{(0, 0), (1, 1), (2, 0), (2, 1)}"
+    requires: [SetComp]
+    difficulty: medium
+    notes: Tuples are hashable, so cells go straight into a set; two `for` clauses nest left to right.
+
+  - id: loop-to-set-comprehension
+    type: write
+    prompt: |-
+      Rewrite the loop as one set comprehension that builds `digits`.
+      ```python
+      digits = set()
+      for ch in s:
+          if ch.isdigit():
+              digits.add(ch)
+      ```
+    setup: |
+      s = "a1b2c1"
+    answer: |
+      digits = {ch for ch in s if ch.isdigit()}
+    check: digits == {'1', '2'}
+    requires: [SetComp]
+    forbids: [For]
+    difficulty: easy
+    notes: "`{}` is an empty dict; an empty set is `set()`, but a comprehension with braces is a set."
+
+  - id: set-literal-traps
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      a = set("hello")
+      b = {"hello"}
+      c = {}
+      (len(a), len(b), type(c).__name__)
+    answer: (4, 1, "dict")
+    difficulty: hard
+    notes: "`set(s)` splits a string into its distinct characters, `{s}` holds the whole string, and `{}` is an empty dict."
+
+  - id: c1
+    type: choice
+    prompt: Which line makes `s` an empty set?
+    options:
+      - code: s = set()
+        correct: true
+      - code: s = {}
+        why: Empty braces make an empty dict, not a set.
+      - code: s = {None}
+        why: That is a set with one item, None.
+      - code: s = {""}
+        why: That is a set holding one item, the empty string.
+    verify: {check: "type(s) is set and len(s) == 0"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `evens` is a set of the even numbers in `nums`.
+    setup: |
+      nums = [1, 2, 4, 2, 3]
+    template: |
+      evens = {{set()}}
+      for x in nums:
+          if x % 2 == 0:
+              evens.{{add}}(x)
+    check: evens == {2, 4} and type(evens) is set

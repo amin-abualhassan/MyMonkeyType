@@ -1,0 +1,98 @@
+id: problem.counting-bits
+title: Counting Bits
+topic: bit
+difficulty: easy
+notes: i >> 1 is smaller than i, so its count is already known; i has those same bits plus its own lowest
+  bit, giving dp[i] = dp[i >> 1] + (i & 1).
+snippets:
+- lc.counting-bits
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: For every integer i from 0 up to and including n, count the 1 bits in its binary form. Return
+    the n + 1 counts as a list, in O(n) time overall.
+  answer:
+  - dp-1d
+  - bit-manip
+  distractors:
+  - pattern: greedy
+    why: There is no choice to make; each count is fixed by the number.
+  - pattern: dp-2d
+    why: Each count depends on a single smaller number, so one index is enough.
+  - pattern: simulation
+    why: Counting the bits of every number separately costs O(log n) each, O(n log n) in all, more than
+      the O(n) asked for.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for the numbers 0 to n?
+  code: |
+    class Solution:
+        def countBits(self, n: int) -> List[int]:
+            dp = [0] * (n + 1)
+            for i in range(1, n + 1):
+                dp[i] = dp[i >> 1] + (i & 1)
+            return dp
+  time: O(n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so each count reuses the count of a smaller number.
+  template: |
+    class Solution:
+        def countBits(self, n: int) -> List[int]:
+            dp = [0] * (n + 1)
+            for i in range(1, n + 1):
+                {{dp[i] = dp[i >> 1] + (i & 1)}}
+            return dp
+  tests: |
+    def brute_count_bits(n):
+        return [bin(i).count("1") for i in range(n + 1)]
+
+
+    def test_count_bits():
+        s = Solution()
+        assert s.countBits(0) == [0]
+        assert s.countBits(1) == [0, 1]
+        assert s.countBits(6) == [0, 1, 1, 2, 1, 2, 2]
+
+
+    def test_powers_of_two():
+        res = Solution().countBits(1024)
+        assert len(res) == 1025
+        assert all(res[2**k] == 1 for k in range(11))
+        assert all(res[2**k - 1] == k for k in range(11))
+- id: order
+  type: parsons
+  prompt: Put the lines of `countBits` in order.
+  answer: |
+    class Solution:
+        def countBits(self, n: int) -> List[int]:
+            dp = [0] * (n + 1)
+            for i in range(1, n + 1):
+                dp[i] = dp[i >> 1] + (i & 1)
+            return dp
+  distractors:
+  - code: dp[i] = dp[i - 1] + 1
+    why: i - 1 and i can differ in many bits (7 is 111, 8 is 1000); i >> 1 drops exactly the lowest bit.
+  - code: 'for i in range(1, n):'
+    why: range stops before n, so the count for n itself would stay 0.
+  tests: |
+    def brute_count_bits(n):
+        return [bin(i).count("1") for i in range(n + 1)]
+
+
+    def test_count_bits():
+        s = Solution()
+        assert s.countBits(0) == [0]
+        assert s.countBits(1) == [0, 1]
+        assert s.countBits(6) == [0, 1, 1, 2, 1, 2, 2]
+
+
+    def test_powers_of_two():
+        res = Solution().countBits(1024)
+        assert len(res) == 1025
+        assert all(res[2**k] == 1 for k in range(11))
+        assert all(res[2**k - 1] == k for k in range(11))

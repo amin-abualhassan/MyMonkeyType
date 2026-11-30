@@ -1,0 +1,119 @@
+id: py.trees.build-and-list-form
+title: Build a tree and write it in list form
+topic: binary-tree
+tags: [binary-tree, build, serialization]
+difficulty: medium
+notes: "`TreeNode(val, left, right)` nests, so a small tree fits in one expression. LeetCode's list form
+  is the level order with None for every missing child and the trailing Nones dropped: queue the None
+  children too, so every gap keeps its place."
+preamble: |
+  from collections import deque
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+
+
+  def build(vals):
+      if not vals or vals[0] is None:
+          return None
+      root = TreeNode(vals[0])
+      q = deque([root])
+      i = 1
+      while q and i < len(vals):
+          node = q.popleft()
+          if vals[i] is not None:
+              node.left = TreeNode(vals[i])
+              q.append(node.left)
+          i += 1
+          if i < len(vals) and vals[i] is not None:
+              node.right = TreeNode(vals[i])
+              q.append(node.right)
+          i += 1
+      return root
+
+
+  def shape(node):
+      if not node:
+          return None
+      return (node.val, shape(node.left), shape(node.right))
+questions:
+  - id: build-by-hand
+    type: write
+    prompt: Build this tree as `root` with `TreeNode`. 1 at the top, 2 as its left child, 3 as its right
+      child, and 4 as the left child of 2.
+    answer: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4)), TreeNode(3))
+    check: shape(root) == (1, (2, (4, None, None), None), (3, None, None))
+    difficulty: easy
+    tags: [build]
+    notes: "`TreeNode(val, left, right)` nests, so a small tree fits in one expression; missing children
+      default to None."
+
+  - id: tree-to-list
+    type: write
+    prompt: Write `tree_to_list(root)` returning the level-order values with None for every missing child
+      and the trailing Nones removed (LeetCode's list form).
+    setup: |
+      root = TreeNode(1, TreeNode(2, None, TreeNode(4)), TreeNode(3))
+    answer: |
+      def tree_to_list(root):
+          res = []
+          q = deque([root])
+          while q:
+              node = q.popleft()
+              if node:
+                  res.append(node.val)
+                  q.append(node.left)
+                  q.append(node.right)
+              else:
+                  res.append(None)
+          while res and res[-1] is None:
+              res.pop()
+          return res
+    check: tree_to_list(root) == [1, 2, 3, None, 4] and tree_to_list(None) == [] and tree_to_list(TreeNode(0))
+      == [0] and tree_to_list(build([5, None, 6, 7])) == [5, None, 6, 7]
+    difficulty: hard
+    tags: [bfs, serialization]
+    notes: Queue the None children too so every gap keeps its place, then pop the trailing Nones. O(n).
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `tree_to_list(root)` returns the tree's list form (level order, None
+      for each missing child, no trailing Nones).
+    setup: |
+      root = TreeNode(1, TreeNode(2, None, TreeNode(4)), TreeNode(3))
+    template: |
+      def tree_to_list(root):
+          res = []
+          q = deque([root])
+          while q:
+              node = q.popleft()
+              if node:
+                  res.append(node.val)
+                  q.append({{node.left}})
+                  q.append({{node.right}})
+              else:
+                  res.append(None)
+          while {{res and res[-1] is None}}:
+              res.pop()
+          return res
+    check: tree_to_list(root) == [1, 2, 3, None, 4] and tree_to_list(None) == [] and tree_to_list(build([5,
+      None, 6, 7])) == [5, None, 6, 7]
+
+  - id: c1
+    type: choice
+    prompt: Which list form describes `TreeNode(1, None, TreeNode(2, TreeNode(3)))`?
+    options:
+      - text: "`[1, None, 2, 3]`"
+        correct: true
+      - text: "`[1, 2, 3]`"
+        why: Without a None for the missing left child, 2 would be read as the left child of 1.
+      - text: "`[1, None, 2, 3, None]`"
+        why: Trailing Nones are dropped; the list stops at the last real value.
+      - text: "`[1, None, 2, None, None, 3]`"
+        why: A missing node has no children to write; only real nodes put their two child slots in the
+          list.

@@ -1,0 +1,100 @@
+id: py.conditions.while-conditions
+title: Safe while conditions
+topic: control-flow
+tags: [short-circuit]
+difficulty: medium
+notes: "A while condition is tested before every pass: `and` stops at the first false, so put the emptiness or bounds check first and it protects the index after it; `:=` assigns and tests in one place."
+preamble: |
+  import io
+
+
+  class Node:
+      def __eq__(self, other):
+          return True
+
+      def __bool__(self):
+          return False
+questions:
+  - id: pop-while
+    type: write
+    prompt: |-
+      Write `trim(stack)`: pop while the top is greater than 2, safely (the stack
+      may run empty), then return it. `trim([1, 3, 5])` gives `[1]`.
+    answer: |
+      def trim(stack):
+          while stack and stack[-1] > 2:
+              stack.pop()
+          return stack
+    check: trim([1, 3, 5]) == [1] and trim([4, 6]) == [] and trim([2, 7]) == [2] and trim([]) == []
+    difficulty: medium
+    tags: [seed]
+    notes: "Guard first: `and` stops at an empty `stack` before `stack[-1]` can raise. The monotonic-stack pop loop has exactly this shape."
+
+  - id: guard-order
+    type: fix
+    prompt: |-
+      `scan` should return the index of the first `target`, or `len(nums)` if it
+      isn't there, but it raises IndexError when `target` is missing. Fix it.
+    symptom: When `target` is missing the loop steps past the last item and crashes with IndexError instead of returning `len(nums)`.
+    buggy: |
+      def scan(nums, target):
+          i = 0
+          while nums[i] != target and i < len(nums):
+              i += 1
+          return i
+    answer: |
+      def scan(nums, target):
+          i = 0
+          while i < len(nums) and nums[i] != target:
+              i += 1
+          return i
+    check: scan([4, 8, 15], 16) == 3 and scan([4, 8, 15], 8) == 1 and scan([4], 4) == 0 and scan([], 1) == 0
+    difficulty: hard
+    notes: "`and` runs left to right and stops at the first false, so the bounds check goes first and protects the index."
+
+  - id: walrus-while
+    type: write
+    prompt: Read `f` with `f.readline()` and `:=` in the `while` condition, collecting each line without its newline in `lines`.
+    setup: |
+      f = io.StringIO("ab\n cd \n")
+    answer: |
+      lines = []
+      while line := f.readline():
+          lines.append(line.rstrip("\n"))
+    check: lines == ['ab', ' cd '] and rerun(f=io.StringIO("box\n\nend")).lines == ['box', '', 'end']
+    requires: [NamedExpr, readline]
+    difficulty: medium
+    notes: "`readline` returns '' at the end, which is falsy and ends the loop; `:=` assigns and tests in one place (Python 3.8+)."
+
+  - id: t1
+    type: trace
+    prompt: What is `stack` the third time execution reaches the marked line?
+    code: |
+      stack = []
+      for x in [3, 1, 4, 1, 5]:
+          while stack and stack[-1] < x:
+              stack.pop()
+          stack.append(x)
+          # @here
+    ask: stack
+    hit: 3
+    answer: "[4]"
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `total` adds up the number on each line of `f` and `count` counts the lines, reading with `readline` until the end.
+    setup: |
+      f = io.StringIO("3\n4\n5\n")
+    answer: |
+      total = 0
+      count = 0
+      while line := f.readline():
+          total += int(line)
+          count += 1
+    distractors:
+      - code: "while line == f.readline():"
+        why: "`==` compares instead of assigning, so `line` never receives the new line (here it isn't even defined yet)."
+      - code: "while line = f.readline():"
+        why: A plain `=` is a statement and can't sit inside a condition; it's a SyntaxError.
+    indent: user
+    check: total == 12 and count == 3

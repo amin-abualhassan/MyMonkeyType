@@ -1,0 +1,109 @@
+id: py.collections.deque-ends
+title: "deque: O(1) at both ends"
+topic: collections
+tags: [deque, queue]
+difficulty: easy
+notes: A deque appends and pops at either end in O(1), where a list's `pop(0)` and `insert(0, x)` shift every item. `maxlen` turns it into a fixed-size window and `rotate(k)` moves the last k items to the front.
+preamble: |
+  from collections import Counter, OrderedDict, defaultdict, deque, namedtuple
+questions:
+  - id: queue-popleft
+    type: write
+    prompt: Make a queue `q` holding 1, 2, 3, then dequeue one item in O(1).
+    answer: |
+      q = deque([1, 2, 3])
+      q.popleft()
+    expect: "1"
+    check: q == deque([2, 3])
+    requires: [popleft]
+    difficulty: easy
+    tags: [seed]
+    notes: "`popleft()` is O(1) on a deque; `list.pop(0)` shifts every item, O(n)."
+
+  - id: appendleft-rotate
+    type: write
+    prompt: Add 0 at the left end of `q`, then rotate `q` one step to the right.
+    setup: |
+      q = deque([1, 2, 3])
+    answer: |
+      q.appendleft(0)
+      q.rotate(1)
+    check: q == deque([3, 0, 1, 2])
+    difficulty: easy
+    notes: "`rotate(k)` moves the last k items to the front; a negative k rotates left."
+
+  - id: window-maxlen
+    type: write
+    prompt: |-
+      Make `window`, a deque that keeps only the 3 latest values, filled from
+      `readings`, then read its oldest value by index.
+    setup: |
+      readings = [1, 2, 3, 4, 5, 6]
+    answer: |
+      window = deque(readings, maxlen=3)
+      window[0]
+    expect: "4"
+    check: window == deque([4, 5, 6]) and window.maxlen == 3
+    difficulty: medium
+    notes: With `maxlen`, appending to a full deque drops the item at the other end; indexing the ends is O(1).
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      q = deque([1, 2, 3, 4, 5])
+      q.rotate(2)
+      (q.popleft(), q.pop())
+    answer: (4, 3)
+    notes: "`rotate(2)` moves the last two items to the front: deque([4, 5, 1, 2, 3])."
+
+  - id: t1
+    type: trace
+    prompt: What is `list(window)` the fourth time execution reaches the marked line?
+    code: |
+      from collections import deque
+
+      window = deque(maxlen=3)
+      for x in [4, 8, 15, 16, 23]:
+          window.append(x)
+          # @here
+    ask: list(window)
+    hit: 4
+    answer: "[8, 15, 16]"
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `order` lists the nodes of `tree` level by level, starting from node 1.
+    setup: |
+      tree = {1: [2, 3], 2: [4], 3: [5, 6], 4: [], 5: [], 6: []}
+      order = []
+    answer: |
+      q = deque([1])
+      while q:
+          node = q.popleft()
+          order.append(node)
+          for child in tree[node]:
+              q.append(child)
+    distractors:
+      - code: node = q.pop()
+        why: "`pop()` takes the newest item from the right end, so the walk turns depth-first (1, 3, 6, 5, 2, 4)."
+      - code: q.appendleft(child)
+        why: Putting children at the front makes them jump ahead of the nodes already waiting, so levels get mixed.
+    indent: user
+    check: order == [1, 2, 3, 4, 5, 6] and not q
+
+  - id: c1
+    type: choice
+    prompt: Which call turns `q` into `deque([2, 3, 4, 1])`?
+    setup: |
+      q = deque([1, 2, 3, 4])
+    options:
+      - code: q.rotate(-1)
+        correct: true
+      - code: q.rotate(1)
+        why: A positive step moves the last item to the front, giving deque([4, 1, 2, 3]).
+      - code: q.append(q.pop())
+        why: pop() takes from the right end and append puts it straight back there, so nothing changes.
+      - code: q.appendleft(q.pop())
+        why: That moves the last item to the front, the same as rotate(1), giving deque([4, 1, 2, 3]).
+    verify: {check: "q == deque([2, 3, 4, 1])"}

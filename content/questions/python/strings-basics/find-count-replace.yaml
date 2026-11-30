@@ -1,0 +1,79 @@
+id: py.strings-basics.find-count-replace
+title: Searching with in, find, index, count, replace and startswith
+topic: strings-builtin
+tags: [string, search]
+difficulty: medium
+notes: find returns -1 when the substring is missing but index raises ValueError; count and replace work on non-overlapping matches from the left, and replace returns a new string.
+questions:
+  - id: find-vs-index
+    type: fix
+    prompt: '`first_at` should return -1 when `ch` is not in `s`, but it raises. Fix it.'
+    symptom: Looking up a character that isn't in the string crashes with ValueError (substring not found) instead of giving -1.
+    buggy: |
+      def first_at(s, ch):
+          return s.index(ch)
+    answer: |
+      def first_at(s, ch):
+          return s.find(ch)
+    check: first_at('banana', 'n') == 2 and first_at('banana', 'z') == -1
+    difficulty: medium
+    notes: find returns -1 when the substring is missing, index raises ValueError; rfind and rindex search from the right.
+
+  - id: count-replace
+    type: write
+    prompt: Whether "nan" is in `w`, how many times "an" occurs, and `w` with each one of those replaced by "AN", as a tuple.
+    setup: |
+      w = "banana"
+    answer: |
+      "nan" in w, w.count("an"), w.replace("an", "AN")
+    expect: (True, 2, 'bANANa')
+    difficulty: medium
+    notes: count counts non-overlapping matches; replace returns a new string (a third argument limits how many).
+
+  - id: prefix-suffix
+    type: write
+    prompt: The names in `files` that end with ".py" but don't start with "test_", with a list comprehension.
+    setup: |
+      files = ["test_a.py", "a.py", "b.txt"]
+    answer: |
+      [f for f in files if f.endswith(".py") and not f.startswith("test_")]
+    expect: "['a.py']"
+    check: rerun(files=["test.py", "x.pyc", "test_y.py", "z.py"]) == ["test.py", "z.py"]
+    requires: [ListComp]
+    difficulty: medium
+    notes: Both also take a tuple of options, e.g. f.endswith((".py", ".pyi")).
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      s = "aaaa"
+      s.count("aa"), s.find("aa", 1), s.replace("aa", "b", 1)
+    answer: (2, 1, "baa")
+    notes: count doesn't overlap matches (two, not three); find's second argument is where the search starts; replace's third limits how many are replaced.
+
+  - id: p2
+    type: predict
+    prompt: What happens when this runs?
+    code: |
+      s = "banana"
+      s.index("nan", 3)
+    answer_kind: exception
+    answer: ValueError
+    notes: The search starts at index 3, where only "ana" is left, and index raises instead of returning -1.
+
+  - id: c1
+    type: choice
+    prompt: Which expression is True when `s` contains "ab" and False otherwise?
+    setup: |
+      s = "abc"
+    options:
+      - code: '"ab" in s'
+        correct: true
+      - code: bool(s.find("ab"))
+        why: find gives a position, and a match at index 0 is falsy while a miss (-1) is truthy, so this is backwards here.
+      - code: s.find("ab") > 0
+        why: A match at index 0 gives 0, so a string that starts with "ab" counts as missing.
+      - code: s.index("ab") >= 0
+        why: index raises ValueError when "ab" is missing instead of giving False.
+    verify: {expect: "True", check: "rerun(s='xyz') is False and rerun(s='xab') is True"}

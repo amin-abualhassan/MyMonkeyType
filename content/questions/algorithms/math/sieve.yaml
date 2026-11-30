@@ -1,0 +1,182 @@
+id: algo.sieve
+title: Sieve of Eratosthenes
+topic: number-theory
+tags: [math, primes]
+difficulty: easy
+notes: Cross out the multiples of each prime i starting at i * i (every smaller multiple has a smaller
+  prime factor and is already crossed out), and stop once i * i > n; whatever stays True is prime.
+snippets: [algo.math.sieve]
+preamble: |
+  def is_prime_naive(x):
+      return x >= 2 and all(x % d for d in range(2, x))
+questions:
+  - id: w1
+    type: write
+    prompt: Write `sieve(n)` returning every prime less than or equal to n, in increasing order, by
+      crossing out multiples in a list of flags.
+    answer: |
+      def sieve(n: int) -> list[int]:
+          if n < 2:
+              return []
+          is_prime = [True] * (n + 1)
+          is_prime[0] = is_prime[1] = False
+          for i in range(2, int(n**0.5) + 1):
+              if is_prime[i]:
+                  for j in range(i * i, n + 1, i):
+                      is_prime[j] = False
+          return [i for i in range(n + 1) if is_prime[i]]
+    tests: |
+      def test_small():
+          case(sieve, (30,), [2, 3, 5, 7, 11, 13, 17, 19, 23, 29])
+          case(sieve, (2,), [2])
+          case(sieve, (3,), [2, 3])
+          case(sieve, (1,), [])
+          case(sieve, (0,), [])
+
+
+      def test_square_bounds():
+          case(sieve, (25,), [2, 3, 5, 7, 11, 13, 17, 19, 23])
+          case(sieve, (49,), [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47])
+
+
+      def test_matches_naive():
+          assert sieve(300) == [x for x in range(301) if is_prime_naive(x)]
+    snippet: algo.math.sieve
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `primes` lists every prime up to `n` (the flags for 0 and 1 are already
+      False).
+    setup: |
+      n = 50
+      is_prime = [True] * (n + 1)
+      is_prime[0] = is_prime[1] = False
+    answer: |
+      for i in range(2, int(n**0.5) + 1):
+          if is_prime[i]:
+              for j in range(i * i, n + 1, i):
+                  is_prime[j] = False
+      primes = [i for i in range(n + 1) if is_prime[i]]
+    distractors:
+      - code: "for j in range(i, n + 1, i):"
+        why: Starting at i crosses out the prime i itself; the first multiple worth crossing out is i * i.
+      - code: "if not is_prime[i]:"
+        why: Only primes need their multiples crossed out; a composite's multiples are already covered by
+          its prime factors.
+    indent: user
+    check: primes == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47] and rerun(n=3,
+      is_prime=[False, False, True, True]).primes == [2, 3]
+
+  - id: fx1
+    type: fix
+    symptom: "`sieve(25)` lists 25 as a prime, and `sieve(49)` lists 49."
+    buggy: |
+      def sieve(n):
+          if n < 2:
+              return []
+          is_prime = [True] * (n + 1)
+          is_prime[0] = is_prime[1] = False
+          for i in range(2, int(n**0.5)):
+              if is_prime[i]:
+                  for j in range(i * i, n + 1, i):
+                      is_prime[j] = False
+          return [i for i in range(n + 1) if is_prime[i]]
+    answer: |
+      def sieve(n):
+          if n < 2:
+              return []
+          is_prime = [True] * (n + 1)
+          is_prime[0] = is_prime[1] = False
+          for i in range(2, int(n**0.5) + 1):
+              if is_prime[i]:
+                  for j in range(i * i, n + 1, i):
+                      is_prime[j] = False
+          return [i for i in range(n + 1) if is_prime[i]]
+    tests: |
+      def test_squares_of_primes():
+          assert 25 not in sieve(25)
+          assert 49 not in sieve(49)
+          case(sieve, (4,), [2, 3])
+          case(sieve, (9,), [2, 3, 5, 7])
+
+
+      def test_matches_naive():
+          for n in (0, 1, 2, 30, 121, 200):
+              assert sieve(n) == [x for x in range(n + 1) if is_prime_naive(x)]
+
+  - id: c1
+    type: choice
+    multi: true
+    prompt: "`sieve_with(n, first)` is the sieve with the inner loop's start replaced by `first(i)`. Which
+      calls still return exactly the primes up to 30? Pick all that apply."
+    setup: |
+      def sieve_with(n, first):
+          is_prime = [True] * (n + 1)
+          is_prime[0] = is_prime[1] = False
+          for i in range(2, int(n**0.5) + 1):
+              if is_prime[i]:
+                  for j in range(first(i), n + 1, i):
+                      is_prime[j] = False
+          return [i for i in range(n + 1) if is_prime[i]]
+    options:
+      - code: "sieve_with(30, lambda i: i * i)"
+        correct: true
+      - code: "sieve_with(30, lambda i: 2 * i)"
+        correct: true
+      - code: "sieve_with(30, lambda i: i)"
+        why: Starting at i crosses out the prime i itself, so nothing is left.
+      - code: "sieve_with(30, lambda i: i * i + i)"
+        why: Skipping i * i leaves the squares of primes (4, 9, 25) standing; i * i is the first multiple
+          no smaller prime has crossed out.
+    verify: {expect: "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29]"}
+    notes: Starting at 2 * i is correct but redoes work; every multiple k·i with k < i has a smaller prime
+      factor, so it was crossed out already.
+
+  - id: t1
+    type: trace
+    prompt: For n = 30, what is `j` the 15th time execution reaches the marked line?
+    code: |
+      n = 30
+      is_prime = [True] * (n + 1)
+      for i in range(2, int(n**0.5) + 1):
+          if is_prime[i]:
+              for j in range(i * i, n + 1, i):
+                  # @here
+                  is_prime[j] = False
+    ask: j
+    hit: 15
+    answer: "9"
+    notes: i = 2 crosses out 4, 6, ..., 30 (14 numbers); the pass for i = 3 starts at 3 * 3.
+
+  - id: cx1
+    type: complexity
+    prompt: Time and space of the sieve for all primes up to n?
+    code: |
+      def sieve(n):
+          if n < 2:
+              return []
+          is_prime = [True] * (n + 1)
+          is_prime[0] = is_prime[1] = False
+          for i in range(2, int(n**0.5) + 1):
+              if is_prime[i]:
+                  for j in range(i * i, n + 1, i):
+                      is_prime[j] = False
+          return [i for i in range(n + 1) if is_prime[i]]
+    time: O(n log log n)
+    space: O(n)
+
+  - id: pt1
+    type: pattern
+    prompt: You get up to 100,000 queries, each a number up to 1,000,000, and for each you must say
+      whether it has no divisors other than 1 and itself. Trying divisors separately for every query is
+      too slow.
+    answer: sieve
+    distractors:
+      - pattern: fast-power
+        why: Modular powers drive probabilistic tests such as Fermat's, which some composites fool, and
+          they still cost a log factor per query.
+      - pattern: counting
+        why: Counting each query's divisors is the per-query trial division again, O(√x) every time.
+      - pattern: binary-search
+        why: Looking a query up in a sorted list of the answers needs that list first, and building it is
+          the real work.

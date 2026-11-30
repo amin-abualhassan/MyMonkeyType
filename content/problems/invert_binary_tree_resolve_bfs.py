@@ -12,6 +12,7 @@
 # variant_of: lc.invert-binary-tree
 # drill_type: resolve
 # recall: true
+# requires: [deque, While]
 # prompt: Re-solve Invert Binary Tree from a blank editor, in this style - BFS with a
 #   deque. Return None for an empty tree; otherwise pop each node, swap its two
 #   children, queue the children that exist, and return root at the end.

@@ -1,0 +1,87 @@
+id: py.stacks-queues.empty-stack-guard
+title: Guard the empty stack
+topic: stack
+tags: [stack, gotcha]
+difficulty: medium
+notes: "`stack[-1]` and `stack.pop()` raise IndexError on an empty list. Test the stack first
+  (`stack and stack[-1] ...`); `and` stops at the empty list, which is falsy."
+preamble: |
+  from collections import deque
+questions:
+  - id: peek-or-default
+    type: write
+    prompt: With a comprehension, build `tops` from the top of each stack in `stacks`, using `-1` for an
+      empty one.
+    setup: |
+      stacks = [[1, 2], [], [5]]
+    answer: |
+      tops = [st[-1] if st else -1 for st in stacks]
+    check: tops == [2, -1, 5] and stacks == [[1, 2], [], [5]]
+    requires: [ListComp]
+    difficulty: easy
+    notes: Test the stack before indexing it; `st[-1]` on an empty list raises IndexError.
+
+  - id: pop-while-guard
+    type: fix
+    prompt: |-
+      This should pop every top item that is at least `x`, but it crashes once
+      the stack runs empty. Fix it.
+    symptom: Once every item has been popped, the loop's next test raises IndexError (list index out of
+      range) instead of stopping.
+    setup: |
+      stack = [3, 6, 9]
+      x = 3
+    buggy: |
+      while stack[-1] >= x:
+          stack.pop()
+    answer: |
+      while stack and stack[-1] >= x:
+          stack.pop()
+    check: stack == [] and x == 3
+    difficulty: medium
+    notes: Guard first; `and` stops before `stack[-1]` when the stack is empty.
+
+  - id: guard-short-circuit
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      stack = []
+      stack and stack[-1] > 0
+    answer: "[]"
+    difficulty: hard
+    notes: "`and` returns its first falsy operand (here the empty list itself) and never evaluates `stack[-1]`."
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `top_or_none(stack)` returns the top item, or None when the stack is
+      empty.
+    template: |
+      def top_or_none(stack):
+          return {{stack[-1]}} if {{stack}} else None
+    check: top_or_none([1, 2]) == 2 and top_or_none([]) is None and top_or_none([0]) == 0 and top_or_none([4,
+      0]) == 0
+
+  - id: c1
+    type: choice
+    prompt: Which loop pops every top item greater than `x` and stops safely when the stack runs empty?
+    setup: |
+      stack = [3, 6, 9]
+      x = 2
+    options:
+      - code: |
+          while stack and stack[-1] > x:
+              stack.pop()
+        correct: true
+      - code: |
+          while stack[-1] > x and stack:
+              stack.pop()
+        why: The index runs before the guard, so once the stack is empty `stack[-1]` raises IndexError.
+      - code: |
+          while len(stack) >= 0 and stack[-1] > x:
+              stack.pop()
+        why: A length is never negative, so the guard always passes and the empty stack still raises IndexError.
+      - code: |
+          while stack or stack[-1] > x:
+              stack.pop()
+        why: With `or` any non-empty stack keeps popping, small items included, and an empty one reaches `stack[-1]` and raises IndexError.
+    verify: {check: "stack == [] and rerun(stack=[1, 5, 7], x=4).stack == [1] and rerun(stack=[], x=0).stack == []"}

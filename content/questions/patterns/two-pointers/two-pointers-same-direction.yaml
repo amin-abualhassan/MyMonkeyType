@@ -1,0 +1,98 @@
+id: pattern.two-pointers-same-direction
+title: Read and write pointers moving the same way
+topic: array
+tags: [two-pointers, in-place]
+difficulty: easy
+notes: A write pointer l marks the end of the kept prefix while a read pointer r scans ahead; copy nums[r] to nums[l] (and advance l) only when it should be kept. Reading is never behind writing, so the list is filtered in place with O(1) extra space.
+snippets: [pattern.two-pointers-same-direction]
+related: [pattern.two-pointers-opposite]
+questions:
+  - id: w1
+    type: write
+    prompt: "`nums` is sorted. Write `dedupe_sorted(nums)` that moves the distinct values, in order, to the front of `nums` in place and returns how many there are. Don't build another list."
+    answer: |
+      def dedupe_sorted(nums: list[int]) -> int:
+          if not nums:
+              return 0
+          l = 1
+          for r in range(1, len(nums)):
+              if nums[r] != nums[l - 1]:
+                  nums[l] = nums[r]
+                  l += 1
+          return l
+    tests: |
+      def test_dedupe():
+          nums = [1, 1, 2, 3, 3, 3, 4]
+          assert dedupe_sorted(nums) == 4
+          assert nums[:4] == [1, 2, 3, 4]
+          nums = [-2, -2, 0, 5]
+          assert dedupe_sorted(nums) == 3
+          assert nums[:3] == [-2, 0, 5]
+
+      def test_edges():
+          assert dedupe_sorted([]) == 0
+          nums = [7]
+          assert dedupe_sorted(nums) == 1 and nums == [7]
+          nums = [5, 5, 5]
+          assert dedupe_sorted(nums) == 1 and nums[0] == 5
+          nums = [1, 2, 3]
+          assert dedupe_sorted(nums) == 3 and nums == [1, 2, 3]
+    forbids: [set, sorted, dict]
+    snippet: pattern.two-pointers-same-direction
+
+  - id: f1
+    type: fill
+    prompt: "`nums` is sorted. Fill in the blank so each value is kept at most twice: the kept values end up at the front and `l` is how many were kept."
+    setup: |
+      nums = [1, 1, 1, 2, 2, 3, 3, 3, 3]
+    template: |
+      l = 0
+      for r in range(len(nums)):
+          if l < 2 or nums[r] != {{nums[l - 2]}}:
+              nums[l] = nums[r]
+              l += 1
+    check: l == 6 and nums[:6] == [1, 1, 2, 2, 3, 3] and rerun(nums=[0, 0, 0, 0, 5]).l == 3
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so every non-zero value of `nums` moves to the front in its original order and the zeros end up at the back, in place.
+    setup: |
+      nums = [0, 3, 0, 1, 2]
+    answer: |
+      l = 0
+      for r in range(len(nums)):
+          if nums[r] != 0:
+              nums[l], nums[r] = nums[r], nums[l]
+              l += 1
+    distractors:
+      - code: "for r in range(1, len(nums)):"
+        why: The read pointer must visit index 0 too; starting at 1 swaps a leading non-zero to the back.
+      - code: nums[l] = nums[r]
+        why: Copying without swapping leaves stale values behind instead of moving the zeros to the back.
+    indent: user
+    check: nums == [3, 1, 2, 0, 0] and rerun(nums=[4, 0, 5]).nums == [4, 5, 0]
+
+  - id: p1
+    type: predict
+    prompt: What is `nums` after this runs?
+    code: |
+      nums = [1, 1, 2, 2, 2, 3]
+      l = 1
+      for r in range(1, len(nums)):
+          if nums[r] != nums[l - 1]:
+              nums[l] = nums[r]
+              l += 1
+      nums
+    answer: "[1, 2, 3, 2, 2, 3]"
+
+  - id: pt1
+    type: pattern
+    prompt: A list of sensor readings must lose every reading below a threshold, keeping the others in their original order, without building a second list. Report how many readings remain.
+    answer: [two-pointers, in-place]
+    distractors:
+      - pattern: sliding-window
+        why: Nothing is measured over a contiguous stretch; each reading is kept or dropped on its own.
+      - pattern: hashing
+        why: No lookups are needed, and a set or dict would be the extra memory you were told not to use.
+      - pattern: fast-slow-pointers
+        why: That pair of walkers detects loops in a sequence x -> f(x); here one index reads and the other writes.

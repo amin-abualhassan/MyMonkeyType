@@ -1,0 +1,180 @@
+id: problem.remove-nth-node-from-end-of-list
+title: Remove Nth Node From End of List
+topic: linked-list
+difficulty: medium
+notes: Start l on a dummy before head and move r n steps ahead; when r falls off the end, l sits just
+  before the node to drop. The dummy covers removing the head.
+snippets:
+- lc.remove-nth-node-from-end-of-list
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class ListNode:
+      def __init__(self, val=0, next=None):
+          self.val = val
+          self.next = next
+questions:
+- id: pattern
+  type: pattern
+  prompt: Unlink the node that sits n places from the tail of a singly linked list (n = 1 is the last
+    node; n never exceeds the length) and return the head of what is left, which may be an empty list.
+    Aim for a single pass.
+  answer:
+  - two-pointers
+  distractors:
+  - pattern: binary-search
+    why: A linked list can't jump to a middle node and nothing is ordered, so there is no range to
+      halve.
+  - pattern: hashing
+    why: Remembering every node by its position works but takes O(n) memory; two references a fixed
+      distance apart need O(1).
+  - pattern: recursion
+    why: Counting positions on the way back out of the calls works but uses O(n) call stack for what
+      one pass with two references does in O(1).
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n nodes?
+  code: |
+    class Solution:
+        def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+            dummy = ListNode(0, head)
+            l, r = dummy, head
+            for _ in range(n):
+                r = r.next
+            while r:
+                l = l.next
+                r = r.next
+            l.next = l.next.next
+            return dummy.next
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `l` stops on the node just before the one to remove, and that node is
+    unlinked.
+  template: |
+    class Solution:
+        def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+            dummy = ListNode(0, head)
+            {{l, r = dummy, head}}
+            for _ in range(n):
+                r = r.next
+            while r:
+                l = l.next
+                r = r.next
+            {{l.next = l.next.next}}
+            return dummy.next
+  tests: |
+    def build(values):
+        dummy = cur = ListNode()
+        for v in values:
+            cur.next = ListNode(v)
+            cur = cur.next
+        return dummy.next
+
+
+    def to_list(head):
+        out = []
+        while head:
+            out.append(head.val)
+            head = head.next
+        return out
+
+
+    def run(values, n):
+        return to_list(Solution().removeNthFromEnd(build(values), n))
+
+
+    def test_removes():
+        assert run([4, 8, 15, 16, 23], 2) == [4, 8, 15, 23]
+        assert run([4, 8, 15, 16, 23], 1) == [4, 8, 15, 16]
+        assert run([5, 5, 5], 2) == [5, 5]
+
+
+    def test_edges():
+        assert Solution().removeNthFromEnd(build([3]), 1) is None
+        assert run([1, 2], 2) == [2]
+        assert run([1, 2], 1) == [1]
+        assert run([9, 8, 7, 6], 4) == [8, 7, 6]
+
+
+    def test_keeps_other_nodes():
+        head = build([1, 2, 3])
+        third = head.next.next
+        res = Solution().removeNthFromEnd(head, 2)
+        assert res is head
+        assert head.next is third
+
+
+    def brute_remove(values, n):
+        out = values[:]
+        del out[len(out) - n]
+        return out
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `removeNthFromEnd` unlinks the n-th node from the end in one pass
+    and returns the head.
+  answer: |
+    class Solution:
+        def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+            dummy = ListNode(0, head)
+            l, r = dummy, head
+            for _ in range(n):
+                r = r.next
+            while r:
+                l = l.next
+                r = r.next
+            l.next = l.next.next
+            return dummy.next
+  distractors:
+  - code: l, r = head, head
+    why: Starting `l` on the head instead of the dummy leaves it on the node to remove rather than
+      the one before it, and the head itself could never be removed.
+  tests: |
+    def build(values):
+        dummy = cur = ListNode()
+        for v in values:
+            cur.next = ListNode(v)
+            cur = cur.next
+        return dummy.next
+
+
+    def to_list(head):
+        out = []
+        while head:
+            out.append(head.val)
+            head = head.next
+        return out
+
+
+    def run(values, n):
+        return to_list(Solution().removeNthFromEnd(build(values), n))
+
+
+    def test_removes():
+        assert run([4, 8, 15, 16, 23], 2) == [4, 8, 15, 23]
+        assert run([4, 8, 15, 16, 23], 1) == [4, 8, 15, 16]
+        assert run([5, 5, 5], 2) == [5, 5]
+
+
+    def test_edges():
+        assert Solution().removeNthFromEnd(build([3]), 1) is None
+        assert run([1, 2], 2) == [2]
+        assert run([1, 2], 1) == [1]
+        assert run([9, 8, 7, 6], 4) == [8, 7, 6]
+
+
+    def test_keeps_other_nodes():
+        head = build([1, 2, 3])
+        third = head.next.next
+        res = Solution().removeNthFromEnd(head, 2)
+        assert res is head
+        assert head.next is third
+
+
+    def brute_remove(values, n):
+        out = values[:]
+        del out[len(out) - n]
+        return out

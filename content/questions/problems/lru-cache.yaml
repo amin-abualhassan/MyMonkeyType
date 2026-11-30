@@ -1,0 +1,197 @@
+id: problem.lru-cache
+title: LRU Cache
+topic: design
+difficulty: medium
+notes: A dict maps key to node in a doubly linked list between two sentinels; the most recent node sits
+  just before tail, so evict head.next. Nodes keep their key so eviction can delete it from the dict.
+snippets:
+- lc.lru-cache
+preamble: |
+  class Node:
+      def __init__(self, key=0, val=0):
+          self.key = key
+          self.val = val
+          self.prev = None
+          self.next = None
+questions:
+- id: pattern
+  type: pattern
+  prompt: Build a key-value cache with a fixed capacity. get(key) gives the stored value or -1; put(key,
+    value) adds or updates a key, and when that pushes the size past capacity, the key unused for the
+    longest time is thrown out. Both calls must run in O(1).
+  answer:
+  - design
+  - hashing
+  distractors:
+  - pattern: monotonic-deque
+    why: A deque of keys in use order drops the oldest from the front, but moving a key used again out
+      of the middle costs O(n).
+  - pattern: top-k
+    why: A heap ordered by last use finds the oldest key in O(log n), and refreshing a key inside it is
+      slower still; O(1) is required.
+  - pattern: counting
+    why: Counting how often each key is used picks the least frequently used key, not the one unused for
+      the longest time.
+- id: complexity
+  type: complexity
+  prompt: Time of one get or put, and the space, for a capacity of k?
+  code: |
+    class LRUCache:
+        def __init__(self, capacity: int):
+            self.capacity = capacity
+            self.cache = {}
+            self.head = Node()
+            self.tail = Node()
+            self.head.next = self.tail
+            self.tail.prev = self.head
+
+        def _remove(self, node: Node) -> None:
+            node.prev.next = node.next
+            node.next.prev = node.prev
+
+        def _insert(self, node: Node) -> None:
+            node.prev = self.tail.prev
+            node.next = self.tail
+            self.tail.prev.next = node
+            self.tail.prev = node
+
+        def get(self, key: int) -> int:
+            if key not in self.cache:
+                return -1
+            node = self.cache[key]
+            self._remove(node)
+            self._insert(node)
+            return node.val
+
+        def put(self, key: int, value: int) -> None:
+            if key in self.cache:
+                self._remove(self.cache[key])
+            node = Node(key, value)
+            self.cache[key] = node
+            self._insert(node)
+            if len(self.cache) > self.capacity:
+                lru = self.head.next
+                self._remove(lru)
+                del self.cache[lru.key]
+  time: O(1)
+  space: O(k)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so get marks a key as just used and put throws out the least recently used
+    key.
+  template: |
+    class LRUCache:
+        def __init__(self, capacity: int):
+            self.capacity = capacity
+            self.cache = {}
+            self.head = Node()
+            self.tail = Node()
+            self.head.next = self.tail
+            self.tail.prev = self.head
+
+        def _remove(self, node: Node) -> None:
+            node.prev.next = node.next
+            node.next.prev = node.prev
+
+        def _insert(self, node: Node) -> None:
+            node.prev = self.tail.prev
+            node.next = self.tail
+            self.tail.prev.next = node
+            self.tail.prev = node
+
+        def get(self, key: int) -> int:
+            if key not in self.cache:
+                return -1
+            node = self.cache[key]
+            self._remove(node)
+            {{self._insert(node)}}
+            return node.val
+
+        def put(self, key: int, value: int) -> None:
+            if key in self.cache:
+                self._remove(self.cache[key])
+            node = Node(key, value)
+            self.cache[key] = node
+            self._insert(node)
+            if len(self.cache) > self.capacity:
+                {{lru = self.head.next}}
+                self._remove(lru)
+                {{del self.cache[lru.key]}}
+  tests: |
+    def keys_in_order(cache):
+        out = []
+        node = cache.head.next
+        while node is not cache.tail:
+            out.append(node.key)
+            node = node.next
+        return out
+
+
+    def test_evicts_least_recent():
+        c = LRUCache(2)
+        c.put(5, 50)
+        c.put(6, 60)
+        assert c.get(5) == 50
+        c.put(7, 70)
+        assert c.get(6) == -1
+        assert c.get(5) == 50
+        assert c.get(7) == 70
+        assert keys_in_order(c) == [5, 7]
+
+
+    def test_update_refreshes_key():
+        c = LRUCache(2)
+        c.put(1, 10)
+        c.put(2, 20)
+        c.put(1, 11)
+        c.put(3, 30)
+        assert c.get(2) == -1
+        assert c.get(1) == 11
+        assert len(c.cache) == 2
+
+
+    def test_capacity_one_and_misses():
+        c = LRUCache(1)
+        assert c.get(4) == -1
+        c.put(4, 40)
+        c.put(8, 80)
+        assert c.get(4) == -1
+        assert c.get(8) == 80
+        c.put(8, 81)
+        assert c.get(8) == 81
+        assert keys_in_order(c) == [8]
+- id: order
+  type: parsons
+  prompt: The list runs from the sentinel `head` to the sentinel `tail`, most recently used last. Order
+    the lines of `insert_before_tail` so `node` becomes the last real node, linked both ways.
+  answer: |
+    def insert_before_tail(tail, node):
+        node.prev = tail.prev
+        node.next = tail
+        tail.prev.next = node
+        tail.prev = node
+  distractors:
+  - code: tail.next = node
+    why: The node goes just before tail, so tail.prev and the old last node's next must point at it; nothing
+      comes after tail.
+  tests: |
+    def keys(head, tail):
+        forward, node = [], head.next
+        while node is not tail:
+            forward.append(node.key)
+            node = node.next
+        backward, node = [], tail.prev
+        while node is not head:
+            backward.append(node.key)
+            node = node.prev
+        return forward, backward
+
+
+    def test_insert_before_tail():
+        head, tail = Node(), Node()
+        head.next, tail.prev = tail, head
+        insert_before_tail(tail, Node(1, 10))
+        assert keys(head, tail) == ([1], [1])
+        for key in [2, 3]:
+            insert_before_tail(tail, Node(key, key * 10))
+        assert keys(head, tail) == ([1, 2, 3], [3, 2, 1])

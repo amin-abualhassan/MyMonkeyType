@@ -1,0 +1,62 @@
+id: py.printing.print-grids
+title: Printing a grid one row per line
+topic: io
+tags: [print, grid, debugging]
+difficulty: easy
+notes: Printing a whole nested list puts it on one line with brackets; print one line per row instead, with print(*row) for numbers or "".join(row) for characters, so the grid's shape shows.
+questions:
+  - id: grid-rows
+    type: write
+    prompt: Print `grid` one row per line, with the numbers of each row separated by spaces.
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6]]
+    answer: |
+      for row in grid:
+          print(*row)
+    expect_stdout: |
+      1 2 3
+      4 5 6
+    difficulty: easy
+    notes: Printing the whole list puts it on one line with brackets; a line per row shows the grid's shape.
+
+  - id: grid-chars
+    type: write
+    prompt: Print the character grid `board` one row per line, with nothing between the characters.
+    setup: |
+      board = [["#", "."], [".", "#"]]
+    answer: |
+      for row in board:
+          print("".join(row))
+    expect_stdout: |
+      #.
+      .#
+    difficulty: easy
+    notes: Joining with an empty string glues each row's characters back into one string.
+
+  - id: p1
+    type: predict
+    prompt: What does this print?
+    code: |
+      grid = [[1, 2], [3, 4]]
+      print(grid)
+      print(*grid)
+      print(*grid[0], sep="")
+    answer_kind: stdout
+    answer: |
+      [[1, 2], [3, 4]]
+      [1, 2] [3, 4]
+      12
+    notes: Unpacking the grid passes each row as one argument, so the rows still print as lists; unpack a row to print its numbers.
+
+  - id: f1
+    type: fill
+    prompt: 'Fill in the blank so the loop draws the `rows` × `cols` board, with "#" for each cell in `walls` and "." elsewhere.'
+    setup: |
+      rows, cols = 2, 3
+      walls = {(0, 1), (1, 2)}
+    template: |
+      for r in range(rows):
+          print("".join({{"#" if (r, c) in walls else "."}} for c in range(cols)))
+    expect_stdout: |
+      .#.
+      ..#

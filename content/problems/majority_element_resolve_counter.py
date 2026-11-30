@@ -12,6 +12,7 @@
 # variant_of: lc.majority-element
 # drill_type: resolve
 # recall: true
+# requires: [Counter]
 # prompt: Re-solve Majority Element from a blank editor, in this style - build a
 #   Counter of nums and return the value with the highest count, using max with
 #   key=count.get.

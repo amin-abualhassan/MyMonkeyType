@@ -1,0 +1,82 @@
+id: py.comprehensions.map-filter-reduce
+title: map, filter and reduce
+topic: functional
+tags: [map, filter, reduce]
+difficulty: easy
+notes: map and filter return lazy iterators (wrap them in list to see the values), and filter(None, xs) keeps the truthy items; reduce folds left to right and needs a start value to cope with an empty input.
+preamble: |
+  from functools import reduce
+  from operator import attrgetter, itemgetter, mul
+
+
+  class Person:
+      def __init__(self, name, age):
+          self.name = name
+          self.age = age
+questions:
+  - id: map-int
+    type: write
+    prompt: Convert the strings in `strs` to a list of ints with `map`.
+    setup: |
+      strs = ["1", "2", "3"]
+    answer: |
+      list(map(int, strs))
+    expect: "[1, 2, 3]"
+    requires: [map]
+    difficulty: easy
+    tags: [seed]
+    notes: In Python 3 `map` returns a lazy iterator, so wrap it in `list(...)`.
+
+  - id: filter-empty
+    type: write
+    prompt: Make a new list of the strings in `words` without the empty ones, with `filter` and no lambda.
+    setup: |
+      words = ["a", "", "b"]
+    answer: |
+      list(filter(None, words))
+    expect: "['a', 'b']"
+    requires: [filter]
+    forbids: [Lambda]
+    difficulty: easy
+    tags: [seed]
+    notes: With `None` as the function `filter` keeps the truthy items; `bool` does the same.
+
+  - id: reduce-product
+    type: write
+    prompt: Write `product(nums)` that multiplies the numbers with `reduce` (already imported) and returns 1 for an empty list.
+    answer: |
+      def product(nums):
+          return reduce(lambda a, b: a * b, nums, 1)
+    check: product([2, 3, 4]) == 24 and product([]) == 1 and product([-2, 5]) == -10
+    requires: [reduce]
+    difficulty: medium
+    notes: The third argument is the starting value; without it `reduce` raises TypeError on an empty list.
+
+  - id: p1
+    type: predict
+    code: |
+      list(filter(None, [0, 1, "", "a", [], [0], None]))
+    answer: "[1, 'a', [0]]"
+
+  - id: c1
+    type: choice
+    prompt: "`nums` is empty. Which call returns 0 instead of raising?"
+    setup: |
+      nums = []
+    options:
+      - code: "reduce(lambda a, b: a + b, nums, 0)"
+        correct: true
+      - code: "reduce(lambda a, b: a + b, nums)"
+        why: Without a start value reduce has nothing to return for an empty list, so it raises TypeError.
+      - code: "reduce(lambda a, b: a + b, 0, nums)"
+        why: The start value goes last; here 0 is passed as the iterable, which raises TypeError.
+    verify: {expect: 0}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `total` is the sum of the digits of the string `s`, using `map`.
+    setup: |
+      s = "4096"
+    template: |
+      total = sum(map({{int}}, {{s}}))
+    check: total == 19 and rerun(s="7").total == 7

@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { dataPlugin } from "./plugins/data-plugin.ts";
 import { contentPlugin } from "./plugins/content-plugin.ts";
+import { graderPlugin } from "./plugins/grader-plugin.ts";
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appDir, "..");
@@ -19,13 +20,21 @@ const contentDir = path.resolve(
   process.env["MMT_CONTENT_DIR"] ?? path.join(repoRoot, "content"),
 );
 
+const content = contentPlugin({ contentDir });
+const grader = graderPlugin({ contentDir, getIndex: content.getIndex });
+
 export default defineConfig({
   root: appDir,
   plugins: [
     react(),
     tailwindcss(),
-    dataPlugin({ dataDir, contentDir }),
-    contentPlugin({ contentDir }),
+    dataPlugin({
+      dataDir,
+      contentDir,
+      health: () => ({ grader: grader.pool.health() }),
+    }),
+    grader,
+    content,
   ],
   server: {
     port,

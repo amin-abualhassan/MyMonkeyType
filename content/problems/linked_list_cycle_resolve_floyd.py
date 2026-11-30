@@ -12,6 +12,7 @@
 # variant_of: lc.linked-list-cycle
 # drill_type: resolve
 # recall: true
+# forbids: [set]
 # prompt: Re-solve Linked List Cycle from a blank editor, in this style - Floyd's slow
 #   and fast pointers. Both start at head; while fast and fast.next exist, slow moves
 #   one node and fast two, and landing on the same node means a loop.

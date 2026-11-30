@@ -25,7 +25,18 @@ export const MODE_LABELS: Record<PracticeMode, string> = {
   cloze: "fill in the blanks",
   sprint: "sprint",
   "symbol-drill": "symbol drill",
+  questions: "questions",
+  solve: "solve from blank",
 };
+
+/** The typing modes the drawer offers (questions and solve from blank have their own quick picks). */
+export const TYPING_MODES: readonly PracticeMode[] = [
+  "normal",
+  "chunk",
+  "cloze",
+  "sprint",
+  "symbol-drill",
+];
 
 const input =
   "rounded bg-sub-alt px-2 py-1 text-xs text-text outline-none focus:ring-1 focus:ring-main";
@@ -73,7 +84,10 @@ export function ModeSettings({
               set("practiceMode", m === "normal" ? undefined : m);
             }}
           >
-            {(Object.keys(MODE_LABELS) as PracticeMode[]).map((m) => (
+            {(TYPING_MODES.includes(mode)
+              ? TYPING_MODES
+              : [...TYPING_MODES, mode]
+            ).map((m) => (
               <option key={m} value={m}>
                 {MODE_LABELS[m]}
               </option>

@@ -1,0 +1,80 @@
+id: py.dicts.build-in-one-line
+title: Building a dict in one expression
+topic: comprehension
+tags: [dict, comprehension]
+difficulty: medium
+notes: "A dict comprehension `{k: v for ...}` builds a mapping in one line; a repeated key keeps the last value. `dict.fromkeys(xs)` keeps each item's first occurrence in order, which makes it an order-keeping dedupe."
+questions:
+  - id: value-to-index
+    type: write
+    prompt: Map each value of `nums` to its index, in one line.
+    setup: |
+      nums = [10, 20, 30]
+    answer: |
+      {v: i for i, v in enumerate(nums)}
+    expect: "{10: 0, 20: 1, 30: 2}"
+    forbids: [For]
+    difficulty: easy
+    tags: [seed]
+    notes: "`enumerate` yields (index, value): swap them in the comprehension."
+
+  - id: invert
+    type: write
+    prompt: Invert `d` so its values become the keys, with a dict comprehension.
+    setup: |
+      d = {"a": 1, "b": 2, "c": 3}
+    answer: |
+      {v: k for k, v in d.items()}
+    expect: "{1: 'a', 2: 'b', 3: 'c'}"
+    requires: [DictComp]
+    difficulty: medium
+    notes: Only safe when the values are unique and hashable; a repeated value keeps the last key.
+
+  - id: dedupe-keep-order
+    type: write
+    prompt: |-
+      Remove the duplicates from `nums`, keeping first-seen order, in one expression
+      with `dict.fromkeys`, without changing `nums`.
+    setup: |
+      nums = [3, 1, 3, 2, 1]
+    answer: |
+      list(dict.fromkeys(nums))
+    expect: "[3, 1, 2]"
+    check: nums == [3, 1, 3, 2, 1]
+    requires: [fromkeys]
+    forbids: [For]
+    difficulty: medium
+    notes: Dicts keep insertion order, so the keys of `dict.fromkeys` are the first occurrences; `list(set(nums))` loses the order.
+
+  - id: p1
+    type: predict
+    code: |
+      nums = [7, 8, 7]
+      {v: i for i, v in enumerate(nums)}
+    answer: "{7: 2, 8: 1}"
+    notes: The second 7 overwrites the first one's index, but the key keeps its original place.
+
+  - id: c1
+    type: choice
+    prompt: Which expression removes the duplicates from `nums` and keeps first-seen order?
+    setup: |
+      nums = [3, 1, 3, 2, 1]
+    options:
+      - code: list(dict.fromkeys(nums))
+        correct: true
+      - code: list(set(nums))
+        why: A set doesn't keep insertion order, so the order you get back isn't the first-seen one.
+      - code: sorted(set(nums))
+        why: Sorting puts the values in ascending order instead of first-seen order.
+      - code: "[x for x in nums if nums.count(x) == 1]"
+        why: That keeps only the values that never repeat, so 3 and 1 vanish altogether.
+    verify: {expect: "[3, 1, 2]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `place` maps each name to its 1-based position in `names`.
+    setup: |
+      names = ["ann", "bo", "cy"]
+    template: |
+      place = {name: {{i + 1}} for {{i, name}} in enumerate(names)}
+    check: "place == {'ann': 1, 'bo': 2, 'cy': 3}"

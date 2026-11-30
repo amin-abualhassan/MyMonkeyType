@@ -12,6 +12,7 @@
 # variant_of: lc.linked-list-cycle
 # drill_type: resolve
 # recall: true
+# requires: [set]
 # prompt: Re-solve Linked List Cycle from a blank editor, in this style - walk the list
 #   with cur and keep a set of the nodes already visited. Meeting a node that is already
 #   in the set means a loop; reaching None means the list ends.

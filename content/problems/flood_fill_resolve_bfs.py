@@ -12,6 +12,7 @@
 # variant_of: lc.flood-fill
 # drill_type: resolve
 # recall: true
+# requires: [deque, While]
 # prompt: Re-solve Flood Fill from a blank editor, in this style - a BFS with a deque
 #   from (sr, sc), repainting each pixel as it is enqueued.
 # notes: Repaint on enqueue so a pixel is never queued twice; that needs the same early

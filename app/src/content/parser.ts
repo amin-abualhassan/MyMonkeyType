@@ -83,6 +83,9 @@ const headerSchema = z.strictObject({
   blanks: z.array(z.string().min(1)).min(1).optional(),
   drill_type: z.enum(DRILL_TYPES).optional(),
   recall: z.boolean().optional(),
+  // question track S5: techniques a solution from blank must use / avoid
+  requires: z.array(z.string().min(1)).min(1).optional(),
+  forbids: z.array(z.string().min(1)).min(1).optional(),
 });
 
 type Header = z.infer<typeof headerSchema>;
@@ -356,6 +359,9 @@ export function parseSnippetFile(
         err(itemsLine, `item '${item.id}': drill fields are only for kind: drill`);
       }
     }
+    if ((header.requires || header.forbids) && header.kind !== "problem") {
+      err(lineOf.get(header.requires ? "requires" : "forbids") ?? 1, "requires / forbids are for problems (solve from blank)");
+    }
     if (header.drill_type !== undefined) {
       if (header.kind !== "problem" || header.drill_type !== "resolve") {
         err(typeLine, "drill_type outside drills/ can only be 'resolve' (a problem variant)");
@@ -619,6 +625,8 @@ export function parseSnippetFile(
       ...drill,
       alternatives,
       fileTitle: header.title,
+      ...(header.requires ? { requires: header.requires } : {}),
+      ...(header.forbids ? { forbids: header.forbids } : {}),
     };
   };
 

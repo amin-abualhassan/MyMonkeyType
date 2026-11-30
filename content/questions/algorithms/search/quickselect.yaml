@@ -1,0 +1,229 @@
+id: algo.quickselect
+title: Quickselect (k-th smallest)
+topic: searching
+tags: [partition, divide-and-conquer, random]
+difficulty: medium
+notes: A partition puts the pivot at its final sorted index p. If p is the index you want, you're done;
+  otherwise keep only the side that holds it. With a random pivot that halves the work on average, O(n).
+snippets: [algo.search.quickselect]
+related: [algo.quicksort]
+preamble: |
+  import random
+
+
+  def check_partition(fn, before, lo, hi):
+      nums = before[:]
+      p = fn(nums, lo, hi)
+      assert lo <= p <= hi, f"index {p} is outside [{lo}, {hi}]"
+      assert nums[:lo] == before[:lo] and nums[hi + 1 :] == before[hi + 1 :], (
+          "touched outside lo..hi"
+      )
+      assert sorted(nums[lo : hi + 1]) == sorted(before[lo : hi + 1]), (
+          "values lost or duplicated"
+      )
+      assert nums[p] == before[hi], "the pivot (nums[hi]) is not at the returned index"
+      assert all(x < nums[p] for x in nums[lo:p]), (
+          f"not everything before index {p} is smaller: {nums}"
+      )
+      assert all(x >= nums[p] for x in nums[p + 1 : hi + 1]), (
+          f"something after index {p} is smaller: {nums}"
+      )
+      return p
+questions:
+  - id: w1
+    type: write
+    prompt: Write `partition(nums, lo, hi)` that uses `nums[hi]` as the pivot, rearranges `nums[lo..hi]`
+      in place so every value smaller than the pivot comes before it and the rest after it, and returns
+      the pivot's final index. One pass, no extra list.
+    answer: |
+      def partition(nums, lo, hi):
+          pivot = nums[hi]
+          i = lo
+          for j in range(lo, hi):
+              if nums[j] < pivot:
+                  nums[i], nums[j] = nums[j], nums[i]
+                  i += 1
+          nums[i], nums[hi] = nums[hi], nums[i]
+          return i
+    tests: |
+      def test_example():
+          assert check_partition(partition, [5, 2, 8, 1, 9, 3], 0, 5) == 2
+
+
+      def test_sub_range_and_edges():
+          assert check_partition(partition, [9, 4, 7, 1, 6, 0], 1, 4) == 3
+          assert check_partition(partition, [3], 0, 0) == 0
+          assert check_partition(partition, [1, 2, 3, 4], 0, 3) == 3
+          assert check_partition(partition, [4, 3, 2, 1], 0, 3) == 0
+          assert check_partition(partition, [2, 2, 1, 2], 0, 3) == 1
+
+
+      def test_random():
+          rng = random.Random(31)
+          for _ in range(100):
+              nums = [rng.randint(-9, 9) for _ in range(rng.randint(1, 10))]
+              lo = rng.randrange(len(nums))
+              hi = rng.randrange(lo, len(nums))
+              check_partition(partition, nums, lo, hi)
+    forbids: [sorted, sort]
+
+  - id: f1
+    type: fill
+    prompt: "`partition(nums, lo, hi)` (above) puts a random pivot at its final index and returns that
+      index. Fill in the blanks so `quickselect` returns the k-th smallest value (k is 1-based)."
+    setup: |
+      def partition(nums, lo, hi):
+          p = random.randint(lo, hi)
+          nums[p], nums[hi] = nums[hi], nums[p]
+          pivot = nums[hi]
+          i = lo
+          for j in range(lo, hi):
+              if nums[j] < pivot:
+                  nums[i], nums[j] = nums[j], nums[i]
+                  i += 1
+          nums[i], nums[hi] = nums[hi], nums[i]
+          return i
+    template: |
+      def quickselect(nums, k):
+          target = {{k - 1}}
+          lo, hi = 0, len(nums) - 1
+          while True:
+              p = partition(nums, lo, hi)
+              if p == target:
+                  return nums[p]
+              if p < target:
+                  lo = {{p + 1}}
+              else:
+                  hi = {{p - 1}}
+    tests: |
+      def test_kth():
+          nums = [7, 2, 9, 4, 1, 8]
+          for k in range(1, 7):
+              case(quickselect, (nums[:], k), sorted(nums)[k - 1])
+
+
+      def test_duplicates_and_random():
+          case(quickselect, ([3, 3, 3, 3], 2), 3)
+          case(quickselect, ([5], 1), 5)
+          rng = random.Random(41)
+          for _ in range(100):
+              nums = [rng.randint(-20, 20) for _ in range(rng.randint(1, 12))]
+              k = rng.randint(1, len(nums))
+              case(quickselect, (nums[:], k), sorted(nums)[k - 1])
+
+  - id: fx1
+    type: fix
+    symptom: "`quickselect([7, 2, 9, 4], 1)` returns 4, the second smallest, and
+      `quickselect([7, 2, 9, 4], 4)` raises ValueError."
+    buggy: |
+      def quickselect(nums, k):
+          def partition(lo, hi):
+              p = random.randint(lo, hi)
+              nums[p], nums[hi] = nums[hi], nums[p]
+              pivot = nums[hi]
+              i = lo
+              for j in range(lo, hi):
+                  if nums[j] < pivot:
+                      nums[i], nums[j] = nums[j], nums[i]
+                      i += 1
+              nums[i], nums[hi] = nums[hi], nums[i]
+              return i
+
+          target = k
+          lo, hi = 0, len(nums) - 1
+          while True:
+              p = partition(lo, hi)
+              if p == target:
+                  return nums[p]
+              if p < target:
+                  lo = p + 1
+              else:
+                  hi = p - 1
+    answer: |
+      def quickselect(nums, k):
+          def partition(lo, hi):
+              p = random.randint(lo, hi)
+              nums[p], nums[hi] = nums[hi], nums[p]
+              pivot = nums[hi]
+              i = lo
+              for j in range(lo, hi):
+                  if nums[j] < pivot:
+                      nums[i], nums[j] = nums[j], nums[i]
+                      i += 1
+              nums[i], nums[hi] = nums[hi], nums[i]
+              return i
+
+          target = k - 1
+          lo, hi = 0, len(nums) - 1
+          while True:
+              p = partition(lo, hi)
+              if p == target:
+                  return nums[p]
+              if p < target:
+                  lo = p + 1
+              else:
+                  hi = p - 1
+    tests: |
+      def test_kth():
+          case(quickselect, ([7, 2, 9, 4], 1), 2)
+          case(quickselect, ([7, 2, 9, 4], 4), 9)
+          case(quickselect, ([7, 2, 9, 4, 1, 8], 3), 4)
+          case(quickselect, ([5], 1), 5)
+
+
+      def test_random():
+          rng = random.Random(51)
+          for _ in range(150):
+              nums = [rng.randint(-20, 20) for _ in range(rng.randint(1, 12))]
+              k = rng.randint(1, len(nums))
+              case(quickselect, (nums[:], k), sorted(nums)[k - 1])
+
+  - id: t1
+    type: trace
+    prompt: What does `nums` look like when execution reaches the marked line, just before `partition`
+      returns?
+    code: |
+      def partition(nums, lo, hi):
+          pivot = nums[hi]
+          i = lo
+          for j in range(lo, hi):
+              if nums[j] < pivot:
+                  nums[i], nums[j] = nums[j], nums[i]
+                  i += 1
+          nums[i], nums[hi] = nums[hi], nums[i]
+          # @here
+          return i
+
+
+      partition([5, 2, 8, 1, 9, 3], 0, 5)
+    ask: nums
+    answer: "[2, 1, 3, 5, 9, 8]"
+    notes: 2 and 1 are swapped to the front (i ends at 2), then the pivot 3 swaps with the 8 at index 2.
+
+  - id: c1
+    type: choice
+    prompt: Why does quickselect pick its pivot at random instead of always using `nums[hi]`?
+    options:
+      - text: With a fixed last-element pivot, sorted input peels off one element per round, n + (n - 1) +
+          ... = O(n²); a random pivot makes such bad splits unlikely, so the average is O(n).
+        correct: true
+      - text: A fixed pivot gives wrong answers when there are duplicates.
+        why: Any pivot gives the right answer; the choice only changes how long it takes.
+      - text: A random pivot makes the worst case O(n).
+        why: The worst case is still O(n²), just very unlikely; only the expected time is linear.
+      - text: It keeps the recursion depth below Python's limit.
+        why: This quickselect is a loop, not recursion; the pivot choice is about running time.
+
+  - id: pt1
+    type: pattern
+    prompt: Given an unsorted list of a million salaries, find the median salary in linear time on average.
+      You may rearrange the list.
+    answer: quickselect
+    distractors:
+      - pattern: two-heaps
+        why: Two heaps fit a running median over a stream; for one fixed list they cost O(n log n).
+      - pattern: top-k
+        why: A heap holding half the values costs O(n log n), more than needed for a single order
+          statistic.
+      - pattern: counting
+        why: Counting occurrences per value needs a small range of values; salaries span a huge range.

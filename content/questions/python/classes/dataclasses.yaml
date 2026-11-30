@@ -1,0 +1,97 @@
+id: py.classes.dataclasses
+title: Dataclasses
+topic: oop
+tags: [oop, dataclass]
+difficulty: medium
+notes: "`@dataclass` writes `__init__`, `__repr__` and `__eq__` from the annotated fields, in the order listed; `order=True` adds `<` comparing the fields as a tuple, and a mutable default needs `field(default_factory=list)`."
+preamble: |
+  import heapq
+  from dataclasses import dataclass
+questions:
+  - id: dataclass
+    type: write
+    prompt: |-
+      Rewrite as a `@dataclass` with `int` fields (`dataclass` is imported).
+      ```python
+      class Interval:
+          def __init__(self, start, end):
+              self.start = start
+              self.end = end
+      ```
+    answer: |
+      @dataclass
+      class Interval:
+          start: int
+          end: int
+    check: (iv := Interval(1, 4)).start == 1 and iv.end == 4 and Interval(end=9, start=0).start == 0
+    requires: [dataclass, AnnAssign]
+    forbids: [FunctionDef]
+    difficulty: easy
+    notes: "`@dataclass` writes `__init__`, `__repr__` and `__eq__` from the annotated fields, in the order they are listed."
+
+  - id: dataclass-order
+    type: write
+    prompt: |-
+      Write `Job` as a dataclass whose instances sort by `priority` (an `int`)
+      and then by `name` (a `str`), using the decorator's ordering option.
+    answer: |
+      @dataclass(order=True)
+      class Job:
+          priority: int
+          name: str
+    check: sorted([Job(2, 'b'), Job(1, 'z'), Job(2, 'a')]) == [Job(1, 'z'), Job(2, 'a'), Job(2, 'b')] and Job(1, 'a') < Job(1, 'b') and Job(3, 'a').name == 'a'
+    requires: ["order="]
+    difficulty: medium
+    notes: "`order=True` compares instances as tuples of their fields, in field order, so they work with `sorted` and `heapq`."
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      @dataclass
+      class Interval:
+          start: int
+          end: int
+
+
+      (Interval(1, 4) == Interval(1, 4), repr(Interval(1, 4)))
+    answer: "(True, 'Interval(start=1, end=4)')"
+    notes: The generated `__eq__` compares the fields, and the generated `__repr__` names each one.
+
+  - id: c1
+    type: choice
+    prompt: Which dataclass gives every `Bag` its own empty `items` list? (`field` is imported from dataclasses.)
+    setup: |
+      from dataclasses import field
+    options:
+      - code: |
+          @dataclass
+          class Bag:
+              items: list = field(default_factory=list)
+        correct: true
+      - code: |
+          @dataclass
+          class Bag:
+              items: list = []
+        why: dataclass refuses a mutable default such as `[]` with ValueError, because that one list would be shared.
+      - code: |
+          @dataclass
+          class Bag:
+              items = []
+        why: Without an annotation `items` is not a field at all, just a class attribute every Bag shares.
+      - code: |
+          @dataclass
+          class Bag:
+              items: list = field(default=list)
+        why: "`default=list` stores the `list` type itself as the value; `default_factory` is what calls it for each new Bag."
+    verify: {check: "(a := Bag()).items == [] and a.items is not Bag().items"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so events sort by `time` (an int) first and by `name` only to break ties.
+    template: |
+      @dataclass(order=True)
+      class Event:
+          {{time: int}}
+          name: str
+    check: sorted([Event(5, "b"), Event(2, "z"), Event(5, "a")]) == [Event(2, "z"), Event(5, "a"), Event(5, "b")]

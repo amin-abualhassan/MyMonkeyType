@@ -12,6 +12,7 @@
 # variant_of: lc.product-of-array-except-self
 # drill_type: resolve
 # recall: true
+# forbids: [AugAssign]
 # prompt: Re-solve Product of Array Except Self from a blank editor, in this style -
 #   a prefix list (product of everything left of i) and a suffix list (product of
 #   everything right of i), both starting at 1, then multiply them position by

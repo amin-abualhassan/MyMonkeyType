@@ -1,0 +1,99 @@
+id: py.sorting.descending
+title: "Descending order: reverse=True or a negated key"
+topic: sorting
+tags: [sorting, key]
+difficulty: medium
+related: [py.sorting.stable-sort]
+notes: "`reverse=True` flips the whole comparison, every field of a tuple key, and stays stable. To mix directions, negate only the numeric field that should go from high to low."
+preamble: |
+  from functools import cmp_to_key
+  from operator import itemgetter
+questions:
+  - id: reverse-alphabetical
+    type: write
+    prompt: Sort `words` in reverse alphabetical order into a new list.
+    setup: |
+      words = ["pear", "apple", "fig"]
+    answer: |
+      sorted(words, reverse=True)
+    expect: "['pear', 'fig', 'apple']"
+    difficulty: easy
+    notes: Strings can't be negated, so descending text uses `reverse=True`, which keeps the sort stable.
+
+  - id: negate-for-descending
+    type: write
+    prompt: Make a copy of `scores` sorted by score, highest first, by negating the score in the key (no `reverse`).
+    setup: |
+      scores = [("ann", 80), ("bob", 95), ("cy", 80)]
+    answer: |
+      sorted(scores, key=lambda x: -x[1])
+    expect: "[('bob', 95), ('ann', 80), ('cy', 80)]"
+    requires: [key=]
+    forbids: [reverse=]
+    difficulty: easy
+    notes: Negating flips the order of a number and, unlike `reverse=True`, can apply to just one field of a tuple key.
+
+  - id: start-asc-end-desc
+    type: write
+    prompt: Make a sorted copy of the intervals `iv`, by start ascending with ties broken by end descending, with one tuple key.
+    setup: |
+      iv = [[3, 5], [1, 4], [1, 2]]
+    answer: |
+      sorted(iv, key=lambda x: (x[0], -x[1]))
+    expect: "[[1, 4], [1, 2], [3, 5]]"
+    requires: [key=, Tuple]
+    difficulty: medium
+    tags: [seed]
+    notes: Tuples compare field by field; negate the number that should go descending.
+
+  - id: tie-break-fix
+    type: fix
+    prompt: |-
+      This should list the words by count, highest first, with ties in
+      alphabetical order, but the ties come out reversed. Fix it.
+    symptom: The counts come out highest first, but words with the same count are listed from Z to A ("pear" before "apple").
+    setup: |
+      count = {"pear": 2, "fig": 3, "apple": 2, "kiwi": 1}
+    buggy: |
+      res = sorted(count, key=lambda w: (count[w], w), reverse=True)
+    answer: |
+      res = sorted(count, key=lambda w: (-count[w], w))
+    check: res == ['fig', 'apple', 'pear', 'kiwi']
+    difficulty: medium
+    notes: "`reverse=True` flips every field of the key; negate only the number so names stay ascending."
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      pairs = [("b", 1), ("a", 2), ("c", 1)]
+      sorted(pairs, key=lambda p: p[1], reverse=True)
+    answer: "[('a', 2), ('b', 1), ('c', 1)]"
+    notes: "`reverse=True` keeps the sort stable: the tied pairs keep their input order, so 'b' still comes before 'c'."
+
+  - id: f1
+    type: fill
+    prompt: Fill in the key so `res` orders the players by score, highest first, and by name from A to Z when scores tie.
+    setup: |
+      players = [("max", 7), ("ada", 9), ("bo", 7)]
+    template: |
+      res = sorted(players, key=lambda p: {{(-p[1], p[0])}})
+    check: res == [("ada", 9), ("bo", 7), ("max", 7)]
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `res` lists the distinct words of `words`, most frequent first, ties in alphabetical order.
+    setup: |
+      words = ["fig", "kiwi", "fig", "apple", "kiwi", "date"]
+    answer: |
+      count = {}
+      for w in words:
+          count[w] = count.get(w, 0) + 1
+      res = sorted(count, key=lambda w: (-count[w], w))
+    distractors:
+      - code: "res = sorted(count, key=lambda w: (count[w], w), reverse=True)"
+        why: reverse=True flips the names as well, so tied words come out from Z to A.
+      - code: "res = sorted(words, key=lambda w: (-count[w], w))"
+        why: Sorting `words` keeps every repeat; the distinct words are the keys of `count`.
+    indent: user
+    check: res == ["fig", "kiwi", "apple", "date"]

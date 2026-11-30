@@ -1,0 +1,125 @@
+id: py.stacks-queues.stack-undo-match
+title: A stack for undo and matching
+topic: stack
+tags: [stack, string]
+difficulty: medium
+notes: When each new item cancels or must match the latest unmatched one (a backspace, a closing
+  bracket), keep the open items on a stack; push, and pop to cancel or compare. Guard the pop, and check
+  that the stack is empty at the end.
+preamble: |
+  from collections import deque
+questions:
+  - id: backspace-stack
+    type: write
+    prompt: |-
+      Rewrite this with a list `stack` (O(1) per character), then join it into
+      `res`. Each `#` deletes the previous character, if any.
+      ```python
+      res = ""
+      for ch in s:
+          if ch == "#":
+              res = res[:-1]
+          else:
+              res += ch
+      ```
+    setup: |
+      s = "#xy#z##ab#c"
+    answer: |
+      stack = []
+      for ch in s:
+          if ch != "#":
+              stack.append(ch)
+          elif stack:
+              stack.pop()
+      res = "".join(stack)
+    check: res == 'ac' and s == '#xy#z##ab#c'
+    requires: [append, pop, join]
+    forbids: [Slice]
+    difficulty: medium
+    notes: "`res[:-1]` copies the string on every backspace; a list stack makes each step O(1), but `pop()`
+      needs a guard where slicing did not."
+
+  - id: brackets-match
+    type: write
+    prompt: Write `is_valid(s)` with a dict `pairs` from each closing bracket to its opening one and a stack,
+      returning whether every bracket in `s` is matched.
+    answer: |
+      def is_valid(s):
+          pairs = {")": "(", "]": "[", "}": "{"}
+          stack = []
+          for ch in s:
+              if ch not in pairs:
+                  stack.append(ch)
+              elif not stack or stack.pop() != pairs[ch]:
+                  return False
+          return not stack
+    check: is_valid('([]{})') and is_valid('') and not is_valid('(]') and not is_valid('((') and not is_valid('())')
+      and not is_valid('([)]')
+    requires: [pop]
+    difficulty: hard
+    notes: A closer must match the top of the stack, and the stack must be empty at the end; O(n).
+
+  - id: t1
+    type: trace
+    prompt: What is `stack` the fourth time execution reaches the marked line?
+    code: |
+      pairs = {")": "(", "]": "[", "}": "{"}
+      stack = []
+      for ch in "{[()]}":
+          if ch not in pairs:
+              stack.append(ch)
+          else:
+              stack.pop()
+          # @here
+    ask: stack
+    hit: 4
+    answer: "['{', '[']"
+    notes: The `)` cancels the `(` pushed just before it; the older openers wait underneath.
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `res` is the text left after typing `s`, where each `#` deletes the previous
+      character (if any).
+    setup: |
+      s = "a##bc#d"
+    answer: |
+      stack = []
+      for ch in s:
+          if ch != "#":
+              stack.append(ch)
+          elif stack:
+              stack.pop()
+      res = "".join(stack)
+    distractors:
+      - code: "else:"
+        why: Without the `stack` test, a `#` with nothing left to delete calls `pop()` on an empty list.
+      - code: res = "".join(reversed(stack))
+        why: The stack already holds the characters in typing order, bottom to top; reversing spells the
+          text backwards.
+    indent: user
+    check: res == "bd" and rerun(s="#q#rs").res == "rs"
+
+  - id: fx1
+    type: fix
+    symptom: '`is_valid("((")` returns True, although neither bracket is ever closed.'
+    buggy: |
+      def is_valid(s):
+          pairs = {")": "(", "]": "[", "}": "{"}
+          stack = []
+          for ch in s:
+              if ch not in pairs:
+                  stack.append(ch)
+              elif not stack or stack.pop() != pairs[ch]:
+                  return False
+          return True
+    answer: |
+      def is_valid(s):
+          pairs = {")": "(", "]": "[", "}": "{"}
+          stack = []
+          for ch in s:
+              if ch not in pairs:
+                  stack.append(ch)
+              elif not stack or stack.pop() != pairs[ch]:
+                  return False
+          return not stack
+    check: not is_valid("((") and not is_valid("([]") and is_valid("([]{})") and is_valid("") and not is_valid("(]")

@@ -1,0 +1,106 @@
+id: py.bisect.insort-and-key
+title: insort and key= on bisect
+topic: searching
+tags: [bisect, python-3.10]
+difficulty: medium
+related: [py.bisect.left-vs-right]
+notes: "`insort(a, x)` finds the spot in O(log n) and inserts with an O(n) shift. With `key=` (3.10+) insort applies the key to the new item, while `bisect_left` / `bisect_right` compare `key(a[i])` against the x you pass, so x must already be a key value."
+preamble: |
+  import sys
+  from bisect import bisect_left, bisect_right, insort
+  from collections.abc import Callable
+
+
+  def within(test: Callable[[], bool], steps: int = 100_000) -> bool:
+      # why: a mutated loop that never ends fails its check instead of hanging
+      left = steps
+
+      def tracer(frame, event, arg):
+          nonlocal left
+          left -= 1
+          if left < 0:
+              raise TimeoutError(f"no result within {steps} steps")
+          return tracer
+
+      old = sys.gettrace()
+      sys.settrace(tracer)
+      try:
+          return test()
+      finally:
+          sys.settrace(old)
+questions:
+  - id: insort
+    type: write
+    prompt: Insert `x` into sorted `arr` so it stays sorted, with one call.
+    setup: |
+      arr = [1, 4, 6, 6, 9]
+      x = 5
+    answer: |
+      insort(arr, x)
+    check: arr == [1, 4, 5, 6, 6, 9]
+    requires: [insort]
+    difficulty: easy
+    notes: insort finds the spot in O(log n) but shifts the list in O(n).
+
+  - id: insort-key
+    type: write
+    prompt: Insert `new` into `people`, kept sorted by age (the second field), with `insort` and `key=` (Python 3.10+).
+    setup: |
+      people = [("ann", 25), ("bob", 31), ("cy", 40)]
+      new = ("dee", 33)
+    answer: |
+      insort(people, new, key=lambda p: p[1])
+    check: people == [('ann', 25), ('bob', 31), ('dee', 33), ('cy', 40)]
+    requires: [insort, key=]
+    difficulty: medium
+    tags: [python-3.10]
+    notes: Without key= the tuples would compare by name first. insort applies the key to the item it inserts.
+
+  - id: bisect-key-fix
+    type: fix
+    prompt: |-
+      This should find the first person aged at least `age`, but it raises
+      `TypeError`. Fix it.
+    symptom: No index comes back; the search stops with a `TypeError` about comparing an int with a tuple.
+    setup: |
+      people = [("ann", 25), ("bob", 31), ("cy", 31), ("dee", 40)]
+      age = 31
+    buggy: |
+      i = bisect_left(people, ("?", age), key=lambda p: p[1])
+    answer: |
+      i = bisect_left(people, age, key=lambda p: p[1])
+    check: i == 1
+    difficulty: hard
+    tags: [python-3.10]
+    notes: With key=, bisect compares key(item) to x, so x is the key value itself; only insort applies the key to what you pass.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      people = [("ann", 25), ("bob", 31)]
+      insort(people, ("cy", 28), key=lambda p: p[1])
+      bisect_right(people, 28, key=lambda p: p[1])
+    answer: "2"
+    notes: insort takes a whole item and applies the key to it; bisect_right takes the key value (28) and lands after the person aged 28.
+
+  - id: c1
+    type: choice
+    prompt: '`people` is sorted by age (the second field). Pick every line that inserts `("eve", 33)` and keeps that order.'
+    multi: true
+    setup: |
+      people = [("ann", 25), ("bob", 31), ("cy", 31), ("dee", 40)]
+    options:
+      - code: |
+          insort(people, ("eve", 33), key=lambda p: p[1])
+        correct: true
+      - code: |
+          people.insert(bisect_left(people, 33, key=lambda p: p[1]), ("eve", 33))
+        correct: true
+      - code: |
+          insort(people, 33, key=lambda p: p[1])
+        why: insort applies the key to the item it inserts too, so it tries 33[1] and raises TypeError; pass the whole tuple.
+      - code: |
+          people.insert(bisect_left(people, ("eve", 33), key=lambda p: p[1]), ("eve", 33))
+        why: bisect_left compares key(item) with x as given, so x must be the age itself; an int against a tuple raises TypeError.
+    verify: {check: "people == [('ann', 25), ('bob', 31), ('cy', 31), ('eve', 33), ('dee', 40)]"}

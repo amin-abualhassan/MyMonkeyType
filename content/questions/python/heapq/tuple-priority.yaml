@@ -1,0 +1,82 @@
+id: py.heapq.tuple-priority
+title: Tuples as heap entries and tie-breakers
+topic: heap
+tags: [heap, tuple, tiebreak]
+difficulty: medium
+related: [py.heapq.heap-basics]
+notes: Heap entries compare like any tuples, field by field, so `(priority, item)` orders by priority and falls back to the item on a tie. Put a unique counter in between when items can't (or shouldn't) be compared; it also keeps ties first in, first out.
+preamble: |
+  import heapq
+  from itertools import count
+questions:
+  - id: tuple-order
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      heap = [(2, "b"), (1, "z"), (2, "a")]
+      heapq.heapify(heap)
+      [heapq.heappop(heap)[1] for _ in range(3)]
+    answer: '["z", "a", "b"]'
+    difficulty: medium
+    notes: Tuples compare field by field, so equal priorities fall through to the next field.
+
+  - id: tie-breaker-counter
+    type: fix
+    prompt: |-
+      Pushing `(priority, job)` raises `TypeError` as soon as two priorities tie,
+      because the dicts get compared. Fix the loop so equal priorities pop in the
+      order they were pushed.
+    symptom: "It crashes with `TypeError: '<' not supported between instances of 'dict' and 'dict'` as soon as a pushed job has the same priority as one already in the heap."
+    setup: |
+      jobs = [(2, {"id": "x"}), (1, {"id": "y"}), (2, {"id": "z"}), (1, {"id": "w"})]
+      heap = []
+    buggy: |
+      for pri, job in jobs:
+          heapq.heappush(heap, (pri, job))
+    answer: |
+      for i, (pri, job) in enumerate(jobs):
+          heapq.heappush(heap, (pri, i, job))
+    check: "[heapq.heappop(heap)[-1]['id'] for _ in range(4)] == ['y', 'w', 'x', 'z'] and not heap"
+    difficulty: hard
+    notes: A unique counter between priority and item settles every tie before the item is compared, and keeps ties first in, first out.
+
+  - id: w1
+    type: write
+    prompt: Push every `(priority, task)` pair of `tasks` onto `heap` with a tie-breaker taken from `itertools.count` (already imported as `count`), so equal priorities leave in arrival order. Then pop every task's name into `order`.
+    setup: |
+      tasks = [(3, {"name": "c"}), (1, {"name": "a"}), (3, {"name": "d"}), (1, {"name": "b"})]
+      heap = []
+    answer: |
+      tiebreak = count()
+      for pri, task in tasks:
+          heapq.heappush(heap, (pri, next(tiebreak), task))
+      order = [heapq.heappop(heap)[2]["name"] for _ in range(len(tasks))]
+    check: order == ["a", "b", "c", "d"] and heap == []
+    requires: [count, next, heappush]
+
+  - id: c1
+    type: choice
+    prompt: The jobs are dicts. Which list of entries can `heapify` turn into a heap that pops by priority, ties in arrival order?
+    setup: |
+      jobs = [(2, {"id": "x"}), (1, {"id": "y"}), (2, {"id": "z"})]
+    options:
+      - code: heap = [(p, i, job) for i, (p, job) in enumerate(jobs)]
+        correct: true
+      - code: heap = [(p, job) for p, job in jobs]
+        why: On a tie the comparison moves on to the dicts, and comparing two dicts raises TypeError.
+      - code: heap = [(i, p, job) for i, (p, job) in enumerate(jobs)]
+        why: With the arrival index first, the heap orders by arrival and never looks at the priority.
+      - code: heap = [(p, -i, job) for i, (p, job) in enumerate(jobs)]
+        why: Negating the index makes the latest arrival win a tie, last in, first out.
+    verify: {check: "heapq.heapify(heap) is None and [heapq.heappop(heap)[-1]['id'] for _ in range(3)] == ['y', 'x', 'z']"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `order` lists the cities from nearest to farthest.
+    setup: |
+      dist = {"oslo": 5, "rome": 2, "lima": 9}
+    template: |
+      heap = [{{(d, city)}} for city, d in dist.items()]
+      heapq.heapify(heap)
+      order = [heapq.heappop(heap){{[1]}} for _ in range(len(heap))]
+    check: order == ["rome", "oslo", "lima"]

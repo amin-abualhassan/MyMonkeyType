@@ -1,0 +1,158 @@
+id: problem.walls-and-gates
+title: Walls And Gates
+topic: graph
+difficulty: medium
+notes: Start the search from all gates at once, not from every room. A room is first reached from its
+  nearest gate, and the "still empty" check doubles as the seen set.
+snippets:
+- lc.walls-and-gates
+preamble: |
+  import random
+  from collections import deque
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: In a grid of rooms, -1 is a wall, 0 is a gate and 2**31 - 1 is an empty room. Overwrite every
+    empty room in the given grid with its number of up/down/left/right steps to the closest gate, never
+    walking through walls. Rooms that cannot reach any gate keep 2**31 - 1.
+  answer:
+  - multi-source-bfs
+  - bfs
+  distractors:
+  - pattern: dfs
+    why: Going deep reaches a room along some path first, not the shortest one, so rooms would have to
+      be revisited and corrected.
+  - pattern: shortest-path
+    why: Every step costs 1, so a priority queue only adds a log factor; expanding in order of distance
+      already finds the nearest gate.
+  - pattern: union-find
+    why: Grouping connected rooms tells you which rooms can reach a gate, not how many steps away it is.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for an m x n grid?
+  code: |
+    class Solution:
+        def wallsAndGates(self, rooms: List[List[int]]) -> None:
+            rows, cols = len(rooms), len(rooms[0])
+            INF = 2**31 - 1
+            q = deque()
+            for r in range(rows):
+                for c in range(cols):
+                    if rooms[r][c] == 0:
+                        q.append((r, c))
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            while q:
+                r, c = q.popleft()
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and rooms[nr][nc] == INF:
+                        rooms[nr][nc] = rooms[r][c] + 1
+                        q.append((nr, nc))
+  time: O(m·n)
+  space: O(m·n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def wallsAndGates(self, rooms: List[List[int]]) -> None:
+            rows, cols = len(rooms), len(rooms[0])
+            INF = 2**31 - 1
+            q = deque()
+            for r in range(rows):
+                for c in range(cols):
+                    if rooms[r][c] == 0:
+                        q.append((r, c))
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            while q:
+                r, c = q.popleft()
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and rooms[nr][nc] == INF:
+                        {{rooms[nr][nc] = rooms[r][c] + 1}}
+                        q.append((nr, nc))
+  tests: |
+    INF = 2**31 - 1
+
+
+    def brute_walls(rooms):
+        rows, cols = len(rooms), len(rooms[0])
+        res = [row[:] for row in rooms]
+        for r in range(rows):
+            for c in range(cols):
+                if rooms[r][c] != INF:
+                    continue
+                dist = {(r, c): 0}
+                q = deque([(r, c)])
+                while q:
+                    cr, cc = q.popleft()
+                    if rooms[cr][cc] == 0:
+                        res[r][c] = dist[(cr, cc)]
+                        break
+                    for nr, nc in ((cr + 1, cc), (cr - 1, cc), (cr, cc + 1), (cr, cc - 1)):
+                        if 0 <= nr < rows and 0 <= nc < cols and (nr, nc) not in dist:
+                            if rooms[nr][nc] != -1:
+                                dist[(nr, nc)] = dist[(cr, cc)] + 1
+                                q.append((nr, nc))
+        return res
+
+
+    def filled(rooms):
+        assert Solution().wallsAndGates(rooms) is None
+        return rooms
+
+
+    def test_nearest_gate():
+        rooms = [
+            [0, INF, -1, INF],
+            [INF, -1, INF, INF],
+            [INF, INF, INF, 0],
+        ]
+        assert filled(rooms) == [
+            [0, 1, -1, 2],
+            [1, -1, 2, 1],
+            [2, 2, 1, 0],
+        ]
+
+
+    def test_walls_block_and_unreachable_rooms():
+        assert filled([[0, -1, INF]]) == [[0, -1, INF]]
+        assert filled([[INF, -1], [-1, 0]]) == [[INF, -1], [-1, 0]]
+        assert filled([[0, INF, INF, 0]]) == [[0, 1, 1, 0]]
+
+
+    def test_edges():
+        assert filled([[0]]) == [[0]]
+        assert filled([[INF]]) == [[INF]]
+        assert filled([[-1]]) == [[-1]]
+        assert filled([[INF, INF], [INF, INF]]) == [[INF, INF], [INF, INF]]
+- id: order
+  type: parsons
+  prompt: The queue `q` already holds the position of every gate. Order the lines so every empty room
+    in `rooms` (value `INF`) ends up holding its number of steps to the nearest gate.
+  setup: |
+    INF = 2**31 - 1
+    rooms = [[0, INF, INF, -1], [INF, -1, INF, INF], [INF, INF, INF, 0]]
+    rows, cols = len(rooms), len(rooms[0])
+    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    q = deque([(0, 0), (2, 3)])
+  answer: |
+    while q:
+        r, c = q.popleft()
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and rooms[nr][nc] == INF:
+                rooms[nr][nc] = rooms[r][c] + 1
+                q.append((nr, nc))
+  distractors:
+  - code: r, c = q.pop()
+    why: Taking the newest entry first makes it last-in first-out, so a room can be reached first along
+      a longer path and keep the wrong distance.
+  - code: rooms[nr][nc] = 1
+    why: Every reached room would read 1; the distance is one more than the room it was reached from.
+  indent: user
+  check: rooms == [[0, 1, 2, -1], [1, -1, 2, 1], [2, 2, 1, 0]] and rerun(rooms=[[INF, -1], [-1, 0], [INF,
+    INF]], rows=3, cols=2, dirs=dirs, q=deque([(1, 1)]), INF=INF).rooms == [[INF, -1], [-1, 0], [2, 1]]
+    and rerun(rooms=[[INF, INF, INF, INF, 0]], rows=1, cols=5, dirs=dirs, q=deque([(0, 4)]), INF=INF).rooms
+    == [[4, 3, 2, 1, 0]]

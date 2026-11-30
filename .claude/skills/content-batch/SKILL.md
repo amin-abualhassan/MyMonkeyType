@@ -58,8 +58,9 @@ Launch them in one message so they run in parallel.
 
 ### Phase 2.5 additions (syntax drills)
 
-- Drill sets live in `content/drills/` (one file per set; rules 13–18 of
-  `add-snippet`), re-solve variants in `content/problems/` (rule 19).
+- Drill sets were retired by the question track (S6): a batch of recall
+  tasks is a batch of concept files (skill `add-question`, one subagent per
+  topic). Re-solve variants still live in `content/problems/` (rule 19).
 - One subagent per group of 3–4 sets; give each its sets (number, topic,
   must-include list from the build prompt's catalogue), the seed items of the
   sheet it must reproduce faithfully (same intent, setup values and expected
@@ -69,3 +70,19 @@ Launch them in one message so they run in parallel.
   spot-check of drills: `node tools/run_python.mjs tools/drill_mutation_check.py`
   (changes answers slightly; every check must catch it).
 - `pnpm e2e:content` types every drill and every accepted alternative.
+
+### Question track (concept files)
+
+- Questions live in `content/questions/**/<concept>.yaml` (format:
+  `docs/QUESTION_FORMAT.md`; rules: `.claude/skills/add-question/SKILL.md`).
+  Brief each subagent with its folder, the snippets or topics to cover, the
+  per-type numbers to reach, and "follow the add-question skill".
+- Generators make drafts (`_`-prefixed files, invisible to the app and the
+  validator) the writers finish: `tools/problems_to_questions.py` (a concept
+  per problem: pattern, complexity, fill over the authored blanks, parsons,
+  graded by the problem's own tests). Writers rename a finished draft.
+- Each batch: `pnpm validate` (proves every question), the cross-check test
+  (`tests/questions-crosscheck.test.ts`), `tools/mutation_check_questions.py
+  --file …`, then `pnpm e2e:questions` after merging.
+- Count by type and topic when integrating (production types at least half
+  of all questions; every problem has a pattern question).

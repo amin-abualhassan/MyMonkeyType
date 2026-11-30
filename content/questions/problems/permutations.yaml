@@ -1,0 +1,133 @@
+id: problem.permutations
+title: Permutations
+topic: backtracking
+difficulty: medium
+notes: 'Each level picks any value not used yet: mark it, append, recurse, then pop and unmark. Record
+  a copy once path holds every value.'
+snippets:
+- lc.permutations
+preamble: |
+  import itertools
+  import math
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: nums holds distinct integers. Produce every arrangement of all its values, each one exactly
+    once; the arrangements may come in any order.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: dp-1d
+    why: No single number per prefix can be reused; every arrangement has to be built and listed, so
+      a table saves nothing.
+  - pattern: greedy
+    why: A run of best local choices yields one arrangement, but all of them are wanted, so every
+      choice has to be tried and then undone.
+  - pattern: bitmask-dp
+    why: A table over sets of used values helps count or optimise orderings, but listing them all
+      still walks every one, and the table only adds memory.
+- id: complexity
+  type: complexity
+  prompt: For n distinct values, how does the number of `backtrack` calls grow (give it as the time),
+    and how much extra space is used besides the returned list?
+  code: |
+    class Solution:
+        def permute(self, nums: List[int]) -> List[List[int]]:
+            res = []
+            path = []
+            used = [False] * len(nums)
+
+            def backtrack() -> None:
+                if len(path) == len(nums):
+                    res.append(path[:])
+                    return
+                for i in range(len(nums)):
+                    if used[i]:
+                        continue
+                    used[i] = True
+                    path.append(nums[i])
+                    backtrack()
+                    path.pop()
+                    used[i] = False
+
+            backtrack()
+            return res
+  time: O(n!)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so a value counts as taken while it sits in `path` and is free again
+    once the recursion comes back.
+  template: |
+    class Solution:
+        def permute(self, nums: List[int]) -> List[List[int]]:
+            res = []
+            path = []
+            used = [False] * len(nums)
+
+            def backtrack() -> None:
+                if len(path) == len(nums):
+                    res.append(path[:])
+                    return
+                for i in range(len(nums)):
+                    if used[i]:
+                        continue
+                    {{used[i] = True}}
+                    path.append(nums[i])
+                    backtrack()
+                    path.pop()
+                    {{used[i] = False}}
+
+            backtrack()
+            return res
+  tests: |
+    def brute_permute(nums):
+        return [list(p) for p in itertools.permutations(nums)]
+
+
+    def test_permute():
+        s = Solution()
+        assert sorted(s.permute([3, 1, 2])) == [
+            [1, 2, 3],
+            [1, 3, 2],
+            [2, 1, 3],
+            [2, 3, 1],
+            [3, 1, 2],
+            [3, 2, 1],
+        ]
+        assert sorted(s.permute([-5, 0])) == [[-5, 0], [0, -5]]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.permute([4]) == [[4]]
+        assert s.permute([]) == [[]]
+        res = s.permute([1, 2, 3, 4, 5])
+        assert len(res) == math.factorial(5)
+        assert len({tuple(p) for p in res}) == math.factorial(5)
+- id: order
+  type: parsons
+  prompt: Order the lines (and indent them) so `res` ends up with every ordering of `nums`, each
+    exactly once. This version skips values already in `path` instead of keeping a `used` list.
+  setup: |
+    nums = [1, 2, 3]
+    res = []
+    path = []
+  answer: |
+    def backtrack() -> None:
+        if len(path) == len(nums):
+            res.append(path[:])
+        for x in nums:
+            if x not in path:
+                path.append(x)
+                backtrack()
+                path.pop()
+    backtrack()
+  distractors:
+  - code: res.append(path)
+    why: That stores the same list object every time; after the pops it is empty, so `res` ends up
+      as six empty lists.
+  indent: user
+  check: sorted(res) == [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]] and path == []

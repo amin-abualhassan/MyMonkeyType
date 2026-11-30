@@ -12,6 +12,7 @@
 # variant_of: lc.middle-of-the-linked-list
 # drill_type: resolve
 # recall: true
+# forbids: [FloorDiv]
 # prompt: Re-solve Middle of the Linked List from a blank editor, in this style - slow
 #   and fast pointers from head; while fast and fast.next exist, slow takes one step and
 #   fast two. slow ends on the middle (the second middle for an even count).

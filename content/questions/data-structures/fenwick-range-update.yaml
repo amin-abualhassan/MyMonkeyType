@@ -1,0 +1,253 @@
+id: ds.fenwick-range-update
+title: Fenwick tree with range updates
+topic: range-query
+tags: [fenwick-tree, prefix-sum, data-structure]
+difficulty: hard
+notes: Keep a difference array d in the Fenwick tree. Adding delta to l..r becomes +delta at l and -delta at r + 1, and a value is the prefix sum of d up to it. Range sums need a second tree holding d[x] * x.
+snippets: [ds.fenwick-range-update.point-query, ds.fenwick-range-update.range-sum]
+related: [ds.fenwick-tree]
+questions:
+  - id: c1
+    type: choice
+    prompt: "`diff` is a difference array: value i is `diff[0] + diff[1] + ... + diff[i]`. Which code adds `d` to every value from index l to index r?"
+    setup: |
+      from itertools import accumulate
+
+      diff = [0] * 6
+      l, r, d = 1, 3, 3
+    options:
+      - code: |
+          diff[l] += d
+          diff[r + 1] -= d
+        correct: true
+      - code: |
+          diff[l] += d
+          diff[r] -= d
+        why: The -d at r cancels the change at r itself, so the last value of the range misses it.
+      - code: |
+          for i in range(l, r + 1):
+              diff[i] += d
+        why: In a difference array every slot feeds all later values, so the prefix sums ramp up (3, 6, 9) instead of rising by 3 once; it is also O(r - l).
+      - code: |
+          diff[l - 1] += d
+          diff[r] -= d
+        why: Shifted one slot left, the change starts at l - 1, outside the range, and stops before r.
+    verify: {check: "list(accumulate(diff))[:5] == [0, 3, 3, 3, 0]"}
+
+  - id: p1
+    type: predict
+    prompt: What is `diff` after both range additions?
+    code: |
+      diff = [0] * 6
+      for l, r, d in [(0, 2, 4), (1, 4, -1)]:
+          diff[l] += d
+          diff[r + 1] -= d
+      diff
+    answer: "[4, -1, 0, -4, 0, 1]"
+    notes: Its prefix sums [4, 3, 3, -1, -1, 0] are the values; the Fenwick tree stores diff so those prefix sums take O(log n).
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `range_sum` is right after any range additions. `b1` holds the difference array d and `b2` holds d[x] * x for every x.
+    template: |
+      class RangeSumFenwick:
+          def __init__(self, n: int) -> None:
+              self.b1 = [0] * (n + 2)
+              self.b2 = [0] * (n + 2)
+
+          def _add(self, tree: list[int], i: int, delta: int) -> None:
+              i += 1
+              while i < len(tree):
+                  tree[i] += delta
+                  i += i & -i
+
+          def _sum(self, tree: list[int], i: int) -> int:
+              i += 1
+              res = 0
+              while i > 0:
+                  res += tree[i]
+                  i -= i & -i
+              return res
+
+          def range_add(self, l: int, r: int, delta: int) -> None:
+              self._add(self.b1, l, delta)
+              self._add(self.b1, r + 1, -delta)
+              self._add(self.b2, l, {{delta * l}})
+              self._add(self.b2, r + 1, {{-delta * (r + 1)}})
+
+          def prefix_sum(self, i: int) -> int:
+              return {{self._sum(self.b1, i) * (i + 1) - self._sum(self.b2, i)}}
+
+          def range_sum(self, l: int, r: int) -> int:
+              return self.prefix_sum(r) - self.prefix_sum(l - 1)
+    tests: |
+      import random
+
+
+      def test_range_sum():
+          ft = RangeSumFenwick(5)
+          ft.range_add(1, 3, 4)
+          ft.range_add(0, 4, -1)
+          ft.range_add(3, 4, 10)
+          assert ft.range_sum(0, 4) == 27
+          assert ft.range_sum(1, 2) == 6
+          assert ft.range_sum(4, 4) == 9
+          assert ft.prefix_sum(-1) == 0
+
+
+      def test_matches_brute_force():
+          rng = random.Random(113)
+          n = 13
+          values = [0] * n
+          ft = RangeSumFenwick(n)
+          for _ in range(200):
+              l = rng.randrange(n)
+              r = rng.randrange(l, n)
+              delta = rng.randint(-6, 6)
+              for i in range(l, r + 1):
+                  values[i] += delta
+              ft.range_add(l, r, delta)
+              ql = rng.randrange(n)
+              qr = rng.randrange(ql, n)
+              assert ft.range_sum(ql, qr) == sum(values[ql : qr + 1])
+    notes: The sum of values 0..i is the sum over x <= i of d[x] * (i - x + 1), which splits into (i + 1) * sum(d[x]) minus sum(d[x] * x); each part is one prefix query.
+
+  - id: w1
+    type: write
+    prompt: Using the `FenwickTree` above (point `update(i, delta)` and prefix `query(i)`), write `class RangeAdd` with `__init__(self, n)`, `range_add(self, l, r, delta)` (add delta to every value in l..r) and `point_query(self, i)` (the current value at i). All n values start at 0; both operations must be O(log n).
+    setup: |
+      class FenwickTree:
+          def __init__(self, n: int) -> None:
+              self.tree = [0] * (n + 1)
+
+          def update(self, i: int, delta: int) -> None:
+              i += 1
+              while i < len(self.tree):
+                  self.tree[i] += delta
+                  i += i & -i
+
+          def query(self, i: int) -> int:
+              i += 1
+              res = 0
+              while i > 0:
+                  res += self.tree[i]
+                  i -= i & -i
+              return res
+    answer: |
+      class RangeAdd:
+          def __init__(self, n):
+              self.ft = FenwickTree(n + 1)
+
+          def range_add(self, l, r, delta):
+              self.ft.update(l, delta)
+              self.ft.update(r + 1, -delta)
+
+          def point_query(self, i):
+              return self.ft.query(i)
+    tests: |
+      import random
+
+
+      def test_point_values():
+          ra = RangeAdd(5)
+          ra.range_add(1, 3, 4)
+          ra.range_add(0, 4, -1)
+          ra.range_add(3, 4, 10)
+          assert [ra.point_query(i) for i in range(5)] == [-1, 3, 3, 13, 9]
+
+
+      def test_single_slot():
+          ra = RangeAdd(1)
+          ra.range_add(0, 0, 7)
+          assert ra.point_query(0) == 7
+
+
+      def test_matches_brute_force():
+          rng = random.Random(5)
+          n = 12
+          values = [0] * n
+          ra = RangeAdd(n)
+          for _ in range(200):
+              l = rng.randrange(n)
+              r = rng.randrange(l, n)
+              delta = rng.randint(-6, 6)
+              for i in range(l, r + 1):
+                  values[i] += delta
+              ra.range_add(l, r, delta)
+              i = rng.randrange(n)
+              assert ra.point_query(i) == values[i]
+
+  - id: fx1
+    type: fix
+    symptom: After `range_add(1, 3, 4)` on five zeros, `point_query(3)` returns 0 instead of 4; the other values are right.
+    buggy: |
+      class RangeAddFenwick:
+          def __init__(self, n: int) -> None:
+              self.tree = [0] * (n + 2)
+
+          def _add(self, i: int, delta: int) -> None:
+              i += 1
+              while i < len(self.tree):
+                  self.tree[i] += delta
+                  i += i & -i
+
+          def range_add(self, l: int, r: int, delta: int) -> None:
+              self._add(l, delta)
+              self._add(r, -delta)
+
+          def point_query(self, i: int) -> int:
+              i += 1
+              res = 0
+              while i > 0:
+                  res += self.tree[i]
+                  i -= i & -i
+              return res
+    answer: |
+      class RangeAddFenwick:
+          def __init__(self, n: int) -> None:
+              self.tree = [0] * (n + 2)
+
+          def _add(self, i: int, delta: int) -> None:
+              i += 1
+              while i < len(self.tree):
+                  self.tree[i] += delta
+                  i += i & -i
+
+          def range_add(self, l: int, r: int, delta: int) -> None:
+              self._add(l, delta)
+              self._add(r + 1, -delta)
+
+          def point_query(self, i: int) -> int:
+              i += 1
+              res = 0
+              while i > 0:
+                  res += self.tree[i]
+                  i -= i & -i
+              return res
+    tests: |
+      import random
+
+
+      def test_point_values():
+          ft = RangeAddFenwick(5)
+          ft.range_add(1, 3, 4)
+          assert [ft.point_query(i) for i in range(5)] == [0, 4, 4, 4, 0]
+          ft.range_add(0, 4, -1)
+          ft.range_add(3, 4, 10)
+          assert [ft.point_query(i) for i in range(5)] == [-1, 3, 3, 13, 9]
+
+
+      def test_matches_brute_force():
+          rng = random.Random(113)
+          for n in (6, 13):
+              values = [0] * n
+              ft = RangeAddFenwick(n)
+              for _ in range(150):
+                  l = rng.randrange(n)
+                  r = rng.randrange(l, n)
+                  delta = rng.randint(-6, 6)
+                  for i in range(l, r + 1):
+                      values[i] += delta
+                  ft.range_add(l, r, delta)
+                  i = rng.randrange(n)
+                  assert ft.point_query(i) == values[i]

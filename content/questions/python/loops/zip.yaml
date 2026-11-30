@@ -1,0 +1,87 @@
+id: py.loops.zip
+title: zip and neighbour pairs
+topic: iteration
+tags: [zip]
+difficulty: medium
+notes: zip pairs items position by position and stops at the shortest input; zip(a, a[1:]) or pairwise(a) gives each element with the one after it.
+preamble: |
+  import itertools
+  from itertools import pairwise
+questions:
+  - id: zip-pairs
+    type: write
+    prompt: Pair `s` with `nums` as a list of tuples.
+    setup: |
+      s = "abc"
+      nums = [1, 2, 3]
+    answer: |
+      list(zip(s, nums))
+    expect: "[('a', 1), ('b', 2), ('c', 3)]"
+    difficulty: easy
+    tags: [seed]
+    notes: zip is lazy; wrap it in list() to see the pairs.
+
+  - id: zip-truncation
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      names = ["ann", "bob", "cy"]
+      ages = [31, 25]
+      dict(zip(names, ages))
+    answer: '{"ann": 31, "bob": 25}'
+    difficulty: medium
+    notes: zip drops the extras of the longer input silently; zip(..., strict=True) raises ValueError instead (3.10+).
+
+  - id: adjacent-pairs-zip
+    type: write
+    prompt: Adjacent pairs of `a` as a list of tuples, with `zip` and a slice.
+    setup: |
+      a = [1, 2, 3, 4]
+    answer: |
+      list(zip(a, a[1:]))
+    expect: "[(1, 2), (2, 3), (3, 4)]"
+    requires: [zip, Slice]
+    difficulty: medium
+    tags: [seed]
+    notes: a[1:] is one shorter, and zip stops at the shorter input, so the last element is never paired with nothing.
+
+  - id: pairwise-diffs
+    type: write
+    prompt: Build `diffs`, each value of `a` minus the one before it, with one comprehension over `pairwise` (Python 3.10+).
+    setup: |
+      a = [1, 4, 2, 6]
+    answer: |
+      diffs = [y - x for x, y in pairwise(a)]
+    check: diffs == [3, -2, 4] and a == [1, 4, 2, 6]
+    requires: [ListComp, pairwise]
+    difficulty: easy
+    tags: [python-3.10]
+    notes: itertools.pairwise(a) yields the same pairs as zip(a, a[1:]) without copying the list.
+
+  - id: c1
+    type: choice
+    prompt: Which expression counts the places where a value of `a` is bigger than the one just before it?
+    setup: |
+      a = [3, 1, 4, 1, 5, 9]
+    options:
+      - code: sum(y > x for x, y in zip(a, a[1:]))
+        correct: true
+      - code: sum(y > x for x, y in zip(a[1:], a))
+        why: The arguments are swapped, so each pair is (next, previous) and it counts the drops instead.
+      - code: sum(y > x for x, y in zip(a, a[:-1]))
+        why: a[:-1] starts at the same index as a, so every value is compared with itself.
+      - code: sum(a[i + 1] > a[i] for i in range(len(a)))
+        why: The last index has no next element, so a[i + 1] raises IndexError.
+    verify: {expect: 3}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the loop header so it walks `names` and `scores` side by side.
+    setup: |
+      names = ["ann", "bob"]
+      scores = [3, 5]
+    template: |
+      lines = []
+      for {{name, score}} in {{zip(names, scores)}}:
+          lines.append(f"{name}={score}")
+    check: lines == ["ann=3", "bob=5"]

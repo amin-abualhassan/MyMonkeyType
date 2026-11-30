@@ -12,6 +12,7 @@
 # variant_of: lc.climbing-stairs
 # drill_type: resolve
 # recall: true
+# requires: [List]
 # prompt: Re-solve Climbing Stairs from a blank editor, in this style - a dp list of
 #   n + 1 entries where dp[i] counts the ways to stand on step i.
 # notes: dp[0] = dp[1] = 1 and dp[i] = dp[i - 1] + dp[i - 2]. The table makes the

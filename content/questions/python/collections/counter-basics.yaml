@@ -1,0 +1,100 @@
+id: py.collections.counter-basics
+title: "Counter: counting, missing keys, most_common"
+topic: collections
+tags: [counter]
+difficulty: easy
+notes: Counter(iterable) counts every item in one pass. A missing key reads as 0 without being added, `update` adds counts instead of replacing them, and `most_common(k)` gives the top k.
+preamble: |
+  from collections import Counter, OrderedDict, defaultdict, deque, namedtuple
+questions:
+  - id: counter-missing-key
+    type: write
+    prompt: Count the letters of `s` into `count` with `Counter`, then look up the count of `'z'`.
+    setup: |
+      s = "banana"
+    answer: |
+      count = Counter(s)
+      count["z"]
+    expect: "0"
+    check: "count == {'a': 3, 'n': 2, 'b': 1} and type(count) is Counter and 'z' not in count and rerun(s='pizza') == 2"
+    requires: [Counter]
+    difficulty: easy
+    tags: [seed]
+    notes: A missing key reads as 0 and, unlike a defaultdict, is not inserted.
+
+  - id: most-common
+    type: write
+    prompt: The 2 most common letters in `count`, with their counts.
+    setup: |
+      count = Counter("banana")
+    answer: |
+      count.most_common(2)
+    expect: "[('a', 3), ('n', 2)]"
+    difficulty: easy
+    tags: [seed]
+    notes: "`most_common(k)` sorts by count, largest first, ties in first-seen order; O(n log k)."
+
+  - id: expand-elements
+    type: write
+    prompt: Expand `count` into a sorted list with one entry per occurrence, using `elements`.
+    setup: |
+      count = Counter({"b": 2, "a": 1})
+    answer: |
+      sorted(count.elements())
+    expect: "['a', 'b', 'b']"
+    requires: [elements]
+    difficulty: easy
+    notes: "`elements()` repeats each key by its count (skipping counts below 1) and returns an iterator."
+
+  - id: update-and-total
+    type: write
+    prompt: Add the letters of `more` into `count` with `update`, then give the sum of all its counts.
+    setup: |
+      count = Counter("ab")
+      more = "bcc"
+    answer: |
+      count.update(more)
+      count.total()
+    expect: "5"
+    check: "count == {'a': 1, 'b': 2, 'c': 2} and more == 'bcc'"
+    requires: [update]
+    difficulty: easy
+    notes: Counter `update` adds counts (a dict's `update` would replace them).
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      c = Counter("abba")
+      c["z"]
+      d = defaultdict(int, c)
+      d["z"]
+      (len(c), len(d))
+    answer: (2, 3)
+    notes: Reading a missing key of a Counter gives 0 and leaves it out; a defaultdict creates the key on first read.
+
+  - id: c1
+    type: choice
+    prompt: "`count` holds `Counter('ab')`. Which line adds the letters of `'bc'` to it, so that `'b'` is counted twice?"
+    setup: |
+      count = Counter("ab")
+    options:
+      - code: count.update("bc")
+        correct: true
+      - code: count = Counter("bc")
+        why: That builds a new Counter and throws the old counts away, so `'a'` is gone and `'b'` is 1.
+      - code: count["bc"] += 1
+        why: That counts the whole string `'bc'` as one key; its letters are not counted.
+      - code: count |= Counter("bc")
+        why: "`|` keeps the larger of the two counts, so `'b'` stays at 1 instead of adding up to 2."
+    verify: {check: "count == {'a': 1, 'b': 2, 'c': 1}"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `top_two` lists the two most frequent words of `words`, most frequent first.
+    setup: |
+      words = ["red", "blue", "red", "green", "blue", "red"]
+    template: |
+      count = {{Counter(words)}}
+      top_two = [w for w, _ in count.{{most_common(2)}}]
+    check: top_two == ["red", "blue"]

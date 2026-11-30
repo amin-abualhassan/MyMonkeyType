@@ -1,0 +1,64 @@
+id: py.numbers.math-module
+title: Exact integer helpers in math
+topic: number-theory
+tags: [math]
+difficulty: easy
+notes: math.gcd, lcm, isqrt, comb, perm and factorial work on ints exactly, with no float rounding; prefer math.isqrt(x) to int(x ** 0.5), which can be off by one for big x.
+preamble: |
+  import math
+questions:
+  - id: gcd-lcm
+    type: write
+    prompt: The greatest common divisor and least common multiple of `a` and `b`, as a tuple, with `math`.
+    setup: |
+      a, b = 12, 18
+    answer: |
+      (math.gcd(a, b), math.lcm(a, b))
+    expect: (6, 36)
+    requires: [math]
+    difficulty: easy
+    notes: "`math.lcm` needs Python 3.9+; by hand it is `a * b // gcd(a, b)`. Euclid's gcd is O(log min(a, b))."
+
+  - id: perfect-squares
+    type: write
+    prompt: Keep the perfect squares in `nums`, testing each with `math.isqrt`.
+    setup: |
+      nums = [16, 17, 0, 1, 26, 25]
+    answer: |
+      [x for x in nums if math.isqrt(x) ** 2 == x]
+    expect: "[16, 0, 1, 25]"
+    requires: [isqrt]
+    difficulty: medium
+    notes: "`math.isqrt` is the exact integer square root; `int(x ** 0.5)` goes through a float and can be off by one for big x."
+
+  - id: comb-factorial
+    type: write
+    prompt: The number of ways to choose `k` of `n` items and the number of ways to order all `n`, as a tuple, with `math`.
+    setup: |
+      n, k = 5, 2
+    answer: |
+      (math.comb(n, k), math.factorial(n))
+    expect: (10, 120)
+    requires: [math]
+    difficulty: easy
+    notes: "`math.comb(n, k)` is n! / (k! (n - k)!) computed exactly; `math.perm(n, k)` counts ordered picks."
+
+  - id: p1
+    type: predict
+    code: |
+      (math.isqrt(15), math.isqrt(16), math.comb(4, 2), math.perm(4, 2))
+    answer: (3, 4, 6, 12)
+
+  - id: c1
+    type: choice
+    prompt: Without `math.lcm`, which expression gives the least common multiple of `a` and `b` as an int?
+    setup: |
+      a, b = 4, 6
+    options:
+      - code: a * b // math.gcd(a, b)
+        correct: true
+      - code: a * b / math.gcd(a, b)
+        why: "`/` always returns a float, so this gives 12.0 rather than the int 12."
+      - code: a * b
+        why: The product counts the shared factor twice; dividing by the gcd removes it.
+    verify: {expect: 12}

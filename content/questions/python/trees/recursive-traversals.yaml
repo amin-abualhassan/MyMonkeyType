@@ -1,0 +1,136 @@
+id: py.trees.recursive-traversals
+title: Preorder, inorder and postorder, recursively
+topic: binary-tree
+tags: [binary-tree, traversal, recursion]
+difficulty: easy
+notes: The three depth-first orders differ only in where the node goes, before its subtrees (pre),
+  between them (in) or after them (post). On a BST, inorder visits the values in sorted order.
+preamble: |
+  from collections import deque
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+
+
+  def build(vals):
+      if not vals or vals[0] is None:
+          return None
+      root = TreeNode(vals[0])
+      q = deque([root])
+      i = 1
+      while q and i < len(vals):
+          node = q.popleft()
+          if vals[i] is not None:
+              node.left = TreeNode(vals[i])
+              q.append(node.left)
+          i += 1
+          if i < len(vals) and vals[i] is not None:
+              node.right = TreeNode(vals[i])
+              q.append(node.right)
+          i += 1
+      return root
+
+
+  def shape(node):
+      if not node:
+          return None
+      return (node.val, shape(node.left), shape(node.right))
+questions:
+  - id: preorder-recursive
+    type: write
+    prompt: Write `preorder(node)` returning the values in node, left, right order, recursively, by joining
+      the lists of the two subtrees.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def preorder(node):
+          if not node:
+              return []
+          return [node.val] + preorder(node.left) + preorder(node.right)
+    check: preorder(root) == [1, 2, 4, 5, 3] and preorder(None) == [] and preorder(build([1, None, 2, 3]))
+      == [1, 2, 3]
+    forbids: [While]
+    difficulty: easy
+    tags: [traversal]
+    notes: An empty subtree gives an empty list. Each `+` copies, so a skewed tree costs O(n^2); one shared
+      `res` is O(n).
+
+  - id: inorder-recursive
+    type: write
+    prompt: Write `inorder(root)` returning the values in left, node, right order, with an inner recursive
+      `dfs(node)` that appends to a list `res`.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def inorder(root):
+          res = []
+
+          def dfs(node):
+              if not node:
+                  return
+              dfs(node.left)
+              res.append(node.val)
+              dfs(node.right)
+
+          dfs(root)
+          return res
+    check: inorder(root) == [4, 2, 5, 1, 3] and inorder(None) == [] and inorder(build([2, 1, 3])) == [1,
+      2, 3]
+    requires: [dfs, append]
+    difficulty: easy
+    tags: [traversal]
+    notes: One shared `res` keeps it O(n). On a BST, inorder visits the values in sorted order.
+
+  - id: postorder-recursive
+    type: write
+    prompt: Write `postorder(node)` returning the values in left, right, node order, recursively.
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    answer: |
+      def postorder(node):
+          if not node:
+              return []
+          return postorder(node.left) + postorder(node.right) + [node.val]
+    check: postorder(root) == [4, 5, 2, 3, 1] and postorder(None) == [] and postorder(build([2, 1, 3]))
+      == [1, 3, 2]
+    forbids: [While]
+    difficulty: easy
+    tags: [traversal]
+    notes: The node comes after both subtrees, the order for anything that needs its children's answers
+      first (height, freeing a tree).
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      root = TreeNode(1, TreeNode(2, None, TreeNode(4)), TreeNode(3, TreeNode(5)))
+
+
+      def order(node):
+          if not node:
+              return []
+          return order(node.left) + [node.val] + order(node.right)
+
+
+      order(root)
+    answer: "[2, 4, 1, 5, 3]"
+    notes: Inorder; 2 has no left child, so it comes before its right child 4, and the 5 under 3 comes before 3.
+
+  - id: c1
+    type: choice
+    prompt: Which traversal lists this tree's values as `[4, 5, 2, 3, 1]`?
+    setup: |
+      root = TreeNode(1, TreeNode(2, TreeNode(4), TreeNode(5)), TreeNode(3))
+    options:
+      - text: Postorder (left, right, node)
+        correct: true
+      - text: Preorder (node, left, right)
+        why: Preorder starts with the root, giving [1, 2, 4, 5, 3].
+      - text: Inorder (left, node, right)
+        why: Inorder puts each node between its subtrees, giving [4, 2, 5, 1, 3].
+      - text: Level order (breadth-first)
+        why: Level order goes top down, one depth at a time, giving [1, 2, 3, 4, 5].

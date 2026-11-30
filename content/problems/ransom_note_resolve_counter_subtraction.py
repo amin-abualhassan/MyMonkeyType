@@ -12,6 +12,8 @@
 # variant_of: lc.ransom-note
 # drill_type: resolve
 # recall: true
+# requires: [Counter]
+# forbids: [For]
 # prompt: Re-solve Ransom Note from a blank editor, in this style - subtract a Counter
 #   of the magazine from a Counter of the note; the note can be built exactly when
 #   nothing is left over.

@@ -1,0 +1,72 @@
+id: py.conditions.comparisons
+title: Chained comparisons, in and infinity
+topic: control-flow
+tags: [comparison]
+difficulty: medium
+notes: "`0 <= r < rows` is `0 <= r and r < rows` with `r` evaluated once; `in` follows the container (a dict's keys, a string's substrings, a range by arithmetic); `float(\"inf\")` loses every `<`, so it starts a running minimum."
+questions:
+  - id: chained-bounds
+    type: write
+    prompt: Keep the cells `(r, c)` of `cells` that lie inside a `rows` x `cols` grid, using chained comparisons.
+    setup: |
+      rows, cols = 3, 4
+      cells = [(0, 0), (2, 3), (3, 1), (-1, 2), (1, 4)]
+    answer: |
+      [(r, c) for r, c in cells if 0 <= r < rows and 0 <= c < cols]
+    expect: "[(0, 0), (2, 3)]"
+    difficulty: medium
+    notes: "`0 <= r < rows` means `0 <= r and r < rows` with `r` evaluated once; the house bounds check for grid neighbours."
+
+  - id: in-operator
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      d = {"a": 1, "b": 2}
+      (1 in d, "ell" in "hello", 10 in range(10), 9 in range(0, 10, 3))
+    answer: (False, True, False, True)
+    difficulty: medium
+    notes: "`in` checks a dict's keys (use `d.values()` for values), a string's substrings, and a range by O(1) arithmetic with the stop excluded."
+
+  - id: running-min
+    type: write
+    prompt: Compute the minimum of `nums` into `m` with a loop that starts from infinity (no `min(nums)`).
+    setup: |
+      nums = [5, 3, 8]
+    answer: |
+      m = float("inf")
+      for x in nums:
+          m = min(m, x)
+    check: m == 3
+    requires: [For, float]
+    difficulty: easy
+    tags: [seed]
+    notes: Infinity loses every comparison, so the first item always replaces it; for a running maximum start from `-float("inf")`.
+
+  - id: c1
+    type: choice
+    prompt: For each cell of `cells`, which expression says whether it lies inside a `rows` x `cols` grid?
+    setup: |
+      rows, cols = 2, 3
+      cells = [(0, 2), (2, 0), (1, -1), (1, 1)]
+    options:
+      - code: "[0 <= r < rows and 0 <= c < cols for r, c in cells]"
+        correct: true
+      - code: "[0 <= r <= rows and 0 <= c <= cols for r, c in cells]"
+        why: "`<=` on the upper bound lets in `r == rows`, one past the last row."
+      - code: "[0 <= r < rows or 0 <= c < cols for r, c in cells]"
+        why: "`or` accepts a cell when just one of its coordinates is in range."
+      - code: "[r < rows and c < cols for r, c in cells]"
+        why: Without the lower bound a negative index slips through, and `grid[-1]` silently reads the last row.
+    verify: {expect: "[True, False, False, True]"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `best` ends up as the largest value in `nums`, starting from a value every number beats (the numbers may all be negative; an empty list leaves the start value).
+    setup: |
+      nums = [-7, -3, -9]
+    template: |
+      best = {{-float("inf")}}
+      for x in nums:
+          if {{x > best}}:
+              best = x
+    check: best == -3 and rerun(nums=[]).best == -float("inf") and rerun(nums=[2, 9, 4]).best == 9

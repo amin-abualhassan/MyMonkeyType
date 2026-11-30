@@ -12,6 +12,7 @@
 # variant_of: lc.maximum-subarray
 # drill_type: resolve
 # recall: true
+# forbids: [min]
 # prompt: Re-solve Maximum Subarray from a blank editor, in this style - Kadane, where
 #   the best sum ending at each element either extends the previous run or restarts.
 # notes: cur = max(x, cur + x) drops a negative prefix; res starts at nums[0] so an

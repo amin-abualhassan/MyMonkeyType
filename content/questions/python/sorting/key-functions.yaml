@@ -1,0 +1,97 @@
+id: py.sorting.key-functions
+title: Sorting with a key function
+topic: sorting
+tags: [sorting, key]
+difficulty: easy
+notes: "`key=` maps each item to the value that gets compared, computed once per item. Pass the function itself (`len`, `str.lower`, `itemgetter(1)`, a lambda), not a call; `sorted` returns a new list and `.sort` works in place and returns None."
+preamble: |
+  from functools import cmp_to_key
+  from operator import itemgetter
+questions:
+  - id: by-length
+    type: write
+    prompt: Sort `words` by length into a new list, without a lambda.
+    setup: |
+      words = ["ccc", "a", "bb"]
+    answer: |
+      sorted(words, key=len)
+    expect: "['a', 'bb', 'ccc']"
+    requires: [key=]
+    forbids: [Lambda]
+    difficulty: easy
+    tags: [seed]
+    notes: Pass the function itself, `key=len`, not a call; each item's length is computed once.
+
+  - id: by-second-item
+    type: write
+    prompt: Sort `pairs` by the letter (the second item) into a new list.
+    setup: |
+      pairs = [(1, "b"), (2, "a"), (3, "c")]
+    answer: |
+      sorted(pairs, key=lambda p: p[1])
+    expect: "[(2, 'a'), (1, 'b'), (3, 'c')]"
+    difficulty: easy
+    tags: [seed]
+    notes: The key maps each item to what gets compared; `itemgetter(1)` does the same as the lambda.
+
+  - id: case-insensitive
+    type: write
+    prompt: Sort `words` alphabetically ignoring case, into a new list, without a lambda.
+    setup: |
+      words = ["banana", "apple", "Cherry"]
+    answer: |
+      sorted(words, key=str.lower)
+    expect: "['apple', 'banana', 'Cherry']"
+    requires: [key=]
+    forbids: [Lambda]
+    difficulty: easy
+    notes: A method like `str.lower` works as a key; a plain sort puts every capital before every lowercase letter.
+
+  - id: intervals-by-end
+    type: write
+    prompt: Sort `intervals` in place by end time, the order greedy interval scheduling needs.
+    setup: |
+      intervals = [[1, 4], [2, 3], [3, 6], [5, 7]]
+    answer: |
+      intervals.sort(key=lambda x: x[1])
+    check: intervals == [[2, 3], [1, 4], [3, 6], [5, 7]]
+    difficulty: easy
+    notes: Picking the most non-overlapping intervals sorts by end; `.sort` works in place and returns None.
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      words = ["b", "A", "c", "B"]
+      (sorted(words), sorted(words, key=str.lower))
+    answer: (['A', 'B', 'b', 'c'], ['A', 'b', 'B', 'c'])
+    notes: Plain string order puts every capital first; with `key=str.lower` "b" and "B" tie and keep their input order.
+
+  - id: c1
+    type: choice
+    prompt: Which expression gives the words of `words` sorted by length, as a list?
+    setup: |
+      words = ["kiwi", "fig", "banana"]
+    options:
+      - code: sorted(words, key=len)
+        correct: true
+      - code: sorted(words, key=len(words))
+        why: That calls len once, on the whole list, and passes the number 3 as the key; an int isn't callable, so it raises TypeError.
+      - code: sorted(words, len)
+        why: sorted accepts the key only as a keyword argument; passed by position it raises TypeError.
+      - code: sorted(len(w) for w in words)
+        why: That sorts the lengths themselves, giving [3, 4, 6] instead of the words.
+      - code: words.sort(key=len)
+        why: "`.sort` sorts the list in place and returns None, so the expression's value is None."
+    verify: {expect: "['fig', 'kiwi', 'banana']"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank with an `itemgetter` key so `ranked` lists the (name, age, city) rows by age, youngest first.
+    setup: |
+      rows = [("ann", 31, "oslo"), ("bo", 25, "rome"), ("cy", 40, "lima")]
+    template: |
+      ranked = sorted(rows, key={{itemgetter(1)}})
+    check: ranked == [("bo", 25, "rome"), ("ann", 31, "oslo"), ("cy", 40, "lima")]
+    blanks:
+      - {requires: [itemgetter]}

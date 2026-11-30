@@ -1,0 +1,136 @@
+id: problem.detect-squares
+title: Detect Squares
+topic: design
+difficulty: medium
+notes: Treat each stored point as the corner diagonal to the query (|dx| == |dy|, both non-zero) and multiply
+  by the counts of the two remaining corners. A Counter gives 0 for a missing key without inserting it.
+snippets:
+- lc.detect-squares
+preamble: |
+  import random
+  from collections import Counter
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Build a structure that collects points on a plane, repeats allowed. add(point) stores one more
+    copy of [x, y]. count(point) reports in how many ways three stored points (each copy counted separately)
+    complete an axis-aligned square of positive area with the query point as the fourth corner.
+  answer:
+  - counting
+  - hashing
+  - design
+  distractors:
+  - pattern: top-k
+    why: Nothing asks for the most frequent points; a query multiplies the counts of specific corners.
+  - pattern: prefix-sum
+    why: 2-D running sums count points inside a rectangle, not copies at the exact corners of a square.
+  - pattern: sweep-line
+    why: Sweeping over sorted points suits overlaps and intervals, while a query only needs counts at
+      three exact positions.
+- id: complexity
+  type: complexity
+  prompt: Time and extra space of one `count` call, when n distinct points are stored?
+  code: |
+    def count(self, point: List[int]) -> int:
+        px, py = point
+        res = 0
+        for (x, y), cnt in self.points.items():
+            if abs(px - x) != abs(py - y) or x == px:
+                continue
+            res += cnt * self.points[(x, py)] * self.points[(px, y)]
+        return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `count` only uses a stored point as the diagonal corner of a real square,
+    and multiplies in the copies of the other two corners.
+  template: |
+    class DetectSquares:
+        def __init__(self):
+            self.points = Counter()
+
+        def add(self, point: List[int]) -> None:
+            self.points[tuple(point)] += 1
+
+        def count(self, point: List[int]) -> int:
+            px, py = point
+            res = 0
+            for (x, y), cnt in self.points.items():
+                {{if abs(px - x) != abs(py - y) or x == px:}}
+                    continue
+                {{res += cnt * self.points[(x, py)] * self.points[(px, y)]}}
+            return res
+  tests: |
+    def brute_count(added, point):
+        px, py = point
+        res = 0
+        for side in range(1, 12):
+            for sx in (1, -1):
+                for sy in (1, -1):
+                    qx, qy = px + sx * side, py + sy * side
+                    res += (
+                        added.count([qx, py])
+                        * added.count([px, qy])
+                        * added.count([qx, qy])
+                    )
+        return res
+
+
+    def test_single_square_and_duplicates():
+        ds = DetectSquares()
+        ds.add([1, 1])
+        ds.add([1, 4])
+        ds.add([4, 1])
+        assert ds.count([4, 4]) == 1
+        assert ds.count([4, 5]) == 0
+        ds.add([1, 4])
+        assert ds.count([4, 4]) == 2
+        ds.add([4, 1])
+        assert ds.count([4, 4]) == 4
+
+
+    def test_no_area_and_rectangles():
+        ds = DetectSquares()
+        assert ds.count([0, 0]) == 0
+        ds.add([2, 2])
+        ds.add([2, 2])
+        ds.add([2, 2])
+        assert ds.count([2, 2]) == 0
+        ds.add([0, 0])
+        ds.add([0, 3])
+        ds.add([5, 0])
+        assert ds.count([5, 3]) == 0
+        assert len(ds.points) == 4
+
+
+    def test_query_point_need_not_be_stored():
+        ds = DetectSquares()
+        for p in ([0, 0], [0, 2], [2, 0], [4, 0], [4, 2], [2, 4], [4, 4], [0, 4]):
+            ds.add(p)
+        assert ds.count([2, 2]) == 4
+        ds.add([2, 2])
+        assert ds.count([0, 0]) == 2
+- id: order
+  type: parsons
+  prompt: '`points` counts the stored copies of each point. Order the lines so `res` is the number of
+    ways three stored points complete a square of positive area with `(px, py)`.'
+  setup: |
+    points = Counter(
+        {(0, 0): 1, (0, 2): 2, (2, 0): 1, (2, 2): 1, (1, 1): 1, (0, 4): 1, (2, 4): 1, (3, 0): 1}
+    )
+    px, py = 2, 2
+  answer: |
+    res = 0
+    for (x, y), cnt in points.items():
+        if abs(px - x) != abs(py - y) or x == px:
+            continue
+        res += cnt * points[(x, py)] * points[(px, y)]
+  distractors:
+  - code: 'if abs(px - x) != abs(py - y):'
+    why: Without excluding x == px, the query point's own copies count as a square of zero area.
+  - code: res += points[(x, py)] * points[(px, y)]
+    why: Every copy of the diagonal corner makes its own squares, so multiply by cnt too.
+  indent: user
+  check: res == 4 and len(points) == 8

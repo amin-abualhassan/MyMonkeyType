@@ -12,6 +12,7 @@
 # variant_of: lc.plus-one
 # drill_type: resolve
 # recall: true
+# requires: [Mod]
 # prompt: Re-solve Plus One from a blank editor, in this style - a carry that starts
 #   at 1 and a loop from the last digit: each digit becomes (digit + carry) % 10 and
 #   the carry (digit + carry) // 10; a carry still left at the end goes in front.

@@ -1,0 +1,82 @@
+id: py.dicts.setdefault
+title: setdefault returns the stored value
+topic: hashing
+tags: [dict, grouping]
+difficulty: medium
+notes: "`d.setdefault(k, default)` inserts `default` only when `k` is missing and always returns the value stored under `k`, so `d.setdefault(k, []).append(x)` grows the dict's own list."
+related: [py.dicts.get-default]
+questions:
+  - id: group-with-setdefault
+    type: write
+    prompt: Group `words` into a dict `groups` keyed by each word's sorted letters (as a string), using `setdefault`.
+    setup: |
+      words = ["eat", "tea", "tan"]
+    answer: |
+      groups = {}
+      for w in words:
+          groups.setdefault("".join(sorted(w)), []).append(w)
+    check: "groups == {'aet': ['eat', 'tea'], 'ant': ['tan']}"
+    requires: [setdefault]
+    difficulty: medium
+    tags: [seed]
+    notes: "`setdefault` inserts the empty list only when the key is missing and returns the stored list, so `.append` grows the dict's list."
+
+  - id: nested-setdefault
+    type: write
+    prompt: |-
+      Build `graph`, a dict of dicts with `graph[u][v] == w` for every edge in
+      `edges`, using `setdefault` to create the inner dicts.
+    setup: |
+      edges = [("a", "b", 3), ("a", "c", 1), ("b", "c", 2)]
+    answer: |
+      graph = {}
+      for u, v, w in edges:
+          graph.setdefault(u, {})[v] = w
+    check: "graph == {'a': {'b': 3, 'c': 1}, 'b': {'c': 2}}"
+    requires: [setdefault]
+    difficulty: hard
+    notes: "`setdefault(u, {})` returns the inner dict (new or existing), so you can assign into it on the same line."
+
+  - id: p1
+    type: predict
+    code: |
+      d = {"a": [1]}
+      x = d.setdefault("a", [])
+      y = d.setdefault("b", [])
+      y.append(2)
+      d, x
+    answer: "({'a': [1], 'b': [2]}, [1])"
+    notes: For an existing key `setdefault` ignores the default and returns the stored list; for a new key it stores the default and returns that same object.
+
+  - id: fx1
+    type: fix
+    prompt: This should group `words` by their first letter. Fix it.
+    symptom: "`groups` is still empty afterwards; every word goes into a list that is thrown away."
+    setup: |
+      words = ["ant", "bee", "ape"]
+      groups = {}
+    buggy: |
+      for w in words:
+          groups.get(w[0], []).append(w)
+    answer: |
+      for w in words:
+          groups.setdefault(w[0], []).append(w)
+    check: "groups == {'a': ['ant', 'ape'], 'b': ['bee']}"
+    notes: "`get` returns the default without storing it, so the appended list never reaches the dict."
+
+  - id: c1
+    type: choice
+    prompt: "`index` maps each word to the lines it appears on. Which line records that `w` is on line `i`, whether or not `w` is a key yet?"
+    setup: |
+      index = {"a": [1]}
+      w, i = "a", 3
+    options:
+      - code: index.setdefault(w, []).append(i)
+        correct: true
+      - code: index.get(w, []).append(i)
+        why: get hands back the default without storing it, so for a new word the line number goes into a list that is thrown away.
+      - code: index.setdefault(w, [i])
+        why: The default is used only for a new key; for a word already there it returns the stored list and adds nothing.
+      - code: index[w].append(i)
+        why: Plain indexing raises KeyError the first time a word shows up.
+    verify: {check: "index == {'a': [1, 3]} and (rerun(index=(d := {}), w='b', i=4), d)[1] == {'b': [4]}"}

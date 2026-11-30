@@ -1,0 +1,93 @@
+id: py.complexity.set-lookup
+title: Sets and dicts for O(1) membership
+topic: complexity
+tags: [set, membership]
+difficulty: easy
+notes: '`x in` a set or dict hashes x and checks one bucket, O(1) on average; on a list (or `d.values()`) it scans every item, O(n), so a membership test inside a loop turns O(n) into O(n²).'
+questions:
+  - id: has-dup-set
+    type: write
+    prompt: Write `has_dup(nums)` in O(n), one pass with a set `seen` that returns True as soon as a value repeats.
+    answer: |
+      def has_dup(nums: list[int]) -> bool:
+          seen = set()
+          for x in nums:
+              if x in seen:
+                  return True
+              seen.add(x)
+          return False
+    check: has_dup([1, 2, 3, 1]) and has_dup([4, 4]) and not has_dup([1, 2, 3]) and not has_dup([])
+    requires: [seen, set]
+    difficulty: easy
+    notes: x in set is O(1) on average; the same test on a list scans it, which makes the loop O(n^2).
+
+  - id: list-to-set-lookup
+    type: write
+    prompt: |-
+      Rewrite so each membership test is O(1), building a set `allowed` from `b` once
+      and keeping the comprehension.
+      ```python
+      res = [x for x in a if x in b]
+      ```
+    setup: |
+      a = [5, 1, 4, 1, 9]
+      b = [1, 9, 7]
+    answer: |
+      allowed = set(b)
+      res = [x for x in a if x in allowed]
+    check: res == [1, 1, 9] and allowed == {1, 9, 7}
+    requires: [allowed, ListComp]
+    difficulty: medium
+    notes: The set costs O(len(b)) once; then each lookup is O(1) instead of a scan of b. The order and repeats of a are kept.
+
+  - id: dict-in-keys
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      d = {"a": 1, "b": 2}
+      (1 in d, "a" in d, 2 in d.values())
+    answer: (False, True, True)
+    difficulty: easy
+    notes: in on a dict looks at the keys, in O(1); in d.values() is a linear scan.
+
+  - id: c1
+    type: choice
+    prompt: '`items` holds a million values and the test runs inside a loop. Which membership test is O(1) on average?'
+    options:
+      - text: '`x in seen`, where `seen` is a set built once before the loop'
+        correct: true
+      - text: '`x in items`, where `items` is a list'
+        why: A list is searched item by item, O(n) per test.
+      - text: '`x in set(items)`, written inside the loop'
+        why: Building the set walks all of `items`, so each test still costs O(n).
+      - text: '`x in d.values()` for a dict `d` holding the values'
+        why: Values aren't hashed, so this scans them one by one, O(n).
+
+  - id: cx1
+    type: complexity
+    prompt: Time and space for a list of n numbers?
+    code: |
+      def has_dup(nums: list[int]) -> bool:
+          seen = []
+          for x in nums:
+              if x in seen:
+                  return True
+              seen.append(x)
+          return False
+    time: O(n²)
+    space: O(n)
+    notes: '`x in seen` scans a list that grows to n items, inside a loop of n steps.'
+
+  - id: cx2
+    type: complexity
+    prompt: Time and space for a list of n numbers?
+    code: |
+      def has_dup(nums: list[int]) -> bool:
+          seen = set()
+          for x in nums:
+              if x in seen:
+                  return True
+              seen.add(x)
+          return False
+    time: O(n)
+    space: O(n)

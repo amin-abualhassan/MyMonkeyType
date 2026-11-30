@@ -252,3 +252,78 @@ describe("damaged files (review findings)", () => {
     ).toContain("[,]");
   });
 });
+
+describe("question attempts (question track S3)", () => {
+  const qa = (id: string, at = "2026-11-29T10:00:00.000Z") => ({
+    v: 1,
+    track: "question",
+    id,
+    kind: "answer",
+    conceptId: "py.heapq.max-heap",
+    questionId: "py.heapq.max-heap.c1",
+    type: "choice",
+    startedAt: at,
+    finishedAt: at,
+    firstInputMs: 900,
+    submitMs: 2400,
+    answer: [2],
+    ok: false,
+    verdict: "wrong-answer",
+    reason: "Looks at the stored negatives.",
+    hints: 0,
+    revealed: false,
+    matchedStandard: null,
+    wrongOptions: [2],
+    phase: "review",
+    sessionId: null,
+  });
+
+  it("are appended to their own file, a repeated id skipped, the typing history untouched", () => {
+    const store = new DataStore(tmp());
+    expect(store.appendQuestionAttempt(qa("q-attempt-1")).duplicate).toBe(
+      false,
+    );
+    expect(store.appendQuestionAttempt(qa("q-attempt-1")).duplicate).toBe(true);
+    expect(store.appendQuestionAttempt(qa("q-attempt-2")).duplicate).toBe(
+      false,
+    );
+    expect(store.readQuestionAttempts().attempts.map((a) => a.id)).toEqual([
+      "q-attempt-1",
+      "q-attempt-2",
+    ]);
+    expect(existsSync(store.historyFile)).toBe(false);
+    expect(() =>
+      store.appendQuestionAttempt({ ...qa("q-attempt-3"), track: "typing" }),
+    ).toThrow();
+  });
+
+  it("are backed up with the rest, and merged or replaced by an import", () => {
+    const dir = tmp();
+    const store = new DataStore(dir, () => new Date("2026-11-29T12:00:00"));
+    store.appendAttempt(record("attempt-1"));
+    store.appendQuestionAttempt(qa("q-attempt-1"));
+    const later = new DataStore(dir, () => new Date("2026-11-30T12:00:00"));
+    later.appendQuestionAttempt(qa("q-attempt-2", "2026-11-30T10:00:00.000Z"));
+    expect(readdirSync(path.join(dir, "backups", "2026-11-30")).sort()).toEqual(
+      ["history.jsonl", "question-history.jsonl"],
+    );
+    later.importData(
+      "merge",
+      defaultUser(),
+      [],
+      [qa("q-attempt-3", "2026-11-28T10:00:00.000Z"), qa("q-attempt-1")],
+    );
+    expect(later.readQuestionAttempts().attempts.map((a) => a.id)).toEqual([
+      "q-attempt-3",
+      "q-attempt-1",
+      "q-attempt-2",
+    ]);
+    // an older export without question attempts leaves them alone on merge
+    later.importData("merge", defaultUser(), [record("attempt-2")]);
+    expect(later.readQuestionAttempts().attempts).toHaveLength(3);
+    later.importData("replace", defaultUser(), [], [qa("q-attempt-9")]);
+    expect(later.readQuestionAttempts().attempts.map((a) => a.id)).toEqual([
+      "q-attempt-9",
+    ]);
+  });
+});

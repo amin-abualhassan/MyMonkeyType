@@ -12,6 +12,7 @@
 # variant_of: lc.contains-duplicate
 # drill_type: resolve
 # recall: true
+# requires: [For, add]
 # prompt: Re-solve Contains Duplicate from a blank editor, in this style - a set of
 #   the numbers seen so far and a loop that returns True at the first repeat.
 # notes: The early return stops at the first repeat; O(n) time, O(n) space.

@@ -12,6 +12,7 @@
 # variant_of: lc.diameter-of-binary-tree
 # drill_type: resolve
 # recall: true
+# requires: [Nonlocal]
 # prompt: Re-solve Diameter of Binary Tree from a blank editor, in this style - a nested
 #   dfs that returns a subtree's height (0 for None) and updates a nonlocal res with
 #   left + right at every node; return res after dfs(root).

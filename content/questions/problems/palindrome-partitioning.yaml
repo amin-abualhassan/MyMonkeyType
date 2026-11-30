@@ -1,0 +1,136 @@
+id: problem.palindrome-partitioning
+title: Palindrome Partitioning
+topic: backtracking
+difficulty: medium
+notes: From each start index try every end; recurse only when s[start:end] is a palindrome. A path is
+  complete when start reaches len(s).
+snippets:
+- lc.palindrome-partitioning
+preamble: |
+  import random
+  from itertools import combinations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Cut a string into consecutive pieces so that every piece reads the same forwards and backwards.
+    Return all the ways to do this, each as the list of its pieces from left to right.
+  answer:
+  - backtracking
+  distractors:
+  - pattern: dp-1d
+    why: A table can count the ways or precompute which pieces read the same both ways, but listing
+      every way still means trying every cut.
+  - pattern: greedy
+    why: Always cutting the shortest (or longest) valid piece first finds one way, not all of them.
+  - pattern: two-pointers
+    why: Two indexes moving inwards can test one piece, but they don't generate the different ways to
+      cut the whole string.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length n (not counting the returned lists)?
+  code: |
+    class Solution:
+        def partition(self, s: str) -> List[List[str]]:
+            res = []
+            path = []
+
+            def backtrack(start: int) -> None:
+                if start == len(s):
+                    res.append(path[:])
+                    return
+                for end in range(start + 1, len(s) + 1):
+                    piece = s[start:end]
+                    if piece == piece[::-1]:
+                        path.append(piece)
+                        backtrack(end)
+                        path.pop()
+
+            backtrack(0)
+            return res
+  time: O(n·2ⁿ)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so a finished cut is saved as its own list, only pieces that read the same
+    both ways are explored, and each choice is undone afterwards.
+  template: |
+    class Solution:
+        def partition(self, s: str) -> List[List[str]]:
+            res = []
+            path = []
+
+            def backtrack(start: int) -> None:
+                if start == len(s):
+                    {{res.append(path[:])}}
+                    return
+                for end in range(start + 1, len(s) + 1):
+                    piece = s[start:end]
+                    {{if piece == piece[::-1]:}}
+                        path.append(piece)
+                        backtrack(end)
+                        {{path.pop()}}
+
+            backtrack(0)
+            return res
+  tests: |
+    def brute_partition(s):
+        res = []
+        for k in range(len(s)):
+            for cuts in combinations(range(1, len(s)), k):
+                bounds = [0, *cuts, len(s)]
+                pieces = [s[a:b] for a, b in zip(bounds, bounds[1:])]
+                if all(p == p[::-1] for p in pieces):
+                    res.append(pieces)
+        return res
+
+
+    def test_partition():
+        s = Solution()
+        assert sorted(s.partition("noon")) == [
+            ["n", "o", "o", "n"],
+            ["n", "oo", "n"],
+            ["noon"],
+        ]
+        assert sorted(s.partition("aab")) == [["a", "a", "b"], ["aa", "b"]]
+
+
+    def test_edges():
+        s = Solution()
+        assert s.partition("z") == [["z"]]
+        assert s.partition("xy") == [["x", "y"]]
+        assert len(s.partition("aaaa")) == 8
+        assert sorted(s.partition("abba")) == [
+            ["a", "b", "b", "a"],
+            ["a", "bb", "a"],
+            ["abba"],
+        ]
+- id: order
+  type: parsons
+  prompt: Order the lines (and indent them) so `backtrack(0)` fills `res` with every way to cut `s` into
+    pieces that read the same both ways.
+  setup: |
+    s = "noon"
+    res = []
+    path = []
+  answer: |
+    def backtrack(start):
+        if start == len(s):
+            res.append(path[:])
+            return
+        for end in range(start + 1, len(s) + 1):
+            piece = s[start:end]
+            if piece == piece[::-1]:
+                path.append(piece)
+                backtrack(end)
+                path.pop()
+  distractors:
+  - code: res.append(path)
+    why: It stores the same list object every time, and the later pops empty it, so `res` ends up full
+      of empty lists.
+  indent: user
+  tests: |
+    def test_partitions_of_noon():
+        backtrack(0)
+        assert sorted(res) == [["n", "o", "o", "n"], ["n", "oo", "n"], ["noon"]]
+        assert path == []

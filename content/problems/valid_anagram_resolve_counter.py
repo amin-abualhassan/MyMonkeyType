@@ -12,6 +12,8 @@
 # variant_of: lc.valid-anagram
 # drill_type: resolve
 # recall: true
+# requires: [Counter]
+# forbids: [For]
 # prompt: Re-solve Valid Anagram from a blank editor, in this style - one return line
 #   that builds a Counter of each string and compares the two Counters.
 # notes: Two Counters are equal exactly when every letter has the same count, so no

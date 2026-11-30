@@ -1,0 +1,249 @@
+id: ds.segment-tree
+title: Segment tree (iterative, point update and range sum)
+topic: range-query
+tags: [segment-tree, data-structure]
+difficulty: hard
+notes: In a list of 2n, the leaves sit at n..2n-1 and node i holds tree[2i] + tree[2i+1]. An update rewrites a leaf and walks up halving i; a query runs bottom-up over a half-open [l, r), taking tree[l] when l is odd (a right child) and tree[r-1] when r is odd, then halving both.
+snippets: [ds.segment-tree]
+related: [ds.fenwick-tree, ds.sparse-table]
+questions:
+  - id: t1
+    type: trace
+    prompt: This sums nums[1..6] bottom-up. What is `(l, r, res)` the first time execution reaches the marked line?
+    code: |
+      nums = [5, 3, 8, 6, 1, 4, 2, 7]
+      n = len(nums)
+      tree = [0] * n + nums
+      for i in range(n - 1, 0, -1):
+          tree[i] = tree[2 * i] + tree[2 * i + 1]
+      res = 0
+      l, r = 1 + n, 6 + n + 1
+      while l < r:
+          if l & 1:
+              res += tree[l]
+              l += 1
+          if r & 1:
+              r -= 1
+              res += tree[r]
+          l //= 2
+          r //= 2
+          # @here
+    ask: (l, r, res)
+    hit: 1
+    answer: "(5, 7, 5)"
+    notes: Leaf 9 (the 3) is a right child, so it is taken alone; r = 15 is odd, so leaf 14 (the 2) is taken too. Next round, nodes 5 (8 + 6) and 6 (1 + 4) finish the sum at 24.
+
+  - id: c1
+    type: choice
+    prompt: In the bottom-up query over [l, r), why is `tree[l]` added and `l` moved right when `l` is odd?
+    options:
+      - text: An odd l is a right child; its parent also covers l - 1, which is outside the range, so l is taken on its own and the walk continues from the next node.
+        correct: true
+      - text: Odd positions are the leaves.
+        why: The leaves are n..2n-1, of both parities; parity only says whether a node is a left or a right child.
+      - text: Odd positions hold the larger sums.
+        why: Parity says nothing about values; it decides whether the parent would reach outside the range.
+      - text: To skip every other leaf.
+        why: Nothing in range is skipped; tree[l] is added before l moves on.
+
+  - id: cx1
+    type: complexity
+    prompt: Time of one `query(l, r)` on a tree built over n values, and the extra space it uses?
+    code: |
+      def query(self, l: int, r: int) -> int:
+          res = 0
+          l += self.n
+          r += self.n + 1
+          while l < r:
+              if l & 1:
+                  res += self.tree[l]
+                  l += 1
+              if r & 1:
+                  r -= 1
+                  res += self.tree[r]
+              l //= 2
+              r //= 2
+          return res
+    time: O(log n)
+    space: O(1)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `update(i, val)` sets nums[i] to `val` and fixes every sum above it.
+    template: |
+      class SegmentTree:
+          def __init__(self, nums: list[int]) -> None:
+              self.n = len(nums)
+              self.tree = [0] * self.n + nums
+              for i in range(self.n - 1, 0, -1):
+                  self.tree[i] = self.tree[2 * i] + self.tree[2 * i + 1]
+
+          def update(self, i: int, val: int) -> None:
+              i += {{self.n}}
+              self.tree[i] = val
+              while {{i > 1}}:
+                  i //= 2
+                  self.tree[i] = {{self.tree[2 * i] + self.tree[2 * i + 1]}}
+
+          def query(self, l: int, r: int) -> int:
+              res = 0
+              l += self.n
+              r += self.n + 1
+              while l < r:
+                  if l & 1:
+                      res += self.tree[l]
+                      l += 1
+                  if r & 1:
+                      r -= 1
+                      res += self.tree[r]
+                  l //= 2
+                  r //= 2
+              return res
+    tests: |
+      import random
+
+
+      def test_query_and_update():
+          st = SegmentTree([5, 3, 8, 6, 1])
+          st.update(2, -4)
+          assert st.query(0, 4) == 11
+          assert st.query(2, 3) == 2
+          assert st.tree[1] == 11
+          assert st.tree[0] == 0
+
+
+      def test_matches_brute_force():
+          rng = random.Random(7)
+          for n in range(1, 12):
+              nums = [rng.randint(-9, 9) for _ in range(n)]
+              st = SegmentTree(list(nums))
+              for _ in range(30):
+                  i = rng.randrange(n)
+                  nums[i] = rng.randint(-9, 9)
+                  st.update(i, nums[i])
+                  l = rng.randrange(n)
+                  r = rng.randrange(l, n)
+                  assert st.query(l, r) == sum(nums[l : r + 1])
+
+  - id: w1
+    type: write
+    prompt: Write `build(nums)` returning the 2n list of an iterative segment tree for sums - slot 0 is 0, the leaves `nums` sit at n..2n-1, and each slot i from 1 to n-1 holds the sum of slots 2i and 2i+1.
+    answer: |
+      def build(nums):
+          n = len(nums)
+          tree = [0] * n + nums
+          for i in range(n - 1, 0, -1):
+              tree[i] = tree[2 * i] + tree[2 * i + 1]
+          return tree
+    tests: |
+      import random
+
+
+      def test_examples():
+          case(build, ([5, 3, 8, 6],), [0, 22, 8, 14, 5, 3, 8, 6])
+          case(build, ([5, 3, 8, 6, 1],), [0, 23, 12, 11, 7, 5, 3, 8, 6, 1])
+          case(build, ([7],), [0, 7])
+          case(build, ([],), [])
+
+
+      def test_every_node_is_the_sum_of_its_children():
+          rng = random.Random(3)
+          for _ in range(50):
+              nums = [rng.randint(-9, 9) for _ in range(rng.randint(1, 20))]
+              n = len(nums)
+              tree = build(list(nums))
+              assert len(tree) == 2 * n and tree[0] == 0 and tree[n:] == nums
+              assert all(tree[i] == tree[2 * i] + tree[2 * i + 1] for i in range(1, n))
+
+  - id: fx1
+    type: fix
+    symptom: Every query leaves out its last element - `query(1, 3)` on [5, 3, 8, 6, 1] returns 11 instead of 17, and `query(2, 2)` returns 0.
+    buggy: |
+      class SegmentTree:
+          def __init__(self, nums: list[int]) -> None:
+              self.n = len(nums)
+              self.tree = [0] * self.n + nums
+              for i in range(self.n - 1, 0, -1):
+                  self.tree[i] = self.tree[2 * i] + self.tree[2 * i + 1]
+
+          def update(self, i: int, val: int) -> None:
+              i += self.n
+              self.tree[i] = val
+              while i > 1:
+                  i //= 2
+                  self.tree[i] = self.tree[2 * i] + self.tree[2 * i + 1]
+
+          def query(self, l: int, r: int) -> int:
+              res = 0
+              l += self.n
+              r += self.n
+              while l < r:
+                  if l & 1:
+                      res += self.tree[l]
+                      l += 1
+                  if r & 1:
+                      r -= 1
+                      res += self.tree[r]
+                  l //= 2
+                  r //= 2
+              return res
+    answer: |
+      class SegmentTree:
+          def __init__(self, nums: list[int]) -> None:
+              self.n = len(nums)
+              self.tree = [0] * self.n + nums
+              for i in range(self.n - 1, 0, -1):
+                  self.tree[i] = self.tree[2 * i] + self.tree[2 * i + 1]
+
+          def update(self, i: int, val: int) -> None:
+              i += self.n
+              self.tree[i] = val
+              while i > 1:
+                  i //= 2
+                  self.tree[i] = self.tree[2 * i] + self.tree[2 * i + 1]
+
+          def query(self, l: int, r: int) -> int:
+              res = 0
+              l += self.n
+              r += self.n + 1
+              while l < r:
+                  if l & 1:
+                      res += self.tree[l]
+                      l += 1
+                  if r & 1:
+                      r -= 1
+                      res += self.tree[r]
+                  l //= 2
+                  r //= 2
+              return res
+    tests: |
+      import random
+
+
+      def test_query():
+          st = SegmentTree([5, 3, 8, 6, 1])
+          assert st.query(1, 3) == 17
+          assert st.query(2, 2) == 8
+          assert st.query(0, 4) == 23
+          assert SegmentTree([5, 3, 8, 6]).query(0, 3) == 22
+
+
+      def test_update_stops_at_the_root():
+          st = SegmentTree([5, 3, 8, 6])
+          st.update(1, 10)
+          assert st.tree == [0, 29, 15, 14, 5, 10, 8, 6]
+
+
+      def test_matches_brute_force():
+          rng = random.Random(8)
+          for n in range(1, 12):
+              nums = [rng.randint(-9, 9) for _ in range(n)]
+              st = SegmentTree(list(nums))
+              for _ in range(30):
+                  i = rng.randrange(n)
+                  nums[i] = rng.randint(-9, 9)
+                  st.update(i, nums[i])
+                  l = rng.randrange(n)
+                  r = rng.randrange(l, n)
+                  assert st.query(l, r) == sum(nums[l : r + 1])
+    notes: The loop works on a half-open range [l, r), so an inclusive right end r becomes r + 1 before shifting to the leaves.

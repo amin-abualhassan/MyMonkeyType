@@ -2,6 +2,7 @@
 import type { ApiVocab } from "../engine/tokens.ts";
 import type { PracticeData, Preset } from "../presets/presets.ts";
 import type { RecipeData } from "../practice/recipes.ts";
+import type { Concept, PublicConcept } from "./question-types.ts";
 
 export const KINDS = [
   "idiom",
@@ -102,6 +103,9 @@ export type Snippet = SnippetMeta & {
   check?: string | null;
   /** the file's title (a drill file's title names its set) */
   fileTitle?: string;
+  /** question track S5: techniques a solution from blank must use / must not use */
+  requires?: string[];
+  forbids?: string[];
 };
 
 /** A snippet in the live index, with fields only the indexer knows. */
@@ -135,9 +139,16 @@ export type ContentIndex = {
   decks: Preset<PracticeData>[];
   /** file-based recipes from content/decks/*.yaml (`type: recipe`, P2-6) */
   recipes?: Preset<RecipeData>[];
+  /** question track: concepts and their questions (client: public view, no grading specs) */
+  concepts?: PublicConcept[];
+  /** S6: old drill item id -> question id (content/questions/_migration.yaml) */
+  migration?: Record<string, string>;
   problems: ContentProblem[];
   builtAt: number;
 };
+
+/** The index the server keeps: concepts with their grading specs. */
+export type ServerContentIndex = Omit<ContentIndex, "concepts"> & { concepts: Concept[] };
 
 export type Vocab = {
   kind: string[];
@@ -146,4 +157,6 @@ export type Vocab = {
   patterns: string[];
   structures: string[];
   sources: string[];
+  /** question track: patterns easily mistaken for each other (pattern question distractors) */
+  confusable?: Record<string, string[]>;
 };

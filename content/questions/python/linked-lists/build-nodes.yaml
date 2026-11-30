@@ -1,0 +1,117 @@
+id: py.linked-lists.build-nodes
+title: Build a list by nesting and prepending
+topic: linked-list
+tags: [linked-list, build]
+difficulty: easy
+notes: "`ListNode(val, next)` puts a new node in front of whatever you pass as `next`: nest the calls
+  from the inside out, prepend the values last to first, or splice a node in (the right side is built
+  before the assignment relinks)."
+preamble: |
+  class ListNode:
+      def __init__(self, val=0, next=None):
+          self.val = val
+          self.next = next
+
+
+  def _make(vals):
+      dummy = ListNode()
+      cur = dummy
+      for v in vals:
+          cur.next = ListNode(v)
+          cur = cur.next
+      return dummy.next
+
+
+  def _vals(head):
+      res = []
+      while head and len(res) <= 100:
+          res.append(head.val)
+          head = head.next
+      return res
+
+
+  def _cyclic(vals, pos):
+      nodes = [ListNode(v) for v in vals]
+      for a, b in zip(nodes, nodes[1:]):
+          a.next = b
+      nodes[-1].next = nodes[pos]
+      return nodes[0]
+questions:
+  - id: build-one-line
+    type: write
+    prompt: Build the list `1 → 2 → 3` in one line, naming its first node `head`.
+    answer: |
+      head = ListNode(1, ListNode(2, ListNode(3)))
+    check: _vals(head) == [1, 2, 3]
+    difficulty: easy
+    tags: [seed]
+    notes: Nest the constructors from the inside out; the innermost node's `next` defaults to None.
+
+  - id: build-backwards
+    type: write
+    prompt: |-
+      Rewrite without a dummy node: start from `head = None` and prepend the
+      values from last to first.
+      ```python
+      dummy = ListNode()
+      cur = dummy
+      for v in vals:
+          cur.next = ListNode(v)
+          cur = cur.next
+      head = dummy.next
+      ```
+    setup: |
+      vals = [7, 8, 9]
+    answer: |
+      head = None
+      for v in reversed(vals):
+          head = ListNode(v, head)
+    check: _vals(head) == [7, 8, 9] and _vals(rerun(vals=[1, 2]).head) == [1, 2] and rerun(vals=[]).head
+      is None
+    forbids: [dummy]
+    difficulty: medium
+    notes: "`ListNode(v, head)` puts the new node in front, so walking the values backwards leaves them
+      in order."
+
+  - id: insert-after
+    type: write
+    prompt: Insert a new node holding `x` right after `node`, in one line.
+    setup: |
+      head = ListNode(1, ListNode(3, ListNode(4)))
+      node = head.next
+      x = 7
+    answer: |
+      node.next = ListNode(x, node.next)
+    check: _vals(head) == [1, 3, 7, 4] and node.next.val == 7
+    difficulty: easy
+    notes: The new node takes over `node.next` before `node` points to it; the right side is evaluated first.
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      head = None
+      for v in [1, 2, 3]:
+          head = ListNode(v, head)
+      [head.val, head.next.val, head.next.next.val]
+    answer: "[3, 2, 1]"
+    notes: Each new node goes in front of the old head, so prepending in order leaves the values reversed.
+
+  - id: c1
+    type: choice
+    prompt: "`node` is the 3 in `1 → 3 → 4`. Which line splices a new node holding 7 in right after it?"
+    setup: |
+      head = ListNode(1, ListNode(3, ListNode(4)))
+      node = head.next
+    options:
+      - code: node.next = ListNode(7, node.next)
+        correct: true
+      - code: node.next = ListNode(7)
+        why: The new node's `next` is None, so the 4 that followed is cut off the list.
+      - code: ListNode(7, node.next)
+        why: The new node points at the 4, but nothing points at it, so the list is unchanged.
+      - code: node = ListNode(7, node.next)
+        why: Rebinding the name `node` doesn't touch the list; the 3 still points at the 4.
+      - code: node.next.next = ListNode(7)
+        why: That attaches 7 after the 4, one node too far.
+    verify: {check: "_vals(head) == [1, 3, 7, 4]"}

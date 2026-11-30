@@ -1,0 +1,135 @@
+id: problem.word-search-ii
+title: Word Search II
+topic: trie
+difficulty: hard
+notes: Put all the words in a nested-dict trie and walk it while exploring the grid, so one search finds
+  every word. Pop a word's end marker once found (no duplicates) and cut emptied branches so dead paths
+  are never walked again.
+snippets:
+- lc.word-search-ii
+preamble: |
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A grid of letters and a list of distinct words. Return every word that can be spelled by a path
+    stepping up, down, left or right between cells, using each cell at most once per word. Any order.
+  answer:
+  - backtracking
+  - dfs
+  distractors:
+  - pattern: dp-1d
+    why: A path can't reuse a cell, so what is still possible depends on every cell used so far, not on
+      a small state you could tabulate.
+  - pattern: greedy
+    why: Following the first neighbour that matches can run into a dead end while another neighbour would
+      have spelled the word.
+  - pattern: bitmask-dp
+    why: A mask over every cell of the board has 2^(m·n) states, far too many even for small boards.
+- id: complexity
+  type: complexity
+  prompt: Time and space of building the trie, for n words of at most L letters each?
+  code: |
+    root = {}
+    for word in words:
+        node = root
+        for ch in word:
+            node = node.setdefault(ch, {})
+        node["$"] = word
+  time: O(n·L)
+  space: O(n·L)
+  notes: The grid search itself is exponential in L (up to about m·n·3^L steps); the trie lets one search
+    serve every word at once.
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the solution passes its tests.
+  template: |
+    class Solution:
+        def findWords(self, board: List[List[str]], words: List[str]) -> List[str]:
+            root = {}
+            for word in words:
+                node = root
+                for ch in word:
+                    {{node = node.setdefault(ch, {})}}
+                node["$"] = word
+            rows, cols = len(board), len(board[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            res = []
+
+            def dfs(r: int, c: int, parent: dict) -> None:
+                ch = board[r][c]
+                node = parent[ch]
+                word = {{node.pop("$", None)}}
+                if word:
+                    res.append(word)
+                board[r][c] = "#"
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] in node:
+                        dfs(nr, nc, node)
+                {{board[r][c] = ch}}
+                if not node:
+                    parent.pop(ch)
+
+            for r in range(rows):
+                for c in range(cols):
+                    if board[r][c] in root:
+                        dfs(r, c, root)
+            return res
+  tests: |
+    def grid(*lines):
+        return [list(line) for line in lines]
+
+
+    def test_finds_words():
+        board = grid("cats", "aone", "rtdx")
+        words = ["cat", "cart", "tone", "note", "dog", "cats", "toad"]
+        res = Solution().findWords(board, words)
+        assert sorted(res) == ["cart", "cat", "cats", "tone"]
+        assert board == grid("cats", "aone", "rtdx")
+
+
+    def test_no_cell_reuse_and_no_duplicates():
+        assert Solution().findWords(grid("ab"), ["aba", "ab", "ba"]) == ["ab", "ba"]
+        res = Solution().findWords(grid("aa", "aa"), ["aaaa", "aaaaa"])
+        assert res == ["aaaa"]
+        assert Solution().findWords(grid("xy"), ["yz", "q"]) == []
+
+
+    def test_single_cell_and_prefix_words():
+        assert Solution().findWords(grid("k"), ["k", "kk"]) == ["k"]
+        res = Solution().findWords(grid("pea", "xxr"), ["p", "pe", "pea", "pear"])
+        assert sorted(res) == ["p", "pe", "pea", "pear"]
+- id: order
+  type: parsons
+  prompt: Order the lines so `build_trie(words)` returns nested dicts with one level per letter, where
+    the dict reached by a word's last letter maps "$" to the word itself.
+  answer: |
+    def build_trie(words):
+        root = {}
+        for word in words:
+            node = root
+            for ch in word:
+                node = node.setdefault(ch, {})
+            node["$"] = word
+        return root
+  distractors:
+  - code: node = root.setdefault(ch, {})
+    why: Every letter would hang off the root, so "ab" would store b beside a instead of below it.
+  - code: node = {}
+    why: A fresh dict per word is never attached to the trie, so nothing ends up in root.
+  indent: user
+  tests: |
+    def test_single_and_shared_prefix():
+        case(build_trie, (["ab"],), {"a": {"b": {"$": "ab"}}})
+        case(
+            build_trie,
+            (["ab", "ac", "a"],),
+            {"a": {"b": {"$": "ab"}, "c": {"$": "ac"}, "$": "a"}},
+        )
+
+
+    def test_separate_branches():
+        case(build_trie, ([],), {})
+        case(build_trie, (["x", "yz"],), {"x": {"$": "x"}, "y": {"z": {"$": "yz"}}})
+        case(build_trie, (["aa"],), {"a": {"a": {"$": "aa"}}})

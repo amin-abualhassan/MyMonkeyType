@@ -1,0 +1,119 @@
+id: problem.longest-increasing-path-in-a-matrix
+title: Longest Increasing Path in a Matrix
+topic: dp
+difficulty: hard
+notes: 'Strictly increasing steps can never cycle, so no visited set is needed: dfs(r, c) = 1 + the best
+  dfs of a larger neighbour, cached per cell. Start it from every cell and take the maximum.'
+snippets:
+- lc.longest-increasing-path-in-a-matrix
+preamble: |
+  import random
+  from functools import cache
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: From any cell of an integer matrix you may step up, down, left or right, but only onto a strictly
+    larger value. Return the number of cells on the longest such walk.
+  answer:
+  - memoization
+  - dfs
+  - topo-sort
+  distractors:
+  - pattern: recursion
+    why: Plain recursion from every cell recomputes the same walks again and again, which is exponential
+      without a cache.
+  - pattern: backtracking
+    why: No visited set or undo is needed (strictly larger steps can't come back), and exploring every
+      walk without caching is exponential.
+  - pattern: bfs
+    why: A fresh search from every cell costs O(m·n) each, O((m·n)²) in all.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a matrix of m rows and n columns?
+  code: |
+    class Solution:
+        def longestIncreasingPath(self, matrix: List[List[int]]) -> int:
+            rows, cols = len(matrix), len(matrix[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+            @cache
+            def dfs(r: int, c: int) -> int:
+                best = 1
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and matrix[nr][nc] > matrix[r][c]:
+                        best = max(best, 1 + dfs(nr, nc))
+                return best
+
+            return max(dfs(r, c) for r in range(rows) for c in range(cols))
+  time: O(m·n)
+  space: O(m·n)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so a cell's answer builds on its larger neighbours' answers.
+  template: |
+    class Solution:
+        def longestIncreasingPath(self, matrix: List[List[int]]) -> int:
+            rows, cols = len(matrix), len(matrix[0])
+            dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+            @cache
+            def dfs(r: int, c: int) -> int:
+                best = 1
+                for dr, dc in dirs:
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and matrix[nr][nc] > matrix[r][c]:
+                        {{best = max(best, 1 + dfs(nr, nc))}}
+                return best
+
+            return max(dfs(r, c) for r in range(rows) for c in range(cols))
+  tests: |
+    def brute_longest_path(matrix):
+        rows, cols = len(matrix), len(matrix[0])
+        length = [[1] * cols for _ in range(rows)]
+        for _ in range(rows * cols):
+            for r in range(rows):
+                for c in range(cols):
+                    for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                        if 0 <= nr < rows and 0 <= nc < cols:
+                            if matrix[nr][nc] > matrix[r][c]:
+                                length[nr][nc] = max(length[nr][nc], length[r][c] + 1)
+        return max(max(row) for row in length)
+
+
+    def test_examples():
+        s = Solution()
+        assert s.longestIncreasingPath([[1, 2], [4, 3]]) == 4
+        assert s.longestIncreasingPath([[5, 4, 3], [6, 1, 2], [7, 8, 9]]) == 9
+        assert s.longestIncreasingPath([[3, 1], [2, 0]]) == 3
+        assert s.longestIncreasingPath([[1, 2, 3]]) == 3
+
+
+    def test_edges():
+        s = Solution()
+        assert s.longestIncreasingPath([[7]]) == 1
+        assert s.longestIncreasingPath([[1, 1], [1, 1]]) == 1
+        assert s.longestIncreasingPath([[4], [2], [3]]) == 2
+        assert s.longestIncreasingPath([[1, 2, 1], [2, 1, 2]]) == 2
+- id: order
+  type: parsons
+  prompt: Order the lines of `dfs(r, c)`, the number of cells on the longest walk from (r, c) that only
+    steps up, down, left or right onto strictly larger values, worked out once per cell.
+  setup: |
+    matrix = [[5, 4, 3], [6, 1, 2], [7, 8, 9]]
+    rows, cols = 3, 3
+    dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+  answer: |
+    @cache
+    def dfs(r, c):
+        best = 1
+        for dr, dc in dirs:
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols and matrix[nr][nc] > matrix[r][c]:
+                best = max(best, 1 + dfs(nr, nc))
+        return best
+  distractors:
+  - code: 'if 0 <= nr < rows and 0 <= nc < cols and matrix[nr][nc] >= matrix[r][c]:'
+    why: Equal values aren't allowed, and with >= two equal neighbours call each other forever.
+  check: dfs(1, 1) == 9 and dfs(0, 0) == 5 and dfs(2, 2) == 1 and dfs(0, 2) == 7 and hasattr(dfs, "cache_info")

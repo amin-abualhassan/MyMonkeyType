@@ -12,6 +12,7 @@
 # variant_of: lc.flood-fill
 # drill_type: resolve
 # recall: true
+# forbids: [While, deque]
 # prompt: Re-solve Flood Fill from a blank editor, in this style - a recursive dfs that
 #   repaints a pixel and calls itself on each neighbour still in the original colour.
 # notes: Return early when color equals the original colour, or repainted pixels still

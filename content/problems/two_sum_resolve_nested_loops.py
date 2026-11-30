@@ -11,6 +11,7 @@
 # variant_of: lc.two-sum
 # drill_type: resolve
 # recall: true
+# forbids: [Dict]
 # prompt: Re-solve Two Sum from a blank editor, in this style - brute force with two
 #   nested index loops, the inner one starting just after the outer index, returning
 #   the first pair that adds up to the target.

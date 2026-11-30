@@ -1,0 +1,94 @@
+id: py.classes.class-vs-instance
+title: Class attributes and instance attributes
+topic: oop
+tags: [oop, gotcha]
+difficulty: medium
+notes: "A name assigned in the class body is one class attribute shared by every instance (a list there is one shared list); assigning `obj.x = ...` creates an instance attribute that hides it, so per-instance state belongs in `__init__`."
+questions:
+  - id: class-attr-predict
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      class Config:
+          size = 10
+      a, b = Config(), Config()
+      a.size = 99
+      Config.size = 20
+      a.size, b.size
+    answer: (99, 20)
+    difficulty: hard
+    tags: [gotcha]
+    notes: "`a.size = 99` creates an instance attribute on `a` only; `b` has none, so it still reads the class attribute."
+
+  - id: shared-list-fix
+    type: fix
+    prompt: Each `Bag` should keep its own items, but adding to one adds to all. Fix it.
+    symptom: An item added to one Bag shows up in every other Bag too, including ones created later.
+    buggy: |
+      class Bag:
+          items = []
+          def add(self, x):
+              self.items.append(x)
+    answer: |
+      class Bag:
+          def __init__(self):
+              self.items = []
+
+          def add(self, x):
+              self.items.append(x)
+    check: (a := Bag()) and (b := Bag()) and a.add(1) is None and b.add(2) is None and a.items == [1] and b.items == [2]
+    difficulty: medium
+    tags: [gotcha]
+    notes: A list in the class body is created once and shared; per-instance state belongs in `__init__`.
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      class Bag:
+          items = []
+
+
+      a, b = Bag(), Bag()
+      a.items.append(1)
+      b.items = [2]
+      (a.items, b.items, Bag.items)
+    answer: ([1], [2], [1])
+    notes: Appending through `a` changes the one class list; assigning `b.items` gives `b` its own attribute and leaves the class list alone.
+
+  - id: c1
+    type: choice
+    prompt: Which `Bag` gives each instance its own empty `items` list?
+    options:
+      - code: |
+          class Bag:
+              def __init__(self):
+                  self.items = []
+        correct: true
+      - code: |
+          class Bag:
+              items = []
+        why: A list in the class body is created once, when the class is made, and every instance shares it.
+      - code: |
+          class Bag:
+              def __init__(self, items=[]):
+                  self.items = items
+        why: The default list is built once, when `def` runs, so every Bag made without an argument shares it.
+      - code: |
+          class Bag:
+              def __init__(self):
+                  items = []
+        why: Without `self.` the list is a local variable of `__init__`, so a Bag has no `items` at all.
+    verify: {check: "(a := Bag()).items == [] and a.items is not Bag().items"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `Widget.made` counts every widget created (one count shared by the class) and each widget keeps its own `id`, its number in creation order.
+    template: |
+      class Widget:
+          made = 0
+
+          def __init__(self):
+              {{Widget.made}} += 1
+              self.id = {{Widget.made}}
+    check: (w1 := Widget()).id == 1 and (w2 := Widget()).id == 2 and w1.id == 1 and Widget.made == 2

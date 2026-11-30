@@ -1,0 +1,29 @@
+id: e2e.learn
+title: Sum of a list (e2e)
+topic: array
+difficulty: easy
+notes: sum() adds the numbers of an iterable; it returns 0 for an empty one.
+questions:
+  - id: w1
+    type: write
+    prompt: Set `total` to the sum of `xs`.
+    setup: |
+      xs = [3, 4, 5]
+    answer: |
+      total = sum(xs)
+    check: total == 12 and rerun(xs=[]).total == 0
+  - id: c1
+    type: choice
+    prompt: What does `sum([])` give?
+    options:
+      - text: "0"
+        correct: true
+      - text: None
+        why: sum starts from 0, so an empty list gives 0.
+      - text: an error
+        why: An empty iterable is fine for sum.
+  - id: p1
+    type: predict
+    code: |
+      sum([1, 2], 10)
+    answer: "13"

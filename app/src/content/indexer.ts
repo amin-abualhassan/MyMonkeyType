@@ -9,11 +9,14 @@ import { parse as parseYaml } from "yaml";
 import { DECKS_DIR, parseDeck } from "./decks.ts";
 import { parseSnippetFile } from "./parser.ts";
 import type { PracticeData, Preset } from "../presets/presets.ts";
-import { SYNTAX_DRILLS_RECIPE, type RecipeData } from "../practice/recipes.ts";
+import { CONCEPT_REVIEW_RECIPE, type RecipeData } from "../practice/recipes.ts";
 import type { ApiVocab } from "../engine/tokens.ts";
+import { publicConcept } from "./question-types.ts";
+import { loadConcepts, loadMigration } from "./questions.ts";
 import type {
   ContentIndex,
   ContentProblem,
+  ServerContentIndex,
   ProblemList,
   IndexedSnippet,
   Snippet,
@@ -57,7 +60,18 @@ export function loadVocab(contentDir: string): Vocab {
     patterns: list(raw?.patterns),
     structures: list(raw?.structures),
     sources: list(raw?.sources),
+    confusable: confusableMap((raw as Record<string, unknown> | null)?.["confusable"]),
   };
+}
+
+/** _vocab.yaml `confusable`: pattern -> patterns easily mistaken for it. */
+function confusableMap(v: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+  for (const [k, list] of Object.entries(v as Record<string, unknown>)) {
+    if (Array.isArray(list)) out[k] = list.filter((x): x is string => typeof x === "string");
+  }
+  return out;
 }
 
 /**
@@ -92,7 +106,12 @@ export function crossCheck(units: Snippet[]): ContentProblem[] {
   return problems;
 }
 
-export function buildIndex(contentDir: string): ContentIndex {
+/** What the client gets: concepts without their grading specs (S1.2). */
+export function clientIndex(index: ServerContentIndex): ContentIndex {
+  return { ...index, concepts: index.concepts.map(publicConcept) };
+}
+
+export function buildIndex(contentDir: string): ServerContentIndex {
   const problems: ContentProblem[] = [];
   let vocab: Vocab;
   try {
@@ -103,6 +122,7 @@ export function buildIndex(contentDir: string): ContentIndex {
       api: { modules: {}, methods: [] },
       lists: [],
       decks: [],
+      concepts: [],
       problems: [{ file: VOCAB_FILE, line: 1, message: `cannot read vocabulary: ${(ex as Error).message}` }],
       builtAt: Date.now(),
     };
@@ -141,8 +161,12 @@ export function buildIndex(contentDir: string): ContentIndex {
   const api = loadApi(contentDir, problems);
   const lists = loadLists(contentDir, problems);
   // the Syntax drills recipe (Phase 2.5) is listed with the file recipes
-  const allRecipes = [SYNTAX_DRILLS_RECIPE, ...recipes.filter((r) => r.id !== SYNTAX_DRILLS_RECIPE.id)];
-  return { snippets, api, lists, decks, recipes: allRecipes, problems, builtAt: Date.now() };
+  // S7: Syntax drills is retired (its id redirects to Concept review)
+  const listed = [CONCEPT_REVIEW_RECIPE];
+  const allRecipes = [...listed, ...recipes.filter((r) => !listed.some((l) => l.id === r.id))];
+  const concepts = loadConcepts(contentDir, vocab, snippets, problems);
+  const migration = loadMigration(contentDir, concepts, problems);
+  return { snippets, api, lists, decks, recipes: allRecipes, concepts, migration, problems, builtAt: Date.now() };
 }
 
 const strings = (v: unknown): string[] =>

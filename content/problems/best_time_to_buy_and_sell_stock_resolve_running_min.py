@@ -12,6 +12,7 @@
 # variant_of: lc.best-time-to-buy-and-sell-stock
 # drill_type: resolve
 # recall: true
+# requires: [min]
 # prompt: Re-solve Best Time to Buy and Sell Stock from a blank editor, in this style -
 #   keep the cheapest price seen so far and, each day, the best profit from selling
 #   at today's price.

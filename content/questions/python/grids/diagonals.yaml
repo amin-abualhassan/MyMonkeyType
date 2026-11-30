@@ -1,0 +1,58 @@
+id: py.grids.diagonals
+title: Main and anti-diagonal
+topic: matrix
+tags: [grid]
+difficulty: easy
+notes: On the main diagonal the row equals the column (r == c); on the anti-diagonal r + c == n - 1, so the column for row i is n - 1 - i.
+questions:
+  - id: main-diagonal
+    type: write
+    prompt: With a comprehension, list the main diagonal of the square `grid`, from top left to bottom right.
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+      n = len(grid)
+    answer: |
+      [grid[i][i] for i in range(n)]
+    expect: "[1, 5, 9]"
+    requires: [ListComp]
+    difficulty: easy
+    notes: Main-diagonal cells have r == c; one pass, O(n).
+
+  - id: anti-diagonal
+    type: write
+    prompt: With a comprehension, list the anti-diagonal of the square `grid`, from top right to bottom left.
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+      n = len(grid)
+    answer: |
+      [grid[i][n - 1 - i] for i in range(n)]
+    expect: "[3, 5, 7]"
+    requires: [ListComp]
+    difficulty: medium
+    notes: Anti-diagonal cells have r + c == n - 1, so the column is n - 1 - i (or ~i, which is -1 - i).
+
+  - id: p1
+    type: predict
+    code: |
+      grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+      [grid[i][-1 - i] for i in range(3)]
+    answer: "[3, 5, 7]"
+    notes: Column `-1 - i` counts from the right end of each row, so it walks the anti-diagonal.
+
+  - id: fx1
+    type: fix
+    prompt: "`total` should be the sum of both diagonals of the square `grid` (the centre counted twice). Fix it."
+    symptom: It stops with IndexError on the very first row.
+    setup: |
+      grid = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+      n = len(grid)
+    buggy: |
+      total = 0
+      for i in range(n):
+          total += grid[i][i] + grid[i][n - i]
+    answer: |
+      total = 0
+      for i in range(n):
+          total += grid[i][i] + grid[i][n - 1 - i]
+    check: total == 30 and rerun(grid=[[1, 2], [3, 4]], n=2).total == 10 and rerun(grid=[[2, 0, 1], [0, 3, 0], [5, 0, 4]], n=3).total == 18
+    difficulty: medium

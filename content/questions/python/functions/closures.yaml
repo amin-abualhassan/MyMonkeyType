@@ -1,0 +1,128 @@
+id: py.functions.closures
+title: Closures, nonlocal and global
+topic: scope
+tags: [functions, scope]
+difficulty: medium
+notes: "An inner function can read the enclosing function's names and keeps them alive after it returns; assigning to one makes it local unless declared `nonlocal` (an enclosing function's name) or `global` (a module-level name)."
+questions:
+  - id: closure-multiplier
+    type: write
+    prompt: |-
+      Write `make_multiplier(k)` that returns an inner function `mul(x)`
+      multiplying `x` by `k`.
+    answer: |
+      def make_multiplier(k):
+          def mul(x):
+              return x * k
+
+          return mul
+    check: make_multiplier(3)(5) == 15 and make_multiplier(0)(9) == 0 and make_multiplier(-2)(4) == -8
+    difficulty: medium
+    notes: The inner function keeps `k` alive after `make_multiplier` returns; reading an outer name needs no keyword.
+
+  - id: nonlocal-counter
+    type: write
+    prompt: |-
+      Write `make_counter()` that returns an inner function `inc()`: it adds 1
+      to a `count` kept in the enclosing function and returns the new count.
+    answer: |
+      def make_counter():
+          count = 0
+
+          def inc():
+              nonlocal count
+              count += 1
+              return count
+
+          return inc
+    check: (c := make_counter()) and [c(), c(), c()] == [1, 2, 3] and make_counter()() == 1
+    requires: [Nonlocal]
+    difficulty: medium
+    notes: "`count += 1` assigns, so without `nonlocal count` Python treats `count` as local to `inc` and raises UnboundLocalError."
+
+  - id: global-fix
+    type: fix
+    prompt: |-
+      `add` should add `x` to the module-level `total` and return it, but it
+      raises `UnboundLocalError`. Fix it.
+    symptom: The very first call crashes with UnboundLocalError instead of adding `x` to the running total.
+    setup: |
+      total = 0
+    buggy: |
+      def add(x):
+          total += x
+          return total
+    answer: |
+      def add(x):
+          global total
+          total += x
+          return total
+    check: add(5) == 5 and add(2) == 7 and total == 7
+    difficulty: medium
+    tags: [gotcha]
+    notes: "`global` is for module-level names, `nonlocal` for an enclosing function's; without either, assigning makes the name local."
+
+  - id: scope-predict
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      x = "global"
+      def outer():
+          x = "outer"
+          def inner():
+              nonlocal x
+              x = "inner"
+          inner()
+          return x
+      outer(), x
+    answer: ("inner", "global")
+    difficulty: hard
+    tags: [gotcha]
+    notes: "`nonlocal x` binds the nearest enclosing function's `x`; the module's `x` would need `global x`."
+
+  - id: t1
+    type: trace
+    prompt: What is `count` the third time execution reaches the marked line?
+    code: |
+      def make_counter():
+          count = 0
+
+          def inc():
+              nonlocal count
+              count += 1
+              # @here
+              return count
+
+          return inc
+
+
+      a = make_counter()
+      b = make_counter()
+      a()
+      a()
+      b()
+    ask: count
+    hit: 3
+    answer: "1"
+    notes: Each call of `make_counter` makes a new `count`, so `b` starts from 0 however often `a` was called.
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `make_adder(start)` returns a function that adds its argument to a running total (beginning at `start`) and returns the new total.
+    answer: |
+      def make_adder(start):
+          total = start
+
+          def add(x):
+              nonlocal total
+              total += x
+              return total
+
+          return add
+    distractors:
+      - code: "def add(x, total=total):"
+        why: A default copies `total` once, so every call starts again from `start` and the total never grows.
+      - code: return total + x
+        why: It returns the new sum without storing it, so the next call adds to the old total again.
+    indent: user
+    check: (a := make_adder(10))(5) == 15 and a(2) == 17 and make_adder(0)(1) == 1

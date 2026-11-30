@@ -1,0 +1,106 @@
+id: problem.majority-element
+title: Majority Element
+topic: array
+difficulty: easy
+notes: 'Boyer-Moore voting: keep a candidate and a counter, and pick a new candidate whenever the counter
+  is zero. Equal values add one, others cancel one; the majority outlasts every cancellation.'
+snippets:
+- lc.majority-element
+preamble: |
+  import random
+  from collections import Counter
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: In a non-empty list of integers, one value fills more than half of the positions. Return that
+    value, ideally in linear time with constant extra space.
+  answer:
+  - counting
+  distractors:
+  - pattern: hashing
+    why: A dict of counts finds it in one pass but needs O(n) extra space; one running vote needs O(1).
+  - pattern: divide-and-conquer
+    why: Taking the majority of each half and combining works but costs O(n log n).
+  - pattern: top-k
+    why: Only one value is wanted, and pairs of different values cancel out; ranking every frequency is
+      extra work.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n numbers?
+  code: |
+    class Solution:
+        def majorityElement(self, nums: List[int]) -> int:
+            res, count = 0, 0
+            for num in nums:
+                if count == 0:
+                    res = num
+                count += 1 if num == res else -1
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so equal values add a vote and different values cancel one.
+  template: |
+    class Solution:
+        def majorityElement(self, nums: List[int]) -> int:
+            res, count = 0, 0
+            for num in nums:
+                if count == 0:
+                    res = num
+                {{count += 1 if num == res else -1}}
+            return res
+  tests: |
+    def brute_majority(nums):
+        value, freq = Counter(nums).most_common(1)[0]
+        assert freq * 2 > len(nums)
+        return value
+
+
+    def test_examples():
+        s = Solution()
+        assert s.majorityElement([2, 9, 2]) == 2
+        assert s.majorityElement([-4, 1, -4, -4, 1]) == -4
+        assert s.majorityElement([1, 1, 2, 2, 2]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.majorityElement([3]) == 3
+        assert s.majorityElement([0, 0]) == 0
+        assert s.majorityElement([7, 5, 7, 6, 7]) == 7
+- id: order
+  type: parsons
+  prompt: Put the lines of majorityElement in order so it returns the majority value with O(1) extra space.
+  answer: |
+    class Solution:
+        def majorityElement(self, nums: List[int]) -> int:
+            res, count = 0, 0
+            for num in nums:
+                if count == 0:
+                    res = num
+                count += 1 if num == res else -1
+            return res
+  distractors:
+  - code: count += 1
+    why: A different value must cancel one vote; without the -1 the first value always wins.
+  tests: |
+    def brute_majority(nums):
+        value, freq = Counter(nums).most_common(1)[0]
+        assert freq * 2 > len(nums)
+        return value
+
+
+    def test_examples():
+        s = Solution()
+        assert s.majorityElement([2, 9, 2]) == 2
+        assert s.majorityElement([-4, 1, -4, -4, 1]) == -4
+        assert s.majorityElement([1, 1, 2, 2, 2]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.majorityElement([3]) == 3
+        assert s.majorityElement([0, 0]) == 0
+        assert s.majorityElement([7, 5, 7, 6, 7]) == 7

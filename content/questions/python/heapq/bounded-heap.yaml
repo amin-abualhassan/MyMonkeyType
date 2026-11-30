@@ -1,0 +1,95 @@
+id: py.heapq.bounded-heap
+title: "Size-k heap: top k, heapreplace and heappushpop"
+topic: heap
+tags: [heap, top-k]
+difficulty: medium
+related: [py.heapq.nlargest-nsmallest]
+notes: To keep the k largest values of a stream, hold a min-heap of size k and evict its root, the weakest value kept. `heappushpop` (push first) and `heapreplace` (pop first) do both moves in one sift.
+preamble: |
+  import heapq
+  from itertools import count
+questions:
+  - id: top-k
+    type: write
+    prompt: Collect the `k` largest values of `nums` in `heap`, a min-heap kept at size `k` as you go.
+    setup: |
+      nums = [5, 1, 9, 3, 7, 2]
+      k = 3
+    answer: |
+      heap = []
+      for x in nums:
+          heapq.heappush(heap, x)
+          if len(heap) > k:
+              heapq.heappop(heap)
+    check: sorted(heap) == [5, 7, 9] and heap[0] == 5 and nums == [5, 1, 9, 3, 7, 2]
+    difficulty: medium
+    notes: O(n log k). The root is the weakest of the kept k, so it is the one evicted; at the end heap[0] is the k-th largest.
+
+  - id: heapreplace
+    type: write
+    prompt: Pop the smallest value of `heap` into `old` and push `x` in its place, with one heapq call.
+    setup: |
+      heap = [2, 5, 9]
+      x = 1
+    answer: |
+      old = heapq.heapreplace(heap, x)
+    check: old == 2 and sorted(heap) == [1, 5, 9] and heap[0] == 1
+    requires: [heapreplace]
+    difficulty: medium
+    notes: heapreplace pops before it pushes (even when x is smaller); one sift instead of two.
+
+  - id: pushpop-vs-replace
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      heap = [3, 5, 7]
+      a = heapq.heappushpop(heap, 1)
+      b = heapq.heapreplace(heap, 1)
+      (a, b, heap)
+    answer: (1, 3, [1, 5, 7])
+    difficulty: hard
+    notes: heappushpop pushes first, so a value smaller than the root comes straight back; heapreplace pops first, so the root always leaves.
+
+  - id: t1
+    type: trace
+    prompt: What is `heap[0]` the fifth time execution reaches the marked line?
+    code: |
+      import heapq
+
+      heap = []
+      for x in [5, 1, 9, 3, 7, 2]:
+          heapq.heappush(heap, x)
+          if len(heap) > 3:
+              heapq.heappop(heap)
+          # @here
+    ask: heap[0]
+    hit: 5
+    answer: "5"
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so that, once `heap` holds `k` values, each new value goes in and the smallest value leaves in one call, leaving the `k` largest values of `stream` in `heap`.
+    setup: |
+      stream = [4, 10, 8, 6, 1]
+      k = 3
+      heap = []
+    template: |
+      for x in stream:
+          if len(heap) < k:
+              heapq.heappush(heap, x)
+          else:
+              heapq.{{heappushpop}}(heap, x)
+    check: sorted(heap) == [6, 8, 10]
+
+  - id: c1
+    type: choice
+    prompt: To keep the k largest values of a stream you hold a heap of size k. Why a min-heap rather than a max-heap?
+    options:
+      - text: Its root is the smallest of the values kept, exactly the one a bigger newcomer should push out.
+        correct: true
+      - text: A min-heap keeps its list fully sorted, so the k largest sit in order at the end.
+        why: Only the root's place is guaranteed; the rest of the list is just partially ordered.
+      - text: heapq has no way to make a max-heap.
+        why: Pushing negated values gives a max-heap; the min-heap is chosen because the value to evict is the smallest one kept.
+      - text: A max-heap's root is the largest value, the one to drop when the heap grows past k.
+        why: Dropping the largest would throw away the best value seen so far; the one to evict is the smallest of the k kept.

@@ -1,0 +1,126 @@
+id: problem.course-schedule-ii
+title: Course Schedule II
+topic: graph
+difficulty: medium
+notes: Point edges from prerequisite to course and start from every course with no unmet requirements;
+  taking a course frees its dependents. If fewer than numCourses come out, a cycle blocks the rest.
+snippets:
+- lc.course-schedule-ii
+preamble: |
+  from collections import defaultdict, deque
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Courses are numbered 0..numCourses-1, and a pair [a, b] says course b has to be done before
+    course a. Return any order in which every course can be taken, or an empty list when circular requirements
+    make that impossible.
+  answer:
+  - topo-sort
+  - bfs
+  - dfs
+  distractors:
+  - pattern: union-find
+    why: Joining courses into groups loses the direction of the requirements and can't produce an order.
+  - pattern: shortest-path
+    why: There are no distances; any order that respects every requirement will do.
+  - pattern: backtracking
+    why: Trying course orders and undoing them is exponential, while the requirements can be ordered in
+      linear time.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for V courses and E prerequisite pairs?
+  code: |
+    class Solution:
+        def findOrder(self, numCourses: int, prerequisites: List[List[int]]) -> List[int]:
+            adj = defaultdict(list)
+            indegree = [0] * numCourses
+            for crs, pre in prerequisites:
+                adj[pre].append(crs)
+                indegree[crs] += 1
+            q = deque(i for i in range(numCourses) if indegree[i] == 0)
+            res = []
+            while q:
+                u = q.popleft()
+                res.append(u)
+                for v in adj[u]:
+                    indegree[v] -= 1
+                    if indegree[v] == 0:
+                        q.append(v)
+            return res if len(res) == numCourses else []
+  time: O(V + E)
+  space: O(V + E)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `findOrder` returns a valid order, or [] when the requirements loop.
+  template: |
+    class Solution:
+        def findOrder(self, numCourses: int, prerequisites: List[List[int]]) -> List[int]:
+            adj = defaultdict(list)
+            indegree = [0] * numCourses
+            for crs, pre in prerequisites:
+                {{adj[pre].append(crs)}}
+                indegree[crs] += 1
+            q = deque(i for i in range(numCourses) if indegree[i] == 0)
+            res = []
+            while q:
+                u = q.popleft()
+                res.append(u)
+                for v in adj[u]:
+                    {{indegree[v] -= 1}}
+                    if indegree[v] == 0:
+                        q.append(v)
+            return res if {{len(res) == numCourses}} else []
+  tests: |
+    def is_valid_order(n, prerequisites, order):
+        if sorted(order) != list(range(n)):
+            return False
+        pos = {crs: i for i, crs in enumerate(order)}
+        return all(pos[pre] < pos[crs] for crs, pre in prerequisites)
+
+
+    def test_chain_has_one_order():
+        s = Solution()
+        assert s.findOrder(3, [[2, 1], [1, 0]]) == [0, 1, 2]
+        assert s.findOrder(1, []) == [0]
+
+
+    def test_any_valid_order():
+        s = Solution()
+        pre = [[3, 0], [3, 1], [4, 3], [5, 3], [5, 2]]
+        assert is_valid_order(6, pre, s.findOrder(6, pre))
+        assert is_valid_order(4, [], s.findOrder(4, []))
+        duplicate_edges = [[1, 0], [1, 0], [2, 1]]
+        assert s.findOrder(3, duplicate_edges) == [0, 1, 2]
+
+
+    def test_cycles_make_it_impossible():
+        s = Solution()
+        assert s.findOrder(2, [[0, 1], [1, 0]]) == []
+        assert s.findOrder(3, [[0, 0]]) == []
+        assert s.findOrder(5, [[1, 0], [2, 1], [3, 2], [1, 3], [4, 0]]) == []
+- id: order
+  type: parsons
+  prompt: '`adj[c]` lists the courses that need course `c`, and `indegree[c]` counts the unmet requirements
+    of `c`. Order the lines so `res` becomes an order in which every course can be taken.'
+  setup: |
+    numCourses = 4
+    adj = defaultdict(list, {0: [1, 2], 1: [3], 2: [3]})
+    indegree = [0, 1, 1, 2]
+  answer: |
+    q = deque(i for i in range(numCourses) if indegree[i] == 0)
+    res = []
+    while q:
+        u = q.popleft()
+        res.append(u)
+        for v in adj[u]:
+            indegree[v] -= 1
+            if indegree[v] == 0:
+                q.append(v)
+  distractors:
+  - code: q = deque(range(numCourses))
+    why: Only courses with no unmet requirements can start; seeding every course takes some too early.
+  - code: res.append(v)
+    why: A course joins the order when it leaves the queue, not each time one of its requirements is met.
+  indent: user
+  check: res == [0, 1, 2, 3] and indegree == [0, 0, 0, 0]

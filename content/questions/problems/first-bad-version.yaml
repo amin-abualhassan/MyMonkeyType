@@ -1,0 +1,144 @@
+id: problem.first-bad-version
+title: First Bad Version
+topic: searching
+difficulty: easy
+notes: 'Search for the first True: hi = mid keeps a bad mid as a candidate, lo = mid + 1 skips a good
+  one, and the loop runs while lo < hi.'
+snippets:
+- lc.first-bad-version
+preamble: |
+  import random
+
+  BAD = 1
+  calls = []
+
+
+  def isBadVersion(version: int) -> bool:
+      calls.append(version)
+      return version >= BAD
+questions:
+- id: pattern
+  type: pattern
+  prompt: Versions 1..n of a product were released in order, and once a version is broken every later
+    one is broken too. Using as few calls as possible to the provided isBadVersion(v), find the first
+    broken version (at least one is broken).
+  answer:
+  - binary-search
+  - binary-search-on-answer
+  distractors:
+  - pattern: two-pointers
+    why: Closing in from both ends one version at a time still makes O(n) calls.
+  - pattern: divide-and-conquer
+    why: Solving both halves calls isBadVersion on every version, but only one half can hold the first
+      broken one.
+  - pattern: sliding-window
+    why: There is no stretch of versions to grow and shrink; the answer is a single boundary.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n versions?
+  code: |
+    class Solution:
+        def firstBadVersion(self, n: int) -> int:
+            lo, hi = 1, n
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if isBadVersion(mid):
+                    hi = mid
+                else:
+                    lo = mid + 1
+            return lo
+  time: O(log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so firstBadVersion finds the first broken version in O(log n) calls.
+  template: |
+    class Solution:
+        def firstBadVersion(self, n: int) -> int:
+            lo, hi = 1, n
+            {{while lo < hi:}}
+                mid = (lo + hi) // 2
+                if isBadVersion(mid):
+                    {{hi = mid}}
+                else:
+                    lo = mid + 1
+            return lo
+  tests: |
+    def first_bad(n, bad):
+        global BAD
+        BAD = bad
+        calls.clear()
+        return Solution().firstBadVersion(n)
+
+
+    def brute_first_bad(n):
+        for v in range(1, n + 1):
+            if isBadVersion(v):
+                return v
+        return -1
+
+
+    def test_positions():
+        assert first_bad(9, 6) == 6
+        assert first_bad(9, 1) == 1
+        assert first_bad(9, 9) == 9
+        assert first_bad(2, 2) == 2
+        assert first_bad(1, 1) == 1
+
+
+    def test_logarithmic_calls_on_huge_n():
+        n = 2**31 - 1
+        assert first_bad(n, n - 3) == n - 3
+        assert len(calls) <= 32
+        assert first_bad(n, 1) == 1
+        assert len(calls) <= 32
+        assert all(1 <= v <= n for v in calls)
+- id: order
+  type: parsons
+  prompt: Put the lines of firstBadVersion in order so it finds the first broken version in O(log n) calls.
+  answer: |
+    class Solution:
+        def firstBadVersion(self, n: int) -> int:
+            lo, hi = 1, n
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if isBadVersion(mid):
+                    hi = mid
+                else:
+                    lo = mid + 1
+            return lo
+  distractors:
+  - code: hi = mid - 1
+    why: A broken mid may be the first broken version, so it has to stay in range.
+  - code: 'while lo <= hi:'
+    why: With hi = mid the range never becomes empty, so once lo == hi the loop never ends.
+  tests: |
+    def first_bad(n, bad):
+        global BAD
+        BAD = bad
+        calls.clear()
+        return Solution().firstBadVersion(n)
+
+
+    def brute_first_bad(n):
+        for v in range(1, n + 1):
+            if isBadVersion(v):
+                return v
+        return -1
+
+
+    def test_positions():
+        assert first_bad(9, 6) == 6
+        assert first_bad(9, 1) == 1
+        assert first_bad(9, 9) == 9
+        assert first_bad(2, 2) == 2
+        assert first_bad(1, 1) == 1
+
+
+    def test_logarithmic_calls_on_huge_n():
+        n = 2**31 - 1
+        assert first_bad(n, n - 3) == n - 3
+        assert len(calls) <= 32
+        assert first_bad(n, 1) == 1
+        assert len(calls) <= 32
+        assert all(1 <= v <= n for v in calls)

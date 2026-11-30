@@ -12,6 +12,7 @@
 # variant_of: lc.invert-binary-tree
 # drill_type: resolve
 # recall: true
+# forbids: [While, deque]
 # prompt: Re-solve Invert Binary Tree from a blank editor, in this style - recursively,
 #   mirroring each node by swapping its two children and then doing the same below
 #   each of them.

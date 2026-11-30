@@ -11,6 +11,7 @@
 # variant_of: lc.longest-consecutive-sequence
 # drill_type: resolve
 # recall: true
+# forbids: [set]
 # prompt: Re-solve Longest Consecutive Sequence from a blank editor, in this style -
 #   return 0 for an empty list, sort nums, then scan neighbours: one more than the
 #   previous grows the run, an equal value changes nothing, anything else restarts it.

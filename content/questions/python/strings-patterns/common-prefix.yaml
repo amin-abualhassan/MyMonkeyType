@@ -1,0 +1,92 @@
+id: py.strings-patterns.common-prefix
+title: Longest common prefix with zip(*strs)
+topic: string
+tags: [string, zip, prefix]
+difficulty: medium
+notes: zip(*strs) yields the columns of the words (the i-th character of each) and stops at the shortest word. The prefix is the columns that are all one character, up to the first that isn't, so stop there (break or takewhile) instead of filtering.
+preamble: |
+  import re
+  from collections import Counter
+  from itertools import takewhile
+questions:
+  - id: zip-shortest
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      strs = ["cat", "ca", "cart"]
+      list(zip(*strs))
+    answer: '[("c", "c", "c"), ("a", "a", "a")]'
+    difficulty: medium
+    notes: zip(*strs) yields the columns of the words and stops at the shortest one, so a prefix scan never indexes past a word.
+
+  - id: lcp-takewhile
+    type: fix
+    prompt: '`lcp` should return the longest common prefix of `strs`, but for ["abcx", "abdx"] it gives "abx". Fix it with `takewhile`, keeping one expression.'
+    symptom: Characters that agree again after the first difference are added too, so ["abcx", "abdx"] gives "abx" instead of "ab".
+    buggy: |
+      def lcp(strs):
+          return "".join(c[0] for c in zip(*strs) if len(set(c)) == 1)
+    answer: |
+      def lcp(strs):
+          return "".join(c[0] for c in takewhile(lambda c: len(set(c)) == 1, zip(*strs)))
+    check: lcp(['abcx', 'abdx', 'abex']) == 'ab' and lcp(['solo']) == 'solo' and lcp([]) == '' and lcp(['', 'a']) == '' and lcp(['ab', 'abc']) == 'ab'
+    requires: [takewhile]
+    difficulty: hard
+    notes: An if filter keeps matching columns that come after a mismatch; takewhile stops at the first column that differs.
+
+  - id: w1
+    type: write
+    prompt: 'Write `lcp(strs)`: the longest common prefix of the words in `strs` ("" for an empty list), walking their columns with `zip` and stopping at the first column whose characters are not all the same.'
+    answer: |
+      def lcp(strs):
+          res = []
+          for col in zip(*strs):
+              if len(set(col)) > 1:
+                  break
+              res.append(col[0])
+          return "".join(res)
+    tests: |
+      def test_lcp():
+          case(lcp, (["interview", "internet", "interval"],), "inter")
+          case(lcp, (["abcx", "abdx"],), "ab")
+          case(lcp, (["solo"],), "solo")
+          case(lcp, (["ab", "abc"],), "ab")
+
+      def test_empty():
+          case(lcp, ([],), "")
+          case(lcp, (["", "a"],), "")
+          case(lcp, (["x", "y"],), "")
+    requires: [zip]
+
+  - id: c1
+    type: choice
+    prompt: Which loop leaves the longest common prefix of `strs` in `res`, as a list of characters?
+    setup: |
+      strs = ["abcx", "abdx", "abex"]
+      res = []
+    options:
+      - code: |
+          for col in zip(*strs):
+              if len(set(col)) > 1:
+                  break
+              res.append(col[0])
+        correct: true
+      - code: |
+          for col in zip(*strs):
+              if len(set(col)) == 1:
+                  res.append(col[0])
+        why: Skipping a column that differs isn't enough; matching columns after it (the final "x") are still added.
+      - code: |
+          for col in zip(*strs):
+              if len(col) > 1:
+                  break
+              res.append(col[0])
+        why: len(col) is the number of words, not the number of different characters in the column; that needs len(set(col)).
+      - code: |
+          for i in range(len(strs[0])):
+              if any(w[i] != strs[0][i] for w in strs):
+                  break
+              res.append(strs[0][i])
+        why: Indexing every word up to the first word's length runs past a shorter word (IndexError); zip stops at the shortest.
+    verify:
+      check: res == ["a", "b"] and rerun(strs=["abc", "ab"], res=[]).res == ["a", "b"]

@@ -1,0 +1,91 @@
+id: py.functions.unpacking
+title: Unpacking arguments and results
+topic: functional
+tags: [functions, unpacking]
+difficulty: easy
+notes: "`return a, b` returns one tuple that the caller unpacks with `lo, hi = f()`; in a call `*seq` spreads a sequence into positional arguments and `**d` a dict into keyword ones; `first, *rest = seq` gathers the leftovers into a list."
+questions:
+  - id: unpack-call
+    type: write
+    prompt: |-
+      Call `point` twice: once with its arguments unpacked from the list `args`
+      (store the result in `a`), once from the dict `opts` (store it in `b`).
+    setup: |
+      def point(x, y):
+          return x * 10 + y
+
+
+      args = [1, 2]
+      opts = {"y": 3, "x": 4}
+    answer: |
+      a = point(*args)
+      b = point(**opts)
+    check: a == 12 and b == 43
+    requires: [Starred]
+    forbids: [Subscript]
+    difficulty: medium
+    notes: "`*` spreads a sequence into positional arguments, `**` spreads a dict into keyword arguments matched by name."
+
+  - id: return-several
+    type: write
+    prompt: |-
+      Write `min_max(nums)` that returns the smallest and the largest value
+      together, in one `return`.
+    answer: |
+      def min_max(nums):
+          return min(nums), max(nums)
+    check: min_max([4, 1, 7]) == (1, 7) and min_max([5]) == (5, 5) and min_max([-2, -9]) == (-9, -2)
+    difficulty: easy
+    notes: "`return a, b` returns one tuple; the caller unpacks it with `lo, hi = min_max(nums)`."
+
+  - id: unpack-divmod
+    type: write
+    prompt: |-
+      Rewrite with tuple unpacking, in one line.
+      ```python
+      res = divmod(17, 5)
+      q = res[0]
+      r = res[1]
+      ```
+    answer: |
+      q, r = divmod(17, 5)
+    check: q == 3 and r == 2
+    requires: [Tuple, divmod]
+    forbids: [Subscript]
+    difficulty: easy
+    notes: "`divmod(a, b)` returns `(a // b, a % b)`; unpacking names both parts at once."
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      first, *rest = [1, 2, 3, 4]
+      *init, last = "abc"
+      (first, rest, init, last)
+    answer: "(1, [2, 3, 4], ['a', 'b'], 'c')"
+    notes: A starred target always collects a list, even when it unpacks a string.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `head` is the first item of `items` and `tail` a list of all the others, in one unpacking assignment.
+    setup: |
+      items = ["a", "b", "c", "d"]
+    template: |
+      {{head, *tail}} = items
+    check: head == "a" and tail == ["b", "c", "d"] and rerun(items=("x",)).tail == []
+
+  - id: c1
+    type: choice
+    prompt: Which line prints the numbers in `nums` on one line, separated by single spaces (`3 1 2`)?
+    setup: |
+      nums = [3, 1, 2]
+    options:
+      - code: print(*nums)
+        correct: true
+      - code: print(nums, sep=" ")
+        why: sep goes between separate arguments, and there is only one here (the list), so it prints [3, 1, 2].
+      - code: print(" ".join(nums))
+        why: join accepts only strings, so a list of ints raises TypeError.
+      - code: print(**nums)
+        why: "`**` spreads a dict into keyword arguments, so a list raises TypeError; one star spreads a sequence."
+    verify: {expect_stdout: "3 1 2"}

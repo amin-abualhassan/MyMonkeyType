@@ -1,0 +1,71 @@
+id: py.collections.ordereddict-lru
+title: OrderedDict as LRU order
+topic: collections
+tags: [ordered-dict, lru]
+difficulty: medium
+notes: OrderedDict remembers insertion order and reorders in O(1). `move_to_end(k)` marks k as the newest and `popitem(last=False)` removes the oldest, the two moves of an LRU cache; plain `popitem()` removes the newest.
+preamble: |
+  from collections import Counter, OrderedDict, defaultdict, deque, namedtuple
+questions:
+  - id: lru-order
+    type: write
+    prompt: |-
+      Mark `"a"` as the most recently used entry of `cache`, then evict and return
+      the least recently used one.
+    setup: |
+      cache = OrderedDict([("a", 1), ("b", 2), ("c", 3)])
+    answer: |
+      cache.move_to_end("a")
+      cache.popitem(last=False)
+    expect: ('b', 2)
+    check: list(cache.items()) == [('c', 3), ('a', 1)]
+    difficulty: medium
+    notes: "`move_to_end(k)` makes k the newest; `popitem(last=False)` removes the oldest. Both O(1), the core of an LRU cache."
+
+  - id: p1
+    type: predict
+    prompt: What does this evaluate to?
+    code: |
+      od = OrderedDict([("a", 1), ("b", 2), ("c", 3)])
+      od.move_to_end("b", last=False)
+      od["a"] = 9
+      od.popitem()
+    answer: ('c', 3)
+    notes: Assigning to an existing key keeps its place, and `popitem()` removes the newest entry unless you pass `last=False`.
+
+  - id: c1
+    type: choice
+    prompt: "`od` is `OrderedDict([('a', 1), ('b', 2), ('c', 3)])`. Which call removes and returns `('a', 1)`?"
+    setup: |
+      od = OrderedDict([("a", 1), ("b", 2), ("c", 3)])
+    options:
+      - code: od.popitem(last=False)
+        correct: true
+      - code: od.popitem()
+        why: "`popitem()` removes the newest entry by default (`last=True`), giving `('c', 3)`."
+      - code: od.pop("a")
+        why: "`pop(key)` returns only the value, 1, not the (key, value) pair."
+      - code: od.move_to_end("a")
+        why: "`move_to_end` only reorders; it removes nothing and returns None."
+    verify: {expect: "('a', 1)"}
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `get` and `put` keep `cache` in least-recently-used order and never hold more than `capacity` entries.
+    setup: |
+      cache = OrderedDict([("x", 10), ("y", 20), ("z", 30)])
+      capacity = 3
+    template: |
+      def get(key):
+          if key not in cache:
+              return -1
+          cache.{{move_to_end(key)}}
+          return cache[key]
+
+
+      def put(key, value):
+          cache[key] = value
+          cache.move_to_end(key)
+          if len(cache) > capacity:
+              cache.{{popitem(last=False)}}
+    check: "[get('x'), put('w', 40), get('y'), list(cache)] == [10, None, -1, ['z', 'x', 'w']]"

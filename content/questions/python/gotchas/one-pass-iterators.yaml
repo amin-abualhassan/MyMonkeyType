@@ -1,0 +1,103 @@
+id: py.gotchas.one-pass-iterators
+title: One-pass iterators
+topic: iteration
+tags: [iterator, gotcha]
+difficulty: medium
+notes: zip, map, filter and generator expressions hand out their values once and have no len() or indexing; a second pass finds them empty. Wrap one in `list(...)` when you need the values more than once.
+questions:
+  - id: exhausted-zip
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      pairs = zip([1, 2], ["a", "b"])
+      first = list(pairs)
+      (first, list(pairs))
+    answer: ([(1, "a"), (2, "b")], [])
+    difficulty: medium
+    notes: zip, map, filter and generators are one-pass iterators, and the first list() used it up. Keep a list when you need the values twice.
+
+  - id: exhausted-map
+    type: fix
+    prompt: |-
+      `max` fails with "empty sequence" although `sum` worked. Fix it so both calls
+      see every value.
+    symptom: The total comes out right, but taking the biggest value afterwards crashes with a ValueError about an empty sequence.
+    setup: |
+      nums = [1, 3, 2]
+    buggy: |
+      squares = map(lambda x: x * x, nums)
+      total = sum(squares)
+      biggest = max(squares)
+    answer: |
+      squares = [x * x for x in nums]
+      total = sum(squares)
+      biggest = max(squares)
+    check: squares == [1, 9, 4] and total == 14 and biggest == 9
+    difficulty: medium
+    notes: sum() consumed the map, so max() got nothing. A list can be read any number of times.
+
+  - id: comprehension-to-map
+    type: write
+    prompt: |-
+      Rewrite with `map` instead of the comprehension.
+      ```python
+      lengths = [len(w) for w in words]
+      ```
+    setup: |
+      words = ["a", "bb", "ccc"]
+    answer: |
+      lengths = list(map(len, words))
+    check: lengths == [1, 2, 3]
+    requires: [map]
+    forbids: [ListComp, GeneratorExp]
+    difficulty: easy
+    notes: '`map` returns an iterator in Python 3: wrap it in `list(...)`.'
+
+  - id: p1
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      evens = (x for x in range(6) if x % 2 == 0)
+      total = sum(evens)
+      (total, 4 in evens)
+    answer: (6, False)
+    notes: sum() drained the generator, so the membership test finds nothing left to look at.
+
+  - id: p2
+    type: predict
+    prompt: What happens when this runs?
+    code: |
+      digits = map(str, [4, 2, 7])
+      len(digits)
+    answer_kind: exception
+    answer: TypeError
+    notes: A map object has no length; it doesn't know how many values it will give until it is consumed. `len(list(digits))` works.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blank so `lengths` can be indexed and summed.
+    setup: |
+      words = ["hi", "there", "you"]
+    template: |
+      lengths = {{list}}(map(len, words))
+      first = lengths[0]
+      total = sum(lengths)
+    check: first == 2 and total == 10
+
+  - id: c1
+    type: choice
+    prompt: "`evens` gets summed twice in a row. Pick every definition that makes both sums 12."
+    multi: true
+    setup: |
+      nums = [1, 2, 3, 4, 6]
+    options:
+      - code: evens = [x for x in nums if x % 2 == 0]
+        correct: true
+      - code: evens = tuple(x for x in nums if x % 2 == 0)
+        correct: true
+      - code: evens = (x for x in nums if x % 2 == 0)
+        why: A generator expression hands out its values once, so the second sum finds it empty and gives 0.
+      - code: |
+          evens = filter(lambda x: x % 2 == 0, nums)
+        why: filter returns a one-pass iterator too, so the second sum sees nothing and gives 0.
+    verify: {check: "(sum(evens), sum(evens)) == (12, 12)"}

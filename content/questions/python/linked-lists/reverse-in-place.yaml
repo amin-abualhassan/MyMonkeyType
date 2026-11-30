@@ -1,0 +1,128 @@
+id: py.linked-lists.reverse-in-place
+title: Reverse a list in place
+topic: linked-list
+tags: [linked-list, in-place]
+difficulty: medium
+notes: Walk with `prev` and `cur`; save `nxt = cur.next` before turning `cur.next` back to `prev`, or
+  the rest of the list is lost. `prev` ends on the new head. O(n) time, O(1) space.
+preamble: |
+  class ListNode:
+      def __init__(self, val=0, next=None):
+          self.val = val
+          self.next = next
+
+
+  def _make(vals):
+      dummy = ListNode()
+      cur = dummy
+      for v in vals:
+          cur.next = ListNode(v)
+          cur = cur.next
+      return dummy.next
+
+
+  def _vals(head):
+      res = []
+      while head and len(res) <= 100:
+          res.append(head.val)
+          head = head.next
+      return res
+
+
+  def _cyclic(vals, pos):
+      nodes = [ListNode(v) for v in vals]
+      for a, b in zip(nodes, nodes[1:]):
+          a.next = b
+      nodes[-1].next = nodes[pos]
+      return nodes[0]
+questions:
+  - id: reverse
+    type: write
+    prompt: |-
+      Write `reverse(head)` that reverses the list in place with `prev`, `cur`
+      and `nxt`, iteratively, and returns the new head.
+    answer: |
+      def reverse(head):
+          prev, cur = None, head
+          while cur:
+              nxt = cur.next
+              cur.next = prev
+              prev = cur
+              cur = nxt
+          return prev
+    check: _vals(reverse(_make([1, 2, 3, 4]))) == [4, 3, 2, 1] and reverse(None) is None and _vals(reverse(_make([5])))
+      == [5]
+    requires: [While]
+    difficulty: medium
+    notes: Save `nxt` before turning `cur.next` back to `prev`; `prev` ends on the new head. O(n) time,
+      O(1) space.
+
+  - id: lost-next
+    type: predict
+    prompt: What does the last line evaluate to?
+    code: |
+      head = ListNode(1, ListNode(2, ListNode(3)))
+      prev, cur = None, head
+      while cur:
+          cur.next = prev
+          prev = cur
+          cur = cur.next
+      prev.val, prev.next
+    answer: (1, None)
+    difficulty: hard
+    tags: [gotcha]
+    notes: "`cur.next` was overwritten with `prev` (None) before stepping, so the loop ends after one node
+      and the rest of the list is lost."
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `reverse(head)` turns the list around in place and returns its new head.
+    answer: |
+      def reverse(head):
+          prev, cur = None, head
+          while cur:
+              nxt = cur.next
+              cur.next = prev
+              prev = cur
+              cur = nxt
+          return prev
+    distractors:
+      - code: cur = cur.next
+        why: By then `cur.next` already points back at `prev`; the saved `nxt` is the only way forward.
+      - code: return cur
+        why: The loop ends when `cur` is None; the new head is `prev`.
+    indent: user
+    check: _vals(reverse(_make([1, 2, 3, 4]))) == [4, 3, 2, 1] and reverse(None) is None and _vals(reverse(_make([5])))
+      == [5]
+
+  - id: t1
+    type: trace
+    prompt: What is `(prev.val, prev.next.val, cur.val)` the second time execution reaches the marked
+      line?
+    code: |
+      head = ListNode(1, ListNode(2, ListNode(3, ListNode(4))))
+      prev, cur = None, head
+      while cur:
+          nxt = cur.next
+          cur.next = prev
+          prev = cur
+          cur = nxt
+          # @here
+    ask: (prev.val, prev.next.val, cur.val)
+    hit: 2
+    answer: (2, 1, 3)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `reverse(head)` reverses the list in place and returns the new head.
+    template: |
+      def reverse(head):
+          prev, cur = None, head
+          while cur:
+              nxt = {{cur.next}}
+              cur.next = {{prev}}
+              prev = cur
+              cur = nxt
+          return prev
+    check: _vals(reverse(_make([1, 2, 3, 4]))) == [4, 3, 2, 1] and reverse(None) is None and _vals(reverse(_make([5])))
+      == [5]

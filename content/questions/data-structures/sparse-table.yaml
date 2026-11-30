@@ -1,0 +1,179 @@
+id: ds.sparse-table
+title: Sparse table (static range minimum)
+topic: range-query
+tags: [sparse-table, data-structure]
+difficulty: medium
+notes: table[j][i] is the minimum of the 2^j values starting at i, built from two halves of level j - 1 that start 2^(j-1) apart. A query covers [l, r] with two blocks of size 2^j, j = floor(log2(r - l + 1)), that may overlap - fine for min, which doesn't care about counting a value twice, wrong for a sum.
+snippets: [ds.sparse-table]
+related: [ds.segment-tree]
+questions:
+  - id: c1
+    type: choice
+    prompt: A sparse-table query answers min(nums[l..r]) with two blocks of length 2^j that can overlap in the middle. Why is the overlap harmless?
+    options:
+      - text: min(x, x) is x, so seeing a value twice can't change a minimum.
+        correct: true
+      - text: The two blocks never actually overlap.
+        why: For a range of 6 values, the two blocks of 4 share 2 of them.
+      - text: The overlap is subtracted afterwards.
+        why: Nothing is subtracted; a minimum can't be undone that way, which is also why prefix tricks don't work for min.
+      - text: It would be just as harmless for sums.
+        why: A sum would count the shared values twice; for sums you need disjoint pieces (a Fenwick or segment tree).
+
+  - id: cx1
+    type: complexity
+    prompt: Time and space to build the table for n values?
+    code: |
+      def __init__(self, nums: list[int]) -> None:
+          self.table = [list(nums)]
+          k = 1
+          while 2 * k <= len(nums):
+              prev = self.table[-1]
+              self.table.append([min(a, b) for a, b in zip(prev, prev[k:])])
+              k *= 2
+    time: O(n log n)
+    space: O(n log n)
+    notes: There are about log2(n) levels and each has up to n entries; every query afterwards is O(1).
+
+  - id: pt1
+    type: pattern
+    prompt: A list of daily temperatures is fixed once and never changes. Afterwards a huge number of questions ask for the lowest temperature between day l and day r, and each must be answered in constant time; extra preprocessing time and memory are fine.
+    answer: sparse-table
+    distractors:
+      - pattern: prefix-sum
+        why: Prefix differences work because subtraction undoes addition; there is no way to take part of a minimum back out.
+      - pattern: monotonic-deque
+        why: A deque gives minima of a range that slides forward in order; arbitrary ranges asked in any order don't fit.
+      - pattern: divide-and-conquer
+        why: Splitting the range recursively (a segment tree) answers in O(log n), not in constant time.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `query(l, r)` returns min(nums[l..r]) with two lookups.
+    template: |
+      class SparseTable:
+          def __init__(self, nums: list[int]) -> None:
+              self.table = [list(nums)]
+              k = 1
+              while 2 * k <= len(nums):
+                  prev = self.table[-1]
+                  self.table.append([min(a, b) for a, b in zip(prev, prev[k:])])
+                  k *= 2
+
+          def query(self, l: int, r: int) -> int:
+              j = {{(r - l + 1).bit_length() - 1}}
+              return min(self.table[j][l], self.table[j][{{r - (1 << j) + 1}}])
+    tests: |
+      import random
+
+
+      def test_queries():
+          st = SparseTable([5, 2, 8, 6, 1, 9, 3])
+          assert st.query(0, 6) == 1
+          assert st.query(0, 3) == 2
+          assert st.query(2, 3) == 6
+          assert st.query(5, 6) == 3
+          assert st.query(4, 4) == 1
+
+
+      def test_matches_brute_force():
+          rng = random.Random(112)
+          for _ in range(150):
+              nums = [rng.randint(-20, 20) for _ in range(rng.randint(1, 25))]
+              st = SparseTable(nums)
+              for _ in range(10):
+                  l = rng.randrange(len(nums))
+                  r = rng.randrange(l, len(nums))
+                  assert st.query(l, r) == min(nums[l : r + 1])
+
+  - id: w1
+    type: write
+    prompt: Write `build(nums)` returning a sparse table of minimums as a list of levels. Level 0 is a copy of `nums`; entry i of level j is the minimum of the 2^j values starting at i. Build each level from the one below it, and stop before a level would be empty.
+    answer: |
+      def build(nums):
+          table = [list(nums)]
+          k = 1
+          while 2 * k <= len(nums):
+              prev = table[-1]
+              table.append([min(a, b) for a, b in zip(prev, prev[k:])])
+              k *= 2
+          return table
+    tests: |
+      import random
+
+
+      def test_examples():
+          case(build, ([5, 2, 8, 6, 1],), [[5, 2, 8, 6, 1], [2, 2, 6, 1], [2, 1]])
+          case(build, ([7],), [[7]])
+
+
+      def test_level_sizes():
+          assert [len(row) for row in build(list(range(8)))] == [8, 7, 5, 1]
+          assert [len(row) for row in build([3, 1, 2])] == [3, 2]
+
+
+      def test_every_entry():
+          rng = random.Random(5)
+          for _ in range(50):
+              nums = [rng.randint(-9, 9) for _ in range(rng.randint(1, 20))]
+              table = build(nums)
+              assert len(table) == len(nums).bit_length()
+              for j, row in enumerate(table):
+                  size = 1 << j
+                  assert row == [min(nums[i : i + size]) for i in range(len(nums) - size + 1)]
+
+  - id: fx1
+    type: fix
+    symptom: "`query(0, 3)` on [5, 9, 8, 1, 7] returns 5, although the 1 at index 3 is in the range. Ranges of one or two values are fine."
+    buggy: |
+      class SparseTable:
+          def __init__(self, nums: list[int]) -> None:
+              self.table = [list(nums)]
+              k = 1
+              while 2 * k <= len(nums):
+                  prev = self.table[-1]
+                  self.table.append([min(a, b) for a, b in zip(prev, prev[1:])])
+                  k *= 2
+
+          def query(self, l: int, r: int) -> int:
+              j = (r - l + 1).bit_length() - 1
+              return min(self.table[j][l], self.table[j][r - (1 << j) + 1])
+    answer: |
+      class SparseTable:
+          def __init__(self, nums: list[int]) -> None:
+              self.table = [list(nums)]
+              k = 1
+              while 2 * k <= len(nums):
+                  prev = self.table[-1]
+                  self.table.append([min(a, b) for a, b in zip(prev, prev[k:])])
+                  k *= 2
+
+          def query(self, l: int, r: int) -> int:
+              j = (r - l + 1).bit_length() - 1
+              return min(self.table[j][l], self.table[j][r - (1 << j) + 1])
+    tests: |
+      import random
+
+
+      def test_queries():
+          st = SparseTable([5, 9, 8, 1, 7])
+          assert st.query(0, 3) == 1
+          assert st.query(0, 4) == 1
+          assert st.query(1, 2) == 8
+
+
+      def test_level_sizes():
+          st = SparseTable(list(range(8)))
+          assert [len(row) for row in st.table] == [8, 7, 5, 1]
+
+
+      def test_matches_brute_force():
+          rng = random.Random(113)
+          for _ in range(150):
+              nums = [rng.randint(-20, 20) for _ in range(rng.randint(1, 25))]
+              st = SparseTable(nums)
+              for _ in range(10):
+                  l = rng.randrange(len(nums))
+                  r = rng.randrange(l, len(nums))
+                  assert st.query(l, r) == min(nums[l : r + 1])
+    notes: A block of 2^j values is two blocks of 2^(j-1); the second half starts k = 2^(j-1) slots after the first, not one slot after it.

@@ -12,6 +12,7 @@
 # variant_of: lc.ransom-note
 # drill_type: resolve
 # recall: true
+# requires: [ord]
 # prompt: Re-solve Ransom Note from a blank editor, in this style - a 26-slot count
 #   list filled from the magazine, then for each note letter return False if its slot
 #   is already 0, else take one from it.

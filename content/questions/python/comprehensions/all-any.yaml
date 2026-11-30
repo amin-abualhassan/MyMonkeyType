@@ -1,0 +1,88 @@
+id: py.comprehensions.all-any
+title: all and any with a generator
+topic: functional
+tags: [all, any]
+difficulty: easy
+notes: all stops at the first falsy item and any at the first truthy one, so feed them a generator of tests; on an empty iterable all is True and any is False.
+questions:
+  - id: all-zero
+    type: write
+    prompt: Check whether every value in `d` is zero, with `all` and a generator expression.
+    setup: |
+      d = {"a": 0, "b": 0}
+    answer: |
+      all(v == 0 for v in d.values())
+    expect: "True"
+    check: 'rerun(d={"a": 0, "b": 1}) is False and rerun(d={}) is True'
+    requires: [all, GeneratorExp]
+    difficulty: easy
+    tags: [seed]
+    notes: It stops at the first False; `all` of an empty iterable is True.
+
+  - id: any-negative
+    type: write
+    prompt: Check whether any number in `nums` is negative, with `any` and a generator expression.
+    setup: |
+      nums = [1, -2, 3]
+    answer: |
+      any(x < 0 for x in nums)
+    expect: "True"
+    check: rerun(nums=[0, 1]) is False and rerun(nums=[]) is False
+    requires: [any, GeneratorExp]
+    difficulty: easy
+    tags: [seed]
+    notes: It stops at the first True; `any` of an empty iterable is False.
+
+  - id: p1
+    type: predict
+    code: |
+      (all([]), any([]), all([0, 1]), any([0, ""]))
+    answer: (True, False, False, False)
+
+  - id: p2
+    type: predict
+    prompt: What is `seen` after this runs?
+    code: |
+      seen = []
+
+
+      def is_neg(x):
+          seen.append(x)
+          return x < 0
+
+
+      any(is_neg(x) for x in [3, -1, 4, -5])
+      seen
+    answer: "[3, -1]"
+
+  - id: fx1
+    type: fix
+    symptom: "`all_positive([3, -1, 2])` returns True although the list holds a negative number."
+    buggy: |
+      def all_positive(nums):
+          return all(nums)
+    answer: |
+      def all_positive(nums):
+          return all(x > 0 for x in nums)
+    tests: |
+      def test_all_positive():
+          case(all_positive, ([3, 1, 2],), True)
+          case(all_positive, ([3, -1, 2],), False)
+          case(all_positive, ([0, 2],), False)
+          case(all_positive, ([],), True)
+
+  - id: c1
+    type: choice
+    prompt: Which expression is True exactly when `nums` holds at least one even number?
+    setup: |
+      nums = [3, 5, 8]
+    options:
+      - code: any(x % 2 == 0 for x in nums)
+        correct: true
+      - code: any(x % 2 for x in nums)
+        why: "`x % 2` is 1 for an odd number, so this asks whether some number is odd (True for [1, 3])."
+      - code: all(x % 2 == 0 for x in nums)
+        why: all needs every number to be even, so 3 and 5 make it False.
+      - code: any([x % 2 == 0] for x in nums)
+        why: Each item is a one-element list, and even [False] is truthy, so any non-empty `nums` gives True.
+    verify: {expect: "True", check: "rerun(nums=[1, 3]) is False and rerun(nums=[]) is False and rerun(nums=[2]) is True"}
