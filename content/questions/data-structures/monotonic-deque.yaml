@@ -1,0 +1,175 @@
+id: ds.monotonic-deque
+title: Monotonic deque (sliding window maximum)
+topic: queue
+tags: [monotonic-deque, deque, data-structure]
+difficulty: medium
+notes: The deque holds indices whose values decrease from front to back. Before appending i, pop every value not bigger than nums[i] off the back (it can never be a maximum again); drop the front once it leaves the window. The front is always the window maximum, in O(n) total and O(k) space.
+snippets: [ds.monotonic-deque]
+related: [ds.monotonic-stack]
+preamble: |
+  from collections import deque
+questions:
+  - id: t1
+    type: trace
+    prompt: With k = 3, what is `[nums[j] for j in q]` the fifth time execution reaches the marked line?
+    code: |
+      nums = [6, 2, 5, 1, 3, 7, 4]
+      k = 3
+      res = []
+      q = deque()
+      for i, x in enumerate(nums):
+          while q and nums[q[-1]] <= x:
+              q.pop()
+          q.append(i)
+          if q[0] <= i - k:
+              q.popleft()
+          if i >= k - 1:
+              res.append(nums[q[0]])
+          # @here
+    ask: "[nums[j] for j in q]"
+    hit: 5
+    answer: "[5, 3]"
+    notes: The 6 left the window at i = 3, and the 3 pushed the 1 off the back; the front 5 is the maximum of [5, 1, 3].
+
+  - id: c1
+    type: choice
+    prompt: Before appending index i, the loop pops every index off the back whose value is not bigger than nums[i]. Why can those indices never be needed again?
+    options:
+      - text: nums[i] is at least as big and leaves the window later, so the popped value can never be the maximum of any later window.
+        correct: true
+      - text: They have already left the window.
+        why: Expiry is handled at the front by position; back pops remove values that are outnumbered, even when they are still inside the window.
+      - text: The deque must stay sorted by index.
+        why: Indices are appended in increasing order anyway; the pops keep the values decreasing.
+      - text: It keeps the deque at most k long.
+        why: The length bound is a side effect; a smaller value is popped even when the deque is short.
+
+  - id: pt1
+    type: pattern
+    prompt: A sensor sends one reading per second. After each reading, report the highest of the last k readings, spending O(1) amortised time per reading.
+    answer: monotonic-deque
+    distractors:
+      - pattern: top-k
+        why: A heap finds large values, but old readings must expire by age; removing them lazily works but costs O(log n) per reading, not O(1).
+      - pattern: monotonic-stack
+        why: A stack only removes from one end; old readings must also leave from the other end as they age out.
+      - pattern: two-heaps
+        why: Two heaps balance a lower and an upper half to find a median; a maximum over a moving range needs expiry by position.
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `max_sliding_window(nums, k)` returns the maximum of every full window of k values.
+    template: |
+      def max_sliding_window(nums, k):
+          res = []
+          q = deque()
+          for i, x in enumerate(nums):
+              while q and {{nums[q[-1]] <= x}}:
+                  q.pop()
+              q.append(i)
+              if {{q[0] <= i - k}}:
+                  q.popleft()
+              if {{i >= k - 1}}:
+                  res.append(nums[q[0]])
+          return res
+    tests: |
+      import random
+
+
+      def test_examples():
+          assert max_sliding_window([4, 2, 12, 3, 8, 1, 7], 3) == [12, 12, 12, 8, 8]
+          assert max_sliding_window([5, 1, 1, 1], 2) == [5, 1, 1]
+          assert max_sliding_window([2, 2, 2, 2], 2) == [2, 2, 2]
+          assert max_sliding_window([], 3) == []
+
+
+      def test_matches_brute_force():
+          rng = random.Random(5)
+          for _ in range(200):
+              nums = [rng.randint(-5, 5) for _ in range(rng.randint(1, 15))]
+              k = rng.randint(1, len(nums))
+              want = [max(nums[i : i + k]) for i in range(len(nums) - k + 1)]
+              assert max_sliding_window(nums, k) == want
+
+  - id: fx1
+    type: fix
+    symptom: "`max_sliding_window([5, 1, 1, 1], 2)` returns [5, 5, 1] instead of [5, 1, 1]: the 5 stays one window too long."
+    buggy: |
+      def max_sliding_window(nums, k):
+          res = []
+          q = deque()
+          for i, x in enumerate(nums):
+              while q and nums[q[-1]] <= x:
+                  q.pop()
+              q.append(i)
+              if q[0] < i - k:
+                  q.popleft()
+              if i >= k - 1:
+                  res.append(nums[q[0]])
+          return res
+    answer: |
+      def max_sliding_window(nums, k):
+          res = []
+          q = deque()
+          for i, x in enumerate(nums):
+              while q and nums[q[-1]] <= x:
+                  q.pop()
+              q.append(i)
+              if q[0] <= i - k:
+                  q.popleft()
+              if i >= k - 1:
+                  res.append(nums[q[0]])
+          return res
+    tests: |
+      import random
+
+
+      def test_examples():
+          case(max_sliding_window, ([5, 1, 1, 1], 2), [5, 1, 1])
+          case(max_sliding_window, ([4, 2, 12, 3, 8, 1, 7], 3), [12, 12, 12, 8, 8])
+          case(max_sliding_window, ([-2, -7, -1], 1), [-2, -7, -1])
+
+
+      def test_matches_brute_force():
+          rng = random.Random(6)
+          for _ in range(200):
+              nums = [rng.randint(-5, 5) for _ in range(rng.randint(1, 15))]
+              k = rng.randint(1, len(nums))
+              want = [max(nums[i : i + k]) for i in range(len(nums) - k + 1)]
+              assert max_sliding_window(nums, k) == want
+    notes: The window ending at i covers i - k + 1..i, so index i - k is already outside it and must go.
+
+  - id: w1
+    type: write
+    prompt: Write `min_sliding_window(nums, k)` returning the minimum of every run of k consecutive values, left to right, in O(n) overall.
+    answer: |
+      def min_sliding_window(nums, k):
+          res = []
+          q = deque()
+          for i, x in enumerate(nums):
+              while q and nums[q[-1]] >= x:
+                  q.pop()
+              q.append(i)
+              if q[0] <= i - k:
+                  q.popleft()
+              if i >= k - 1:
+                  res.append(nums[q[0]])
+          return res
+    tests: |
+      import random
+
+
+      def test_examples():
+          case(min_sliding_window, ([4, 2, 12, 3, 8, 1, 7], 3), [2, 2, 3, 1, 1])
+          case(min_sliding_window, ([1, 5, 5, 5], 2), [1, 5, 5])
+          case(min_sliding_window, ([3, 1, 2], 3), [1])
+          case(min_sliding_window, ([], 2), [])
+
+
+      def test_matches_brute_force():
+          rng = random.Random(7)
+          for _ in range(200):
+              nums = [rng.randint(-5, 5) for _ in range(rng.randint(1, 15))]
+              k = rng.randint(1, len(nums))
+              want = [min(nums[i : i + k]) for i in range(len(nums) - k + 1)]
+              assert min_sliding_window(nums, k) == want
