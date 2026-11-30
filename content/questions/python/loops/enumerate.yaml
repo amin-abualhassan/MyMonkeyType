@@ -12,7 +12,7 @@ questions:
       letters = ["x", "y"]
     answer: |
       for i, x in enumerate(letters):
-          print(f"{i} {x}")
+          print(i, x)
     expect_stdout: |
       0 x
       1 y

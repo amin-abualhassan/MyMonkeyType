@@ -44,7 +44,7 @@ questions:
     answer: |
       def reverse(head):
           prev, cur = None, head
-          while cur is not None:
+          while cur:
               nxt = cur.next
               cur.next = prev
               prev = cur

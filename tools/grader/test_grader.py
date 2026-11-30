@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import grader  # noqa: E402
 from grader import grade, grade_solve, matched_standard, prove  # noqa: E402
+from mutants import mutants  # noqa: E402
 
 HEAP = {
     "type": "write",
@@ -256,6 +257,43 @@ def test_write_proof_needs_a_failing_mutant():
     # no operator to mutate: the result replaced by None is the mutant
     plain = w(setup="xs = [1, 2]\n", answer="total = sum(xs)\n", check="total == 3")
     assert prove(plain) == []
+
+
+def test_print_only_answers_have_mutants():
+    # a loop that only prints: the star, the separator and the arguments mutate
+    rows = w(
+        setup="grid = [[1, 2], [3, 4]]\n",
+        answer="for row in grid:\n    print(*row)\n",
+        expectStdout="1 2\n3 4\n",
+    )
+    assert prove(rows) == []
+    assert any(d == "drop a star" for d, _ in mutants(rows["answer"]))
+    chars = w(
+        setup="board = [['#', '.'], ['.', '#']]\n",
+        answer='for row in board:\n    print("".join(row))\n',
+        expectStdout="#.\n.#\n",
+    )
+    assert prove(chars) == []
+    pairs = w(
+        setup="letters = ['a', 'b']\n",
+        answer="for i, x in enumerate(letters):\n    print(i, x)\n",
+        expectStdout="0 a\n1 b\n",
+    )
+    assert prove(pairs) == []
+    assert (
+        "last argument dropped",
+        "for i, x in enumerate(letters):\n    print(i)",
+    ) in mutants(pairs["answer"])
+
+    # a bare condition is negated: `while cur:` in house style
+    walk = "cur, seen = 1, []\nwhile cur:\n    seen.append(cur)\n    cur = nxt[cur]\n"
+    assert any(d == "condition negated" for d, _ in mutants(walk))
+    # nothing to mutate: the last return value, else a decorator
+    collect = "def collect(*args, **kwargs):\n    return args, kwargs\n"
+    assert [d for d, _ in mutants(collect)] == ["return value replaced by None"]
+    point = "@dataclass\nclass Point:\n    x: int\n    y: int\n"
+    assert [d for d, _ in mutants(point)] == ["decorator dropped"]
+    assert mutants(point, fallback=False) == []
 
 
 def test_write_proof_standard_must_pass():

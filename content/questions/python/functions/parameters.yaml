@@ -28,10 +28,7 @@ questions:
       Write `collect` that accepts any positional arguments (`args`) and any
       keyword arguments (`kwargs`) and returns them as the pair `(args, kwargs)`.
     answer: |
-      from typing import Any
-
-
-      def collect(*args: Any, **kwargs: Any) -> tuple[tuple, dict]:
+      def collect(*args, **kwargs):
           return args, kwargs
     check: "collect(1, 2, k=3) == ((1, 2), {'k': 3}) and collect() == ((), {}) and collect(x=1) == ((), {'x': 1})"
     difficulty: easy

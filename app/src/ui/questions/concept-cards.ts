@@ -5,14 +5,10 @@
  */
 import { useMemo } from "react";
 import { useContent } from "../../content/store.ts";
-import type {
-  PublicConcept,
-  QuestionType,
-} from "../../content/question-types.ts";
+import type { PublicConcept } from "../../content/question-types.ts";
 import { useData } from "../../data/store.ts";
 import {
-  answersFromDrills,
-  answersFromQuestions,
+  conceptAnswers,
   questionSettings,
   replayConcepts,
   type ConceptCardBase,
@@ -49,19 +45,14 @@ export function useConceptCards(): ConceptLookup {
   const sr = useSrSettings();
   const qs = useQuestionSettings();
   return useMemo(() => {
-    const questions = new Map<
-      string,
-      { conceptId: string; type: QuestionType }
-    >();
-    for (const c of concepts)
-      for (const q of c.questions)
-        questions.set(q.id, { conceptId: c.id, type: q.type });
-    const answers = [
-      ...answersFromQuestions(questionAttempts, qs.thresholds),
-      ...(migration
-        ? answersFromDrills(history, migration, questions, sr.drillThresholds)
-        : []),
-    ];
+    const answers = conceptAnswers(
+      concepts,
+      migration,
+      questionAttempts,
+      history,
+      qs.thresholds,
+      sr.drillThresholds,
+    );
     const bases = replayConcepts(concepts, answers, events, sr);
     const f = scheduler(sr);
     const at = (b: ConceptCardBase, now: number): ConceptCard => ({

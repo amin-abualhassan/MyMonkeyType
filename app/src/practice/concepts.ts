@@ -245,6 +245,34 @@ export function answersFromDrills(
   return out;
 }
 
+/**
+ * Every answer on a concept: the question attempts, plus the old drill
+ * attempts in history mapped through the migration table (S6). The concept
+ * cards replay exactly this.
+ */
+export function conceptAnswers(
+  concepts: readonly ConceptUnit[],
+  migration: Readonly<Record<string, string>> | undefined,
+  questionAttempts: readonly QuestionAttempt[],
+  history: readonly AttemptRecord[],
+  thresholds: Record<QuestionType, TypeThresholds> = DEFAULT_THRESHOLDS,
+  drill: DrillThresholds = DEFAULT_DRILL_THRESHOLDS,
+): ConceptAnswer[] {
+  const answers = answersFromQuestions(questionAttempts, thresholds);
+  if (!migration) return answers;
+  const questions = new Map<
+    string,
+    { conceptId: string; type: QuestionType }
+  >();
+  for (const c of concepts)
+    for (const q of c.questions)
+      questions.set(q.id, { conceptId: c.id, type: q.type });
+  return [
+    ...answers,
+    ...answersFromDrills(history, migration, questions, drill),
+  ];
+}
+
 // ---- the replay ------------------------------------------------------------------------------
 
 /** Which categories a concept needs before it enters review. */

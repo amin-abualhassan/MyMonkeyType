@@ -19,9 +19,6 @@ questions:
               self.end = end
       ```
     answer: |
-      from dataclasses import dataclass
-
-
       @dataclass
       class Interval:
           start: int

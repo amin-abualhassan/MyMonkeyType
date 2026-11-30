@@ -60,10 +60,7 @@ questions:
       def nested_sum(x):
           if isinstance(x, int):
               return x
-          total = 0
-          for y in x:
-              total += nested_sum(y)
-          return total
+          return sum(nested_sum(y) for y in x)
     check: nested_sum([1, [2, [3, 4]], [], 5]) == 15 and nested_sum(7) == 7 and nested_sum([]) == 0 and nested_sum([[[-2]], 1]) == -1
     difficulty: easy
     tags: [base-case]

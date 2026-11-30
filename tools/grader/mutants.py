@@ -2,7 +2,12 @@
 
 A mutant changes one thing: a number off by one, a comparison or arithmetic
 operator swapped, a slice step flipped, a method swapped for a look-alike, a
-string changed, a `not` or a minus dropped, or the last statement dropped. The
+string changed (an empty one made a space), a `not`, a minus or a star
+dropped, a bare `while cur:` / `if x:` condition negated, a call's last
+positional argument dropped (`print(i, x)`), or the last statement dropped.
+When code has none of these, the fallback is its last value replaced by
+None (`total = sum(xs)`, `return args, kwargs`), else a decorator dropped
+(`@dataclass`). The
 validator proves that a write question's spec catches at least one of them,
 `e2e:questions` submits one through `/api/answer`, and the mutation spot-checks
 (`tools/mutation_check_questions.py`, `tools/drill_mutation_check.py`) report
@@ -94,6 +99,41 @@ class Mutator(ast.NodeTransformer):
         elif isinstance(node.value, str) and node.value:
             if self.hit(f"{node.value!r} changed"):
                 return ast.copy_location(ast.Constant(node.value + "x"), node)
+        elif node.value == "" and self.hit("'' -> ' '"):
+            return ast.copy_location(ast.Constant(" "), node)
+        return node
+
+    def _negate_bare_test(self, node: ast.If | ast.While):
+        # `while cur:` / `if node.left:` (a bare name or attribute as the test)
+        if isinstance(node.test, (ast.Name, ast.Attribute)) and self.hit(
+            "condition negated"
+        ):
+            node.test = ast.UnaryOp(ast.Not(), node.test)
+
+    def visit_If(self, node: ast.If):
+        self.generic_visit(node)
+        self._negate_bare_test(node)
+        return node
+
+    def visit_While(self, node: ast.While):
+        self.generic_visit(node)
+        self._negate_bare_test(node)
+        return node
+
+    def visit_Starred(self, node: ast.Starred):
+        self.generic_visit(node)
+        if self.hit("drop a star"):
+            return node.value
+        return node
+
+    def visit_Call(self, node: ast.Call):
+        self.generic_visit(node)
+        if (
+            len(node.args) >= 2
+            and not any(isinstance(a, ast.Starred) for a in node.args)
+            and self.hit("last argument dropped")
+        ):
+            node.args = node.args[:-1]
         return node
 
     def visit_UnaryOp(self, node: ast.UnaryOp):
@@ -155,8 +195,7 @@ class Mutator(ast.NodeTransformer):
 
 def mutants(code: str, fallback: bool = True) -> list[tuple[str, str]]:
     """Every single-site mutant of code, plus dropping its last statement;
-    when there is none (`total = sum(xs)`), the last statement's value
-    replaced by None."""
+    when there is none, the fallback (see the module docstring)."""
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -178,13 +217,32 @@ def mutants(code: str, fallback: bool = True) -> list[tuple[str, str]]:
     if len(tree.body) > 1:
         out.append(("last statement dropped", ast.unparse(tree.body[:-1])))
     if not out and fallback and tree.body:
-        last = tree.body[-1]
-        if isinstance(
-            last, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Expr, ast.Return)
-        ):
-            t = ast.parse(code)
-            t.body[-1].value = ast.Constant(None)
-            text = ast.unparse(t)
-            if text != base:
-                out.append(("value replaced by None", text))
+        out.extend(_fallback(code, base))
     return out
+
+
+def _fallback(code: str, base: str) -> list[tuple[str, str]]:
+    t = ast.parse(code)
+    last = t.body[-1]
+    if isinstance(
+        last, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.Expr, ast.Return)
+    ):
+        last.value = ast.Constant(None)
+        text = ast.unparse(t)
+        if text != base:
+            return [("value replaced by None", text)]
+    # the last `return <value>` (in source order) of a function
+    t = ast.parse(code)
+    returns = [
+        n for n in ast.walk(t) if isinstance(n, ast.Return) and n.value is not None
+    ]
+    if returns:
+        r = max(returns, key=lambda n: (n.lineno, n.col_offset))
+        r.value = ast.Constant(None)
+        return [("return value replaced by None", ast.unparse(t))]
+    t = ast.parse(code)
+    for node in ast.walk(t):
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.decorator_list:
+            node.decorator_list = node.decorator_list[1:]
+            return [("decorator dropped", ast.unparse(t))]
+    return []

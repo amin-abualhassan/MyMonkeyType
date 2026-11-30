@@ -12,7 +12,7 @@ questions:
       grid = [[1, 2, 3], [4, 5, 6]]
     answer: |
       for row in grid:
-          print(" ".join(map(str, row)))
+          print(*row)
     expect_stdout: |
       1 2 3
       4 5 6
@@ -25,7 +25,8 @@ questions:
     setup: |
       board = [["#", "."], [".", "#"]]
     answer: |
-      print("\n".join("".join(row) for row in board))
+      for row in board:
+          print("".join(row))
     expect_stdout: |
       #.
       .#
