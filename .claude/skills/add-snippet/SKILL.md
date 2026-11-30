@@ -96,6 +96,11 @@ port 4546, so only one run at a time.
 
 ## Phase 2.5: syntax drills (`content/drills/`, `kind: drill`)
 
+> Retired by the question track (S6): there is no `content/drills/` any more.
+> A short recall task is a question in a concept file now (skill
+> `add-question`). Rules 13–18 describe the drill format the engine and the
+> e2e fixtures (`e2e/fixtures/content/drills/`) still use.
+
 Read `docs/CONTENT_FORMAT.md` "Drills" and the source sheet
 `docs/sources/python-syntax-drills.md`; model: `content/drills/27_gotchas.py`.
 

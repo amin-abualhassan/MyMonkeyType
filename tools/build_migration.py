@@ -59,7 +59,7 @@ def main() -> int:
         if check:
             return 1
     if not check:
-        OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
         print(
             f"{OUT.relative_to(ROOT).as_posix()}: {len(drill_ids) - len(missing)} of {len(drill_ids)} drills mapped"
         )

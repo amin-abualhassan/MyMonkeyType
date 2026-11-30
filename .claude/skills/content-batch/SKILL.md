@@ -58,8 +58,9 @@ Launch them in one message so they run in parallel.
 
 ### Phase 2.5 additions (syntax drills)
 
-- Drill sets live in `content/drills/` (one file per set; rules 13–18 of
-  `add-snippet`), re-solve variants in `content/problems/` (rule 19).
+- Drill sets were retired by the question track (S6): a batch of recall
+  tasks is a batch of concept files (skill `add-question`, one subagent per
+  topic). Re-solve variants still live in `content/problems/` (rule 19).
 - One subagent per group of 3–4 sets; give each its sets (number, topic,
   must-include list from the build prompt's catalogue), the seed items of the
   sheet it must reproduce faithfully (same intent, setup values and expected
