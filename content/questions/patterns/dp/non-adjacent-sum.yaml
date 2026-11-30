@@ -1,0 +1,90 @@
+id: pattern.dp.non-adjacent-sum
+title: Take or skip 1-D DP (no two neighbours)
+topic: dp
+tags: [dp-1d, take-or-skip, rolling-variables]
+difficulty: medium
+notes: dp[i] is the best total using the first i values; either skip value i - 1 and keep dp[i - 1], or take it on top of dp[i - 2]. Only the last two entries are ever read, so two rolling variables bring the space down to O(1).
+snippets: [pattern.dp.non-adjacent-sum]
+related: [pattern.dp.memo-dfs, pattern.dp.tree-dp]
+questions:
+  - id: w1
+    type: write
+    prompt: "`nums` holds non-negative values. Write `max_non_adjacent_sum(nums)` returning the largest total of a selection in which no two chosen values sit next to each other, with a table `dp` of `len(nums) + 1` entries."
+    answer: |
+      def max_non_adjacent_sum(nums: list[int]) -> int:
+          if not nums:
+              return 0
+          n = len(nums)
+          dp = [0] * (n + 1)
+          dp[1] = nums[0]
+          for i in range(2, n + 1):
+              dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1])
+          return dp[n]
+    tests: |
+      def test_selection():
+          case(max_non_adjacent_sum, ([5, 1, 1, 5],), 10)
+          case(max_non_adjacent_sum, ([2, 1, 4, 9],), 11)
+          case(max_non_adjacent_sum, ([4, 1, 2, 7, 5, 3, 1],), 14)
+          case(max_non_adjacent_sum, ([10, 1, 1, 10, 1],), 20)
+
+      def test_edges():
+          case(max_non_adjacent_sum, ([],), 0)
+          case(max_non_adjacent_sum, ([7],), 7)
+          case(max_non_adjacent_sum, ([3, 10, 3],), 10)
+    snippet: pattern.dp.non-adjacent-sum
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so the two rolling variables replace the table and `best` is the largest total with no two neighbours chosen.
+    setup: |
+      nums = [2, 7, 3, 1, 8, 4]
+    template: |
+      prev, cur = 0, 0
+      for x in nums:
+          prev, cur = {{cur}}, {{max(cur, prev + x)}}
+      best = cur
+    check: best == 15 and rerun(nums=[5, 1, 1, 5]).best == 10 and rerun(nums=[]).best == 0 and rerun(nums=[4, 1, 2, 7, 5, 3, 1]).best == 14
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `best` is the largest total of values from `nums` with no two neighbours chosen.
+    setup: |
+      nums = [4, 1, 2, 7, 5, 3, 1]
+    answer: |
+      n = len(nums)
+      dp = [0] * (n + 1)
+      dp[1] = nums[0]
+      for i in range(2, n + 1):
+          dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1])
+      best = dp[n]
+    distractors:
+      - code: dp[i] = max(dp[i - 1], dp[i - 1] + nums[i - 1])
+        why: Building on dp[i - 1] may pick two neighbours; taking value i - 1 forces skipping value i - 2, so add to dp[i - 2].
+      - code: best = max(nums)
+        why: The best single value ignores combinations; 4 + 7 + 3 beats 7.
+    check: best == 14 and rerun(nums=[5, 1, 1, 5]).best == 10
+
+  - id: t1
+    type: trace
+    prompt: What is `(prev, cur)` the fourth time execution reaches the marked line?
+    code: |
+      nums = [3, 2, 5, 10, 7]
+      prev, cur = 0, 0
+      for x in nums:
+          prev, cur = cur, max(cur, prev + x)
+          # @here
+    ask: (prev, cur)
+    hit: 4
+    answer: "(8, 13)"
+
+  - id: pt1
+    type: pattern
+    prompt: A runner picks training days from a plan where each day has a benefit score, but after any training day she must rest the next day. Find the largest total benefit.
+    answer: dp-1d
+    distractors:
+      - pattern: greedy
+        why: Taking the best day first can block two neighbours worth more together, as in 5, 6, 5.
+      - pattern: sliding-window
+        why: The chosen days are spread out with gaps; they aren't one contiguous stretch.
+      - pattern: backtracking
+        why: Trying every schedule is O(2ⁿ); the best total for each prefix depends only on the two before it.

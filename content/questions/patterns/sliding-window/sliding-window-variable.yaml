@@ -1,0 +1,114 @@
+id: pattern.sliding-window-variable
+title: Sliding window that grows and shrinks
+topic: string
+tags: [sliding-window]
+difficulty: medium
+notes: Move r forward every step to grow the window; while the newest element breaks the rule, shrink from the left with l; only then record r - l + 1. Each index enters and leaves the window once, so the inner while costs O(n) in total.
+snippets: [pattern.sliding-window-variable]
+related: [pattern.sliding-window-fixed]
+questions:
+  - id: w1
+    type: write
+    prompt: Write `longest_unique_substring(s)` returning the length of the longest stretch of `s` in which no character appears twice, in one left-to-right pass.
+    answer: |
+      def longest_unique_substring(s: str) -> int:
+          seen = set()
+          l = res = 0
+          for r, ch in enumerate(s):
+              while ch in seen:
+                  seen.remove(s[l])
+                  l += 1
+              seen.add(ch)
+              res = max(res, r - l + 1)
+          return res
+    tests: |
+      def test_longest():
+          case(longest_unique_substring, ("abcdab",), 4)
+          case(longest_unique_substring, ("abba",), 2)
+          case(longest_unique_substring, ("dvdf",), 3)
+          case(longest_unique_substring, ("xyzzyx",), 3)
+
+      def test_edges():
+          case(longest_unique_substring, ("",), 0)
+          case(longest_unique_substring, ("zzzz",), 1)
+          case(longest_unique_substring, ("qwerty",), 6)
+    snippet: pattern.sliding-window-variable
+
+  - id: fx1
+    type: fix
+    symptom: For "abba" it returns 3, although no three letters in a row of "abba" are all different.
+    buggy: |
+      def longest_unique_substring(s: str) -> int:
+          seen = set()
+          l = res = 0
+          for r, ch in enumerate(s):
+              if ch in seen:
+                  seen.remove(s[l])
+                  l += 1
+              seen.add(ch)
+              res = max(res, r - l + 1)
+          return res
+    answer: |
+      def longest_unique_substring(s: str) -> int:
+          seen = set()
+          l = res = 0
+          for r, ch in enumerate(s):
+              while ch in seen:
+                  seen.remove(s[l])
+                  l += 1
+              seen.add(ch)
+              res = max(res, r - l + 1)
+          return res
+    tests: |
+      def test_longest():
+          case(longest_unique_substring, ("abba",), 2)
+          case(longest_unique_substring, ("dvdf",), 3)
+          case(longest_unique_substring, ("abcdab",), 4)
+          case(longest_unique_substring, ("",), 0)
+
+  - id: f1
+    type: fill
+    prompt: "`nums` holds 0s and 1s. `best` should be the longest run of consecutive positions that contains at most `k` zeros. Fill in the condition that says when the run must shrink from the left."
+    setup: |
+      nums = [1, 1, 0, 0, 1, 1, 1, 0, 1]
+      k = 1
+    template: |
+      l = zeros = best = 0
+      for r, x in enumerate(nums):
+          if x == 0:
+              zeros += 1
+          while {{zeros > k}}:
+              if nums[l] == 0:
+                  zeros -= 1
+              l += 1
+          best = max(best, r - l + 1)
+    check: best == 5 and rerun(nums=[0, 1, 1, 0, 1], k=0).best == 2 and rerun(nums=[1, 0, 1, 0, 0, 1, 1, 1, 0, 1, 1], k=2).best == 7
+
+  - id: t1
+    type: trace
+    prompt: What is `(l, r)` the fourth time execution reaches the marked line?
+    code: |
+      s = "abcbd"
+      seen = set()
+      l = 0
+      for r, ch in enumerate(s):
+          while ch in seen:
+              seen.remove(s[l])
+              l += 1
+          seen.add(ch)
+          # @here
+    ask: (l, r)
+    hit: 4
+    answer: "(2, 3)"
+
+  - id: pt1
+    type: pattern
+    prompt: A courier's deliveries each take a known positive number of minutes, in a fixed order. Find the longest run of consecutive deliveries whose total time stays within a given budget, in a single pass with O(1) extra memory.
+    answer: sliding-window
+    distractors:
+      - pattern: binary-search
+        why: Searching each start's furthest end needs prefix sums and costs O(n log n); one pass that grows and shrinks the run is enough because every time is positive.
+      - pattern: dp-1d
+        why: There is no smaller answer to build on; a run's total simply rises as its right end moves and falls as its left end moves.
+      - pattern: monotonic-deque
+        why: A deque tracks the largest or smallest single value of a moving stretch, not its total against a budget.

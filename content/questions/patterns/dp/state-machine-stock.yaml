@@ -1,0 +1,118 @@
+id: pattern.dp.state-machine-stock
+title: State-machine DP (holding or not, per trade count)
+topic: dp
+tags: [state-machine-dp, buy-sell-stock]
+difficulty: hard
+notes: Keep the best balance for each state; hold[j] while owning a share bought in the j-th trade, free[j] with no share after at most j sales. Each day buying moves free[j - 1] to hold[j] and selling moves hold[j] to free[j]; hold starts at -inf because you can't own a share before buying one.
+snippets: [pattern.dp.state-machine-stock]
+related: [pattern.dp.non-adjacent-sum]
+questions:
+  - id: w1
+    type: write
+    prompt: "`prices[i]` is a share's price on day i. Holding at most one share at a time, you may buy and later sell at most `k` times (k >= 0). Write `max_profit(k, prices)` returning the largest total profit, with two lists of `k + 1` states updated once per day."
+    answer: |
+      def max_profit(k: int, prices: list[int]) -> int:
+          hold = [-float("inf")] * (k + 1)
+          free = [0] * (k + 1)
+          for price in prices:
+              for j in range(1, k + 1):
+                  hold[j] = max(hold[j], free[j - 1] - price)
+                  free[j] = max(free[j], hold[j] + price)
+          return free[k]
+    tests: |
+      def test_profit():
+          case(max_profit, (2, [1, 4, 2, 7, 3, 9]), 12)
+          case(max_profit, (1, [1, 4, 2, 7, 3, 9]), 8)
+          case(max_profit, (3, [1, 4, 2, 7, 3, 9]), 14)
+          case(max_profit, (1, [1, 5, 2, 6]), 5)
+
+      def test_edges():
+          case(max_profit, (0, [1, 5]), 0)
+          case(max_profit, (2, []), 0)
+          case(max_profit, (2, [5, 4, 3]), 0)
+    snippet: pattern.dp.state-machine-stock
+
+  - id: fx1
+    type: fix
+    symptom: With `k = 1` and prices `[1, 5, 2, 6]` it returns 8, as if two trades were allowed.
+    buggy: |
+      def max_profit(k: int, prices: list[int]) -> int:
+          hold = [-float("inf")] * (k + 1)
+          free = [0] * (k + 1)
+          for price in prices:
+              for j in range(1, k + 1):
+                  hold[j] = max(hold[j], free[j] - price)
+                  free[j] = max(free[j], hold[j] + price)
+          return free[k]
+    answer: |
+      def max_profit(k: int, prices: list[int]) -> int:
+          hold = [-float("inf")] * (k + 1)
+          free = [0] * (k + 1)
+          for price in prices:
+              for j in range(1, k + 1):
+                  hold[j] = max(hold[j], free[j - 1] - price)
+                  free[j] = max(free[j], hold[j] + price)
+          return free[k]
+    tests: |
+      def test_profit():
+          case(max_profit, (1, [1, 5, 2, 6]), 5)
+          case(max_profit, (2, [1, 4, 2, 7, 3, 9]), 12)
+          case(max_profit, (0, [1, 5]), 0)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the two moves of the state machine (buying and selling) so `profit` is the best total with at most `k` trades.
+    setup: |
+      k = 2
+      prices = [1, 4, 2, 7, 3, 9]
+    template: |
+      hold = [-float("inf")] * (k + 1)
+      free = [0] * (k + 1)
+      for price in prices:
+          for j in range(1, k + 1):
+              hold[j] = {{max(hold[j], free[j - 1] - price)}}
+              free[j] = {{max(free[j], hold[j] + price)}}
+      profit = free[k]
+    check: profit == 12 and rerun(k=1, prices=[1, 5, 2, 6]).profit == 5 and rerun(k=3, prices=[1, 4, 2, 7, 3, 9]).profit == 14 and rerun(k=2, prices=[5, 4, 3]).profit == 0
+
+  - id: c1
+    type: choice
+    prompt: Why does `hold` start as `-float("inf")` instead of 0?
+    options:
+      - text: Owning a share before any purchase is impossible; -inf keeps every sale tied to a real earlier buy.
+        correct: true
+      - text: 0 would work the same, since buying never costs less than 0.
+        why: hold[j] = 0 means owning a share that cost nothing, so the first sale books its whole price as profit.
+      - text: So that free can go negative on a bad day.
+        why: free never drops below 0 (doing nothing is always allowed); it's hold that must start out impossible.
+      - text: Because prices can be negative.
+        why: Prices are non-negative here; the problem is a share you never paid for, not the sign of prices.
+
+  - id: t1
+    type: trace
+    prompt: With one trade allowed, what is `(hold[1], free[1])` the third time execution reaches the marked line (after the third price)?
+    code: |
+      k = 1
+      prices = [3, 8, 2, 9]
+      hold = [-float("inf")] * (k + 1)
+      free = [0] * (k + 1)
+      for price in prices:
+          for j in range(1, k + 1):
+              hold[j] = max(hold[j], free[j - 1] - price)
+              free[j] = max(free[j], hold[j] + price)
+          # @here
+    ask: (hold[1], free[1])
+    hit: 3
+    answer: "(-2, 5)"
+
+  - id: pt1
+    type: pattern
+    prompt: You trade one commodity using a list of daily prices. Each day you may buy one unit (if you hold none), sell the unit you hold, or do nothing, and after every sale you must sit out the next day. Find the largest total profit.
+    answer: state-machine-dp
+    distractors:
+      - pattern: greedy
+        why: Summing every price rise ignores the forced day off after each sale.
+      - pattern: sliding-window
+        why: Trades aren't one contiguous stretch; each day you need to know whether you hold a unit or are sitting out.
+      - pattern: two-pointers
+        why: One buy day and one sell day can't describe many trades with rest days between them.

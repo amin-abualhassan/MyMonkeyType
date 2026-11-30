@@ -1,0 +1,140 @@
+id: pattern.dp.tree-dp
+title: Tree DP returning (take, skip) per subtree
+topic: tree
+tags: [tree-dp, dfs, take-or-skip]
+difficulty: medium
+notes: Each DFS call returns a pair (take, skip) for its subtree; taking u forces every child to be skipped, skipping u lets each child pick max(take, skip). The parent combines its children's pairs, so every node is solved once, O(n); pass the parent instead of keeping a seen set.
+snippets: [pattern.dp.tree-dp]
+related: [pattern.dp.non-adjacent-sum]
+preamble: |
+  from collections import defaultdict
+questions:
+  - id: w1
+    type: write
+    prompt: A tree has `n` nodes 0..n-1 joined by `n - 1` undirected `edges`, and node u is worth `values[u]` (may be negative). Write `max_independent_set(n, edges, values)` returning the largest total worth of picked nodes with no two picked nodes sharing an edge (0 when picking nothing is best).
+    answer: |
+      def max_independent_set(n: int, edges: list[tuple[int, int]], values: list[int]) -> int:
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+
+          def dfs(u: int, parent: int) -> tuple[int, int]:
+              take, skip = values[u], 0
+              for v in adj[u]:
+                  if v != parent:
+                      child_take, child_skip = dfs(v, u)
+                      take += child_skip
+                      skip += max(child_take, child_skip)
+              return take, skip
+
+          return max(dfs(0, -1)) if n else 0
+    tests: |
+      def test_trees():
+          case(max_independent_set, (5, [(0, 1), (0, 2), (1, 3), (1, 4)], [3, 4, 5, 1, 2]), 9)
+          case(max_independent_set, (4, [(0, 1), (1, 2), (2, 3)], [4, 1, 1, 4]), 8)
+          case(max_independent_set, (3, [(1, 0), (2, 1)], [4, 1, 4]), 8)
+          case(max_independent_set, (6, [(0, 1), (0, 2), (2, 3), (2, 4), (4, 5)], [2, -1, 3, 6, -2, 5]), 13)
+
+      def test_edges():
+          case(max_independent_set, (0, [], []), 0)
+          case(max_independent_set, (1, [], [5]), 5)
+          case(max_independent_set, (1, [], [-3]), 0)
+    snippet: pattern.dp.tree-dp
+
+  - id: fx1
+    type: fix
+    symptom: For the path 0 - 1 - 2 - 3 worth `[4, 1, 1, 4]` it returns 5, though picking nodes 0 and 3 gives 8.
+    buggy: |
+      def max_independent_set(n: int, edges: list[tuple[int, int]], values: list[int]) -> int:
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+
+          def dfs(u: int, parent: int) -> tuple[int, int]:
+              take, skip = values[u], 0
+              for v in adj[u]:
+                  if v != parent:
+                      child_take, child_skip = dfs(v, u)
+                      take += child_skip
+                      skip += child_take
+              return take, skip
+
+          return max(dfs(0, -1)) if n else 0
+    answer: |
+      def max_independent_set(n: int, edges: list[tuple[int, int]], values: list[int]) -> int:
+          adj = defaultdict(list)
+          for u, v in edges:
+              adj[u].append(v)
+              adj[v].append(u)
+
+          def dfs(u: int, parent: int) -> tuple[int, int]:
+              take, skip = values[u], 0
+              for v in adj[u]:
+                  if v != parent:
+                      child_take, child_skip = dfs(v, u)
+                      take += child_skip
+                      skip += max(child_take, child_skip)
+              return take, skip
+
+          return max(dfs(0, -1)) if n else 0
+    tests: |
+      def test_trees():
+          case(max_independent_set, (4, [(0, 1), (1, 2), (2, 3)], [4, 1, 1, 4]), 8)
+          case(max_independent_set, (6, [(0, 1), (0, 2), (2, 3), (2, 4), (4, 5)], [2, -1, 3, 6, -2, 5]), 13)
+          case(max_independent_set, (5, [(0, 1), (0, 2), (1, 3), (1, 4)], [3, 4, 5, 1, 2]), 9)
+
+      def test_edges():
+          case(max_independent_set, (0, [], []), 0)
+          case(max_independent_set, (1, [], [5]), 5)
+
+  - id: f1
+    type: fill
+    prompt: Fill in how a child's pair `(child_take, child_skip)` adds to its parent's pair, so `best` is the largest total of picked nodes with no two neighbours picked.
+    setup: |
+      n = 5
+      edges = [(0, 1), (0, 2), (1, 3), (1, 4)]
+      values = [3, 4, 5, 1, 2]
+    template: |
+      adj = defaultdict(list)
+      for u, v in edges:
+          adj[u].append(v)
+          adj[v].append(u)
+
+      def dfs(u, parent):
+          take, skip = values[u], 0
+          for v in adj[u]:
+              if v != parent:
+                  child_take, child_skip = dfs(v, u)
+                  take += {{child_skip}}
+                  skip += {{max(child_take, child_skip)}}
+          return take, skip
+
+      best = max(dfs(0, -1))
+    check: best == 9 and rerun(n=4, edges=[(0, 1), (1, 2), (2, 3)], values=[4, 1, 1, 4]).best == 8 and rerun(n=6, edges=[(0, 1), (0, 2), (2, 3), (2, 4), (4, 5)], values=[2, -1, 3, 6, -2, 5]).best == 13
+
+  - id: c1
+    type: choice
+    prompt: Why does each `dfs(u, parent)` call return two numbers, `(take, skip)`, instead of just the best total of u's subtree?
+    options:
+      - text: Whether the parent may be taken depends on whether the child was taken; a single best total can't tell the parent that.
+        correct: true
+      - text: To avoid visiting a subtree twice.
+        why: Each subtree is visited once either way; the pair carries information, it isn't a cache.
+      - text: One number is for the left child and one for the right child.
+        why: The tree isn't binary here; the pair is (u taken, u skipped), summed over any number of children.
+      - text: So the final answer can be take + skip at the root.
+        why: They are alternatives, not parts; the answer is the larger of the two.
+
+  - id: pt1
+    type: pattern
+    prompt: In a company everyone except the founder has exactly one direct manager, and everyone has a fun score. Invite people to a party so the total fun is as large as possible, but never invite someone together with their direct manager.
+    answer: tree-dp
+    distractors:
+      - pattern: greedy
+        why: Inviting the most fun person first can exclude several reports who are more fun together.
+      - pattern: level-order
+        why: Taking every other level is a guess; the best guest list can skip two levels in a row.
+      - pattern: dp-1d
+        why: The choices branch with the tree; a single line of states can't hold several children's options at once.

@@ -1,0 +1,142 @@
+id: pattern.fast-slow-pointers
+title: Fast and slow pointers (where a loop starts)
+topic: cycle
+tags: [floyd, cycle-detection]
+difficulty: medium
+notes: Slow takes one step and fast two until they meet inside the loop (fast gains one step per round, so it can't jump over slow). Then restart slow at the start and move both one step at a time; they meet at the loop's entry. Works for any x -> f(x) with O(1) memory.
+snippets: [pattern.fast-slow-pointers]
+preamble: |
+  from collections.abc import Callable
+questions:
+  - id: w1
+    type: write
+    prompt: Applying `f` over and over from `x0` must eventually loop. Write `cycle_start(f, x0)` returning the first value of the sequence `x0, f(x0), f(f(x0)), ...` that lies on the loop, using O(1) extra memory.
+    answer: |
+      def cycle_start(f: Callable[[int], int], x0: int) -> int:
+          slow = fast = x0
+          while True:
+              slow = f(slow)
+              fast = f(f(fast))
+              if slow == fast:
+                  break
+          slow = x0
+          while slow != fast:
+              slow = f(slow)
+              fast = f(fast)
+          return slow
+    tests: |
+      def test_duplicate_index_maps():
+          nums = [2, 4, 1, 3, 4]
+          assert cycle_start(lambda i: nums[i], 0) == 4
+          nums = [2, 5, 1, 1, 4, 3]
+          assert cycle_start(lambda i: nums[i], 0) == 1
+          nums = [1, 2, 3, 4, 5, 2]
+          assert cycle_start(lambda i: nums[i], 0) == 2
+
+      def test_loop_from_the_start():
+          nxt = [1, 2, 0]
+          assert cycle_start(lambda i: nxt[i], 0) == 0
+          assert cycle_start(lambda i: i, 5) == 5
+
+      def test_digit_squares():
+          assert cycle_start(lambda n: sum(int(d) ** 2 for d in str(n)), 3) == 37
+    snippet: pattern.fast-slow-pointers
+
+  - id: fx1
+    type: fix
+    symptom: "It always returns `x0`, even when `x0` is not on the loop (for `nums = [2, 4, 1, 3, 4]` and `f = lambda i: nums[i]` it returns 0, not 4)."
+    buggy: |
+      def cycle_start(f: Callable[[int], int], x0: int) -> int:
+          slow = fast = x0
+          while True:
+              if slow == fast:
+                  break
+              slow = f(slow)
+              fast = f(f(fast))
+          slow = x0
+          while slow != fast:
+              slow = f(slow)
+              fast = f(fast)
+          return slow
+    answer: |
+      def cycle_start(f: Callable[[int], int], x0: int) -> int:
+          slow = fast = x0
+          while True:
+              slow = f(slow)
+              fast = f(f(fast))
+              if slow == fast:
+                  break
+          slow = x0
+          while slow != fast:
+              slow = f(slow)
+              fast = f(fast)
+          return slow
+    tests: |
+      def test_cycle_start():
+          nums = [2, 4, 1, 3, 4]
+          assert cycle_start(lambda i: nums[i], 0) == 4
+          nums = [1, 2, 3, 4, 5, 2]
+          assert cycle_start(lambda i: nums[i], 0) == 2
+          nxt = [1, 2, 0]
+          assert cycle_start(lambda i: nxt[i], 0) == 0
+
+  - id: f1
+    type: fill
+    prompt: The two pointers have just met inside the loop. Fill in the blanks so `start` ends up as the loop's entry.
+    setup: |
+      nums = [3, 1, 3, 4, 2]
+      f = lambda i: nums[i]
+      x0 = 0
+    template: |
+      slow = fast = x0
+      while True:
+          slow = f(slow)
+          fast = f(f(fast))
+          if slow == fast:
+              break
+      slow = {{x0}}
+      while slow != fast:
+          slow = f(slow)
+          fast = {{f(fast)}}
+      start = slow
+    check: "start == 3 and rerun(f=lambda i: [2, 5, 1, 1, 4, 3][i], x0=0).start == 1 and rerun(f=lambda i: [1, 2, 3, 4, 5, 6, 3][i], x0=0).start == 3"
+
+  - id: t1
+    type: trace
+    prompt: "`nxt` makes the sequence 0, 1, 2, 3, 4, 5, 2, 3, ... What is `slow` when execution reaches the marked line, right after the first meeting?"
+    code: |
+      nxt = [1, 2, 3, 4, 5, 2]
+      slow = fast = 0
+      while True:
+          slow = nxt[slow]
+          fast = nxt[nxt[fast]]
+          if slow == fast:
+              break
+      # @here
+    ask: slow
+    answer: "4"
+
+  - id: c1
+    type: choice
+    prompt: After the first meeting, why does restarting one pointer at `x0` and moving both one step at a time stop exactly at the loop's entry?
+    options:
+      - text: The meeting point lies as many steps before the entry (going around the loop) as x0 does, so both pointers reach the entry on the same step.
+        correct: true
+      - text: The pointers first meet at the entry, so the second phase only confirms it.
+        why: The first meeting is usually somewhere inside the loop; with a long tail it is rarely the entry.
+      - text: Any restart point works; the second phase just waits for the pointers to meet again.
+        why: They meet at the entry only because x0 and the meeting point are the same distance from it.
+      - text: Fast must keep taking two steps in the second phase or it never catches up.
+        why: Phase two needs equal speeds; at two steps fast overshoots and the distances no longer line up.
+
+  - id: pt1
+    type: pattern
+    prompt: A pseudo-random generator turns each internal state into the next one through a fixed function, so from any seed the states eventually repeat. Find the first repeated state using only a constant amount of memory, however long the run before the repeat is.
+    answer: fast-slow-pointers
+    distractors:
+      - pattern: hashing
+        why: A set of states seen so far finds the repeat, but it grows with the number of steps, which the memory limit rules out.
+      - pattern: two-pointers
+        why: There is no sorted array to walk in from both ends; the states only move forward through the function.
+      - pattern: recursion
+        why: Following the function by recursion never stops on a loop, and the call stack grows with every step.

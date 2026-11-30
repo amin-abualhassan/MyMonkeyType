@@ -1,0 +1,115 @@
+id: pattern.sliding-window-fixed
+title: Sliding window of fixed size
+topic: array
+tags: [sliding-window, running-total]
+difficulty: easy
+notes: When every window has the same length k, keep one running total and slide it; each step adds the value entering on the right (index r) and removes the one leaving on the left (index r - k), so a step costs O(1) instead of re-summing k values.
+snippets: [pattern.sliding-window-fixed]
+related: [pattern.sliding-window-variable]
+questions:
+  - id: w1
+    type: write
+    prompt: Write `max_window_sum(nums, k)` returning the largest sum of `k` consecutive numbers of `nums` (1 <= k <= len(nums)). Each step should cost O(1), not a fresh sum of k numbers.
+    answer: |
+      def max_window_sum(nums: list[int], k: int) -> int:
+          window = sum(nums[:k])
+          res = window
+          for r in range(k, len(nums)):
+              window += nums[r] - nums[r - k]
+              res = max(res, window)
+          return res
+    tests: |
+      def test_windows():
+          case(max_window_sum, ([2, 1, 5, 1, 3, 2], 3), 9)
+          case(max_window_sum, ([4, -1, 2, 7, -3], 2), 9)
+          case(max_window_sum, ([6, 0, 0, 0, 5], 2), 6)
+          case(max_window_sum, ([1, 2, 3, 9], 2), 12)
+
+      def test_edges():
+          case(max_window_sum, ([5], 1), 5)
+          case(max_window_sum, ([1, 2, 3], 3), 6)
+          case(max_window_sum, ([-4, -2, -7], 1), -2)
+    snippet: pattern.sliding-window-fixed
+
+  - id: f1
+    type: fill
+    prompt: "`best` should be the most vowels in any `k` letters in a row of `s`. Fill in the blank so the count stays right as the stretch moves one letter to the right."
+    setup: |
+      s = "rhythmsoundsquiet"
+      k = 4
+    template: |
+      vowels = set("aeiou")
+      count = sum(ch in vowels for ch in s[:k])
+      best = count
+      for r in range(k, len(s)):
+          if s[r] in vowels:
+              count += 1
+          if {{s[r - k]}} in vowels:
+              count -= 1
+          best = max(best, count)
+    check: best == 3 and rerun(s="bcdaei", k=2).best == 2 and rerun(s="aaxaa", k=2).best == 2
+
+  - id: ps1
+    type: parsons
+    prompt: Order the lines so `best` is the largest sum of `k` numbers in a row, sliding one running total.
+    setup: |
+      nums = [1, -2, 3, 4, -1, 2]
+      k = 3
+    answer: |
+      window = sum(nums[:k])
+      best = window
+      for r in range(k, len(nums)):
+          window += nums[r] - nums[r - k]
+          best = max(best, window)
+    distractors:
+      - code: window = sum(nums[r - k:r])
+        why: Re-summing costs O(k) per step, and this slice is the old window, without nums[r].
+      - code: window += nums[r] - nums[r - 1]
+        why: nums[r - 1] is still inside the new window; the value that leaves is nums[r - k].
+    indent: user
+    check: best == 6 and rerun(nums=[2, 1, 0, 7], k=2).best == 7
+
+  - id: c1
+    type: choice
+    prompt: "`window` holds the sum of `nums[r - k:r]`. Which expression gives the sum of the next window, `nums[r - k + 1:r + 1]`?"
+    setup: |
+      nums = [5, 2, 7, 1, 8]
+      k = 2
+      r = 3
+      window = nums[1] + nums[2]
+    options:
+      - code: window + nums[r] - nums[r - k]
+        correct: true
+      - code: window + nums[r] - nums[r - k - 1]
+        why: Off by one; nums[r - k - 1] already left a step earlier. The value leaving now is nums[r - k].
+      - code: window + nums[r] - nums[r - 1]
+        why: nums[r - 1] stays in the new window; only the leftmost value of the old window leaves.
+      - code: sum(nums[r - k:r])
+        why: That re-sums the old window in O(k) and still misses the entering nums[r].
+    verify: {expect: 8}
+
+  - id: t1
+    type: trace
+    prompt: The window covers `nums[r - k + 1]` to `nums[r]`. What is `(r - k + 1, r, window)` the third time execution reaches the marked line?
+    code: |
+      nums = [4, 2, 6, 1, 3, 9]
+      k = 3
+      window = sum(nums[:k])
+      for r in range(k, len(nums)):
+          window += nums[r] - nums[r - k]
+          # @here
+    ask: (r - k + 1, r, window)
+    hit: 3
+    answer: "(3, 5, 13)"
+
+  - id: pt1
+    type: pattern
+    prompt: A step counter stores how many steps were taken in each minute of a day. Find the busiest stretch of exactly 30 consecutive minutes (the largest total), using only a constant amount of extra memory.
+    answer: sliding-window
+    distractors:
+      - pattern: prefix-sum
+        why: A prefix array also gives every 30-minute total, but it costs O(n) extra memory, which the limit rules out.
+      - pattern: top-k
+        why: The 30 busiest single minutes needn't be consecutive; the stretch has to be contiguous.
+      - pattern: monotonic-deque
+        why: A deque keeps the largest single value of each moving stretch, not the stretch's total.

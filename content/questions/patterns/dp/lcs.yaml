@@ -1,0 +1,115 @@
+id: pattern.dp.lcs
+title: Longest common subsequence (2-D table over prefixes)
+topic: dp
+tags: [dp-2d, lcs, strings]
+difficulty: medium
+notes: dp[i][j] is the answer for the prefixes a[:i] and b[:j], with an extra row and column of zeros for empty prefixes. Equal last characters extend the diagonal dp[i - 1][j - 1] by one; otherwise drop the last character of one string and keep the better of dp[i - 1][j] and dp[i][j - 1].
+snippets: [pattern.dp.lcs]
+related: [pattern.dp.subsequences]
+questions:
+  - id: w1
+    type: write
+    prompt: Write `longest_common_subsequence(a, b)` returning the length of the longest sequence of characters that appears in order (not necessarily contiguously) in both strings, with a table of `len(a) + 1` rows and `len(b) + 1` columns.
+    answer: |
+      def longest_common_subsequence(a: str, b: str) -> int:
+          m, n = len(a), len(b)
+          dp = [[0] * (n + 1) for _ in range(m + 1)]
+          for i in range(1, m + 1):
+              for j in range(1, n + 1):
+                  if a[i - 1] == b[j - 1]:
+                      dp[i][j] = dp[i - 1][j - 1] + 1
+                  else:
+                      dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+          return dp[m][n]
+    tests: |
+      def test_lcs():
+          case(longest_common_subsequence, ("dynamic", "pragmatic"), 4)
+          case(longest_common_subsequence, ("xaybz", "abz"), 3)
+          case(longest_common_subsequence, ("stone", "longest"), 3)
+          case(longest_common_subsequence, ("abc", "abc"), 3)
+
+      def test_edges():
+          case(longest_common_subsequence, ("abc", ""), 0)
+          case(longest_common_subsequence, ("", ""), 0)
+          case(longest_common_subsequence, ("abc", "def"), 0)
+          case(longest_common_subsequence, ("a", "a"), 1)
+    snippet: pattern.dp.lcs
+
+  - id: fx1
+    type: fix
+    symptom: For `a = "abc"` and `b = "ac"` it returns 1, though "ac" appears in both.
+    buggy: |
+      def longest_common_subsequence(a: str, b: str) -> int:
+          m, n = len(a), len(b)
+          dp = [[0] * (n + 1) for _ in range(m + 1)]
+          for i in range(1, m + 1):
+              for j in range(1, n + 1):
+                  if a[i - 1] == b[j - 1]:
+                      dp[i][j] = dp[i - 1][j - 1] + 1
+                  else:
+                      dp[i][j] = dp[i - 1][j - 1]
+          return dp[m][n]
+    answer: |
+      def longest_common_subsequence(a: str, b: str) -> int:
+          m, n = len(a), len(b)
+          dp = [[0] * (n + 1) for _ in range(m + 1)]
+          for i in range(1, m + 1):
+              for j in range(1, n + 1):
+                  if a[i - 1] == b[j - 1]:
+                      dp[i][j] = dp[i - 1][j - 1] + 1
+                  else:
+                      dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+          return dp[m][n]
+    tests: |
+      def test_lcs():
+          case(longest_common_subsequence, ("abc", "ac"), 2)
+          case(longest_common_subsequence, ("dynamic", "pragmatic"), 4)
+          case(longest_common_subsequence, ("xaybz", "abz"), 3)
+          case(longest_common_subsequence, ("abc", "def"), 0)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the two transitions so `res` is the length of the longest common subsequence of `a` and `b`.
+    setup: |
+      a, b = "dynamic", "pragmatic"
+    template: |
+      m, n = len(a), len(b)
+      dp = [[0] * (n + 1) for _ in range(m + 1)]
+      for i in range(1, m + 1):
+          for j in range(1, n + 1):
+              if a[i - 1] == b[j - 1]:
+                  dp[i][j] = {{dp[i - 1][j - 1] + 1}}
+              else:
+                  dp[i][j] = {{max(dp[i - 1][j], dp[i][j - 1])}}
+      res = dp[m][n]
+    check: res == 4 and rerun(a="xaybz", b="abz").res == 3 and rerun(a="abc", b="def").res == 0 and rerun(a="aaa", b="aa").res == 2
+
+  - id: t1
+    type: trace
+    prompt: What is the row `dp[i]` the second time execution reaches the marked line (after the row for the prefix "ab")?
+    code: |
+      a, b = "abcb", "bdcab"
+      m, n = len(a), len(b)
+      dp = [[0] * (n + 1) for _ in range(m + 1)]
+      for i in range(1, m + 1):
+          for j in range(1, n + 1):
+              if a[i - 1] == b[j - 1]:
+                  dp[i][j] = dp[i - 1][j - 1] + 1
+              else:
+                  dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+          # @here
+    ask: dp[i]
+    hit: 2
+    answer: "[0, 1, 1, 1, 1, 2]"
+
+  - id: pt1
+    type: pattern
+    prompt: Two versions of a file are lists of lines. Find how many lines can stay untouched, in the same relative order, when the first version is edited into the second only by deleting and inserting lines.
+    answer: dp-2d
+    distractors:
+      - pattern: two-pointers
+        why: Walking both lists together greedily matches the first equal lines it meets and can miss a better matching later.
+      - pattern: hashing
+        why: A set finds lines present in both versions but ignores their order.
+      - pattern: dp-1d
+        why: The answer depends on a prefix of each version at once, so the state needs two indexes.

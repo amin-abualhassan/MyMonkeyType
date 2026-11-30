@@ -1,0 +1,118 @@
+id: pattern.top-k-heap
+title: Top-k with a size-k min-heap
+topic: heap
+tags: [heap, top-k]
+difficulty: medium
+notes: Keep a min-heap of the best k items seen so far; push each item and pop once the size passes k, so the root (the weakest of the kept k) is what leaves. That costs O(n log k) time and O(k) memory, better than sorting everything when k is small.
+snippets: [pattern.top-k-heap]
+related: [py.heapq.max-heap]
+preamble: |
+  import heapq
+questions:
+  - id: w1
+    type: write
+    prompt: Write `k_largest(nums, k)` returning the `k` largest numbers of `nums`, largest first (all of them when `k` exceeds the length), using a min-heap that never holds more than k + 1 items.
+    answer: |
+      def k_largest(nums: list[int], k: int) -> list[int]:
+          heap = []
+          for x in nums:
+              heapq.heappush(heap, x)
+              if len(heap) > k:
+                  heapq.heappop(heap)
+          return sorted(heap, reverse=True)
+    tests: |
+      def test_k_largest():
+          case(k_largest, ([3, 1, 5, 12, 2, 11], 3), [12, 11, 5])
+          case(k_largest, ([-1, -7, -3], 2), [-1, -3])
+          case(k_largest, ([4, 9, 4, 1, 9], 3), [9, 9, 4])
+
+      def test_edges():
+          case(k_largest, ([], 2), [])
+          case(k_largest, ([8], 1), [8])
+          case(k_largest, ([2, 6, 1], 0), [])
+          case(k_largest, ([2, 6, 1], 5), [6, 2, 1])
+    requires: [heappush, heappop]
+    forbids: [nlargest]
+    snippet: pattern.top-k-heap
+
+  - id: fx1
+    type: fix
+    symptom: For `[3, 1, 5, 12, 2, 11]` and `k = 3` it returns `[3, 2, 1]`, the three smallest numbers.
+    buggy: |
+      def k_largest(nums: list[int], k: int) -> list[int]:
+          heap = []
+          for x in nums:
+              heapq.heappush(heap, -x)
+              if len(heap) > k:
+                  heapq.heappop(heap)
+          return sorted((-v for v in heap), reverse=True)
+    answer: |
+      def k_largest(nums: list[int], k: int) -> list[int]:
+          heap = []
+          for x in nums:
+              heapq.heappush(heap, x)
+              if len(heap) > k:
+                  heapq.heappop(heap)
+          return sorted(heap, reverse=True)
+    tests: |
+      def test_k_largest():
+          case(k_largest, ([3, 1, 5, 12, 2, 11], 3), [12, 11, 5])
+          case(k_largest, ([4, 9, 4, 1, 9], 3), [9, 9, 4])
+          case(k_largest, ([2, 6, 1], 5), [6, 2, 1])
+
+  - id: f1
+    type: fill
+    prompt: Fill in the condition so the heap keeps only the `k` largest numbers seen so far.
+    setup: |
+      nums = [3, 1, 5, 12, 2, 11]
+      k = 3
+    template: |
+      heap = []
+      for x in nums:
+          heapq.heappush(heap, x)
+          if {{len(heap) > k}}:
+              heapq.heappop(heap)
+      res = sorted(heap, reverse=True)
+    check: res == [12, 11, 5] and rerun(nums=[4, 9, 4, 1, 9], k=2).res == [9, 9] and rerun(nums=[7, 2], k=0).res == []
+
+  - id: c1
+    type: choice
+    prompt: To keep the k largest items of a stream, why use a min-heap rather than a max-heap?
+    options:
+      - text: Its root is the smallest of the kept items, exactly the one to throw out when a bigger item arrives, and heappop removes it in O(log k).
+        correct: true
+      - text: A max-heap is needed so that the largest item is on top.
+        why: The largest item is never the one to discard; a size-k max-heap would evict your best item.
+      - text: The min-heap keeps the k items sorted as they arrive.
+        why: A heap only guarantees its root; the rest is not in order, which is why the result is sorted at the end.
+      - text: Either heap works, as long as it holds all n items.
+        why: Holding all n costs O(n) memory and O(n log n) time; the point is to keep only k.
+
+  - id: t1
+    type: trace
+    prompt: With `k = 3`, what is `heap[0]` (the 3rd largest so far) the fifth time execution reaches the marked line?
+    code: |
+      import heapq
+      nums = [5, 1, 8, 3, 9, 2]
+      k = 3
+      heap = []
+      for x in nums:
+          heapq.heappush(heap, x)
+          if len(heap) > k:
+              heapq.heappop(heap)
+          # @here
+    ask: heap[0]
+    hit: 5
+    answer: "5"
+
+  - id: pt1
+    type: pattern
+    prompt: Scores of a game arrive one at a time. After each new score, report the 10th best score so far, keeping memory for only about ten scores.
+    answer: top-k
+    distractors:
+      - pattern: two-heaps
+        why: Two heaps split all the data around a median; here only the best ten matter, so one heap whose root is the 10th best suffices.
+      - pattern: quickselect
+        why: Quickselect needs every score in memory and starts over after each new score.
+      - pattern: monotonic-deque
+        why: A deque keeps the maximum of a moving stretch of recent items; old scores here never expire.

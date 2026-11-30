@@ -1,0 +1,116 @@
+id: pattern.dp.knapsack-01
+title: 0/1 knapsack (one row, capacity downwards)
+topic: dp
+tags: [knapsack, dp-1d, loop-order]
+difficulty: medium
+notes: dp[cap] is the best value within weight cap using the items seen so far. Sweep cap from high to low, so dp[cap - w] still holds the value without the current item and no item is packed twice; sweeping upwards turns it into the unbounded knapsack.
+snippets: [pattern.dp.knapsack-01]
+related: [pattern.dp.knapsack-unbounded, pattern.dp.subsequences]
+questions:
+  - id: w1
+    type: write
+    prompt: Item i weighs `weights[i]` and is worth `values[i]`; each item can be packed at most once. Write `knapsack(weights, values, capacity)` returning the largest total value whose weight fits in `capacity`, using a single list of `capacity + 1` entries.
+    answer: |
+      def knapsack(weights: list[int], values: list[int], capacity: int) -> int:
+          dp = [0] * (capacity + 1)
+          for w, v in zip(weights, values):
+              for cap in range(capacity, w - 1, -1):
+                  dp[cap] = max(dp[cap], dp[cap - w] + v)
+          return dp[capacity]
+    tests: |
+      def test_knapsack():
+          case(knapsack, ([1, 3, 4], [15, 20, 30], 4), 35)
+          case(knapsack, ([2, 2, 3], [3, 3, 5], 4), 6)
+          case(knapsack, ([3, 4, 5], [4, 5, 7], 9), 12)
+
+      def test_edges():
+          case(knapsack, ([2, 3], [3, 4], 1), 0)
+          case(knapsack, ([], [], 5), 0)
+          case(knapsack, ([5], [10], 5), 10)
+          case(knapsack, ([5], [10], 4), 0)
+    snippet: pattern.dp.knapsack-01
+
+  - id: fx1
+    type: fix
+    symptom: For weights `[1, 3, 4]`, values `[15, 20, 30]` and capacity 4 it returns 60, as if the first item could be packed four times.
+    buggy: |
+      def knapsack(weights: list[int], values: list[int], capacity: int) -> int:
+          dp = [0] * (capacity + 1)
+          for w, v in zip(weights, values):
+              for cap in range(w, capacity + 1):
+                  dp[cap] = max(dp[cap], dp[cap - w] + v)
+          return dp[capacity]
+    answer: |
+      def knapsack(weights: list[int], values: list[int], capacity: int) -> int:
+          dp = [0] * (capacity + 1)
+          for w, v in zip(weights, values):
+              for cap in range(capacity, w - 1, -1):
+                  dp[cap] = max(dp[cap], dp[cap - w] + v)
+          return dp[capacity]
+    tests: |
+      def test_knapsack():
+          case(knapsack, ([1, 3, 4], [15, 20, 30], 4), 35)
+          case(knapsack, ([2, 2, 3], [3, 3, 5], 4), 6)
+          case(knapsack, ([5], [10], 5), 10)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `best` is the largest value that fits in `capacity`, each item used at most once.
+    setup: |
+      weights, values, capacity = [1, 3, 4], [15, 20, 30], 4
+    template: |
+      dp = [0] * (capacity + 1)
+      for w, v in zip(weights, values):
+          for cap in range({{capacity, w - 1, -1}}):
+              dp[cap] = {{max(dp[cap], dp[cap - w] + v)}}
+      best = dp[capacity]
+    check: best == 35 and rerun(weights=[2, 2, 3], values=[3, 3, 5], capacity=4).best == 6 and rerun(weights=[5], values=[10], capacity=5).best == 10
+
+  - id: c1
+    type: choice
+    prompt: "`pack(caps)` runs the knapsack with `caps(w)` as the capacities the inner loop visits for an item of weight `w`. Which call packs each item at most once?"
+    setup: |
+      weights, values, capacity = [1, 3, 4], [15, 20, 30], 4
+
+      def pack(caps):
+          dp = [0] * (capacity + 1)
+          for w, v in zip(weights, values):
+              for cap in caps(w):
+                  dp[cap] = max(dp[cap], dp[cap - w] + v)
+          return dp[capacity]
+    options:
+      - code: "pack(lambda w: range(capacity, w - 1, -1))"
+        correct: true
+      - code: "pack(lambda w: range(w, capacity + 1))"
+        why: Upwards, dp[cap - w] may already include this item, so it is packed again (that is the unbounded knapsack; 60 here).
+      - code: "pack(lambda w: range(capacity, w, -1))"
+        why: It stops before cap == w, so an item is never packed into a capacity it fills exactly.
+      - code: "pack(lambda w: range(capacity, -1, -1))"
+        why: Below w, cap - w is negative and Python reads dp from the end of the list, adding values that don't exist.
+    verify: {expect: 35}
+
+  - id: t1
+    type: trace
+    prompt: What is `dp` the second time execution reaches the marked line (after the second item)?
+    code: |
+      weights, values, capacity = [1, 3, 4], [15, 20, 30], 4
+      dp = [0] * (capacity + 1)
+      for w, v in zip(weights, values):
+          for cap in range(capacity, w - 1, -1):
+              dp[cap] = max(dp[cap], dp[cap - w] + v)
+          # @here
+    ask: dp
+    hit: 2
+    answer: "[0, 15, 15, 20, 35]"
+
+  - id: pt1
+    type: pattern
+    prompt: Given a list of positive integers (total at most a few thousand), decide whether they can be split into two groups with equal sums.
+    answer: knapsack
+    distractors:
+      - pattern: greedy
+        why: Putting each number into the lighter group fails, e.g. on 3, 3, 2, 2, 2; you have to know which sums are reachable.
+      - pattern: two-pointers
+        why: Walking in from both ends pairs numbers up, but a group can hold any number of them.
+      - pattern: backtracking
+        why: Trying every split is O(2ⁿ); the set of reachable sums up to half the total is small enough to build directly.
