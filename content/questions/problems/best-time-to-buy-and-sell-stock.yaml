@@ -1,0 +1,119 @@
+id: problem.best-time-to-buy-and-sell-stock
+title: Best Time to Buy And Sell Stock
+topic: array
+difficulty: easy
+notes: Track the lowest price seen so far; selling today earns price - min_price. One pass, and there's
+  no need to remember on which day the minimum was.
+snippets:
+- lc.best-time-to-buy-and-sell-stock
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: A list holds a stock's price on consecutive days. Buy once and sell once on a later day to make
+    the biggest profit; return that profit, or 0 when no trade makes money.
+  answer:
+  - greedy
+  - sliding-window
+  - two-pointers
+  - dp-1d
+  distractors:
+  - pattern: binary-search
+    why: The prices aren't sorted, so there is nothing to halve.
+  - pattern: backtracking
+    why: Trying every buy and sell pair is O(n²), while the best sale only needs the cheapest earlier
+      price.
+  - pattern: monotonic-stack
+    why: A stack finds the next higher price for each day, but the best sale only needs one number, the
+      lowest price so far.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n days of prices?
+  code: |
+    class Solution:
+        def maxProfit(self, prices: List[int]) -> int:
+            min_price = float("inf")
+            res = 0
+            for price in prices:
+                min_price = min(min_price, price)
+                res = max(res, price - min_price)
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so `maxProfit` returns the best profit from one buy and a later sale.
+  template: |
+    class Solution:
+        def maxProfit(self, prices: List[int]) -> int:
+            min_price = float("inf")
+            res = 0
+            for price in prices:
+                min_price = min(min_price, price)
+                {{res = max(res, price - min_price)}}
+            return res
+  tests: |
+    def brute_max_profit(prices):
+        n = len(prices)
+        best = 0
+        for i in range(n):
+            for j in range(i + 1, n):
+                best = max(best, prices[j] - prices[i])
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.maxProfit([9, 2, 6, 1, 4]) == 4
+        assert s.maxProfit([4, 9, 1, 5]) == 5
+        assert s.maxProfit([3, 1, 2, 8]) == 7
+
+
+    def test_edges():
+        s = Solution()
+        assert s.maxProfit([8, 6, 3]) == 0
+        assert s.maxProfit([5]) == 0
+        assert s.maxProfit([3, 3]) == 0
+        assert s.maxProfit([]) == 0
+- id: order
+  type: parsons
+  prompt: Put the lines of `maxProfit` in order.
+  answer: |
+    class Solution:
+        def maxProfit(self, prices: List[int]) -> int:
+            min_price = float("inf")
+            res = 0
+            for price in prices:
+                min_price = min(min_price, price)
+                res = max(res, price - min_price)
+            return res
+  distractors:
+  - code: min_price = price
+    why: Overwrites the cheapest price so far with today's, even when today is dearer.
+  - code: res = max(res, min_price - price)
+    why: Profit is the selling price minus the buying price.
+  tests: |
+    def brute_max_profit(prices):
+        n = len(prices)
+        best = 0
+        for i in range(n):
+            for j in range(i + 1, n):
+                best = max(best, prices[j] - prices[i])
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.maxProfit([9, 2, 6, 1, 4]) == 4
+        assert s.maxProfit([4, 9, 1, 5]) == 5
+        assert s.maxProfit([3, 1, 2, 8]) == 7
+
+
+    def test_edges():
+        s = Solution()
+        assert s.maxProfit([8, 6, 3]) == 0
+        assert s.maxProfit([5]) == 0
+        assert s.maxProfit([3, 3]) == 0
+        assert s.maxProfit([]) == 0

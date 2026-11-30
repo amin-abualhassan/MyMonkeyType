@@ -1,0 +1,189 @@
+id: problem.balanced-binary-tree
+title: Balanced Binary Tree
+topic: binary-tree
+difficulty: easy
+notes: One bottom-up pass. The helper returns a subtree's height, or -1 as soon as any subtree below is
+  unbalanced, so no height is computed twice (O(n), not O(n²)).
+snippets:
+- lc.balanced-binary-tree
+preamble: |
+  import random
+  from typing import Optional
+
+
+  class TreeNode:
+      def __init__(self, val=0, left=None, right=None):
+          self.val = val
+          self.left = left
+          self.right = right
+questions:
+- id: pattern
+  type: pattern
+  prompt: Decide whether a binary tree is height-balanced, meaning that at every node the heights of its
+    left and right subtrees differ by at most one.
+  answer:
+  - dfs
+  - recursion
+  - tree-dp
+  distractors:
+  - pattern: bfs
+    why: Visiting level by level doesn't give subtree heights bottom-up, so each node's heights would
+      be recomputed.
+  - pattern: memoization
+    why: Caching heights in a dict also avoids repeats, but one bottom-up pass already gets each height
+      once with no extra map.
+  - pattern: backtracking
+    why: Nothing is chosen or undone; each node's answer follows from its two children.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a tree of n nodes and height h?
+  code: |
+    class Solution:
+        def isBalanced(self, root: Optional[TreeNode]) -> bool:
+            def dfs(node: Optional[TreeNode]) -> int:
+                if not node:
+                    return 0
+                left = dfs(node.left)
+                right = dfs(node.right)
+                if left == -1 or right == -1 or abs(left - right) > 1:
+                    return -1
+                return 1 + max(left, right)
+
+            return dfs(root) != -1
+  time: O(n)
+  space: O(h)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so `dfs` returns -1 for a subtree that is unbalanced anywhere, and its height
+    otherwise.
+  template: |
+    class Solution:
+        def isBalanced(self, root: Optional[TreeNode]) -> bool:
+            def dfs(node: Optional[TreeNode]) -> int:
+                if not node:
+                    return 0
+                left = dfs(node.left)
+                right = dfs(node.right)
+                {{if left == -1 or right == -1 or abs(left - right) > 1:}}
+                    return -1
+                return 1 + max(left, right)
+
+            return dfs(root) != -1
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def height(node):
+        if not node:
+            return 0
+        return 1 + max(height(node.left), height(node.right))
+
+
+    def brute_balanced(node):
+        if not node:
+            return True
+        return (
+            abs(height(node.left) - height(node.right)) <= 1
+            and brute_balanced(node.left)
+            and brute_balanced(node.right)
+        )
+
+
+    def test_balanced():
+        s = Solution()
+        assert s.isBalanced(build([8, 4, 12, 2, None, 10, 14, 1])) is False
+        assert s.isBalanced(build([8, 4, 12, 2, None, 10, 14])) is True
+        assert s.isBalanced(build([1, 2, None, 3])) is False
+
+
+    def test_unbalanced_below_a_level_root():
+        left = TreeNode(2, TreeNode(3, TreeNode(4)))
+        right = TreeNode(5, None, TreeNode(6, None, TreeNode(7)))
+        assert Solution().isBalanced(TreeNode(1, left, right)) is False
+
+
+    def test_empty_and_single():
+        s = Solution()
+        assert s.isBalanced(None) is True
+        assert s.isBalanced(TreeNode(0)) is True
+        assert s.isBalanced(TreeNode(0, TreeNode(-1))) is True
+- id: order
+  type: parsons
+  prompt: Put the lines of `isBalanced` in order.
+  answer: |
+    class Solution:
+        def isBalanced(self, root: Optional[TreeNode]) -> bool:
+            def dfs(node: Optional[TreeNode]) -> int:
+                if not node:
+                    return 0
+                left = dfs(node.left)
+                right = dfs(node.right)
+                if left == -1 or right == -1 or abs(left - right) > 1:
+                    return -1
+                return 1 + max(left, right)
+
+            return dfs(root) != -1
+  distractors:
+  - code: 'if abs(left - right) > 1:'
+    why: Without the -1 checks an unbalanced subtree deep down can pass, since -1 and 0 differ by only
+      1.
+  - code: return max(left, right)
+    why: A node adds one level on top of its taller child.
+  tests: |
+    def build(values):
+        if not values:
+            return None
+        nodes = [None if v is None else TreeNode(v) for v in values]
+        kids = iter(nodes[1:])
+        for node in nodes:
+            if node is None:
+                continue
+            node.left = next(kids, None)
+            node.right = next(kids, None)
+        return nodes[0]
+
+
+    def height(node):
+        if not node:
+            return 0
+        return 1 + max(height(node.left), height(node.right))
+
+
+    def brute_balanced(node):
+        if not node:
+            return True
+        return (
+            abs(height(node.left) - height(node.right)) <= 1
+            and brute_balanced(node.left)
+            and brute_balanced(node.right)
+        )
+
+
+    def test_balanced():
+        s = Solution()
+        assert s.isBalanced(build([8, 4, 12, 2, None, 10, 14, 1])) is False
+        assert s.isBalanced(build([8, 4, 12, 2, None, 10, 14])) is True
+        assert s.isBalanced(build([1, 2, None, 3])) is False
+
+
+    def test_unbalanced_below_a_level_root():
+        left = TreeNode(2, TreeNode(3, TreeNode(4)))
+        right = TreeNode(5, None, TreeNode(6, None, TreeNode(7)))
+        assert Solution().isBalanced(TreeNode(1, left, right)) is False
+
+
+    def test_empty_and_single():
+        s = Solution()
+        assert s.isBalanced(None) is True
+        assert s.isBalanced(TreeNode(0)) is True
+        assert s.isBalanced(TreeNode(0, TreeNode(-1))) is True

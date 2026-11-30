@@ -1,0 +1,105 @@
+id: problem.climbing-stairs
+title: Climbing Stairs
+topic: dp
+difficulty: easy
+notes: The last move left from step n - 1 or step n - 2, so ways(n) = ways(n - 1) + ways(n - 2), the Fibonacci
+  recurrence. Two rolling variables replace the table.
+snippets:
+- lc.climbing-stairs
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: A staircase has n steps and every move climbs either one or two of them. Count the different
+    move sequences that finish exactly on the top step.
+  answer:
+  - dp-1d
+  - memoization
+  distractors:
+  - pattern: greedy
+    why: There is no choice to optimise; every sequence of moves has to be counted.
+  - pattern: dp-2d
+    why: The count depends only on the step number, so one index is enough.
+  - pattern: backtracking
+    why: Listing every sequence takes exponential time, while the counts for smaller staircases repeat.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n steps?
+  code: |
+    class Solution:
+        def climbStairs(self, n: int) -> int:
+            prev, cur = 1, 1
+            for _ in range(n - 1):
+                prev, cur = cur, prev + cur
+            return cur
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so `climbStairs` rolls the last two counts forward one step at a time.
+  template: |
+    class Solution:
+        def climbStairs(self, n: int) -> int:
+            prev, cur = 1, 1
+            for _ in range(n - 1):
+                {{prev, cur = cur, prev + cur}}
+            return cur
+  tests: |
+    def brute_climb(n):
+        if n < 0:
+            return 0
+        if n == 0:
+            return 1
+        return brute_climb(n - 1) + brute_climb(n - 2)
+
+
+    def test_small():
+        s = Solution()
+        assert s.climbStairs(1) == 1
+        assert s.climbStairs(4) == 5
+        assert s.climbStairs(5) == 8
+        assert s.climbStairs(6) == 13
+
+
+    def test_large():
+        s = Solution()
+        assert s.climbStairs(30) == 1346269
+        assert s.climbStairs(45) == 1836311903
+- id: order
+  type: parsons
+  prompt: Put the lines of `climbStairs` in order.
+  answer: |
+    class Solution:
+        def climbStairs(self, n: int) -> int:
+            prev, cur = 1, 1
+            for _ in range(n - 1):
+                prev, cur = cur, prev + cur
+            return cur
+  distractors:
+  - code: prev, cur = prev + cur, cur
+    why: The new count belongs in cur, and prev takes the old cur.
+  - code: 'for _ in range(n):'
+    why: cur already counts the ways to step 1, so n - 1 updates reach step n; n updates go one step too
+      far.
+  tests: |
+    def brute_climb(n):
+        if n < 0:
+            return 0
+        if n == 0:
+            return 1
+        return brute_climb(n - 1) + brute_climb(n - 2)
+
+
+    def test_small():
+        s = Solution()
+        assert s.climbStairs(1) == 1
+        assert s.climbStairs(4) == 5
+        assert s.climbStairs(5) == 8
+        assert s.climbStairs(6) == 13
+
+
+    def test_large():
+        s = Solution()
+        assert s.climbStairs(30) == 1346269
+        assert s.climbStairs(45) == 1836311903

@@ -1,0 +1,121 @@
+id: problem.coin-change
+title: Coin Change
+topic: dp
+difficulty: medium
+notes: dp[a] is the fewest coins for a, with dp[0] = 0 and infinity elsewhere; the last coin is any coin
+  <= a, so dp[a] = min(dp[a - coin] + 1). Biggest-coin-first fails, e.g. coins 1, 3, 4 for 6.
+snippets:
+- lc.coin-change
+preamble: |
+  import random
+  from itertools import product
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: You have coins of several denominations and an unlimited supply of each. Return the fewest coins
+    whose values add up to amount exactly, or -1 when no mix of coins can reach it.
+  answer:
+  - knapsack
+  - dp-1d
+  distractors:
+  - pattern: dp-2d
+    why: A table over coins and amounts works, but each amount only needs the best counts of smaller amounts,
+      so one array is enough.
+  - pattern: greedy
+    why: Taking the biggest coin first can fail, e.g. coins 1, 3 and 4 for 6 give 4 + 1 + 1 instead of
+      3 + 3.
+  - pattern: backtracking
+    why: Trying every mix of coins takes exponential time, while the best count for each smaller amount
+      repeats.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n coin values and an amount of k?
+  code: |
+    class Solution:
+        def coinChange(self, coins: List[int], amount: int) -> int:
+            dp = [0] + [float("inf")] * amount
+            for a in range(1, amount + 1):
+                for coin in coins:
+                    if coin <= a:
+                        dp[a] = min(dp[a], dp[a - coin] + 1)
+            return dp[amount] if dp[amount] != float("inf") else -1
+  time: O(n·k)
+  space: O(k)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so `dp[a]` becomes the fewest coins that make `a`.
+  template: |
+    class Solution:
+        def coinChange(self, coins: List[int], amount: int) -> int:
+            dp = [0] + [float("inf")] * amount
+            for a in range(1, amount + 1):
+                for coin in coins:
+                    if coin <= a:
+                        {{dp[a] = min(dp[a], dp[a - coin] + 1)}}
+            return dp[amount] if dp[amount] != float("inf") else -1
+  tests: |
+    def brute_coins(coins, amount):
+        best = -1
+        for counts in product(*[range(amount // c + 1) for c in coins]):
+            if sum(k * c for k, c in zip(counts, coins)) == amount:
+                if best == -1 or sum(counts) < best:
+                    best = sum(counts)
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.coinChange([5, 2], 11) == 4
+        assert s.coinChange([1, 3, 4], 6) == 2
+        assert s.coinChange([9, 6, 5, 1], 11) == 2
+        assert s.coinChange([7], 14) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.coinChange([3, 5], 0) == 0
+        assert s.coinChange([4], 6) == -1
+        assert s.coinChange([3, 8], 1) == -1
+        assert s.coinChange([4, 6], 10) == 2
+- id: order
+  type: parsons
+  prompt: Put the lines of `coinChange` in order.
+  answer: |
+    class Solution:
+        def coinChange(self, coins: List[int], amount: int) -> int:
+            dp = [0] + [float("inf")] * amount
+            for a in range(1, amount + 1):
+                for coin in coins:
+                    if coin <= a:
+                        dp[a] = min(dp[a], dp[a - coin] + 1)
+            return dp[amount] if dp[amount] != float("inf") else -1
+  distractors:
+  - code: dp = [0] * (amount + 1)
+    why: Amounts not reached yet must start at infinity; with zeros every min would stay 0.
+  - code: dp[a] = min(dp[a], dp[a - coin])
+    why: Using the coin costs one more coin, dp[a - coin] + 1.
+  tests: |
+    def brute_coins(coins, amount):
+        best = -1
+        for counts in product(*[range(amount // c + 1) for c in coins]):
+            if sum(k * c for k, c in zip(counts, coins)) == amount:
+                if best == -1 or sum(counts) < best:
+                    best = sum(counts)
+        return best
+
+
+    def test_examples():
+        s = Solution()
+        assert s.coinChange([5, 2], 11) == 4
+        assert s.coinChange([1, 3, 4], 6) == 2
+        assert s.coinChange([9, 6, 5, 1], 11) == 2
+        assert s.coinChange([7], 14) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.coinChange([3, 5], 0) == 0
+        assert s.coinChange([4], 6) == -1
+        assert s.coinChange([3, 8], 1) == -1
+        assert s.coinChange([4, 6], 10) == 2

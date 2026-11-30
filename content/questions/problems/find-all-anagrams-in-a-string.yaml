@@ -1,0 +1,119 @@
+id: problem.find-all-anagrams-in-a-string
+title: Find All Anagrams in a String
+topic: string
+difficulty: medium
+notes: Keep letter counts for the last len(p) characters, adding s[r] and dropping s[r - len(p)] once
+  the block is full, and record the block's start whenever its counts equal p's.
+snippets:
+- lc.find-all-anagrams-in-a-string
+preamble: |
+  import random
+  from collections import Counter
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Two lowercase strings, a text s and a pattern p: list, in increasing order, every index of
+    s where a block of len(p) characters starts that is a rearrangement of p.'
+  answer:
+  - sliding-window
+  - counting
+  distractors:
+  - pattern: kmp
+    why: KMP finds one exact pattern, while any rearrangement of p counts here.
+  - pattern: prefix-sum
+    why: Per-letter running counts work but store 26 numbers per position, while the block only needs
+      one letter added and one dropped.
+  - pattern: monotonic-deque
+    why: A deque tracks a block's maximum or minimum, but an anagram check needs every letter's count.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a text of n lowercase letters?
+  code: |
+    class Solution:
+        def findAnagrams(self, s: str, p: str) -> List[int]:
+            k = len(p)
+            need = Counter(p)
+            window = Counter()
+            res = []
+            for r, ch in enumerate(s):
+                window[ch] += 1
+                if r >= k:
+                    left = s[r - k]
+                    window[left] -= 1
+                    if window[left] == 0:
+                        del window[left]
+                if window == need:
+                    res.append(r - k + 1)
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `findAnagrams` drops the letter that leaves the block and records every
+    start where the counts match.
+  template: |
+    class Solution:
+        def findAnagrams(self, s: str, p: str) -> List[int]:
+            k = len(p)
+            need = Counter(p)
+            window = Counter()
+            res = []
+            for r, ch in enumerate(s):
+                window[ch] += 1
+                if r >= k:
+                    left = s[{{r - k}}]
+                    window[left] -= 1
+                    if window[left] == 0:
+                        del window[left]
+                if {{window == need}}:
+                    {{res.append(r - k + 1)}}
+            return res
+  tests: |
+    def brute_find_anagrams(s, p):
+        k = len(p)
+        target = sorted(p)
+        return [i for i in range(len(s) - k + 1) if sorted(s[i : i + k]) == target]
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.findAnagrams("xyzzyx", "xyz") == [0, 3]
+        assert sol.findAnagrams("abab", "ab") == [0, 1, 2]
+        assert sol.findAnagrams("bcaxacb", "abc") == [0, 4]
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.findAnagrams("aaaa", "aa") == [0, 1, 2]
+        assert sol.findAnagrams("ab", "abc") == []
+        assert sol.findAnagrams("", "a") == []
+        assert sol.findAnagrams("q", "q") == [0]
+        assert sol.findAnagrams("aab", "abb") == []
+- id: order
+  type: parsons
+  prompt: '`need` counts the letters of `p` (`k` of them), and `window` and `res` start empty. Order the
+    lines so `res` lists every start of a `k`-letter block of `s` that is a rearrangement of `p`.'
+  setup: |
+    s, p = "abcbacab", "abc"
+    k = len(p)
+    need = Counter(p)
+    window = Counter()
+    res = []
+  answer: |
+    for r, ch in enumerate(s):
+        window[ch] += 1
+        if r >= k:
+            left = s[r - k]
+            window[left] -= 1
+            if window[left] == 0:
+                del window[left]
+        if window == need:
+            res.append(r - k + 1)
+  distractors:
+  - code: 'if r > k:'
+    why: The block is over-full as soon as r reaches k, so that's when s[r - k] has to leave.
+  - code: res.append(r)
+    why: Record where the block starts, r - k + 1, not where it ends.
+  indent: user
+  check: res == [0, 2, 3, 5]

@@ -1,0 +1,112 @@
+id: problem.cheapest-flights-within-k-stops
+title: Cheapest Flights Within K Stops
+topic: graph
+difficulty: medium
+notes: At most k + 1 rounds of relaxing every flight (Bellman-Ford capped by the stop limit). Relax from
+  a copy of the previous round so one round never chains two flights; plain Dijkstra fails because the
+  cheapest trip may use too many stops.
+snippets:
+- lc.cheapest-flights-within-k-stops
+preamble: |
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: There are n cities 0..n-1 and one-way flights [from, to, price]. Return the cheapest total price
+    to fly from src to dst with at most k stops in between (so at most k + 1 flights), or -1 if no such
+    trip exists.
+  answer:
+  - relaxation
+  - shortest-path
+  distractors:
+  - pattern: bfs
+    why: Plain breadth-first order finds the trip with the fewest flights, and a cheaper trip may take
+      more of them.
+  - pattern: topo-sort
+    why: Flights can form cycles, so there may be no order of cities to process them in.
+  - pattern: greedy
+    why: Always taking the cheapest next flight ignores the stop limit and can miss the trip that fits
+      it.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for V cities and E flights, when the stop limit k can be as
+    large as V?
+  code: |
+    class Solution:
+        def findCheapestPrice(
+            self, n: int, flights: List[List[int]], src: int, dst: int, k: int
+        ) -> int:
+            dist = [float("inf")] * n
+            dist[src] = 0
+            for _ in range(k + 1):
+                tmp = dist.copy()
+                for u, v, w in flights:
+                    if dist[u] + w < tmp[v]:
+                        tmp[v] = dist[u] + w
+                dist = tmp
+            return dist[dst] if dist[dst] < float("inf") else -1
+  time: O(V·E)
+  space: O(V)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `findCheapestPrice` allows at most k stops, with each round adding at
+    most one flight to every trip.
+  template: |
+    class Solution:
+        def findCheapestPrice(
+            self, n: int, flights: List[List[int]], src: int, dst: int, k: int
+        ) -> int:
+            dist = [float("inf")] * n
+            dist[src] = 0
+            for _ in range({{k + 1}}):
+                {{tmp = dist.copy()}}
+                for u, v, w in flights:
+                    if {{dist[u] + w < tmp[v]}}:
+                        tmp[v] = dist[u] + w
+                dist = tmp
+            return dist[dst] if dist[dst] < float("inf") else -1
+  tests: |
+    def test_stop_limit_changes_the_answer():
+        s = Solution()
+        flights = [[0, 1, 50], [1, 2, 50], [2, 3, 50], [0, 3, 400], [0, 2, 180]]
+        assert s.findCheapestPrice(4, flights, 0, 3, 2) == 150
+        assert s.findCheapestPrice(4, flights, 0, 3, 1) == 230
+        assert s.findCheapestPrice(4, flights, 0, 3, 0) == 400
+
+
+    def test_no_trip():
+        s = Solution()
+        assert s.findCheapestPrice(3, [[0, 1, 10]], 0, 2, 5) == -1
+        assert s.findCheapestPrice(3, [[1, 0, 10], [2, 1, 10]], 0, 2, 5) == -1
+        chain = [[0, 1, 1], [1, 2, 1], [2, 3, 1]]
+        assert s.findCheapestPrice(4, chain, 0, 3, 1) == -1
+
+
+    def test_one_flight_per_round():
+        s = Solution()
+        assert s.findCheapestPrice(3, [[0, 1, 1], [1, 2, 1]], 0, 2, 0) == -1
+        assert s.findCheapestPrice(3, [[0, 1, 1], [1, 2, 1], [0, 2, 9]], 0, 2, 0) == 9
+        assert s.findCheapestPrice(3, [[0, 1, 1], [1, 2, 1], [0, 2, 9]], 0, 2, 1) == 2
+- id: order
+  type: parsons
+  prompt: '`dist` holds 0 for city 0 and infinity elsewhere. Order the lines so `dist[c]` ends up as the
+    cheapest price from city 0 to city `c` using at most `k + 1` flights.'
+  setup: |
+    k = 1
+    flights = [[0, 1, 1], [1, 2, 1], [0, 2, 9], [2, 3, 1]]
+    dist = [0, float("inf"), float("inf"), float("inf")]
+  answer: |
+    for _ in range(k + 1):
+        tmp = dist.copy()
+        for u, v, w in flights:
+            if dist[u] + w < tmp[v]:
+                tmp[v] = dist[u] + w
+        dist = tmp
+  distractors:
+  - code: tmp = dist
+    why: Without a copy, a flight improved in this round feeds the next one at once, so a round can chain
+      several flights.
+  - code: 'for _ in range(k):'
+    why: k stops allow k + 1 flights, and each round adds at most one flight.
+  indent: user
+  check: dist == [0, 1, 2, 10]

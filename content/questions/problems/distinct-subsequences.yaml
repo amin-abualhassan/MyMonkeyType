@@ -1,0 +1,133 @@
+id: problem.distinct-subsequences
+title: Distinct Subsequences
+topic: dp
+difficulty: hard
+notes: dp[i][j] counts the copies of t[:j] inside s[:i]; an empty t fits once, so column 0 is all 1. s[i
+  - 1] can always be skipped (dp[i - 1][j]), and when it equals t[j - 1] it can also be used (add dp[i
+  - 1][j - 1]).
+snippets:
+- lc.distinct-subsequences
+preamble: |
+  import random
+  from itertools import combinations
+questions:
+- id: pattern
+  type: pattern
+  prompt: Count the ways to delete characters from s (possibly none) so that what is left is exactly t.
+    Two ways are different when they keep a different set of positions of s.
+  answer:
+  - dp-2d
+  - dp-on-subsequences
+  - memoization
+  distractors:
+  - pattern: greedy
+    why: Matching each letter of t at its first chance finds one way, and every way has to be counted.
+  - pattern: backtracking
+    why: Trying every set of kept positions takes exponential time, while the counts for pairs of prefixes
+      repeat.
+  - pattern: sliding-window
+    why: The kept characters needn't be next to each other, so there is no contiguous block to slide.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for s of length m and t of length n?
+  code: |
+    class Solution:
+        def numDistinct(self, s: str, t: str) -> int:
+            m, n = len(s), len(t)
+            dp = [[0] * (n + 1) for _ in range(m + 1)]
+            for i in range(m + 1):
+                dp[i][0] = 1
+            for i in range(1, m + 1):
+                for j in range(1, n + 1):
+                    dp[i][j] = dp[i - 1][j]
+                    if s[i - 1] == t[j - 1]:
+                        dp[i][j] += dp[i - 1][j - 1]
+            return dp[m][n]
+  time: O(m·n)
+  space: O(m·n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so each character of s is either skipped or, when it matches, used for the
+    current character of t.
+  template: |
+    class Solution:
+        def numDistinct(self, s: str, t: str) -> int:
+            m, n = len(s), len(t)
+            dp = [[0] * (n + 1) for _ in range(m + 1)]
+            for i in range(m + 1):
+                dp[i][0] = 1
+            for i in range(1, m + 1):
+                for j in range(1, n + 1):
+                    {{dp[i][j] = dp[i - 1][j]}}
+                    if s[i - 1] == t[j - 1]:
+                        {{dp[i][j] += dp[i - 1][j - 1]}}
+            return dp[m][n]
+  tests: |
+    def brute_distinct(s, t):
+        return sum(
+            1
+            for keep in combinations(range(len(s)), len(t))
+            if "".join(s[i] for i in keep) == t
+        )
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.numDistinct("abab", "ab") == 3
+        assert sol.numDistinct("xyzxyz", "xyz") == 4
+        assert sol.numDistinct("aaa", "aa") == 3
+        assert sol.numDistinct("aaa", "a") == 3
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.numDistinct("abc", "") == 1
+        assert sol.numDistinct("", "a") == 0
+        assert sol.numDistinct("abc", "abcd") == 0
+        assert sol.numDistinct("abc", "cb") == 0
+        assert sol.numDistinct("same", "same") == 1
+- id: order
+  type: parsons
+  prompt: Put the lines of `numDistinct` in order.
+  answer: |
+    class Solution:
+        def numDistinct(self, s: str, t: str) -> int:
+            m, n = len(s), len(t)
+            dp = [[0] * (n + 1) for _ in range(m + 1)]
+            for i in range(m + 1):
+                dp[i][0] = 1
+            for i in range(1, m + 1):
+                for j in range(1, n + 1):
+                    dp[i][j] = dp[i - 1][j]
+                    if s[i - 1] == t[j - 1]:
+                        dp[i][j] += dp[i - 1][j - 1]
+            return dp[m][n]
+  distractors:
+  - code: dp[i][j] += dp[i][j - 1]
+    why: Using s[i - 1] uses up a character of both strings, so the count comes from dp[i - 1][j - 1].
+  - code: dp[i][0] = 0
+    why: An empty t fits into any prefix of s in exactly one way.
+  tests: |
+    def brute_distinct(s, t):
+        return sum(
+            1
+            for keep in combinations(range(len(s)), len(t))
+            if "".join(s[i] for i in keep) == t
+        )
+
+
+    def test_examples():
+        sol = Solution()
+        assert sol.numDistinct("abab", "ab") == 3
+        assert sol.numDistinct("xyzxyz", "xyz") == 4
+        assert sol.numDistinct("aaa", "aa") == 3
+        assert sol.numDistinct("aaa", "a") == 3
+
+
+    def test_edges():
+        sol = Solution()
+        assert sol.numDistinct("abc", "") == 1
+        assert sol.numDistinct("", "a") == 0
+        assert sol.numDistinct("abc", "abcd") == 0
+        assert sol.numDistinct("abc", "cb") == 0
+        assert sol.numDistinct("same", "same") == 1

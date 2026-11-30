@@ -1,0 +1,115 @@
+id: problem.coin-change-ii
+title: Coin Change II
+topic: dp
+difficulty: medium
+notes: Put the coin loop outside, so each coin joins the table once and every collection is counted in
+  one fixed coin order. Looping amounts outside counts orderings instead (1 + 2 and 2 + 1 twice).
+snippets:
+- lc.coin-change-ii
+preamble: |
+  import random
+  from itertools import product
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: With an unlimited supply of every coin value in coins, count the different collections of coins
+    that add up to amount. Collections that only differ in order are the same; amount 0 has exactly one,
+    the empty collection.
+  answer:
+  - knapsack
+  - dp-1d
+  distractors:
+  - pattern: dp-2d
+    why: A table over coins and amounts works, but each row reads only itself and the row before, so one
+      array is enough.
+  - pattern: greedy
+    why: Taking the biggest coins first builds at most one collection, and the task counts all of them.
+  - pattern: backtracking
+    why: Listing every collection takes exponential time, while the counts for smaller amounts repeat.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n coin values and an amount of k?
+  code: |
+    class Solution:
+        def change(self, amount: int, coins: List[int]) -> int:
+            dp = [1] + [0] * amount
+            for coin in coins:
+                for a in range(coin, amount + 1):
+                    dp[a] += dp[a - coin]
+            return dp[amount]
+  time: O(n·k)
+  space: O(k)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `change` counts each collection once, whatever order its coins come in.
+  template: |
+    class Solution:
+        def change(self, amount: int, coins: List[int]) -> int:
+            dp = [1] + [0] * amount
+            {{for coin in coins:}}
+                for a in range(coin, amount + 1):
+                    {{dp[a] += dp[a - coin]}}
+            return dp[amount]
+  tests: |
+    def brute_change(amount, coins):
+        ways = 0
+        for counts in product(*[range(amount // c + 1) for c in coins]):
+            if sum(k * c for k, c in zip(counts, coins)) == amount:
+                ways += 1
+        return ways
+
+
+    def test_examples():
+        s = Solution()
+        assert s.change(4, [1, 2]) == 3
+        assert s.change(6, [1, 2, 3]) == 7
+        assert s.change(12, [5, 3]) == 1
+        assert s.change(8, [8]) == 1
+
+
+    def test_edges():
+        s = Solution()
+        assert s.change(0, [3]) == 1
+        assert s.change(7, [2, 4]) == 0
+        assert s.change(1, [2, 5]) == 0
+        assert s.change(5, [1]) == 1
+- id: order
+  type: parsons
+  prompt: Put the lines of `change` in order.
+  answer: |
+    class Solution:
+        def change(self, amount: int, coins: List[int]) -> int:
+            dp = [1] + [0] * amount
+            for coin in coins:
+                for a in range(coin, amount + 1):
+                    dp[a] += dp[a - coin]
+            return dp[amount]
+  distractors:
+  - code: dp = [0] * (amount + 1)
+    why: dp[0] must be 1, the empty collection, since every count is built on it.
+  - code: 'for a in range(coin, amount):'
+    why: range stops before its end, so dp[amount] itself would never be updated.
+  tests: |
+    def brute_change(amount, coins):
+        ways = 0
+        for counts in product(*[range(amount // c + 1) for c in coins]):
+            if sum(k * c for k, c in zip(counts, coins)) == amount:
+                ways += 1
+        return ways
+
+
+    def test_examples():
+        s = Solution()
+        assert s.change(4, [1, 2]) == 3
+        assert s.change(6, [1, 2, 3]) == 7
+        assert s.change(12, [5, 3]) == 1
+        assert s.change(8, [8]) == 1
+
+
+    def test_edges():
+        s = Solution()
+        assert s.change(0, [3]) == 1
+        assert s.change(7, [2, 4]) == 0
+        assert s.change(1, [2, 5]) == 0
+        assert s.change(5, [1]) == 1

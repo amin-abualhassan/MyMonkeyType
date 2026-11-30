@@ -1,0 +1,123 @@
+id: problem.car-fleet
+title: Car Fleet
+topic: array
+difficulty: medium
+notes: Walk the cars from the one closest to the target backward and compute each car's solo arrival time.
+  A car starts a new group only if it would arrive strictly later than the group in front.
+snippets:
+- lc.car-fleet
+preamble: |
+  import random
+  from fractions import Fraction
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: 'Cars on a one-lane road drive toward a target mile, each from its own distinct starting mile
+    at its own constant speed. No car may pass another: a faster car that catches up slows down and they
+    move on as one group. How many groups reach the target? Catching up exactly at the target counts as
+    joining.'
+  answer:
+  - monotonic-stack
+  - greedy
+  distractors:
+  - pattern: monotonic-deque
+    why: Nothing ever leaves from the front; each car is only compared with the group just ahead of it.
+  - pattern: two-pointers
+    why: No pair of positions closes in on each other; one backward pass over the sorted cars decides
+      everything.
+  - pattern: simulation
+    why: Stepping time forward is slow and inexact, while each car's solo arrival time already decides
+      whether it catches up.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n cars?
+  code: |
+    class Solution:
+        def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
+            stack = []
+            for p, s in sorted(zip(position, speed), reverse=True):
+                t = (target - p) / s
+                if not stack or t > stack[-1]:
+                    stack.append(t)
+            return len(stack)
+  time: O(n log n)
+  space: O(n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `carFleet` counts the groups that reach the target.
+  template: |
+    class Solution:
+        def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
+            stack = []
+            for p, s in sorted(zip(position, speed), reverse=True):
+                {{t = (target - p) / s}}
+                {{if not stack or t > stack[-1]:}}
+                    stack.append(t)
+            return len(stack)
+  tests: |
+    def brute_car_fleet(target, position, speed):
+        times = [Fraction(target - p, s) for p, s in zip(position, speed)]
+        fleets = 0
+        for i, p in enumerate(position):
+            ahead = [times[j] for j, q in enumerate(position) if q > p]
+            if all(times[i] > t for t in ahead):
+                fleets += 1
+        return fleets
+
+
+    def test_examples():
+        s = Solution()
+        assert s.carFleet(15, [1, 4, 9, 13, 6], [3, 2, 2, 1, 1]) == 3
+        assert s.carFleet(10, [1, 3, 6], [5, 3, 1]) == 1
+        assert s.carFleet(20, [0, 5, 10], [1, 1, 1]) == 3
+
+
+    def test_edges():
+        s = Solution()
+        assert s.carFleet(10, [3], [3]) == 1
+        assert s.carFleet(10, [4, 8], [3, 1]) == 1
+        assert s.carFleet(10, [4, 8], [2, 1]) == 2
+        assert s.carFleet(10, [8, 4], [1, 5]) == 1
+- id: order
+  type: parsons
+  prompt: Put the lines of `carFleet` in order.
+  answer: |
+    class Solution:
+        def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
+            stack = []
+            for p, s in sorted(zip(position, speed), reverse=True):
+                t = (target - p) / s
+                if not stack or t > stack[-1]:
+                    stack.append(t)
+            return len(stack)
+  distractors:
+  - code: 'if not stack or t >= stack[-1]:'
+    why: A car that would arrive at the same moment as the group ahead catches it at the target and joins
+      it.
+  - code: 'for p, s in sorted(zip(position, speed)):'
+    why: The cars must be handled from the one nearest the target backward, so sort in reverse.
+  tests: |
+    def brute_car_fleet(target, position, speed):
+        times = [Fraction(target - p, s) for p, s in zip(position, speed)]
+        fleets = 0
+        for i, p in enumerate(position):
+            ahead = [times[j] for j, q in enumerate(position) if q > p]
+            if all(times[i] > t for t in ahead):
+                fleets += 1
+        return fleets
+
+
+    def test_examples():
+        s = Solution()
+        assert s.carFleet(15, [1, 4, 9, 13, 6], [3, 2, 2, 1, 1]) == 3
+        assert s.carFleet(10, [1, 3, 6], [5, 3, 1]) == 1
+        assert s.carFleet(20, [0, 5, 10], [1, 1, 1]) == 3
+
+
+    def test_edges():
+        s = Solution()
+        assert s.carFleet(10, [3], [3]) == 1
+        assert s.carFleet(10, [4, 8], [3, 1]) == 1
+        assert s.carFleet(10, [4, 8], [2, 1]) == 2
+        assert s.carFleet(10, [8, 4], [1, 5]) == 1
