@@ -84,3 +84,31 @@ questions:
                   n = {{0}}
           return "".join(res)
     check: decode("3a1b") == "aaab" and decode("12x") == "x" * 12 and decode("2a2b") == "aabb" and decode("") == ""
+
+  - id: c1
+    type: choice
+    prompt: A decoder reads a count one character at a time. Which loop leaves `n` as the number written in `digits`?
+    setup: |
+      digits = "305"
+    options:
+      - code: |
+          n = 0
+          for c in digits:
+              n = n * 10 + int(c)
+        correct: true
+      - code: |
+          n = 0
+          for c in digits:
+              n += int(c)
+        why: That adds the digits up (3 + 0 + 5 = 8) instead of shifting the count one place left each time.
+      - code: |
+          n = 0
+          for c in digits:
+              n = int(c)
+        why: Each digit replaces the count, so only the last one survives (5).
+      - code: |
+          n = 0
+          for c in digits:
+              n = n * 10 + c
+        why: "`c` is still a one-character string, and adding it to an int raises TypeError."
+    verify: {check: "n == 305 and rerun(digits='12').n == 12 and rerun(digits='7').n == 7"}

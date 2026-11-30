@@ -92,3 +92,40 @@ questions:
         why: That stores the negative number itself, not its position.
     indent: user
     check: first == 2 and rerun(nums=[1, 2]).first == -1 and rerun(nums=[]).first == -1
+
+  - id: c1
+    type: choice
+    prompt: Which loop sets `found` to the first multiple of 7 in `nums`, or to None when there is none?
+    setup: |
+      nums = [3, 14, 5, 21]
+    options:
+      - code: |
+          for x in nums:
+              if x % 7 == 0:
+                  found = x
+                  break
+          else:
+              found = None
+        correct: true
+      - code: |
+          for x in nums:
+              if x % 7 == 0:
+                  found = x
+                  continue
+          else:
+              found = None
+        why: Without a break the loop always ends normally, so the else runs and overwrites `found` with None.
+      - code: |
+          found = None
+          for x in nums:
+              if x % 7 == 0:
+                  found = x
+        why: Nothing stops the loop, so `found` ends as the last multiple of 7 (21), not the first.
+      - code: |
+          for x in nums:
+              if x % 7 == 0:
+                  found = x
+                  break
+          found = None
+        why: A line after the loop runs even after a break, so `found` is always None; only the loop's else is skipped by break.
+    verify: {check: "found == 14 and rerun(nums=[1, 2]).found is None and rerun(nums=[]).found is None"}

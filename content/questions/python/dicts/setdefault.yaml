@@ -63,3 +63,20 @@ questions:
           groups.setdefault(w[0], []).append(w)
     check: "groups == {'a': ['ant', 'ape'], 'b': ['bee']}"
     notes: "`get` returns the default without storing it, so the appended list never reaches the dict."
+
+  - id: c1
+    type: choice
+    prompt: "`index` maps each word to the lines it appears on. Which line records that `w` is on line `i`, whether or not `w` is a key yet?"
+    setup: |
+      index = {"a": [1]}
+      w, i = "a", 3
+    options:
+      - code: index.setdefault(w, []).append(i)
+        correct: true
+      - code: index.get(w, []).append(i)
+        why: get hands back the default without storing it, so for a new word the line number goes into a list that is thrown away.
+      - code: index.setdefault(w, [i])
+        why: The default is used only for a new key; for a word already there it returns the stored list and adds nothing.
+      - code: index[w].append(i)
+        why: Plain indexing raises KeyError the first time a word shows up.
+    verify: {check: "index == {'a': [1, 3]} and (rerun(index=(d := {}), w='b', i=4), d)[1] == {'b': [4]}"}

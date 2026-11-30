@@ -61,3 +61,19 @@ questions:
     answer_kind: exception
     answer: ValueError
     notes: The search starts at index 3, where only "ana" is left, and index raises instead of returning -1.
+
+  - id: c1
+    type: choice
+    prompt: Which expression is True when `s` contains "ab" and False otherwise?
+    setup: |
+      s = "abc"
+    options:
+      - code: '"ab" in s'
+        correct: true
+      - code: bool(s.find("ab"))
+        why: find gives a position, and a match at index 0 is falsy while a miss (-1) is truthy, so this is backwards here.
+      - code: s.find("ab") > 0
+        why: A match at index 0 gives 0, so a string that starts with "ab" counts as missing.
+      - code: s.index("ab") >= 0
+        why: index raises ValueError when "ab" is missing instead of giving False.
+    verify: {expect: "True", check: "rerun(s='xyz') is False and rerun(s='xab') is True"}

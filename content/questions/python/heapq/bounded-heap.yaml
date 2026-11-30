@@ -80,3 +80,16 @@ questions:
           else:
               heapq.{{heappushpop}}(heap, x)
     check: sorted(heap) == [6, 8, 10]
+
+  - id: c1
+    type: choice
+    prompt: To keep the k largest values of a stream you hold a heap of size k. Why a min-heap rather than a max-heap?
+    options:
+      - text: Its root is the smallest of the values kept, exactly the one a bigger newcomer should push out.
+        correct: true
+      - text: A min-heap keeps its list fully sorted, so the k largest sit in order at the end.
+        why: Only the root's place is guaranteed; the rest of the list is just partially ordered.
+      - text: heapq has no way to make a max-heap.
+        why: Pushing negated values gives a max-heap; the min-heap is chosen because the value to evict is the smallest one kept.
+      - text: A max-heap's root is the largest value, the one to drop when the heap grows past k.
+        why: Dropping the largest would throw away the best value seen so far; the one to evict is the smallest of the k kept.

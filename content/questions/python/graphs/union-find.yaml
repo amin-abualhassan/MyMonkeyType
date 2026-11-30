@@ -101,3 +101,23 @@ questions:
       parent
     answer: "[0, 0, 0, 0]"
     notes: Every node on the path 3 → 2 → 1 → 0 is re-pointed straight at the root on the way back.
+
+  - id: c1
+    type: choice
+    prompt: Which expression tells whether nodes 1 and 3 are in the same set?
+    setup: |
+      parent = [0, 0, 1, 2, 4]
+
+
+      def find(x):
+          if parent[x] != x:
+              parent[x] = find(parent[x])
+          return parent[x]
+    options:
+      - code: find(1) == find(3)
+        correct: true
+      - code: parent[1] == parent[3]
+        why: "`parent` holds only the next step up, not the root (0 and 2 here, although both lead to 0)."
+      - code: parent[parent[1]] == parent[parent[3]]
+        why: Two steps up is still not the root on a longer path (0 against 1 here); only find climbs all the way.
+    verify: {expect: "True"}

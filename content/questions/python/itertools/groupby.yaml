@@ -70,3 +70,23 @@ questions:
         why: Sorting puts separate runs of the same character together, so the four a's would count as one run.
     indent: user
     check: longest == 4 and rerun(s="abc").longest == 1 and rerun(s="").longest == 0 and rerun(s="abbbaa").longest == 3
+
+  - id: c1
+    type: choice
+    prompt: Which expression counts the words per first letter as `[('a', 2), ('b', 2)]`?
+    setup: |
+      words = ["apple", "bean", "avocado", "berry"]
+    options:
+      - code: |
+          [(k, len(list(g))) for k, g in groupby(sorted(words), key=lambda w: w[0])]
+        correct: true
+      - code: |
+          [(k, len(list(g))) for k, g in groupby(words, key=lambda w: w[0])]
+        why: groupby merges only neighbours, so the unsorted words give four groups of one (a, b, a, b).
+      - code: |
+          [(k, len(g)) for k, g in groupby(sorted(words), key=lambda w: w[0])]
+        why: Each group is an iterator with no len(), so this raises TypeError.
+      - code: |
+          [(k, len(list(g))) for k, g in groupby(sorted(words))]
+        why: Without key= each whole word is its own key, so it gives four groups of one.
+    verify: {expect: "[('a', 2), ('b', 2)]"}

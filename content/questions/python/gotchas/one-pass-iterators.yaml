@@ -83,3 +83,21 @@ questions:
       first = lengths[0]
       total = sum(lengths)
     check: first == 2 and total == 10
+
+  - id: c1
+    type: choice
+    prompt: "`evens` gets summed twice in a row. Pick every definition that makes both sums 12."
+    multi: true
+    setup: |
+      nums = [1, 2, 3, 4, 6]
+    options:
+      - code: evens = [x for x in nums if x % 2 == 0]
+        correct: true
+      - code: evens = tuple(x for x in nums if x % 2 == 0)
+        correct: true
+      - code: evens = (x for x in nums if x % 2 == 0)
+        why: A generator expression hands out its values once, so the second sum finds it empty and gives 0.
+      - code: |
+          evens = filter(lambda x: x % 2 == 0, nums)
+        why: filter returns a one-pass iterator too, so the second sum sees nothing and gives 0.
+    verify: {check: "(sum(evens), sum(evens)) == (12, 12)"}

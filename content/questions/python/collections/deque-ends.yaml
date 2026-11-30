@@ -91,3 +91,19 @@ questions:
         why: Putting children at the front makes them jump ahead of the nodes already waiting, so levels get mixed.
     indent: user
     check: order == [1, 2, 3, 4, 5, 6] and not q
+
+  - id: c1
+    type: choice
+    prompt: Which call turns `q` into `deque([2, 3, 4, 1])`?
+    setup: |
+      q = deque([1, 2, 3, 4])
+    options:
+      - code: q.rotate(-1)
+        correct: true
+      - code: q.rotate(1)
+        why: A positive step moves the last item to the front, giving deque([4, 1, 2, 3]).
+      - code: q.append(q.pop())
+        why: pop() takes from the right end and append puts it straight back there, so nothing changes.
+      - code: q.appendleft(q.pop())
+        why: That moves the last item to the front, the same as rotate(1), giving deque([4, 1, 2, 3]).
+    verify: {check: "q == deque([2, 3, 4, 1])"}

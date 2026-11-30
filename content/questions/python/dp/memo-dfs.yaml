@@ -96,3 +96,49 @@ questions:
           return min(dfs(0), dfs(1))
     check: min_cost([10, 15, 20]) == 15 and min_cost([1, 100, 1, 1, 1, 100, 1, 1, 100, 1]) == 6 and min_cost([1] * 60) == 30
     notes: Without a cache each call starts two more, so the work doubles with every extra step (O(2^n)); with `@cache` each index runs once.
+
+  - id: c1
+    type: choice
+    prompt: "`min_cost(cost)` should return at once even for 60 steps. Which version memoises it correctly?"
+    options:
+      - code: |
+          def min_cost(cost):
+              @cache
+              def dfs(i):
+                  if i >= len(cost):
+                      return 0
+                  return cost[i] + min(dfs(i + 1), dfs(i + 2))
+
+              return min(dfs(0), dfs(1))
+        correct: true
+      - code: |
+          @cache
+          def min_cost(cost):
+              def dfs(i):
+                  if i >= len(cost):
+                      return 0
+                  return cost[i] + min(dfs(i + 1), dfs(i + 2))
+
+              return min(dfs(0), dfs(1))
+        why: The cache keys on min_cost's argument, a list, which is unhashable, so the call raises TypeError (and the inner dfs would still repeat its work).
+      - code: |
+          def min_cost(cost):
+              @cache
+              def dfs(i, cost):
+                  if i >= len(cost):
+                      return 0
+                  return cost[i] + min(dfs(i + 1, cost), dfs(i + 2, cost))
+
+              return min(dfs(0, cost), dfs(1, cost))
+        why: Passing the list as an argument makes it part of the cache key, and a list is unhashable, so the first call raises TypeError.
+      - code: |
+          def min_cost(cost):
+              @cache()
+              def dfs(i):
+                  if i >= len(cost):
+                      return 0
+                  return cost[i] + min(dfs(i + 1), dfs(i + 2))
+
+              return min(dfs(0), dfs(1))
+        why: cache takes the function itself, so `@cache()` calls it with no function and raises TypeError before dfs exists.
+    verify: {check: "min_cost([10, 15, 20]) == 15 and min_cost([1, 100, 1, 1, 1, 100, 1, 1, 100, 1]) == 6 and min_cost([1] * 60) == 30"}

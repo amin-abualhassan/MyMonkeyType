@@ -101,3 +101,41 @@ questions:
           {{memo[n]}} = climb(n - 1) + climb(n - 2)
           return memo[n]
     check: climb(1) == 1 and climb(5) == 8 and climb(60) == 2504730781961 and memo[5] == 8
+
+  - id: c1
+    type: choice
+    prompt: "`memo` starts as an empty dict. Which `fib` computes each n only once, so `fib(80)` returns at once?"
+    setup: |
+      memo = {}
+    options:
+      - code: |
+          def fib(n):
+              if n < 2:
+                  return n
+              if n not in memo:
+                  memo[n] = fib(n - 1) + fib(n - 2)
+              return memo[n]
+        correct: true
+      - code: |
+          def fib(n):
+              if n < 2:
+                  return n
+              memo[n] = fib(n - 1) + fib(n - 2)
+              return memo[n]
+        why: It stores every answer but never looks one up, so each call still recurses twice and fib(80) never finishes.
+      - code: |
+          def fib(n):
+              memo = {}
+              if n < 2:
+                  return n
+              if n not in memo:
+                  memo[n] = fib(n - 1) + fib(n - 2)
+              return memo[n]
+        why: Every call makes its own empty memo, so nothing is ever found and the work stays exponential.
+      - code: |
+          def fib(n):
+              if n < 2:
+                  return n
+              return memo.get(n, fib(n - 1) + fib(n - 2))
+        why: The default argument is computed before get runs, so every call recurses anyway, and nothing is ever stored.
+    verify: {check: "fib(10) == 55 and len(memo) == 9 and (memo.update({12: -1}) or fib(12)) == -1"}

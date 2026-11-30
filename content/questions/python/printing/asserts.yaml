@@ -61,3 +61,29 @@ questions:
           {{assert nums, "nums must not be empty"}}
           return sum(nums) / len(nums)
     check: 'mean([2, 4]) == 3.0 and mean([5]) == 5.0 and error_of(mean, []) == "AssertionError: nums must not be empty"'
+
+  - id: c1
+    type: choice
+    prompt: "Which `f` stops with `AssertionError: n must be positive` when `n` is 0 or less, and returns `n` otherwise?"
+    options:
+      - code: |
+          def f(n):
+              assert n > 0, "n must be positive"
+              return n
+        correct: true
+      - code: |
+          def f(n):
+              assert (n > 0, "n must be positive")
+              return n
+        why: The parentheses make one non-empty tuple, which is always true, so the assert never fires.
+      - code: |
+          def f(n):
+              assert n > 0 or "n must be positive"
+              return n
+        why: For n <= 0 the `or` gives the message string, which is truthy, so the assert never fires.
+      - code: |
+          def f(n):
+              assert n > 0 and "n must be positive"
+              return n
+        why: It fires, but the text is part of the condition, so the AssertionError carries no message.
+    verify: {check: 'f(3) == 3 and error_of(f, 0) == "AssertionError: n must be positive" and error_of(f, -2) == "AssertionError: n must be positive"'}

@@ -142,3 +142,16 @@ questions:
           return res
     check: level_order(root) == [[1], [2, 3], [4, 5]] and level_order(build([1, None, 2, 3])) == [[1], [2],
       [3]]
+
+  - id: c1
+    type: choice
+    prompt: "In a level-by-level pass, `for _ in range(len(q))` takes exactly one level although children are appended to `q` during the pass. Why?"
+    options:
+      - text: "`range(len(q))` is built once, when the `for` starts, so it counts only the nodes queued before the pass."
+        correct: true
+      - text: "`popleft()` refuses nodes that were added during the current pass."
+        why: popleft just takes the front item; if the loop kept going it would reach the new children too.
+      - text: Appended children wait in a separate queue until the pass ends.
+        why: There is only one deque; the children join its back at once, which is why the count has to be fixed first.
+      - text: "`len(q)` is read again on every step, and it shrinks by one each time."
+        why: It is read only once; and a step pops one node but may append two, so a live length would not shrink steadily.

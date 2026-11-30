@@ -59,3 +59,23 @@ questions:
           res.append(i)
           i = {{i & (i - 1)}}
     check: res == [13, 12, 8] and rerun(i=6, res=[]).res == [6, 4]
+
+  - id: c1
+    type: choice
+    prompt: Which comprehension keeps exactly the powers of two (1, 2, 4, 8, …) from `nums`?
+    setup: |
+      nums = [1, 6, 16, 0, 64, -8, 12]
+    options:
+      - code: |
+          [n for n in nums if n > 0 and n & (n - 1) == 0]
+        correct: true
+      - code: |
+          [n for n in nums if n & (n - 1) == 0]
+        why: 0 passes the test too (0 & -1 is 0), so it gives [1, 16, 0, 64].
+      - code: |
+          [n for n in nums if bin(n).count("1") == 1]
+        why: bin(-8) is '-0b1000', which also holds a single 1, so -8 slips in.
+      - code: |
+          [n for n in nums if n % 2 == 0]
+        why: That keeps the even numbers (6, 0, 12 and -8 among them) and drops 1, which is 2 to the power 0.
+    verify: {expect: "[1, 16, 64]"}

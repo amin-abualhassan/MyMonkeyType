@@ -97,3 +97,18 @@ questions:
     ask: (len(seen), len(dupes))
     hit: 4
     answer: (2, 1)
+
+  - id: c1
+    type: choice
+    prompt: Pick every expression that gives a set holding the one string `"hello"`.
+    multi: true
+    options:
+      - code: '{"hello"}'
+        correct: true
+      - code: set(["hello"])
+        correct: true
+      - code: set("hello")
+        why: "set() loops over its argument, and a string loops over its letters, so this is {'h', 'e', 'l', 'o'}."
+      - code: set(("hello"))
+        why: Parentheses alone don't make a tuple (that needs a comma), so this is set("hello") again, the letters.
+    verify: {expect: "{'hello'}"}
