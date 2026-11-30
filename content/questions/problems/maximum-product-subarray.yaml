@@ -1,0 +1,112 @@
+id: problem.maximum-product-subarray
+title: Maximum Product Subarray
+topic: dp
+difficulty: medium
+notes: 'Track both the largest and the smallest product ending here: a negative number turns the smallest
+  into the largest. Each new number either starts a fresh run or extends one of the two.'
+snippets:
+- lc.maximum-product-subarray
+preamble: |
+  import random
+  from math import prod
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Find the contiguous, non-empty run of numbers in nums whose product is the largest, and return
+    that product. The numbers may be negative or zero.
+  answer:
+  - dp-1d
+  distractors:
+  - pattern: greedy
+    why: Dropping a run as soon as its product turns negative is wrong, because a later negative number
+      can flip it back into the largest product.
+  - pattern: sliding-window
+    why: A product doesn't grow or shrink steadily as the run widens (negatives and zeros flip it), so
+      there is no rule for when to shrink the run.
+  - pattern: dp-2d
+    why: A table over every (start, end) pair costs O(n²); the best and worst products ending at each
+      number depend only on the ones just before.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n numbers?
+  code: |
+    class Solution:
+        def maxProduct(self, nums: List[int]) -> int:
+            res = cur_max = cur_min = nums[0]
+            for num in nums[1:]:
+                options = (num, cur_max * num, cur_min * num)
+                cur_max, cur_min = max(options), min(options)
+                res = max(res, cur_max)
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so each step weighs the three candidates for the largest and the smallest
+    product of a run ending at `num`.
+  template: |
+    class Solution:
+        def maxProduct(self, nums: List[int]) -> int:
+            res = cur_max = cur_min = nums[0]
+            for num in nums[1:]:
+                {{options = (num, cur_max * num, cur_min * num)}}
+                cur_max, cur_min = max(options), min(options)
+                res = max(res, cur_max)
+            return res
+  tests: |
+    def brute_max_product(nums):
+        n = len(nums)
+        return max(prod(nums[i:j]) for i in range(n) for j in range(i + 1, n + 1))
+
+
+    def test_examples():
+        s = Solution()
+        assert s.maxProduct([2, -5, -2, -4, 3]) == 24
+        assert s.maxProduct([-2, 3, -4]) == 24
+        assert s.maxProduct([3, -1, 4]) == 4
+        assert s.maxProduct([-2, -4]) == 8
+
+
+    def test_edges():
+        s = Solution()
+        assert s.maxProduct([-3]) == -3
+        assert s.maxProduct([0, -1]) == 0
+        assert s.maxProduct([-1, 0, -1]) == 0
+        assert s.maxProduct([-5, 0, 2]) == 2
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `maxProduct` returns the largest product of a contiguous run.
+  answer: |
+    class Solution:
+        def maxProduct(self, nums: List[int]) -> int:
+            res = cur_max = cur_min = nums[0]
+            for num in nums[1:]:
+                options = (num, cur_max * num, cur_min * num)
+                cur_max, cur_min = max(options), min(options)
+                res = max(res, cur_max)
+            return res
+  distractors:
+  - code: options = (cur_max * num, cur_min * num)
+    why: Without `num` on its own a run can never start fresh, so once a zero is seen every product
+      stays 0.
+  tests: |
+    def brute_max_product(nums):
+        n = len(nums)
+        return max(prod(nums[i:j]) for i in range(n) for j in range(i + 1, n + 1))
+
+
+    def test_examples():
+        s = Solution()
+        assert s.maxProduct([2, -5, -2, -4, 3]) == 24
+        assert s.maxProduct([-2, 3, -4]) == 24
+        assert s.maxProduct([3, -1, 4]) == 4
+        assert s.maxProduct([-2, -4]) == 8
+
+
+    def test_edges():
+        s = Solution()
+        assert s.maxProduct([-3]) == -3
+        assert s.maxProduct([0, -1]) == 0
+        assert s.maxProduct([-1, 0, -1]) == 0
+        assert s.maxProduct([-5, 0, 2]) == 2

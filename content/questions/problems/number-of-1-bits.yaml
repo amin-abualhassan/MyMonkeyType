@@ -1,0 +1,102 @@
+id: problem.number-of-1-bits
+title: Number of 1 Bits
+topic: bit
+difficulty: easy
+notes: n & (n - 1) clears the lowest set bit, so the loop runs once per 1 bit (Kernighan's trick). bin(n).count("1")
+  is the quick check, not the answer here.
+snippets:
+- lc.number-of-1-bits
+preamble: |
+  import random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Return how many 1 digits a non-negative integer has when written in binary (its Hamming
+    weight), with a loop that runs once per 1 rather than once per digit and never builds a string.
+  answer:
+  - bit-manip
+  distractors:
+  - pattern: hashing
+    why: There is nothing to look up; the digits come out of arithmetic on the number itself.
+  - pattern: counting
+    why: Tallying the characters of `bin(n)` builds a string and visits every digit, zeros included,
+      instead of only the 1s.
+  - pattern: greedy
+    why: There is no choice to make or optimise; the count is fixed by the number, only how to read it
+      off matters.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, where k is the number of 1 bits in n?
+  code: |
+    class Solution:
+        def hammingWeight(self, n: int) -> int:
+            res = 0
+            while n:
+                n &= n - 1
+                res += 1
+            return res
+  time: O(k)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so every pass of the loop clears exactly one 1 bit of `n`.
+  template: |
+    class Solution:
+        def hammingWeight(self, n: int) -> int:
+            res = 0
+            while n:
+                {{n &= n - 1}}
+                res += 1
+            return res
+  tests: |
+    def brute_weight(n):
+        return bin(n).count("1")
+
+
+    def test_hamming_weight():
+        s = Solution()
+        assert s.hammingWeight(0) == 0
+        assert s.hammingWeight(1) == 1
+        assert s.hammingWeight(12) == 2
+        assert s.hammingWeight(255) == 8
+
+
+    def test_32_bit_bounds():
+        s = Solution()
+        assert s.hammingWeight(2**31 - 1) == 31
+        assert s.hammingWeight(2**31) == 1
+        assert s.hammingWeight(2**32 - 1) == 32
+        assert s.hammingWeight(0b1010_0000_0000_0000_0000_0000_0000_0101) == 4
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `hammingWeight` counts the 1 bits of `n`, one pass per 1 bit.
+  answer: |
+    class Solution:
+        def hammingWeight(self, n: int) -> int:
+            res = 0
+            while n:
+                n &= n - 1
+                res += 1
+            return res
+  distractors:
+  - code: n >>= 1
+    why: A shift drops one digit per pass whether it is 0 or 1, so `res` would count all the digits.
+  tests: |
+    def brute_weight(n):
+        return bin(n).count("1")
+
+
+    def test_hamming_weight():
+        s = Solution()
+        assert s.hammingWeight(0) == 0
+        assert s.hammingWeight(1) == 1
+        assert s.hammingWeight(12) == 2
+        assert s.hammingWeight(255) == 8
+
+
+    def test_32_bit_bounds():
+        s = Solution()
+        assert s.hammingWeight(2**31 - 1) == 31
+        assert s.hammingWeight(2**31) == 1
+        assert s.hammingWeight(2**32 - 1) == 32
+        assert s.hammingWeight(0b1010_0000_0000_0000_0000_0000_0000_0101) == 4

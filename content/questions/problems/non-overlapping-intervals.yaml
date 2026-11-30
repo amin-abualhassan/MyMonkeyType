@@ -1,0 +1,133 @@
+id: problem.non-overlapping-intervals
+title: Non Overlapping Intervals
+topic: interval
+difficulty: medium
+notes: 'Sort by end and keep greedily: the interval that ends first leaves the most room for the rest.
+  Keep one when its start >= the last kept end, otherwise delete it.'
+snippets:
+- lc.non-overlapping-intervals
+preamble: |
+  import random
+  from itertools import combinations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: You get a list of time slots [start, end] with start < end. Remove as few slots as possible
+    so that no two of the remaining ones overlap, and return how many you removed. Slots that only share
+    an endpoint, like [1, 3] and [3, 5], do not overlap.
+  answer:
+  - greedy
+  - interval
+  distractors:
+  - pattern: dp-1d
+    why: A table of the longest chain of compatible slots works but costs O(n²); keeping the slot that
+      ends first is already optimal.
+  - pattern: backtracking
+    why: Trying every subset of slots to keep is exponential, and one choice per slot, made in order
+      of end time, is never wrong.
+  - pattern: merge-intervals
+    why: Merging joins overlapping slots into bigger ones, but here overlaps must be removed and
+      counted, and a merged block forgets which slot to drop.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n slots (not counting the memory the sort itself uses)?
+  code: |
+    class Solution:
+        def eraseOverlapIntervals(self, intervals: List[List[int]]) -> int:
+            intervals.sort(key=lambda x: x[1])
+            res = 0
+            prev_end = -float("inf")
+            for start, end in intervals:
+                if start >= prev_end:
+                    prev_end = end
+                else:
+                    res += 1
+            return res
+  time: O(n log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the slots that end earliest are kept and `res` counts the ones that
+    have to go.
+  template: |
+    class Solution:
+        def eraseOverlapIntervals(self, intervals: List[List[int]]) -> int:
+            {{intervals.sort(key=lambda x: x[1])}}
+            res = 0
+            prev_end = -float("inf")
+            for start, end in intervals:
+                {{if start >= prev_end:}}
+                    prev_end = end
+                else:
+                    res += 1
+            return res
+  tests: |
+    def brute_erase(intervals):
+        n = len(intervals)
+        for keep in range(n, 0, -1):
+            for chosen in combinations(intervals, keep):
+                pairs = combinations(chosen, 2)
+                if all(a[1] <= b[0] or b[1] <= a[0] for a, b in pairs):
+                    return n - keep
+        return 0
+
+
+    def test_examples():
+        s = Solution()
+        assert s.eraseOverlapIntervals([[1, 4], [2, 3], [3, 5], [6, 7]]) == 1
+        assert s.eraseOverlapIntervals([[1, 10], [2, 3], [4, 5], [6, 7]]) == 1
+        assert s.eraseOverlapIntervals([[1, 3], [2, 4], [3, 5], [4, 6]]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.eraseOverlapIntervals([[5, 7], [5, 7], [5, 7], [5, 7]]) == 3
+        assert s.eraseOverlapIntervals([[1, 3], [3, 5], [5, 8]]) == 0
+        assert s.eraseOverlapIntervals([[-4, -1], [-2, 0]]) == 1
+        assert s.eraseOverlapIntervals([[2, 9]]) == 0
+        assert s.eraseOverlapIntervals([]) == 0
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `eraseOverlapIntervals` returns the fewest slots to remove.
+  answer: |
+    class Solution:
+        def eraseOverlapIntervals(self, intervals: List[List[int]]) -> int:
+            intervals.sort(key=lambda x: x[1])
+            res = 0
+            prev_end = -float("inf")
+            for start, end in intervals:
+                if start >= prev_end:
+                    prev_end = end
+                else:
+                    res += 1
+            return res
+  distractors:
+  - code: "intervals.sort(key=lambda x: x[0])"
+    why: Sorting by start keeps a long early slot like [1, 10] and then removes every short slot it
+      covers, instead of removing just the long one.
+  tests: |
+    def brute_erase(intervals):
+        n = len(intervals)
+        for keep in range(n, 0, -1):
+            for chosen in combinations(intervals, keep):
+                pairs = combinations(chosen, 2)
+                if all(a[1] <= b[0] or b[1] <= a[0] for a, b in pairs):
+                    return n - keep
+        return 0
+
+
+    def test_examples():
+        s = Solution()
+        assert s.eraseOverlapIntervals([[1, 4], [2, 3], [3, 5], [6, 7]]) == 1
+        assert s.eraseOverlapIntervals([[1, 10], [2, 3], [4, 5], [6, 7]]) == 1
+        assert s.eraseOverlapIntervals([[1, 3], [2, 4], [3, 5], [4, 6]]) == 2
+
+
+    def test_edges():
+        s = Solution()
+        assert s.eraseOverlapIntervals([[5, 7], [5, 7], [5, 7], [5, 7]]) == 3
+        assert s.eraseOverlapIntervals([[1, 3], [3, 5], [5, 8]]) == 0
+        assert s.eraseOverlapIntervals([[-4, -1], [-2, 0]]) == 1
+        assert s.eraseOverlapIntervals([[2, 9]]) == 0
+        assert s.eraseOverlapIntervals([]) == 0

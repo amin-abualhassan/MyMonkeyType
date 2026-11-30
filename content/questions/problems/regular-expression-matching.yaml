@@ -1,0 +1,123 @@
+id: problem.regular-expression-matching
+title: Regular Expression Matching
+topic: dp
+difficulty: hard
+notes: 'dfs(i, j): if p[j + 1] is ''*'', either skip the starred pair (j + 2) or, when s[i] matches p[j],
+  use up s[i] and stay on j. Look for the ''*'' before trying a plain one-character match.'
+snippets:
+- lc.regular-expression-matching
+preamble: |
+  import re
+  from functools import cache
+  from itertools import product
+  from random import Random
+questions:
+- id: pattern
+  type: pattern
+  prompt: Decide whether the pattern p matches all of the string s (not just a part of it). In p, '.'
+    stands for any one character and '*' means zero or more copies of the character just before it; every
+    other character matches only itself.
+  answer:
+  - memoization
+  - dp-2d
+  distractors:
+  - pattern: greedy
+    why: Letting each starred character swallow as much as it can fails on s = "ab", p = ".*b", where
+      the star must leave the b for the last pattern character.
+  - pattern: kmp
+    why: That finds a fixed word inside a text; here the pattern has wildcards and repeats and has to
+      cover the whole string.
+  - pattern: dp-1d
+    why: The state needs a position in s and a position in p; one index can't say how much of both
+      has been matched.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a string of length m and a pattern of length n?
+  code: |
+    class Solution:
+        def isMatch(self, s: str, p: str) -> bool:
+            @cache
+            def dfs(i: int, j: int) -> bool:
+                if j == len(p):
+                    return i == len(s)
+                match = i < len(s) and p[j] in (s[i], ".")
+                if j + 1 < len(p) and p[j + 1] == "*":
+                    return dfs(i, j + 2) or (match and dfs(i + 1, j))
+                return match and dfs(i + 1, j + 1)
+
+            return dfs(0, 0)
+  time: O(m·n)
+  space: O(m·n)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so `dfs(i, j)` tests whether the current characters match and, before a
+    star, tries both skipping the starred pair and using up one character of s.
+  template: |
+    class Solution:
+        def isMatch(self, s: str, p: str) -> bool:
+            @cache
+            def dfs(i: int, j: int) -> bool:
+                if j == len(p):
+                    return i == len(s)
+                {{match = i < len(s) and p[j] in (s[i], ".")}}
+                if j + 1 < len(p) and p[j + 1] == "*":
+                    {{return dfs(i, j + 2) or (match and dfs(i + 1, j))}}
+                return match and dfs(i + 1, j + 1)
+
+            return dfs(0, 0)
+  tests: |
+    def test_matches():
+        sol = Solution()
+        assert sol.isMatch("abc", "a.c")
+        assert sol.isMatch("aaab", "a*b")
+        assert sol.isMatch("b", "a*b")
+        assert sol.isMatch("xyz", ".*")
+        assert sol.isMatch("", "a*b*")
+        assert sol.isMatch("ab", ".*b")
+
+
+    def test_no_match():
+        sol = Solution()
+        assert not sol.isMatch("ab", "a")
+        assert not sol.isMatch("abc", "a*")
+        assert not sol.isMatch("", ".")
+        assert not sol.isMatch("aab", "a.*c")
+        assert not sol.isMatch("a", "")
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `isMatch` says whether `p` matches all of `s`.
+  answer: |
+    class Solution:
+        def isMatch(self, s: str, p: str) -> bool:
+            @cache
+            def dfs(i: int, j: int) -> bool:
+                if j == len(p):
+                    return i == len(s)
+                match = i < len(s) and p[j] in (s[i], ".")
+                if j + 1 < len(p) and p[j + 1] == "*":
+                    return dfs(i, j + 2) or (match and dfs(i + 1, j))
+                return match and dfs(i + 1, j + 1)
+
+            return dfs(0, 0)
+  distractors:
+  - code: 'if p[j + 1] == "*":'
+    why: Without the `j + 1 < len(p)` guard, the last pattern character reads past the end of `p`
+      and raises IndexError.
+  tests: |
+    def test_matches():
+        sol = Solution()
+        assert sol.isMatch("abc", "a.c")
+        assert sol.isMatch("aaab", "a*b")
+        assert sol.isMatch("b", "a*b")
+        assert sol.isMatch("xyz", ".*")
+        assert sol.isMatch("", "a*b*")
+        assert sol.isMatch("ab", ".*b")
+
+
+    def test_no_match():
+        sol = Solution()
+        assert not sol.isMatch("ab", "a")
+        assert not sol.isMatch("abc", "a*")
+        assert not sol.isMatch("", ".")
+        assert not sol.isMatch("aab", "a.*c")
+        assert not sol.isMatch("a", "")

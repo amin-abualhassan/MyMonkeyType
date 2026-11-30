@@ -1,0 +1,154 @@
+id: problem.min-cost-to-connect-all-points
+title: Min Cost to Connect All Points
+topic: graph
+difficulty: medium
+notes: Every pair is a possible edge, so run Prim from point 0 with a heap of (distance, point). Skip
+  points already in the tree and add the cost when a point is popped, not when it is pushed.
+snippets:
+- lc.min-cost-to-connect-all-points
+preamble: |
+  import heapq
+  import random
+  from itertools import combinations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: points lists n points [x, y] on an integer grid. A link between two points costs their Manhattan
+    distance, |x1 - x2| + |y1 - y2|. Return the smallest total cost of links that ties all the points
+    into one connected network.
+  answer:
+  - greedy
+  - union-find
+  distractors:
+  - pattern: shortest-path
+    why: Making every point close to one start is a different goal; a tree of shortest routes can
+      cost more in total than the cheapest network.
+  - pattern: bfs
+    why: It counts links, not their lengths, so it has no way to prefer the cheap ones.
+  - pattern: backtracking
+    why: Trying every set of links is exponential, while always adding the cheapest link that reaches
+      a new point is already optimal.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n points, where E = n(n - 1)/2 is the number of point
+    pairs (every pair is a possible link)?
+  code: |
+    class Solution:
+        def minCostConnectPoints(self, points: List[List[int]]) -> int:
+            n = len(points)
+            seen = set()
+            heap = [(0, 0)]
+            res = 0
+            while len(seen) < n:
+                cost, i = heapq.heappop(heap)
+                if i in seen:
+                    continue
+                seen.add(i)
+                res += cost
+                x1, y1 = points[i]
+                for j in range(n):
+                    if j not in seen:
+                        x2, y2 = points[j]
+                        heapq.heappush(heap, (abs(x1 - x2) + abs(y1 - y2), j))
+            return res
+  time: O(E log E)
+  space: O(E)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so each point joined adds its link's cost and offers links to every point
+    not yet joined.
+  template: |
+    class Solution:
+        def minCostConnectPoints(self, points: List[List[int]]) -> int:
+            n = len(points)
+            seen = set()
+            heap = [(0, 0)]
+            res = 0
+            while len(seen) < n:
+                cost, i = heapq.heappop(heap)
+                if i in seen:
+                    continue
+                seen.add(i)
+                {{res += cost}}
+                x1, y1 = points[i]
+                for j in range(n):
+                    if j not in seen:
+                        x2, y2 = points[j]
+                        {{heapq.heappush(heap, (abs(x1 - x2) + abs(y1 - y2), j))}}
+            return res
+  tests: |
+    def brute_min_cost(points):
+        n = len(points)
+        edges = []
+        for i, j in combinations(range(n), 2):
+            (x1, y1), (x2, y2) = points[i], points[j]
+            edges.append((i, j, abs(x1 - x2) + abs(y1 - y2)))
+        best = 0 if n == 1 else float("inf")
+        for tree in combinations(edges, n - 1):
+            parent = list(range(n))
+
+            def find(x):
+                while parent[x] != x:
+                    x = parent[x]
+                return x
+
+            joined = 0
+            for i, j, _ in tree:
+                ri, rj = find(i), find(j)
+                if ri != rj:
+                    parent[ri] = rj
+                    joined += 1
+            if joined == n - 1:
+                best = min(best, sum(w for _, _, w in tree))
+        return best
+
+
+    def test_min_cost():
+        s = Solution()
+        assert s.minCostConnectPoints([[0, 0], [3, 0], [3, 4]]) == 7
+        assert s.minCostConnectPoints([[0, 0], [1, 1], [5, 1], [5, 5]]) == 10
+        assert s.minCostConnectPoints([[-2, -2], [2, 2], [0, 0]]) == 8
+
+
+    def test_edges():
+        s = Solution()
+        assert s.minCostConnectPoints([[7, -3]]) == 0
+        assert s.minCostConnectPoints([[1, 1], [4, 5]]) == 7
+        assert s.minCostConnectPoints([[2, 2], [2, 2], [2, 3]]) == 1
+        assert s.minCostConnectPoints([[0, 0], [0, 10], [0, 4], [0, 7]]) == 10
+- id: order
+  type: parsons
+  prompt: '`heap` holds pending links as `(cost, point)` and `push_links(i)` pushes the links from
+    point `i` to every point not yet joined. Order the lines (and indent them) so `res` ends up as the
+    cheapest total that joins all the points.'
+  setup: |
+    import heapq
+
+    points = [[5, 2], [6, 0], [1, 8], [1, 5], [9, 0]]
+    n = len(points)
+    seen = set()
+    heap = [(0, 0)]
+    res = 0
+
+
+    def push_links(i):
+        x1, y1 = points[i]
+        for j in range(n):
+            if j not in seen:
+                x2, y2 = points[j]
+                heapq.heappush(heap, (abs(x1 - x2) + abs(y1 - y2), j))
+  answer: |
+    while len(seen) < n:
+        cost, i = heapq.heappop(heap)
+        if i in seen:
+            continue
+        seen.add(i)
+        res += cost
+        push_links(i)
+  distractors:
+  - code: cost, i = heap.pop()
+    why: '`heap.pop()` removes the last item of the list, not the cheapest pending link; only
+      `heapq.heappop` takes the smallest.'
+  indent: user
+  check: res == 16 and seen == {0, 1, 2, 3, 4}

@@ -1,0 +1,110 @@
+id: problem.maximum-subarray
+title: Maximum Subarray
+topic: array
+difficulty: medium
+notes: Kadane. The best run ending at x either extends the best run ending just before it or starts fresh
+  at x, so cur = max(x, cur + x). Start res at nums[0] so an all-negative list still returns its largest
+  element.
+snippets:
+- lc.maximum-subarray
+preamble: |
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Find the largest possible sum of a non-empty run of consecutive elements in a list of integers
+    that may contain negatives.
+  answer:
+  - dp-1d
+  - greedy
+  distractors:
+  - pattern: sliding-window
+    why: With negatives the sum doesn't grow steadily as the run widens, so there is no rule for when
+      to shrink it.
+  - pattern: divide-and-conquer
+    why: Splitting in half and combining the best crossing run works but costs O(n log n), where one
+      pass is enough.
+  - pattern: dp-2d
+    why: A table over every (start, end) pair costs O(n²); the best run ending at each element depends
+      only on the one ending just before.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for a list of n numbers?
+  code: |
+    class Solution:
+        def maxSubArray(self, nums: List[int]) -> int:
+            res = nums[0]
+            cur = 0
+            for x in nums:
+                cur = max(x, cur + x)
+                res = max(res, cur)
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so `cur` is the best sum of a run that ends at `x`.
+  template: |
+    class Solution:
+        def maxSubArray(self, nums: List[int]) -> int:
+            res = nums[0]
+            cur = 0
+            for x in nums:
+                {{cur = max(x, cur + x)}}
+                res = max(res, cur)
+            return res
+  tests: |
+    def brute_max_subarray(nums):
+        n = len(nums)
+        return max(sum(nums[i:j]) for i in range(n) for j in range(i + 1, n + 1))
+
+
+    def test_max_subarray():
+        s = Solution()
+        assert s.maxSubArray([3, -4, 5, -1, 2, -6, 1]) == 6
+        assert s.maxSubArray([2, -1, 2, -1, 2]) == 4
+        assert s.maxSubArray([-1, 8, -20, 7]) == 8
+
+
+    def test_edges():
+        s = Solution()
+        assert s.maxSubArray([-7]) == -7
+        assert s.maxSubArray([-3, -1, -2]) == -1
+        assert s.maxSubArray([0, 0]) == 0
+        assert s.maxSubArray([4, 5, 6]) == 15
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `maxSubArray` returns the largest sum of a non-empty run.
+  answer: |
+    class Solution:
+        def maxSubArray(self, nums: List[int]) -> int:
+            res = nums[0]
+            cur = 0
+            for x in nums:
+                cur = max(x, cur + x)
+                res = max(res, cur)
+            return res
+  distractors:
+  - code: res = 0
+    why: Starting the best at 0 makes an all-negative list return 0, the sum of an empty run, which isn't
+      allowed.
+  tests: |
+    def brute_max_subarray(nums):
+        n = len(nums)
+        return max(sum(nums[i:j]) for i in range(n) for j in range(i + 1, n + 1))
+
+
+    def test_max_subarray():
+        s = Solution()
+        assert s.maxSubArray([3, -4, 5, -1, 2, -6, 1]) == 6
+        assert s.maxSubArray([2, -1, 2, -1, 2]) == 4
+        assert s.maxSubArray([-1, 8, -20, 7]) == 8
+
+
+    def test_edges():
+        s = Solution()
+        assert s.maxSubArray([-7]) == -7
+        assert s.maxSubArray([-3, -1, -2]) == -1
+        assert s.maxSubArray([0, 0]) == 0
+        assert s.maxSubArray([4, 5, 6]) == 15

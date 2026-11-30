@@ -1,0 +1,111 @@
+id: problem.meeting-rooms
+title: Meeting Rooms
+topic: interval
+difficulty: easy
+notes: 'After sorting by start, only neighbours can clash: fail as soon as a meeting starts strictly before
+  the previous one ends.'
+snippets:
+- lc.meeting-rooms
+preamble: |
+  import random
+  from itertools import combinations
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: Meetings are given as [start, end] times. Can one person attend all of them? A meeting may begin
+    at the very moment another one ends.
+  answer:
+  - interval
+  - merge-intervals
+  - sweep-line
+  distractors:
+  - pattern: greedy
+    why: There is nothing to choose, every meeting has to be attended, so the only question is whether
+      two of them clash.
+  - pattern: hashing
+    why: Marking busy time slots in a set only works for small whole-number times and costs time in
+      proportion to the total duration.
+  - pattern: binary-search
+    why: Once the meetings are ordered by start only neighbours can clash, so one scan finds it and
+      searching adds nothing.
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution, for n meetings (the sort works in place)?
+  code: |
+    class Solution:
+        def canAttendMeetings(self, intervals: List[List[int]]) -> bool:
+            intervals.sort()
+            for i in range(1, len(intervals)):
+                if intervals[i][0] < intervals[i - 1][1]:
+                    return False
+            return True
+  time: O(n log n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blank so the function returns False as soon as two meetings clash.
+  template: |
+    class Solution:
+        def canAttendMeetings(self, intervals: List[List[int]]) -> bool:
+            intervals.sort()
+            for i in range(1, len(intervals)):
+                {{if intervals[i][0] < intervals[i - 1][1]:}}
+                    return False
+            return True
+  tests: |
+    def brute_can_attend(intervals):
+        for a, b in combinations(intervals, 2):
+            if a[0] < b[1] and b[0] < a[1]:
+                return False
+        return True
+
+
+    def test_examples():
+        s = Solution()
+        assert s.canAttendMeetings([[9, 10], [1, 4], [5, 8]])
+        assert not s.canAttendMeetings([[9, 12], [1, 4], [11, 13]])
+        assert not s.canAttendMeetings([[1, 10], [3, 4]])
+
+
+    def test_edges():
+        s = Solution()
+        assert s.canAttendMeetings([])
+        assert s.canAttendMeetings([[2, 6]])
+        assert s.canAttendMeetings([[4, 6], [2, 4], [6, 7]])
+        assert not s.canAttendMeetings([[3, 5], [3, 5]])
+- id: order
+  type: parsons
+  prompt: Put the lines in order so `canAttendMeetings` tells whether no two meetings overlap.
+  answer: |
+    class Solution:
+        def canAttendMeetings(self, intervals: List[List[int]]) -> bool:
+            intervals.sort()
+            for i in range(1, len(intervals)):
+                if intervals[i][0] < intervals[i - 1][1]:
+                    return False
+            return True
+  distractors:
+  - code: "if intervals[i][0] <= intervals[i - 1][1]:"
+    why: A meeting may start at the very moment the previous one ends; `<=` reports that as a clash.
+  tests: |
+    def brute_can_attend(intervals):
+        for a, b in combinations(intervals, 2):
+            if a[0] < b[1] and b[0] < a[1]:
+                return False
+        return True
+
+
+    def test_examples():
+        s = Solution()
+        assert s.canAttendMeetings([[9, 10], [1, 4], [5, 8]])
+        assert not s.canAttendMeetings([[9, 12], [1, 4], [11, 13]])
+        assert not s.canAttendMeetings([[1, 10], [3, 4]])
+
+
+    def test_edges():
+        s = Solution()
+        assert s.canAttendMeetings([])
+        assert s.canAttendMeetings([[2, 6]])
+        assert s.canAttendMeetings([[4, 6], [2, 4], [6, 7]])
+        assert not s.canAttendMeetings([[3, 5], [3, 5]])

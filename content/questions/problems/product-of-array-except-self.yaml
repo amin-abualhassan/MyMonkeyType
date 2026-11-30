@@ -1,0 +1,106 @@
+id: problem.product-of-array-except-self
+title: Product of Array Except Self
+topic: array
+difficulty: medium
+notes: res[i] is the product of everything left of i times everything right of i. A forward pass stores
+  the left products in res, a backward pass multiplies in a running right product. Division would break
+  on zeros anyway.
+snippets:
+- lc.product-of-array-except-self
+preamble: |
+  import math
+  import random
+  from typing import List
+questions:
+- id: pattern
+  type: pattern
+  prompt: For every position in a list of integers, compute the product of all the other elements. Division
+    is off limits, and it should run in linear time.
+  answer:
+  - prefix-sum
+  distractors:
+  - pattern: sliding-window
+    why: '"All the other elements" is everything but one position, not a contiguous stretch that
+      slides along.'
+  - pattern: hashing
+    why: Looking values up doesn't help; each answer needs the product of everything before and
+      everything after its position.
+  - pattern: divide-and-conquer
+    why: Splitting the list in halves and combining products can work, but it costs O(n log n) where
+      two linear passes do it in O(n).
+- id: complexity
+  type: complexity
+  prompt: Time and space of this solution for n numbers, not counting the returned list?
+  code: |
+    class Solution:
+        def productExceptSelf(self, nums: List[int]) -> List[int]:
+            n = len(nums)
+            res = [1] * n
+            prefix = 1
+            for i in range(n):
+                res[i] = prefix
+                prefix *= nums[i]
+            suffix = 1
+            for i in range(n - 1, -1, -1):
+                res[i] *= suffix
+                suffix *= nums[i]
+            return res
+  time: O(n)
+  space: O(1)
+- id: fill
+  type: fill
+  prompt: Fill in the blanks so the first pass stores each position's left product in `res` and the
+    second multiplies in its right product.
+  template: |
+    class Solution:
+        def productExceptSelf(self, nums: List[int]) -> List[int]:
+            n = len(nums)
+            res = [1] * n
+            prefix = 1
+            for i in range(n):
+                {{res[i] = prefix}}
+                prefix *= nums[i]
+            suffix = 1
+            for i in range(n - 1, -1, -1):
+                {{res[i] *= suffix}}
+                suffix *= nums[i]
+            return res
+  tests: |
+    def brute_product_except_self(nums):
+        return [math.prod(nums[:i] + nums[i + 1 :]) for i in range(len(nums))]
+
+
+    def test_examples():
+        s = Solution()
+        assert s.productExceptSelf([2, 3, 4]) == [12, 8, 6]
+        assert s.productExceptSelf([-1, 2, -3]) == [-6, 3, -2]
+        assert s.productExceptSelf([1, 5, 1, 2]) == [10, 2, 10, 5]
+
+
+    def test_zeros_and_pairs():
+        s = Solution()
+        assert s.productExceptSelf([3, 0, 5]) == [0, 15, 0]
+        assert s.productExceptSelf([0, 4, 0]) == [0, 0, 0]
+        assert s.productExceptSelf([7, -2]) == [-2, 7]
+- id: order
+  type: parsons
+  prompt: Order the lines (and indent them) so `res[i]` ends up as the product of every number in
+    `nums` except `nums[i]`, without dividing.
+  setup: |
+    nums = [2, 3, 1, 4]
+  answer: |
+    res = [1] * len(nums)
+    prefix = 1
+    for i in range(len(nums)):
+        res[i] = prefix
+        prefix *= nums[i]
+    suffix = 1
+    for i in range(len(nums) - 1, -1, -1):
+        res[i] *= suffix
+        suffix *= nums[i]
+  distractors:
+  - code: res[i] = suffix
+    why: That overwrites the left products the first pass stored; the right product has to be
+      multiplied in.
+  indent: user
+  check: res == [12, 8, 24, 6] and rerun(nums=[3, 0, 5]).res == [0, 15, 0]
