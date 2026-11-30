@@ -1,0 +1,151 @@
+{
+  "v": 1,
+  "stars": [],
+  "flags": [],
+  "hidden": [],
+  "settings": {
+    "lastSetup": "kind=boilerplate&pmode=symbol-drill",
+    "appearance": {
+      "layout": "monkeytype",
+      "theme": "purpleish",
+      "syntax": "palette",
+      "fontFamily": "Roboto Mono",
+      "fontSize": 20,
+      "lineHeight": 32,
+      "ligatures": false,
+      "lineNumbers": false,
+      "minimap": false,
+      "caretStyle": "line",
+      "smoothCaret": "fast",
+      "focusMode": true,
+      "liveStats": true,
+      "ghostOpacity": 0.55,
+      "clickSound": "off",
+      "errorSound": "error1",
+      "volume": 0.5
+    }
+  },
+  "presets": {
+    "editor": [
+      {
+        "id": "my-p1",
+        "name": "P1",
+        "builtIn": false,
+        "data": {
+          "autoIndentOnEnter": true,
+          "indentAfterColon": true,
+          "autoDedentKeywords": true,
+          "autoDedentAfterExit": true,
+          "backspaceIndent": true,
+          "tabInsertsSpaces": true,
+          "tabSize": 4,
+          "autoCloseBrackets": true,
+          "autoCloseQuotes": true,
+          "typeOverClosing": true,
+          "autoSurround": false,
+          "suggestions": false,
+          "wordBasedSuggestions": false,
+          "bracketPairColors": false,
+          "matchBrackets": true,
+          "indentGuides": false,
+          "mistakeMode": "free",
+          "errorSound": false,
+          "errorFlash": true,
+          "hintReveals": "token"
+        }
+      }
+    ],
+    "appearance": [],
+    "practice": []
+  },
+  "defaults": {
+    "editor": "my-p1",
+    "appearance": null,
+    "practice": null
+  },
+  "lastSession": {
+    "run": {
+      "id": "ac476611-4457-4c9d-abc4-2dd3ba33bd7b",
+      "queue": [
+        "py.sorting.cmp-to-key",
+        "py.itertools.accumulate-pairwise",
+        "py.collections-extra.ordered-dict",
+        "py.grids-bits.grid",
+        "py.comprehensions.list",
+        "py.itertools-extra.starmap",
+        "py.collections-extra.counter-multiset",
+        "py.slicing-flow.slicing",
+        "py.heapq-more.pushpop-replace",
+        "py.ordering-classes.total-ordering",
+        "py.hashing.counter",
+        "py.heapq.tiebreak",
+        "py.functools.cache",
+        "py.strings-math.ord-chr",
+        "py.sorting-extra.sort-twice",
+        "py.slicing-flow.any-all-walrus",
+        "py.grids-bits.bits",
+        "py.math-lcm-prod",
+        "py.fast-input.readline",
+        "py.itertools-extra.zip-longest",
+        "py.hashing.set-ops",
+        "py.deque.ends",
+        "py.heapq.push-pop",
+        "py.sorting.key",
+        "py.sorting-extra.cmp-fractions",
+        "py.itertools-extra.islice",
+        "py.hashing.get-setdefault",
+        "py.fast-input.read-all",
+        "py.slicing-flow.nonlocal",
+        "py.itertools.groupby-chain",
+        "py.comprehensions.dict-set",
+        "py.bisect.left-right",
+        "py.ordering-classes.dataclass-order",
+        "py.sorting-extra.heapq-merge",
+        "py.str-translate-split.split-partition",
+        "py.str-translate-split.translate",
+        "py.deque.rotate-maxlen",
+        "py.strings-math.divmod-math",
+        "py.iteration-extra.groupby-rle",
+        "py.strings-math.split-join",
+        "py.heapq.max-heap",
+        "py.itertools-extra.with-replacement",
+        "py.heapq-more.heapify-nlargest",
+        "py.iteration-extra.short-circuit",
+        "py.bisect.insort-key",
+        "py.hashing.defaultdict",
+        "py.bitset-int",
+        "py.bisect-rank",
+        "py.iteration-extra.enumerate-reversed",
+        "py.functools.reduce-partial",
+        "py.grids-bits.transpose-rotate",
+        "py.itertools.combinatorics"
+      ],
+      "index": 1,
+      "repeatsDone": 0,
+      "attemptIds": [
+        "0c2cd62b-1865-4980-8935-fae885641b3c"
+      ],
+      "skipped": [],
+      "startedAt": 1795948028871,
+      "pausedMs": 0,
+      "pausedAt": 1795948111185,
+      "settings": {
+        "size": {
+          "kind": "all"
+        },
+        "repeatEach": 1,
+        "repeatUntilAccuracy": null,
+        "fade": "auto",
+        "mistakeMode": "current",
+        "editorPreset": "current",
+        "appearancePreset": "current",
+        "prefill": true,
+        "notes": "after",
+        "promptPanel": true
+      },
+      "finished": false,
+      "cleanStreak": 0
+    },
+    "query": "path=python&sort=random&seed=62365&size=all"
+  }
+}

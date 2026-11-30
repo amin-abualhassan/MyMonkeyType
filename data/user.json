@@ -4,10 +4,10 @@
   "flags": [],
   "hidden": [],
   "settings": {
-    "lastSetup": "kind=data-structure&sort=shortest&size=all",
+    "lastSetup": "ids=drill.sets-tuples.has-duplicates%2Cdrill.sets-tuples.common-elements%2Cdrill.sets-tuples.only-in-first%2Cdrill.sets-tuples.list-as-key%2Cdrill.sets-tuples.add-remove-discard%2Cdrill.sets-tuples.union-and-xor%2Cdrill.sets-tuples.is-subset%2Cdrill.sets-tuples.grid-cells%2Cdrill.sets-tuples.unordered-pairs%2Cdrill.sets-tuples.count-points%2Cdrill.sets-tuples.count-tuple-key%2Cdrill.sets-tuples.seen-set%2Cdrill.sets-tuples.star-unpack%2Cdrill.sets-tuples.one-element-tuple%2Cdrill.sets-tuples.loop-to-set-comprehension%2Cdrill.sets-tuples.set-literal-traps&size=all",
     "appearance": {
       "layout": "monkeytype",
-      "theme": "earthsong",
+      "theme": "purpleish",
       "syntax": "palette",
       "fontFamily": "Roboto Mono",
       "fontSize": 20,
@@ -23,6 +23,105 @@
       "clickSound": "off",
       "errorSound": "error1",
       "volume": 0.5
+    },
+    "lastRecipe": {
+      "v": 1,
+      "id": "293658b5-7ad8-419a-be6e-9d20fecd9f90",
+      "recipeId": "syntax-drills",
+      "name": "Syntax drills (15 min)",
+      "data": {
+        "description": "drills you missed this week, due drills, new drills from your current set, then 1-2 easy problems from memory",
+        "steps": [
+          {
+            "mode": "drill-redo",
+            "source": "auto",
+            "size": {
+              "kind": "count",
+              "n": 10
+            },
+            "fade": {
+              "style": "lines",
+              "level": "auto"
+            },
+            "options": "",
+            "skipIfEmpty": true
+          },
+          {
+            "mode": "drill-due",
+            "source": "auto",
+            "size": {
+              "kind": "count",
+              "n": 25
+            },
+            "fade": {
+              "style": "lines",
+              "level": "auto"
+            },
+            "options": "",
+            "skipIfEmpty": true
+          },
+          {
+            "mode": "drill-new",
+            "source": "auto",
+            "size": {
+              "kind": "count",
+              "n": 8
+            },
+            "fade": {
+              "style": "lines",
+              "level": "auto"
+            },
+            "options": "",
+            "skipIfEmpty": true
+          },
+          {
+            "mode": "recall-easy",
+            "source": "auto",
+            "size": {
+              "kind": "count",
+              "n": 2
+            },
+            "fade": {
+              "style": "lines",
+              "level": 3
+            },
+            "options": "",
+            "skipIfEmpty": true
+          }
+        ]
+      },
+      "pinned": null,
+      "index": 3,
+      "phase": "next",
+      "query": null,
+      "stepRunId": null,
+      "streamUsedMs": 0,
+      "results": [
+        {
+          "skipped": false,
+          "attemptIds": [
+            "b8f7c711-5632-4bca-9c22-b688e737bc72"
+          ]
+        },
+        {
+          "skipped": true,
+          "attemptIds": []
+        },
+        {
+          "skipped": false,
+          "attemptIds": [
+            "77505c76-51ac-447d-97d1-5addaa39ff2f",
+            "99e59b57-3a68-45c5-ae1a-2e907b0e4473",
+            "3d8c37c0-67a3-4fc6-90e2-70e2fc6faf8f",
+            "07691cbc-4ed0-47e8-b592-6740151ee3c6",
+            "5ebcdd93-66a1-4184-9780-13ddc75482cd",
+            "a7a4a806-f829-493d-8d32-fc4e04a2b00f",
+            "0f29331c-65ab-440a-9510-19e306a7f4e7"
+          ]
+        }
+      ],
+      "startedAt": "2026-11-29T21:36:00.642Z",
+      "finishedAt": null
     }
   },
   "presets": {
@@ -65,35 +164,34 @@
   },
   "lastSession": {
     "run": {
-      "id": "478325ac-9e7f-46e6-9a98-d24d42daad8c",
+      "id": "cf268723-96bf-4d81-9c66-ddbf8ea7ef49",
       "queue": [
-        "ds.linked-list.middle",
-        "ds.linked-list.reverse",
-        "ds.linked-list.has-cycle",
-        "ds.monotonic-stack",
-        "ds.monotonic-deque",
-        "ds.linked-list.merge-two-sorted",
-        "ds.min-stack",
-        "ds.fenwick-tree",
-        "ds.lru-cache",
-        "ds.union-find",
-        "ds.segment-tree",
-        "ds.bst-insert-delete",
-        "ds.trie",
-        "ds.binary-heap",
-        "ds.lru-cache-linked-list"
+        "drill.sets-tuples.has-duplicates",
+        "drill.sets-tuples.common-elements",
+        "drill.sets-tuples.only-in-first",
+        "drill.sets-tuples.list-as-key",
+        "drill.sets-tuples.add-remove-discard",
+        "drill.sets-tuples.union-and-xor",
+        "drill.sets-tuples.is-subset",
+        "drill.sets-tuples.grid-cells",
+        "drill.sets-tuples.unordered-pairs",
+        "drill.sets-tuples.count-points",
+        "drill.sets-tuples.count-tuple-key",
+        "drill.sets-tuples.seen-set",
+        "drill.sets-tuples.star-unpack",
+        "drill.sets-tuples.one-element-tuple",
+        "drill.sets-tuples.loop-to-set-comprehension",
+        "drill.sets-tuples.set-literal-traps"
       ],
-      "index": 2,
+      "index": 1,
       "repeatsDone": 0,
       "attemptIds": [
-        "bda329ba-25e1-4c48-a7a1-98b8dd6f773b"
+        "32387f95-17c1-4c52-acb9-711587bc27ab"
       ],
-      "skipped": [
-        "ds.linked-list.middle"
-      ],
-      "startedAt": 1795779076092,
+      "skipped": [],
+      "startedAt": 1795988856328,
       "pausedMs": 0,
-      "pausedAt": 1795779214916,
+      "pausedAt": 1795988878644,
       "settings": {
         "size": {
           "kind": "all"
@@ -108,8 +206,9 @@
         "notes": "after",
         "promptPanel": true
       },
-      "finished": false
+      "finished": false,
+      "cleanStreak": 0
     },
-    "query": "kind=data-structure&sort=shortest&size=all"
+    "query": "ids=drill.sets-tuples.has-duplicates%2Cdrill.sets-tuples.common-elements%2Cdrill.sets-tuples.only-in-first%2Cdrill.sets-tuples.list-as-key%2Cdrill.sets-tuples.add-remove-discard%2Cdrill.sets-tuples.union-and-xor%2Cdrill.sets-tuples.is-subset%2Cdrill.sets-tuples.grid-cells%2Cdrill.sets-tuples.unordered-pairs%2Cdrill.sets-tuples.count-points%2Cdrill.sets-tuples.count-tuple-key%2Cdrill.sets-tuples.seen-set%2Cdrill.sets-tuples.star-unpack%2Cdrill.sets-tuples.one-element-tuple%2Cdrill.sets-tuples.loop-to-set-comprehension%2Cdrill.sets-tuples.set-literal-traps&size=all"
   }
 }
