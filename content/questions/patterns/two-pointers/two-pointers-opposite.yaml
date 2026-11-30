@@ -1,0 +1,117 @@
+id: pattern.two-pointers-opposite
+title: Two pointers walking in from both ends
+topic: array
+tags: [two-pointers, sorted]
+difficulty: easy
+notes: On sorted data compare nums[l] + nums[r] with the target. A sum that is too small can only grow by moving l right, one that is too big can only shrink by moving r left; each step rules out one element for good, so one O(n) pass finds the pair.
+snippets: [pattern.two-pointers-opposite]
+related: [pattern.two-pointers-same-direction, pattern.complement-map]
+questions:
+  - id: w1
+    type: write
+    prompt: "`nums` is sorted ascending. Write `pair_with_sum(nums, target)` returning a tuple `(i, j)` with `i < j` of two positions whose numbers add up to `target`, or `None`, in O(n) time and O(1) extra space."
+    answer: |
+      def pair_with_sum(nums: list[int], target: int) -> tuple[int, int] | None:
+          l, r = 0, len(nums) - 1
+          while l < r:
+              total = nums[l] + nums[r]
+              if total == target:
+                  return l, r
+              elif total < target:
+                  l += 1
+              else:
+                  r -= 1
+          return None
+    tests: |
+      def test_pairs():
+          case(pair_with_sum, ([-3, 0, 2, 5, 8], 7), (2, 3))
+          case(pair_with_sum, ([1, 3, 4, 6, 9], 10), (0, 4))
+          case(pair_with_sum, ([1, 2, 3, 10], 12), (1, 3))
+          case(pair_with_sum, ([2, 2, 3], 4), (0, 1))
+
+      def test_no_pair():
+          case(pair_with_sum, ([], 1), None)
+          case(pair_with_sum, ([5], 10), None)
+          case(pair_with_sum, ([1, 2, 4], 2), None)
+          case(pair_with_sum, ([1, 2, 4], 10), None)
+    snippet: pattern.two-pointers-opposite
+
+  - id: fx1
+    type: fix
+    symptom: For `nums = [1, 2, 4]` and `target = 8` it returns `(2, 2)`, using the 4 twice.
+    buggy: |
+      def pair_with_sum(nums: list[int], target: int) -> tuple[int, int] | None:
+          l, r = 0, len(nums) - 1
+          while l <= r:
+              total = nums[l] + nums[r]
+              if total == target:
+                  return l, r
+              elif total < target:
+                  l += 1
+              else:
+                  r -= 1
+          return None
+    answer: |
+      def pair_with_sum(nums: list[int], target: int) -> tuple[int, int] | None:
+          l, r = 0, len(nums) - 1
+          while l < r:
+              total = nums[l] + nums[r]
+              if total == target:
+                  return l, r
+              elif total < target:
+                  l += 1
+              else:
+                  r -= 1
+          return None
+    tests: |
+      def test_pairs():
+          case(pair_with_sum, ([1, 2, 4], 8), None)
+          case(pair_with_sum, ([5], 10), None)
+          case(pair_with_sum, ([1, 3, 4, 6, 9], 10), (0, 4))
+          case(pair_with_sum, ([1, 2, 3, 10], 12), (1, 3))
+          case(pair_with_sum, ([2, 2, 3], 4), (0, 1))
+
+  - id: f1
+    type: fill
+    prompt: "`nums` is sorted. Fill in the two moves so `pair` ends up as the positions of two numbers adding up to `target` (or stays `None`)."
+    setup: |
+      nums = [1, 2, 4, 6, 9, 11]
+      target = 13
+    template: |
+      l, r = 0, len(nums) - 1
+      pair = None
+      while l < r:
+          total = nums[l] + nums[r]
+          if total == target:
+              pair = (l, r)
+              break
+          elif total < target:
+              {{l += 1}}
+          else:
+              {{r -= 1}}
+    check: pair == (1, 5) and rerun(nums=[1, 3, 5, 8], target=4).pair == (0, 1) and rerun(nums=[-4, -1, 0, 3, 5, 10], target=8).pair == (3, 4) and rerun(nums=[1, 2, 4], target=10).pair is None
+
+  - id: c1
+    type: choice
+    prompt: In the sorted pair search, `nums[l] + nums[r]` is smaller than the target. Why is moving `l` right always safe?
+    options:
+      - text: nums[r] is the largest value still in play, so nums[l] + nums[r] is the biggest sum nums[l] can make; nums[l] fits no pair and can be dropped.
+        correct: true
+      - text: Moving r left would also work, it just takes longer.
+        why: Moving r left makes the sum even smaller and can throw away the partner you need.
+      - text: Because l and r must always move toward each other at the same speed.
+        why: Only one pointer moves per step, and which one depends on the comparison.
+      - text: Because nums[l] has already been compared with every element.
+        why: It has only been compared with the current right end; it is safe to drop because that right end was its best chance.
+
+  - id: pt1
+    type: pattern
+    prompt: Song lengths are listed from shortest to longest. Decide whether two different songs together last exactly as long as a flight, using O(1) extra memory and one pass.
+    answer: two-pointers
+    distractors:
+      - pattern: hashing
+        why: A set of lengths seen so far also finds a pair, but it needs O(n) memory and ignores the sorted order you were given.
+      - pattern: sliding-window
+        why: The two songs needn't be next to each other in the list, so there is no stretch to grow or shrink.
+      - pattern: binary-search
+        why: Searching for each song's partner costs O(n log n); walking in from both ends is a single O(n) pass.

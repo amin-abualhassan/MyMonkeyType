@@ -1,0 +1,124 @@
+id: pattern.dp.subsequences
+title: Counting subsequences with a 1-D table
+topic: dp
+tags: [dp-on-subsequences, counting, loop-order]
+difficulty: hard
+notes: dp[j] counts the ways to spell t[:j] with the characters of s read so far (dp[0] = 1, the empty prefix). Each character of s adds dp[j - 1] to dp[j] wherever it matches t[j - 1]; walk j downwards so dp[j - 1] still means "before this character", the same trick as the 0/1 knapsack.
+snippets: [pattern.dp.subsequences.match-count, pattern.dp.subsequences.distinct-count]
+related: [pattern.dp.knapsack-01, pattern.dp.lcs]
+questions:
+  - id: w1
+    type: write
+    prompt: Write `count_matches(s, t)` returning how many different sets of positions in `s` spell out `t` when read left to right (an empty `t` is spelled once), using one list of `len(t) + 1` counts.
+    answer: |
+      def count_matches(s: str, t: str) -> int:
+          dp = [1] + [0] * len(t)
+          for ch in s:
+              for j in range(len(t), 0, -1):
+                  if t[j - 1] == ch:
+                      dp[j] += dp[j - 1]
+          return dp[len(t)]
+    tests: |
+      def test_counts():
+          case(count_matches, ("bananas", "ban"), 3)
+          case(count_matches, ("aaaa", "aa"), 6)
+          case(count_matches, ("abcabc", "abc"), 4)
+
+      def test_edges():
+          case(count_matches, ("abc", ""), 1)
+          case(count_matches, ("", "a"), 0)
+          case(count_matches, ("ab", "ba"), 0)
+    snippet: pattern.dp.subsequences.match-count
+
+  - id: fx1
+    type: fix
+    symptom: "`count_matches(\"aaaa\", \"aa\")` returns 10, but there are only 6 ways to pick two of the four positions."
+    buggy: |
+      def count_matches(s: str, t: str) -> int:
+          dp = [1] + [0] * len(t)
+          for ch in s:
+              for j in range(1, len(t) + 1):
+                  if t[j - 1] == ch:
+                      dp[j] += dp[j - 1]
+          return dp[len(t)]
+    answer: |
+      def count_matches(s: str, t: str) -> int:
+          dp = [1] + [0] * len(t)
+          for ch in s:
+              for j in range(len(t), 0, -1):
+                  if t[j - 1] == ch:
+                      dp[j] += dp[j - 1]
+          return dp[len(t)]
+    tests: |
+      def test_counts():
+          case(count_matches, ("aaaa", "aa"), 6)
+          case(count_matches, ("bananas", "ban"), 3)
+          case(count_matches, ("abcabc", "abc"), 4)
+          case(count_matches, ("abc", ""), 1)
+
+  - id: f1
+    type: fill
+    prompt: Appending a character to every subsequence so far doubles the count, but some of the new ones already exist. Fill in the blanks so `count` is the number of distinct non-empty subsequences of `s`.
+    setup: |
+      s = "abca"
+    template: |
+      total = 1
+      last = {}
+      for ch in s:
+          before = total
+          total = {{2 * total - last.get(ch, 0)}}
+          last[ch] = {{before}}
+      count = total - 1
+    check: count == 14 and rerun(s="zzzz").count == 4 and rerun(s="abab").count == 11 and rerun(s="").count == 0
+
+  - id: c1
+    type: choice
+    prompt: "`count(js)` runs the matching DP with `js` as the order in which `j` is visited for each character of `s`. Which call counts the ways `t` appears in `s` correctly?"
+    setup: |
+      s, t = "aaaa", "aa"
+
+      def count(js):
+          dp = [1] + [0] * len(t)
+          for ch in s:
+              for j in js:
+                  if t[j - 1] == ch:
+                      dp[j] += dp[j - 1]
+          return dp[len(t)]
+    options:
+      - code: count(range(len(t), 0, -1))
+        correct: true
+      - code: count(range(1, len(t) + 1))
+        why: Upwards, dp[j - 1] may already include the current character, so one character of s fills two positions of t (10 here).
+      - code: count(range(len(t), -1, -1))
+        why: At j = 0, t[j - 1] and dp[j - 1] wrap around to the end, so the empty-prefix count gets corrupted.
+      - code: count(range(len(t) - 1, 0, -1))
+        why: It starts one too low, so dp[len(t)], the full match, is never updated.
+    verify: {expect: 6}
+
+  - id: t1
+    type: trace
+    prompt: What is `total` (distinct subsequences so far, counting the empty one) the fourth time execution reaches the marked line?
+    code: |
+      s = "abca"
+      total = 1
+      last = {}
+      for ch in s:
+          before = total
+          total = 2 * total - last.get(ch, 0)
+          last[ch] = before
+          # @here
+    ask: total
+    hit: 4
+    answer: "15"
+
+  - id: pt1
+    type: pattern
+    prompt: Given a long DNA strand and a short probe, count the ways to choose positions in the strand, in increasing order, whose letters read exactly the probe.
+    answer: dp-on-subsequences
+    distractors:
+      - pattern: sliding-window
+        why: The chosen positions may have gaps, so the matches aren't contiguous stretches.
+      - pattern: two-pointers
+        why: Walking both strings together answers "does the probe appear at all?", not "in how many ways?".
+      - pattern: kmp
+        why: KMP finds contiguous occurrences; here the probe's letters may be spread out.

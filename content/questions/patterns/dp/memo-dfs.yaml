@@ -1,0 +1,129 @@
+id: pattern.dp.memo-dfs
+title: Memoised DFS (top-down DP with @cache)
+topic: dp
+tags: [memoization, top-down, recursion]
+difficulty: medium
+notes: Name the state (here the index and the running total), write the base case first, then combine the choices; @cache makes each state run once, turning 2ⁿ calls into one per state. Handy when a bottom-up table would be awkward, e.g. with negative totals.
+snippets: [pattern.dp.memo-dfs]
+related: [pattern.dp.non-adjacent-sum, pattern.dp.digit-dp]
+preamble: |
+  from functools import cache
+questions:
+  - id: w1
+    type: write
+    prompt: Put a + or a - in front of every number in `nums`. Write `count_sign_ways(nums, target)` returning how many of these sign choices make the expression equal `target`. It must stay fast for 40 numbers.
+    answer: |
+      def count_sign_ways(nums: list[int], target: int) -> int:
+          @cache
+          def dfs(i: int, total: int) -> int:
+              if i == len(nums):
+                  return 1 if total == target else 0
+              return dfs(i + 1, total + nums[i]) + dfs(i + 1, total - nums[i])
+
+          return dfs(0, 0)
+    tests: |
+      def test_counts():
+          case(count_sign_ways, ([1, 2, 1], 0), 2)
+          case(count_sign_ways, ([1, 1, 2, 3], 1), 3)
+          case(count_sign_ways, ([2, 3], 1), 1)
+          case(count_sign_ways, ([1], 2), 0)
+
+      def test_edges():
+          case(count_sign_ways, ([], 0), 1)
+          case(count_sign_ways, ([0, 0], 0), 4)
+
+      def test_fast_enough():
+          case(count_sign_ways, ([1] * 40, 0), 137846528820)
+    snippet: pattern.dp.memo-dfs
+
+  - id: fx1
+    type: fix
+    symptom: For `nums = [1, 2, 1]` and `target = 0` it returns 0, though +1 - 2 + 1 and -1 + 2 - 1 both give 0.
+    buggy: |
+      def count_sign_ways(nums: list[int], target: int) -> int:
+          memo = {}
+
+          def dfs(i: int, total: int) -> int:
+              if i == len(nums):
+                  return 1 if total == target else 0
+              if i in memo:
+                  return memo[i]
+              memo[i] = dfs(i + 1, total + nums[i]) + dfs(i + 1, total - nums[i])
+              return memo[i]
+
+          return dfs(0, 0)
+    answer: |
+      def count_sign_ways(nums: list[int], target: int) -> int:
+          memo = {}
+
+          def dfs(i: int, total: int) -> int:
+              if i == len(nums):
+                  return 1 if total == target else 0
+              if (i, total) in memo:
+                  return memo[(i, total)]
+              memo[(i, total)] = dfs(i + 1, total + nums[i]) + dfs(i + 1, total - nums[i])
+              return memo[(i, total)]
+
+          return dfs(0, 0)
+    tests: |
+      def test_counts():
+          case(count_sign_ways, ([1, 2, 1], 0), 2)
+          case(count_sign_ways, ([1, 1, 2, 3], 1), 3)
+          case(count_sign_ways, ([3, 1, 4, 1, 5], 2), 3)
+          case(count_sign_ways, ([1] * 30, 0), 155117520)
+
+  - id: f1
+    type: fill
+    prompt: Fill in the base case and the combination of the two choices so `ways` counts the sign choices that reach `target`.
+    setup: |
+      nums = [1, 2, 1]
+      target = 0
+    template: |
+      @cache
+      def dfs(i, total):
+          if i == len(nums):
+              return {{1 if total == target else 0}}
+          return {{dfs(i + 1, total + nums[i]) + dfs(i + 1, total - nums[i])}}
+
+      ways = dfs(0, 0)
+    check: ways == 2 and rerun(nums=[1, 1, 2, 3], target=1).ways == 3 and rerun(nums=[3, 1, 4, 1, 5], target=2).ways == 3
+
+  - id: c1
+    type: choice
+    prompt: Which arguments should the memoised `dfs` take for counting the sign choices?
+    options:
+      - text: (i, total), the index and the running total; together they decide every count from here on.
+        correct: true
+      - text: i alone
+        why: Two paths reach index i with different totals and different futures; caching on i alone hands the first path's count to both.
+      - text: total alone
+        why: The same total at different indexes has a different set of numbers left to sign.
+      - text: (i, total, the list of signs chosen so far)
+        why: The past signs matter only through total; keeping them makes every state unique, so the cache never hits (back to 2ⁿ calls).
+
+  - id: cx1
+    type: complexity
+    prompt: With @cache, what are the time and space of this solution for n numbers whose running totals take k distinct values?
+    code: |
+      def count_sign_ways(nums, target):
+          @cache
+          def dfs(i, total):
+              if i == len(nums):
+                  return 1 if total == target else 0
+              return dfs(i + 1, total + nums[i]) + dfs(i + 1, total - nums[i])
+
+          return dfs(0, 0)
+    time: O(n·k)
+    space: O(n·k)
+
+  - id: pt1
+    type: pattern
+    prompt: A frog crosses a river on stones at given positions. Its first jump is 1 unit, and after a jump of j units the next one must be j - 1, j or j + 1 units, landing on a stone. Decide whether it can reach the last stone.
+    answer: memoization
+    distractors:
+      - pattern: greedy
+        why: Always taking the longest possible jump can strand the frog; some crossings need a short jump first.
+      - pattern: backtracking
+        why: Trying every jump sequence without remembering states revisits the same (stone, jump) pairs exponentially often.
+      - pattern: binary-search
+        why: Nothing here is sorted by a yes/no condition; what matters is which (stone, jump) states are reachable.

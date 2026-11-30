@@ -1,0 +1,141 @@
+id: pattern.dp.digit-dp
+title: Digit DP with tight and started flags
+topic: dp
+tags: [digit-dp, memoization, counting]
+difficulty: hard
+notes: Build the number digit by digit from the left. tight says every digit so far equals n's, so this digit may only go up to digits[i] (and stays tight only if it picks exactly that); started says a non-zero digit was placed, so leading zeros don't count as digits. For a range [lo, hi] answer f(hi) - f(lo - 1).
+snippets: [pattern.dp.digit-dp]
+related: [pattern.dp.memo-dfs]
+preamble: |
+  from functools import cache
+questions:
+  - id: w1
+    type: write
+    prompt: Write `count_no_equal_adjacent(n)` counting the integers x with 1 <= x <= n whose decimal form never has the same digit twice in a row. n can be as large as 10^18, so build the numbers digit by digit with a memoised helper.
+    answer: |
+      def count_no_equal_adjacent(n: int) -> int:
+          digits = list(map(int, str(n)))
+
+          @cache
+          def dfs(i: int, prev: int, tight: bool, started: bool) -> int:
+              if i == len(digits):
+                  return int(started)
+              limit = digits[i] if tight else 9
+              res = 0
+              for d in range(limit + 1):
+                  if started and d == prev:
+                      continue
+                  res += dfs(i + 1, d, tight and d == limit, started or d != 0)
+              return res
+
+          return dfs(0, -1, True, False)
+    tests: |
+      def brute(n):
+          return sum(1 for x in range(1, n + 1) if all(a != b for a, b in zip(str(x), str(x)[1:])))
+
+      def test_small():
+          case(count_no_equal_adjacent, (0,), 0)
+          case(count_no_equal_adjacent, (9,), 9)
+          case(count_no_equal_adjacent, (11,), 10)
+          case(count_no_equal_adjacent, (100,), 90)
+          case(count_no_equal_adjacent, (250,), 208)
+
+      def test_matches_brute_force():
+          for n in (37, 101, 345, 1000, 1212):
+              case(count_no_equal_adjacent, (n,), brute(n))
+
+      def test_huge():
+          case(count_no_equal_adjacent, (10**18,), sum(9**k for k in range(1, 19)))
+    snippet: pattern.dp.digit-dp
+
+  - id: f1
+    type: fill
+    prompt: Fill in the digit cap and the new `tight` flag so `count` is how many of 1..n never repeat a digit twice in a row.
+    setup: |
+      n = 250
+    template: |
+      digits = list(map(int, str(n)))
+
+      @cache
+      def dfs(i, prev, tight, started):
+          if i == len(digits):
+              return int(started)
+          limit = {{digits[i] if tight else 9}}
+          res = 0
+          for d in range(limit + 1):
+              if started and d == prev:
+                  continue
+              res += dfs(i + 1, d, {{tight and d == limit}}, started or d != 0)
+          return res
+
+      count = dfs(0, -1, True, False)
+    check: count == 208 and rerun(n=345).count == 284 and rerun(n=1000).count == 819
+
+  - id: fx1
+    type: fix
+    symptom: For `n = 250` it returns 192 instead of 208; numbers such as 192 are never counted.
+    buggy: |
+      def count_no_equal_adjacent(n: int) -> int:
+          digits = list(map(int, str(n)))
+
+          @cache
+          def dfs(i: int, prev: int, tight: bool, started: bool) -> int:
+              if i == len(digits):
+                  return int(started)
+              limit = digits[i] if tight else 9
+              res = 0
+              for d in range(limit + 1):
+                  if started and d == prev:
+                      continue
+                  res += dfs(i + 1, d, d == limit, started or d != 0)
+              return res
+
+          return dfs(0, -1, True, False)
+    answer: |
+      def count_no_equal_adjacent(n: int) -> int:
+          digits = list(map(int, str(n)))
+
+          @cache
+          def dfs(i: int, prev: int, tight: bool, started: bool) -> int:
+              if i == len(digits):
+                  return int(started)
+              limit = digits[i] if tight else 9
+              res = 0
+              for d in range(limit + 1):
+                  if started and d == prev:
+                      continue
+                  res += dfs(i + 1, d, tight and d == limit, started or d != 0)
+              return res
+
+          return dfs(0, -1, True, False)
+    tests: |
+      def test_counts():
+          case(count_no_equal_adjacent, (250,), 208)
+          case(count_no_equal_adjacent, (100,), 90)
+          case(count_no_equal_adjacent, (1000,), 819)
+          case(count_no_equal_adjacent, (11,), 10)
+
+  - id: c1
+    type: choice
+    prompt: Why does the digit DP carry a `started` flag next to `tight`?
+    options:
+      - text: Leading zeros are padding, not digits; without the flag, 007 would look like a repeated 0 and short numbers would be lost.
+        correct: true
+      - text: It keeps n itself out of the count.
+        why: n is counted when the path stays tight to the end; started only matters for leading zeros.
+      - text: It decides when the digit is capped at digits[i].
+        why: That is tight's job; it caps the digit while the prefix still equals n's.
+      - text: It replaces tight once the first digit is placed.
+        why: The flags are independent; for n = 45 the prefix 3 is started but not tight, the prefix 4 is both.
+
+  - id: pt1
+    type: pattern
+    prompt: Count the integers between two bounds (each up to 10^18) that never go down when read left to right in decimal, like 1129 or 3555.
+    answer: digit-dp
+    distractors:
+      - pattern: counting
+        why: You can't look at the numbers one by one; there may be 10^18 of them.
+      - pattern: bitmask-dp
+        why: Nothing here is a subset; the state is the position, the last digit and whether you're still pinned to the bound.
+      - pattern: binary-search
+        why: The qualifying numbers aren't found by halving a range; they have to be counted digit by digit.

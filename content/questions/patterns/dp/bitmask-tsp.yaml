@@ -1,0 +1,139 @@
+id: pattern.dp.bitmask-tsp
+title: Bitmask DP over visited sets (round trip)
+topic: bitmask
+tags: [bitmask-dp, tsp, subsets]
+difficulty: hard
+notes: dp[mask][u] is the cheapest path from city 0 that has visited exactly the cities in mask and stands at u. Visiting a city only adds a bit, so masks only grow and looping masks in increasing order is a valid DP order; close the tour with dist[u][0] at the end.
+snippets: [pattern.dp.bitmask-tsp]
+related: [pattern.combinatorics.permutations, pattern.dp.memo-dfs]
+questions:
+  - id: w1
+    type: write
+    prompt: "`dist` is an n x n matrix (1 <= n <= 12, not necessarily symmetric) of travel costs. Write `shortest_round_trip(dist)` returning the cheapest trip that starts at city 0, visits every city exactly once and returns to 0, with a table indexed by (set of visited cities, current city)."
+    answer: |
+      def shortest_round_trip(dist: list[list[int]]) -> int:
+          n = len(dist)
+          dp = [[float("inf")] * n for _ in range(1 << n)]
+          dp[1][0] = 0
+          for mask in range(1 << n):
+              for u in range(n):
+                  if dp[mask][u] == float("inf"):
+                      continue
+                  for v in range(n):
+                      if mask & (1 << v):
+                          continue
+                      nxt = mask | (1 << v)
+                      dp[nxt][v] = min(dp[nxt][v], dp[mask][u] + dist[u][v])
+          return min(dp[-1][u] + dist[u][0] for u in range(n))
+    tests: |
+      def test_round_trips():
+          case(shortest_round_trip, ([[0, 1, 9], [9, 0, 1], [1, 9, 0]],), 3)
+          case(shortest_round_trip, ([[0, 2, 9, 10], [1, 0, 6, 4], [15, 7, 0, 8], [6, 3, 12, 0]],), 21)
+          case(shortest_round_trip, ([[0, 5, 1, 8], [4, 0, 9, 2], [7, 3, 0, 6], [2, 8, 5, 0]],), 8)
+
+      def test_edges():
+          case(shortest_round_trip, ([[0]],), 0)
+          case(shortest_round_trip, ([[0, 3], [5, 0]],), 8)
+          case(shortest_round_trip, ([[0, 1, 9], [1, 0, 1], [9, 1, 0]],), 11)
+
+      def test_matches_brute_force():
+          import random
+          from itertools import permutations
+
+          rng = random.Random(12)
+          for _ in range(15):
+              n = rng.randint(2, 5)
+              dist = [[0 if i == j else rng.randint(1, 20) for j in range(n)] for i in range(n)]
+              best = min(
+                  sum(dist[a][b] for a, b in zip((0, *p), (*p, 0)))
+                  for p in permutations(range(1, n))
+              )
+              case(shortest_round_trip, (dist,), best)
+    snippet: pattern.dp.bitmask-tsp
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so going from city `u` to an unvisited city `v` updates the right state, and `res` is the cheapest round trip from city 0.
+    setup: |
+      dist = [[0, 2, 9, 10], [1, 0, 6, 4], [15, 7, 0, 8], [6, 3, 12, 0]]
+    template: |
+      n = len(dist)
+      dp = [[float("inf")] * n for _ in range(1 << n)]
+      dp[1][0] = 0
+      for mask in range(1 << n):
+          for u in range(n):
+              if dp[mask][u] == float("inf"):
+                  continue
+              for v in range(n):
+                  if mask & (1 << v):
+                      continue
+                  nxt = {{mask | (1 << v)}}
+                  dp[nxt][v] = {{min(dp[nxt][v], dp[mask][u] + dist[u][v])}}
+      res = min(dp[-1][u] + dist[u][0] for u in range(n))
+    check: res == 21 and rerun(dist=[[0, 1, 9], [9, 0, 1], [1, 9, 0]]).res == 3 and rerun(dist=[[0, 5, 1, 8], [4, 0, 9, 2], [7, 3, 0, 6], [2, 8, 5, 0]]).res == 8
+
+  - id: c1
+    type: choice
+    prompt: Which `seen(mask, v)` tells whether city `v` is already in the visited set `mask`?
+    options:
+      - code: "seen = lambda mask, v: mask & (1 << v) != 0"
+        correct: true
+      - code: "seen = lambda mask, v: mask & v != 0"
+        why: v is a city number, not its bit; mask & 2 tests city 1, and city 0 is never seen.
+      - code: "seen = lambda mask, v: mask | (1 << v) != 0"
+        why: The | sets the bit, so the result is never 0 and every city looks visited.
+      - code: "seen = lambda mask, v: (mask >> v) == 1"
+        why: Shifting keeps the higher bits too; only (mask >> v) & 1 isolates city v.
+    verify: {check: "[seen(0b1011, v) for v in range(4)] == [True, True, False, True] and seen(0, 0) is False"}
+
+  - id: fx1
+    type: fix
+    symptom: For `dist = [[0, 1, 9], [9, 0, 1], [1, 9, 0]]` it returns 2, but the cheapest round trip costs 3.
+    buggy: |
+      def shortest_round_trip(dist: list[list[int]]) -> int:
+          n = len(dist)
+          dp = [[float("inf")] * n for _ in range(1 << n)]
+          dp[1][0] = 0
+          for mask in range(1 << n):
+              for u in range(n):
+                  if dp[mask][u] == float("inf"):
+                      continue
+                  for v in range(n):
+                      if mask & (1 << v):
+                          continue
+                      nxt = mask | (1 << v)
+                      dp[nxt][v] = min(dp[nxt][v], dp[mask][u] + dist[u][v])
+          return min(dp[-1])
+    answer: |
+      def shortest_round_trip(dist: list[list[int]]) -> int:
+          n = len(dist)
+          dp = [[float("inf")] * n for _ in range(1 << n)]
+          dp[1][0] = 0
+          for mask in range(1 << n):
+              for u in range(n):
+                  if dp[mask][u] == float("inf"):
+                      continue
+                  for v in range(n):
+                      if mask & (1 << v):
+                          continue
+                      nxt = mask | (1 << v)
+                      dp[nxt][v] = min(dp[nxt][v], dp[mask][u] + dist[u][v])
+          return min(dp[-1][u] + dist[u][0] for u in range(n))
+    tests: |
+      def test_round_trips():
+          case(shortest_round_trip, ([[0, 1, 9], [9, 0, 1], [1, 9, 0]],), 3)
+          case(shortest_round_trip, ([[0, 5, 1, 8], [4, 0, 9, 2], [7, 3, 0, 6], [2, 8, 5, 0]],), 8)
+          case(shortest_round_trip, ([[0, 3], [5, 0]],), 8)
+          case(shortest_round_trip, ([[0, 1, 9], [1, 0, 1], [9, 1, 0]],), 11)
+
+  - id: pt1
+    type: pattern
+    prompt: Assign n workers to n jobs (n up to 15), one job each, where `cost[i][j]` is what worker i charges for job j. Find the cheapest complete assignment.
+    answer: bitmask-dp
+    distractors:
+      - pattern: greedy
+        why: Giving each worker their cheapest free job can force a later worker into a very expensive one.
+      - pattern: backtracking
+        why: Trying every assignment is n!, about 10^12 for n = 15; remembering the best cost per set of taken jobs cuts it to about 2ⁿ·n.
+      - pattern: top-k
+        why: Picking the cheapest few costs ignores that every worker and every job must be used exactly once.
