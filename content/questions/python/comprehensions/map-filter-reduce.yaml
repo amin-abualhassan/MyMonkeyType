@@ -29,7 +29,7 @@ questions:
 
   - id: filter-empty
     type: write
-    prompt: Drop the empty strings from `words` with `filter` and no lambda.
+    prompt: Make a new list of the strings in `words` without the empty ones, with `filter` and no lambda.
     setup: |
       words = ["a", "", "b"]
     answer: |

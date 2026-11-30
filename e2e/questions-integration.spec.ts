@@ -163,7 +163,8 @@ test("Library → Concepts: filters, the drawer with each question's numbers, pr
   const view = page.getByTestId("concepts-view");
   await expect(view).toBeVisible();
   const row = view.locator('[data-concept="py.heapq.max-heap"]');
-  await expect(row.locator("[data-col=types]")).toContainText("write 2");
+  // the sample concept: its own questions plus the heapq drill it took over (S6)
+  await expect(row.locator("[data-col=types]")).toContainText("write 3");
   await expect(row.locator("[data-col=state]")).toHaveText("learning");
   // a type filter narrows the table
   await view.locator('[data-filter-type="complexity"]').click();

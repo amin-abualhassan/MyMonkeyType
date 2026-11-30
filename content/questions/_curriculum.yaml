@@ -1,0 +1,42 @@
+# The order new concepts are introduced in (Concept review, Daily's questions
+# step, Library → Concepts): folders under content/questions/, the first match
+# wins, files in a folder in name order. A folder not listed here comes after
+# all of these (tests/questions-migration.test.ts asks for every folder to be
+# listed, so a new one gets a place on purpose).
+#
+# Your own misses first, then the Python sets in the drill sheet's order (the
+# old drill files' numbering), then the patterns, data structures,
+# algorithms and the problems.
+- my-misses
+- python/strings-basics
+- python/strings-building
+- python/strings-patterns
+- python/lists-core
+- python/grids
+- python/dicts
+- python/sets-tuples
+- python/collections
+- python/heapq
+- python/bisect
+- python/loops
+- python/comprehensions
+- python/sorting
+- python/numbers
+- python/bits
+- python/conditions
+- python/functions
+- python/classes
+- python/linked-lists
+- python/trees
+- python/graphs
+- python/stacks-queues
+- python/recursion
+- python/dp
+- python/itertools
+- python/printing
+- python/gotchas
+- python/complexity
+- patterns
+- data-structures
+- algorithms
+- problems

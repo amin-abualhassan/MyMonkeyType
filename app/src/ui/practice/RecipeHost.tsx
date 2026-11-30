@@ -125,6 +125,7 @@ export function RecipeHost({
 }) {
   const context = useStepContext();
   const history = useData((s) => s.attempts);
+  const questionAttempts = useData((s) => s.questionAttempts);
   const step = run.data.steps[run.index];
   // P2-6 skip if empty: a step with nothing to practise is passed over
   // without stopping; with "skip if empty" off it waits, saying so
@@ -181,7 +182,7 @@ export function RecipeHost({
   }, []);
 
   if (run.phase === "done") {
-    const sum = recipeSummary(run, history);
+    const sum = recipeSummary(run, history, questionAttempts);
     return (
       <section data-testid="recipe-summary" className="space-y-5">
         <h1 className="text-2xl text-text">{run.name}: done</h1>
@@ -208,9 +209,13 @@ export function RecipeHost({
                 <td className="py-1 pr-3 font-code text-xs text-sub">
                   {s.skipped
                     ? "skipped"
-                    : `${s.attempts} attempt${s.attempts === 1 ? "" : "s"} · ${fmt.cpm(s.cpm)} cpm · ${
-                        s.accuracy === null ? "–" : fmt.pct(s.accuracy)
-                      }`}
+                    : s.kind === "questions"
+                      ? `${s.attempts} question${s.attempts === 1 ? "" : "s"} · ${s.right} right first time`
+                      : s.kind === "solve"
+                        ? `${s.attempts} solution${s.attempts === 1 ? "" : "s"} · ${s.right} passed`
+                        : `${s.attempts} attempt${s.attempts === 1 ? "" : "s"} · ${fmt.cpm(s.cpm)} cpm · ${
+                            s.accuracy === null ? "–" : fmt.pct(s.accuracy)
+                          }`}
                 </td>
               </tr>
             ))}

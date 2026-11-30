@@ -91,7 +91,13 @@ export class GraderPool {
   /** quick deaths in a row (a worker that dies before its ready line) */
   private quickDeaths = 0;
   private broken: string | null = null;
-  readonly counts = { jobs: 0, timeouts: 0, crashes: 0, restarts: 0 };
+  readonly counts = {
+    jobs: 0,
+    timeouts: 0,
+    crashes: 0,
+    restarts: 0,
+    recycled: 0,
+  };
   /** job durations seen by callers (ms), newest last, for health */
   private recent: number[] = [];
 
@@ -153,7 +159,12 @@ export class GraderPool {
       const line = w.buf.slice(0, nl).trim();
       w.buf = w.buf.slice(nl + 1);
       if (!line) continue;
-      let msg: { ready?: boolean; id?: number; result?: GraderVerdict };
+      let msg: {
+        ready?: boolean;
+        id?: number;
+        result?: GraderVerdict;
+        recycle?: boolean;
+      };
       try {
         msg = JSON.parse(line) as typeof msg;
       } catch {
@@ -170,6 +181,13 @@ export class GraderPool {
       }
       const job = w.job;
       if (!job || msg.id !== job.id || !msg.result) continue;
+      // the answer left a thread running: retire this worker (no new job
+      // reaches it) and let onExit start a fresh one
+      if (msg.recycle) {
+        w.state = "killing";
+        this.counts.recycled++;
+        w.proc.kill();
+      }
       this.finish(w, msg.result);
     }
   }

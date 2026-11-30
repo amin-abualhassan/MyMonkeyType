@@ -16,6 +16,7 @@ import {
 import { decodeSetup, withSetup } from "../content/setup-url.ts";
 import type { IndexedSnippet } from "../content/types.ts";
 import type { AttemptRecord, PracticeMode } from "../data/schema.ts";
+import type { QuestionAttempt } from "../data/question-schema.ts";
 import { FADE_STYLES, type FadeStyle } from "../engine/fade-styles.ts";
 import {
   localDay,
@@ -1043,24 +1044,59 @@ export function stepLabel(st: RecipeStep): string {
 }
 
 /** The whole recipe's numbers, from its attempts. */
+/**
+ * The end-of-recipe summary, one row per step. A typing step counts its
+ * attempts with speed and accuracy; a questions step its answered questions
+ * and how many were right on the first submission; a solve step its
+ * solutions and how many passed the tests (the question track).
+ */
 export function recipeSummary(
   run: RecipeRun,
   history: readonly AttemptRecord[],
+  questionAttempts: readonly QuestionAttempt[] = [],
 ) {
   const byId = new Map(history.map((a) => [a.id, a]));
+  const byQuestionId = new Map(questionAttempts.map((a) => [a.id, a]));
   const steps = run.data.steps.map((st, i) => {
     const r = run.results[i];
-    const atts = (r?.attemptIds ?? [])
+    const ids = r?.attemptIds ?? [];
+    const base = { label: stepLabel(st), skipped: r?.skipped ?? true };
+    if (st.mode === "questions") {
+      const answered = ids
+        .map((id) => byQuestionId.get(id))
+        .filter((a): a is QuestionAttempt => !!a && a.kind === "answer");
+      return {
+        ...base,
+        kind: "questions" as const,
+        attempts: answered.length,
+        right: answered.filter((a) => a.ok).length,
+        activeMs: answered.reduce((n, a) => n + a.submitMs, 0),
+        cpm: 0,
+        accuracy: null,
+      };
+    }
+    const atts = ids
       .map((id) => byId.get(id))
       .filter((a): a is AttemptRecord => !!a);
     const ms = atts.reduce((n, a) => n + a.activeMs, 0);
+    if (st.mode === "solve")
+      return {
+        ...base,
+        kind: "solve" as const,
+        attempts: atts.length,
+        right: atts.filter((a) => a.solve?.ok).length,
+        activeMs: ms,
+        cpm: 0,
+        accuracy: null,
+      };
     const chars = atts.reduce((n, a) => n + a.effectiveChars, 0);
     const content = atts.reduce((n, a) => n + a.contentKeystrokes, 0);
     const correct = atts.reduce((n, a) => n + a.correctKeystrokes, 0);
     return {
-      label: stepLabel(st),
-      skipped: r?.skipped ?? true,
+      ...base,
+      kind: "typing" as const,
       attempts: atts.length,
+      right: 0,
       activeMs: ms,
       cpm: ms > 0 ? (chars / ms) * 60_000 : 0,
       accuracy: content > 0 ? correct / content : null,

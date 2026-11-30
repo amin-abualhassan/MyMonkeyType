@@ -174,9 +174,15 @@ export function publicQuestion(q: Question): PublicQuestion {
     forbids: _f,
     verify: _v,
     preamble: _p,
+    blanks,
     ...rest
   } = q;
-  return { ...rest, hasRequires: requires.length > 0 };
+  // per-blank requires / forbids / exact are grading specs too (review)
+  return {
+    ...rest,
+    blanks: blanks ? blanks.map(() => ({ requires: [], forbids: [], exact: false })) : null,
+    hasRequires: requires.length > 0 || !!blanks?.some((b) => b.requires.length > 0),
+  };
 }
 
 export function publicConcept(c: Concept): PublicConcept {

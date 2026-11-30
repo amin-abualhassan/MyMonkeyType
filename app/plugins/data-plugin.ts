@@ -3,6 +3,7 @@ import type { Plugin } from "vite";
 import { API_PATHS } from "../src/data/api-paths.ts";
 import { DataStore } from "./data-store.ts";
 import { MissesStore } from "./misses-store.ts";
+import { refuseForeign } from "./request-guard.ts";
 
 export type DataPluginOptions = {
   /** Folder holding history.jsonl, user.json and backups/. */
@@ -57,6 +58,10 @@ function route(handlers: Partial<Record<string, Handler>>): Handler {
     const handler = handlers[req.method ?? "GET"];
     if (!handler)
       return send(res, 405, { error: `method ${req.method} not allowed` });
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      const refused = refuseForeign(req);
+      if (refused) return send(res, refused.status, { error: refused.error });
+    }
     try {
       await handler(req, res);
     } catch (e) {

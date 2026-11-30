@@ -10,6 +10,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildIndex } from "../app/src/content/indexer.ts";
+import {
+  listConceptFiles,
+  loadCurriculum,
+} from "../app/src/content/questions.ts";
 import type { AttemptRecord } from "../app/src/data/schema.ts";
 import type { QuestionAttempt } from "../app/src/data/question-schema.ts";
 import {
@@ -218,5 +222,31 @@ describe("a drill history replays into concept cards (S6)", () => {
     const history = [drillAttempt("drill.dicts.count-with-get", T0)];
     const answers = conceptAnswers(index.concepts, undefined, [], history);
     expect(answers).toEqual([]);
+  });
+});
+
+describe("the curriculum order of new concepts", () => {
+  const contentDir = path.join(repoRoot, "content");
+  const curriculum = loadCurriculum(contentDir);
+
+  it("lists every folder that holds concept files, once", () => {
+    expect(new Set(curriculum).size).toBe(curriculum.length);
+    const unlisted = listConceptFiles(contentDir).filter(
+      (f) => !curriculum.some((c) => f.startsWith(`questions/${c}/`)),
+    );
+    expect(unlisted).toEqual([]);
+  });
+
+  it("orders the index: the Python sets first, in the drill sheet's order, problems last", () => {
+    const files = index.concepts.map((c) => c.file);
+    const first = (prefix: string) =>
+      files.findIndex((f) => f.startsWith(`questions/${prefix}/`));
+    expect(first("python/strings-basics")).toBe(
+      files.findIndex((f) => !f.startsWith("questions/my-misses/")),
+    );
+    expect(first("python/strings-basics")).toBeLessThan(first("python/dicts"));
+    expect(first("python/complexity")).toBeLessThan(first("patterns"));
+    expect(first("algorithms")).toBeLessThan(first("problems"));
+    expect(files.at(-1)!.startsWith("questions/problems/")).toBe(true);
   });
 });

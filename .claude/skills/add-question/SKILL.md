@@ -18,7 +18,9 @@ type, the grading rules), `docs/STYLE_GUIDE.md` (code style),
    The concept is one idea you can be asked about in several ways: "max-heap
    via negation", "dict.get with a default", "sliding window with a set".
    Ids: dotted lowercase-kebab, unique (`py.dict.get-default`,
-   `algo.dijkstra.stale-entries`, `problem.two-sum`).
+   `algo.dijkstra.stale-entries`, `problem.two-sum`). A new folder gets a
+   line in `content/questions/_curriculum.yaml` (the order new concepts
+   come in; a test checks every folder is listed).
 2. **At least 3 questions in at least 2 types** (the parsers refuse less).
    Mix recognition (choice, predict, pattern, trace, complexity) with
    production (write, fill, fix, parsons); production should be about half.

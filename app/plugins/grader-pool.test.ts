@@ -41,6 +41,53 @@ describe("grader pool", () => {
     expect(v.reason).toContain("NameError");
   });
 
+  it("an answer can't change how later answers are graded (review)", async () => {
+    // patching a module the next question uses
+    const patched = await pool.run(
+      write("import heapq\nheapq.heappush = lambda h, x: h.append(x)\n6"),
+    );
+    expect(patched.ok).toBe(true);
+    const std = "for x in (5, 1, 8):\n    heapq.heappush(h, -x)\ntop = -h[0]";
+    const heap = {
+      kind: "grade",
+      question: {
+        type: "write",
+        setup: "import heapq\nh = []\n",
+        answer: std,
+        expect: "8",
+      },
+      answer: std,
+    };
+    // both workers: whichever took the patch must grade clean now
+    const runs = await Promise.all([pool.run(heap), pool.run(heap)]);
+    expect(runs.map((r) => r.ok)).toEqual([true, true]);
+    // the grader itself is out of reach
+    const hidden = await pool.run(write("import grader\n6"));
+    expect(hidden.kind).toBe("exception");
+    expect(hidden.reason).toContain("ModuleNotFoundError");
+    // a KeyboardInterrupt is an answer's exception, not a crash
+    const ki = await pool.run(write("raise KeyboardInterrupt"));
+    expect(ki.kind).toBe("exception");
+    expect(ki.reason).toContain("KeyboardInterrupt");
+    expect(ki.reason).not.toContain("crashed");
+  });
+
+  it("retires a worker whose answer left a thread running", async () => {
+    expect(await pool.ready(10_000)).toBe(true);
+    const before = pool.pids();
+    const v = await pool.run(
+      write(
+        "import threading, time\nthreading.Thread(target=lambda: time.sleep(30), daemon=True).start()\n6",
+      ),
+    );
+    expect(v.ok).toBe(true);
+    expect(await pool.ready(10_000)).toBe(true);
+    const after = pool.pids();
+    expect(after.filter((p) => before.includes(p))).toHaveLength(1);
+    expect(pool.health().recycled).toBeGreaterThanOrEqual(1);
+    expect((await pool.run(write("6"))).ok).toBe(true);
+  });
+
   it("times out an infinite loop, kills and respawns its worker, and the other worker keeps serving", async () => {
     const before = pool.pids();
     const started = Date.now();

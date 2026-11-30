@@ -30,6 +30,8 @@ import type { ContentProblem, Snippet, Vocab } from "./types.ts";
 export const QUESTIONS_DIR = "questions";
 /** content/questions/_migration.yaml: old drill ids -> question ids (S6) */
 export const MIGRATION_FILE = "_migration.yaml";
+/** the order new concepts come in: folders under content/questions/ */
+export const CURRICULUM_FILE = "_curriculum.yaml";
 
 const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -636,5 +638,38 @@ export function loadConcepts(
   const cross = crossCheckConcepts(parsed, ids);
   problems.push(...cross);
   const broken = new Set(cross.map((p) => p.file));
-  return parsed.filter((c) => !broken.has(c.file));
+  return inCurriculumOrder(
+    parsed.filter((c) => !broken.has(c.file)),
+    loadCurriculum(contentDir, problems),
+  );
+}
+
+/** content/questions/_curriculum.yaml: folders in the order new concepts come in. */
+export function loadCurriculum(contentDir: string, problems: ContentProblem[] = []): string[] {
+  const file = `${QUESTIONS_DIR}/${CURRICULUM_FILE}`;
+  let text: string;
+  try {
+    text = readFileSync(path.join(contentDir, file), "utf8");
+  } catch {
+    return [];
+  }
+  const doc = parseDocument(text, { version: "1.1", uniqueKeys: true });
+  const raw = doc.errors.length ? null : (doc.toJS() as unknown);
+  if (!Array.isArray(raw) || !raw.every((x) => isStr(x) && x.trim() !== "")) {
+    problems.push({ file, line: 1, message: "the curriculum is a list of folders under content/questions/" });
+    return [];
+  }
+  return (raw as string[]).map((x) => x.replace(/^\/+|\/+$/g, ""));
+}
+
+/** Stable: a concept's rank is its folder's place in the curriculum (unlisted last), then file order. */
+export function inCurriculumOrder<C extends { file: string }>(concepts: readonly C[], curriculum: readonly string[]): C[] {
+  const rank = (c: C) => {
+    const i = curriculum.findIndex((f) => c.file.startsWith(`${QUESTIONS_DIR}/${f}/`));
+    return i < 0 ? curriculum.length : i;
+  };
+  return concepts
+    .map((c, i) => ({ c, i, r: rank(c) }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((x) => x.c);
 }

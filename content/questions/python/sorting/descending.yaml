@@ -22,7 +22,7 @@ questions:
 
   - id: negate-for-descending
     type: write
-    prompt: Sort `scores` by score, highest first, by negating the score in the key (no `reverse`).
+    prompt: Make a copy of `scores` sorted by score, highest first, by negating the score in the key (no `reverse`).
     setup: |
       scores = [("ann", 80), ("bob", 95), ("cy", 80)]
     answer: |
@@ -35,7 +35,7 @@ questions:
 
   - id: start-asc-end-desc
     type: write
-    prompt: Sort the intervals `iv` by start ascending, breaking ties by end descending, with one tuple key.
+    prompt: Make a sorted copy of the intervals `iv`, by start ascending with ties broken by end descending, with one tuple key.
     setup: |
       iv = [[3, 5], [1, 4], [1, 2]]
     answer: |

@@ -138,6 +138,9 @@ export function QuestionHost({
   const sr = useSrSettings();
   const attempts = useData((s) => s.questionAttempts);
   // fixed at mount: answering changes the cards, not the session's plan
+  // options and parsons lines are reshuffled every time a question is
+  // shown (S3): the seed mixes in the clock, like the plan's
+  const [showSeed] = useState(() => setup.seed + Math.floor(Date.now() / 1000));
   const [items] = useState<SessionItem[]>(() => {
     const now = Date.now();
     const all = cards.all();
@@ -278,7 +281,7 @@ export function QuestionHost({
         concept={concept}
         question={question}
         phase={item.phase}
-        seed={setup.seed + index}
+        seed={showSeed + index}
         settings={settings}
         sessionId={sessionId}
         {...(recipeRunId ? { recipeRunId } : {})}

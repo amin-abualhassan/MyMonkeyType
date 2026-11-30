@@ -4,6 +4,7 @@ and every type's grading and proof (S2.2). Run: py -3 -m pytest tools/grader
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -294,6 +295,87 @@ def test_print_only_answers_have_mutants():
     point = "@dataclass\nclass Point:\n    x: int\n    y: int\n"
     assert [d for d, _ in mutants(point)] == ["decorator dropped"]
     assert mutants(point, fallback=False) == []
+
+
+def test_isolated_puts_back_modules_builtins_env_and_decimal():
+    import decimal
+    import heapq
+
+    push = heapq.heappush
+    q = w(setup="", answer="6\n", expect="6")
+    hostile = (
+        "import heapq, builtins, os, decimal, colorsys\n"
+        "heapq.heappush = lambda h, x: h.append(x)\n"
+        "class E:\n"
+        "    def __eq__(self, other):\n"
+        "        return True\n"
+        "builtins.sorted = E()\n"
+        "os.environ['MMT_LEAK'] = '1'\n"
+        "decimal.getcontext().prec = 3\n"
+        "6\n"
+    )
+    assert grade(q, hostile)["ok"]
+    assert heapq.heappush is push
+    assert sorted([2, 1]) == [1, 2]
+    assert "MMT_LEAK" not in os.environ
+    assert decimal.getcontext().prec == 28
+    assert "colorsys" not in sys.modules
+    # and the next answer is graded as usual
+    heap = w(
+        setup="import heapq\nh = []\n",
+        answer="heapq.heappush(h, -5)\nheapq.heappush(h, -8)\ntop = -h[0]\n",
+        expect="8",
+    )
+    assert grade(heap, heap["answer"])["ok"]
+
+
+def test_fill_checks_the_value_before_a_blank_technique():
+    q = {
+        "type": "fill",
+        "setup": "counts = {}\n",
+        "template": "for w in ['a', 'b', 'a']:\n    counts[w] = {{counts.get(w, 0)}} + 1\n",
+        "blanks": [{"requires": ["get"], "forbids": [], "exact": False}],
+        "check": "counts == {'a': 2, 'b': 1}",
+    }
+    # wrong value: the value's reason, not the missing technique
+    v = grade(q, ["0"])
+    assert v["kind"] == "check-failed"
+    # right value without the technique asked for
+    v = grade(q, ["(counts[w] if w in counts else 0)"])
+    assert v["kind"] == "missing" and v["reason"].startswith("Blank 1:")
+    assert grade(q, ["counts.get(w, 0)"])["ok"]
+
+
+def test_malformed_parsons_answers_are_invalid():
+    q = {
+        "type": "parsons",
+        "setup": "",
+        "answer": "x = 1\ny = x + 1\n",
+        "distractors": [],
+        "indent": "user",
+        "check": "y == 2",
+    }
+    for bad in (
+        {"lines": ["x"]},
+        {"lines": [{"i": 0, "indent": "x"}, {"i": 1, "indent": 0}]},
+        {"lines": [{"i": 0, "indent": 10**8}, {"i": 1, "indent": 0}]},
+        {"lines": [{"i": 0, "indent": -1}, {"i": 1, "indent": 0}]},
+    ):
+        assert grade(q, bad)["kind"] == "invalid", bad
+        assert matched_standard(q, bad) is False
+    good = {"lines": [{"i": 0, "indent": 0}, {"i": 1, "indent": 0}]}
+    assert grade(q, good)["ok"]
+    assert matched_standard(q, good) is True
+
+
+def test_an_in_place_call_as_the_last_line_says_why_it_is_none():
+    q = w(setup="xs = [3, 1, 2]\n", answer="sorted(xs)\n", expect="[1, 2, 3]")
+    v = grade(q, "xs.sort()")
+    assert v["kind"] == "wrong-value"
+    assert "`sort()` changes its object in place and returns None" in v["reason"]
+    assert grade(q, "xs.sort()\nxs")["ok"]
+    # an ordinary wrong value says nothing about it
+    assert "in place" not in grade(q, "xs")["reason"]
 
 
 def test_write_proof_standard_must_pass():

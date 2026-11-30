@@ -17,8 +17,8 @@ questions:
   - id: sort-versions
     type: write
     prompt: |-
-      Sort `versions` by their numeric parts, comparing them as tuples of ints, so
-      `'1.9'` < `'1.9.3'` < `'1.10.0'`.
+      Make a sorted copy of `versions`, ordered by their numeric parts compared
+      as tuples of ints, so `'1.9'` < `'1.9.3'` < `'1.10.0'`.
     setup: |
       versions = ["1.10.0", "1.9.3", "2.0", "1.9"]
     answer: |

@@ -16,6 +16,7 @@ import type { Plugin } from "vite";
 import { API_PATHS } from "../src/data/api-paths.ts";
 import type { ServerContentIndex } from "../src/content/types.ts";
 import { GraderPool, type GraderVerdict } from "./grader-pool.ts";
+import { refuseForeign } from "./request-guard.ts";
 
 export type GraderPluginOptions = {
   contentDir: string;
@@ -143,6 +144,8 @@ export function graderPlugin(
     async (req: IncomingMessage, res: ServerResponse) => {
       if (req.method !== "POST")
         return send(res, 405, { error: `method ${req.method} not allowed` });
+      const refused = refuseForeign(req);
+      if (refused) return send(res, refused.status, { error: refused.error });
       try {
         await fn(req, res);
       } catch (e) {

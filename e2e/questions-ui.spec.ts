@@ -361,3 +361,19 @@ test("Type it: the standard answer typed with the typing engine, recorded as pra
   expect(typed.typed?.completed).toBe(true);
   expect(typed.phase).toBe("practice");
 });
+
+test("options come in a fresh order each time a question is shown (S3)", async ({
+  page,
+}) => {
+  const orders = new Set<string>();
+  for (let k = 0; k < 4; k++) {
+    await openQuestions(page, [`${HEAP}.c1`]);
+    const texts = await page
+      .locator("[data-testid^='q-option-']")
+      .allInnerTexts();
+    orders.add(texts.map((t) => t.replace(/^\d+\s*/, "").trim()).join("|"));
+    // the seed moves with the clock (seconds)
+    await page.waitForTimeout(1100);
+  }
+  expect(orders.size).toBeGreaterThan(1);
+});

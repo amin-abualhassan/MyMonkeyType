@@ -39,7 +39,7 @@ questions:
 
   - id: or-default
     type: write
-    prompt: Replace each empty or missing name in `names` with `'anonymous'`, using `or`.
+    prompt: Make a new list from `names` in which each empty or missing name becomes `'anonymous'`, using `or`.
     setup: |
       names = ["ann", "", None, "bo"]
     answer: |

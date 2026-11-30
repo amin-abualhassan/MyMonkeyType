@@ -111,3 +111,37 @@ test("unknown questions and snippets are refused", async ({ request }) => {
   const g = await request.get("/api/answer");
   expect(g.status()).toBe(405);
 });
+
+test("answers from other sites, and bodies sent without a preflight, are refused", async ({
+  request,
+}) => {
+  const body = JSON.stringify({
+    questionId: "py.heapq.max-heap.p1",
+    answer: "-8",
+  });
+  // what a foreign page can send without a CORS preflight
+  const plain = await request.post("/api/answer", {
+    headers: { "Content-Type": "text/plain" },
+    data: body,
+  });
+  expect(plain.status()).toBe(415);
+  const foreign = await request.post("/api/answer", {
+    headers: {
+      "Content-Type": "application/json",
+      Origin: "https://elsewhere.example",
+      "Sec-Fetch-Site": "cross-site",
+    },
+    data: body,
+  });
+  expect(foreign.status()).toBe(403);
+  const write = await request.post("/api/attempts", {
+    headers: { "Content-Type": "text/plain" },
+    data: "{}",
+  });
+  expect(write.status()).toBe(415);
+  // the app's own request still works
+  const own = await request.post("/api/answer", {
+    data: { questionId: "py.heapq.max-heap.p1", answer: "-8" },
+  });
+  expect(((await own.json()) as { ok: boolean }).ok).toBe(true);
+});

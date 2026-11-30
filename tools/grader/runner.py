@@ -24,9 +24,20 @@ import io
 import json
 import os
 import sys
+import threading
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+# modules answers commonly use, loaded once so that each job's snapshot of
+# loaded modules (grader.isolated) already holds them and the next job never
+# pays for the import again
+PRELOAD = (
+    "bisect collections collections.abc copy dataclasses decimal enum fractions "
+    "functools heapq itertools math operator random re statistics string "
+    "textwrap typing"
+).split()
 
 
 def main() -> int:
@@ -39,6 +50,16 @@ def main() -> int:
     sys.stdout = io.StringIO()
 
     import grader  # noqa: PLC0415 (after the streams are moved)
+
+    for name in PRELOAD:
+        __import__(name)
+    # graded code can't `import grader` (or the runner) and change how the
+    # next answer is graded: the folder leaves sys.path and the modules leave
+    # sys.modules (this process keeps its own references)
+    sys.path.remove(HERE)
+    for name in ("grader", "mutants"):  # mutants: imported by prove() only
+        sys.modules.pop(name, None)
+    threads = threading.active_count()
 
     def reply(obj: dict) -> None:
         proto_out.write(json.dumps(obj, ensure_ascii=False, default=repr) + "\n")
@@ -83,8 +104,19 @@ def main() -> int:
                 "kind": "invalid",
                 "reason": f"grader error: {type(ex).__name__}: {ex}",
             }
+        except BaseException as ex:  # noqa: BLE001 (raise KeyboardInterrupt in an answer)
+            result = {
+                "ok": False,
+                "kind": "exception",
+                "reason": f"Raised {type(ex).__name__}.",
+            }
         result["ms"] = round((time.perf_counter() - started) * 1000, 2)
-        reply({"id": msg.get("id"), "result": result})
+        out = {"id": msg.get("id"), "result": result}
+        # a thread the answer started keeps running: this worker retires
+        # after the reply (the pool replaces it) instead of serving dirty
+        if threading.active_count() > threads:
+            out["recycle"] = True
+        reply(out)
     return 0
 
 

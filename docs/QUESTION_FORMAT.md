@@ -25,7 +25,7 @@ questions:
 - A concept needs **at least 3 questions in at least 2 types**.
 - Code goes in YAML block scalars (`|`). Code fields lose trailing whitespace; content files stay LF.
 - YAML 1.1 as PyYAML reads it (`yes`/`no`/`on`/`off` are booleans, `y`/`n` are strings). Quote strings that start with a backtick, `-`, `[`, `{`, `*`, `&`, `!`, `%`, `@`, or contain `: ` or ` #`.
-- Unknown keys are errors (usually typos). Files starting with `_` are not concepts (`_migration.yaml`).
+- Unknown keys are errors (usually typos). Files starting with `_` are not concepts: `_migration.yaml` (old drill ids → questions) and `_curriculum.yaml` (the folders in the order new concepts are introduced; every folder that holds concepts must be listed there, so a new folder gets its place on purpose).
 
 ## Every question
 

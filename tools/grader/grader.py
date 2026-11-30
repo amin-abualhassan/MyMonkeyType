@@ -220,28 +220,64 @@ def step_limit(steps: int | None):
         sys.settrace(old)
 
 
+_MISSING = object()
+
+
+def _changed(now: dict, saved: dict) -> bool:
+    """A namespace changed: a name added, removed or rebound (compared by
+    identity, so an object whose `__eq__` lies can't hide a change)."""
+    if len(now) != len(saved):
+        return True
+    return any(now.get(k, _MISSING) is not v for k, v in saved.items())
+
+
 @contextlib.contextmanager
 def isolated():
-    """Process-wide state graded code may change is put back afterwards:
-    the recursion limit, sys.stdin / stdout / stderr, sys.path, the working
-    folder and the builtins (a warm worker serves the next job clean)."""
+    """Process-wide state graded code may change is put back afterwards, so
+    a warm worker serves the next job clean: the recursion limit, sys.stdin /
+    stdout / stderr, sys.path, the working folder, the builtins, every
+    loaded module's namespace (`heapq.heappush = ...` in an answer must not
+    grade the next answer), modules the job imported (dropped, so the next
+    import is fresh), os.environ, the trace and profile hooks and the
+    decimal context. Threads an answer starts are the runner's business: it
+    retires a worker that has extra threads after a job."""
     limit = sys.getrecursionlimit()
     streams = (sys.stdin, sys.stdout, sys.stderr)
     path = list(sys.path)
-    saved_builtins = dict(builtins.__dict__)
     cwd = os.getcwd()
-    trace = sys.gettrace()
+    trace, profile = sys.gettrace(), sys.getprofile()
+    environ = dict(os.environ)
+    modules = dict(sys.modules)
+    spaces = {}
+    for name, mod in modules.items():
+        d = getattr(mod, "__dict__", None)
+        if isinstance(d, dict):
+            spaces[name] = (d, dict(d))
+    decimal = sys.modules.get("decimal")
+    context = decimal.getcontext().copy() if decimal else None
     sys.stdin = io.StringIO("")  # input() reads nothing (EOFError)
     try:
         yield
     finally:
         sys.settrace(trace)
+        sys.setprofile(profile)
         sys.setrecursionlimit(limit)
+        for name in [n for n in sys.modules if n not in modules]:
+            del sys.modules[name]
+        for name, mod in modules.items():
+            if sys.modules.get(name) is not mod:
+                sys.modules[name] = mod
+        for d, saved in spaces.values():
+            if _changed(d, saved):
+                d.clear()
+                d.update(saved)
         sys.stdin, sys.stdout, sys.stderr = streams
         sys.path[:] = path
-        if builtins.__dict__ != saved_builtins:
-            builtins.__dict__.clear()
-            builtins.__dict__.update(saved_builtins)
+        if dict(os.environ) != environ:
+            os.environ.clear()
+            os.environ.update(environ)
+        if decimal and context is not None:
+            decimal.setcontext(context)
         with contextlib.suppress(OSError):
             os.chdir(cwd)
 
@@ -274,6 +310,8 @@ class Run:
     tb: str = ""
     syntax: str | None = None
     extra: dict = field(default_factory=dict)
+    #: the method a last `x.sort()`-style expression called (its value is None)
+    last_method: str | None = None
 
 
 def trimmed_traceback(ex: BaseException, limit: int = 3) -> str:
@@ -318,6 +356,34 @@ def _last_value(tree: ast.Module) -> tuple[ast.Expression | None, str | None]:
     return None, None
 
 
+#: methods that change their object in place and return None
+IN_PLACE = {
+    "sort",
+    "reverse",
+    "append",
+    "extend",
+    "insert",
+    "remove",
+    "clear",
+    "update",
+    "add",
+    "discard",
+    "heappush",
+    "heapify",
+    "shuffle",
+}
+
+
+def _in_place_call(tree: ast.Module) -> str | None:
+    last = tree.body[-1] if tree.body else None
+    if isinstance(last, ast.Expr) and isinstance(last.value, ast.Call):
+        f = last.value.func
+        name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)
+        if name in IN_PLACE:
+            return name
+    return None
+
+
 def run_code(code: str, ns: dict, filename: str = "<answer>") -> Run:
     """Runs code in ns, capturing its output; the value is (a) its last
     expression or (b) the name its last single-name assignment binds."""
@@ -328,6 +394,7 @@ def run_code(code: str, ns: dict, filename: str = "<answer>") -> Run:
         run.syntax = f"line {ex.lineno}: {ex.msg}" if ex.lineno else str(ex.msg)
         return run
     remember_source(filename, code)
+    run.last_method = _in_place_call(tree)
     last, name = _last_value(tree)
     out, err = CappedIO(), CappedIO()
     try:
@@ -339,9 +406,7 @@ def run_code(code: str, ns: dict, filename: str = "<answer>") -> Run:
             elif name is not None and name in ns:
                 run.value = ns[name]
                 run.how = "assignment"
-    except BaseException as ex:  # noqa: BLE001 (any failure of graded code, exit() too)
-        if isinstance(ex, KeyboardInterrupt):
-            raise
+    except BaseException as ex:  # noqa: BLE001 (any failure of graded code, exit() and KeyboardInterrupt too)
         run.error = ex
         run.tb = trimmed_traceback(ex) if not isinstance(ex, StepLimitExceeded) else ""
     run.stdout = out.getvalue()
@@ -772,10 +837,16 @@ def judge_spec(spec: dict, run: Run, ns: dict, rerun=None) -> dict | None:
             how = ""
         if how:
             if not same_value(value, want):
+                reason = f"Wrong value: got {short(value)}, expected {short(want)}."
+                if value is None and run.last_method and how == "expression":
+                    reason += (
+                        f" `{run.last_method}()` changes its object in place and returns"
+                        " None: end with the object itself, or build a new one."
+                    )
                 return verdict(
                     False,
                     "wrong-value",
-                    f"Wrong value: got {short(value)}, expected {short(want)}.",
+                    reason,
                     expected=repr(want),
                     **_outputs(run),
                 )
@@ -929,6 +1000,13 @@ def parsons_lines(q: dict) -> list[dict]:
             }
         )
     return out
+
+
+MAX_INDENT = 12
+
+
+def _indent_ok(v: object) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= MAX_INDENT
 
 
 def assemble(lines: list[dict], placed: list[dict], given: bool) -> str:
@@ -1099,6 +1177,12 @@ def grade(q: dict, answer, steps: int | None = None) -> dict:
                 return verdict(
                     False, "wrong-answer", f"Blank {i + 1} isn't right.", blank=i
                 )
+        code = fill_template(q["template"], answer)
+        result = grade_code(q, code, user_code="\n".join(answer), steps=steps)
+        if not result["ok"]:
+            return result
+        # a blank's requires / forbids are checked after the value (S2.1)
+        for i, (given, opts) in enumerate(zip(answer, blanks)):
             tech = technique_problem(
                 given, opts.get("requires") or [], opts.get("forbids") or []
             )
@@ -1106,8 +1190,7 @@ def grade(q: dict, answer, steps: int | None = None) -> dict:
                 tech["reason"] = f"Blank {i + 1}: {tech['reason']}"
                 tech["blank"] = i
                 return tech
-        code = fill_template(q["template"], answer)
-        return grade_code(q, code, user_code="\n".join(answer), steps=steps)
+        return result
     if t == "parsons":
         lines = parsons_lines(q)
         placed = answer.get("lines") if isinstance(answer, dict) else None
@@ -1118,6 +1201,12 @@ def grade(q: dict, answer, steps: int | None = None) -> dict:
             for p in placed
         ):
             return verdict(False, "invalid", "Arrange the lines first.")
+        if q.get("indent", "given") != "given" and not all(
+            _indent_ok(p.get("indent", 0)) for p in placed
+        ):
+            return verdict(
+                False, "invalid", f"Indent each line 0 to {MAX_INDENT} levels."
+            )
         if len({p["i"] for p in placed}) != len(placed):
             return verdict(False, "invalid", "A line is used twice.")
         for p in placed:
@@ -1249,13 +1338,12 @@ def matched_standard(q: dict, answer) -> bool | None:
     if t == "parsons":
         lines = parsons_lines(q)
         placed = answer.get("lines") if isinstance(answer, dict) else None
-        if not isinstance(placed, list):
+        if not isinstance(placed, list) or not all(isinstance(p, dict) for p in placed):
             return False
         n = sum(1 for ln in lines if not ln["distractor"])
         given = q.get("indent", "given") == "given"
         return [p.get("i") for p in placed] == list(range(n)) and (
-            given
-            or all(int(p.get("indent", -1)) == lines[p["i"]]["indent"] for p in placed)
+            given or all(p.get("indent", -1) == lines[p["i"]]["indent"] for p in placed)
         )
     return None
 

@@ -5,14 +5,17 @@ import { contextFor, type FilterEnv } from "../content/filters.ts";
 import { buildIndex } from "../content/indexer.ts";
 import { decodeSetup } from "../content/setup-url.ts";
 import type { AttemptRecord } from "../data/schema.ts";
+import type { QuestionAttempt } from "../data/question-schema.ts";
 import {
   averageAttemptMs,
   BUILTIN_RECIPES,
+  CONCEPT_REVIEW_RECIPE,
   beginStep,
   endStep,
   estimateMs,
   pickOne,
   recipeRunSchema,
+  recipeSummary,
   resolveStep,
   startRecipe,
   stepFromLastSetup,
@@ -457,5 +460,51 @@ describe("recipes (P2-6)", () => {
     );
     // 60 s sprint + 2 reviews + 1 new + 60 s drill + a chunk
     expect(ms).toBe(60_000 + 2 * 40_000 + 40_000 + 60_000 + 3 * 40_000 * 0.4);
+  });
+});
+
+describe("recipeSummary (question track)", () => {
+  it("counts questions right first time and solutions that passed, not typing speed", () => {
+    const run = {
+      ...startRecipe(
+        CONCEPT_REVIEW_RECIPE,
+        "run-1",
+        Date.parse("2026-11-30T09:00:00Z"),
+        null,
+      ),
+      phase: "done" as const,
+      results: [
+        { skipped: true, attemptIds: [] },
+        { skipped: false, attemptIds: ["q1", "q2", "q3", "t1"] },
+        { skipped: false, attemptIds: ["s1"] },
+      ],
+    };
+    const q = (id: string, ok: boolean, kind: "answer" | "typed" = "answer") =>
+      ({ id, ok, kind, submitMs: 4000 }) as unknown as QuestionAttempt;
+    const solve = {
+      id: "s1",
+      activeMs: 60_000,
+      solve: { ok: true },
+    } as unknown as AttemptRecord;
+    const sum = recipeSummary(
+      run,
+      [solve],
+      [q("q1", true), q("q2", false), q("q3", true), q("t1", true, "typed")],
+    );
+    expect(sum.steps[0]!.skipped).toBe(true);
+    expect(sum.steps[1]).toMatchObject({
+      kind: "questions",
+      attempts: 3,
+      right: 2,
+      activeMs: 12_000,
+    });
+    expect(sum.steps[2]).toMatchObject({
+      kind: "solve",
+      attempts: 1,
+      right: 1,
+      activeMs: 60_000,
+    });
+    expect(sum.attempts).toBe(4);
+    expect(sum.activeMs).toBe(72_000);
   });
 });
