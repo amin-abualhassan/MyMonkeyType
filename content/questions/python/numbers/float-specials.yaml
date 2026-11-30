@@ -46,3 +46,21 @@ questions:
         why: Starting from infinity, max keeps infinity forever; you want the smaller of the two.
     indent: user
     check: best == 7 and rerun(nums=[1, 2], t=5).best == -1 and rerun(nums=[9, 6, 8], t=5).best == 6
+
+  - id: c1
+    type: choice
+    prompt: For a positive float `x`, which expression rounds to the nearest int with an exact half going up (2.5 to 3, 2.4 to 2)?
+    setup: |
+      import math
+
+      x = 2.5
+    options:
+      - code: int(x + 0.5)
+        correct: true
+      - code: round(x)
+        why: round sends an exact half to the even neighbour, so 2.5 gives 2.
+      - code: math.ceil(x)
+        why: ceil rounds every fraction up, so 2.4 gives 3.
+      - code: int(x)
+        why: int drops the fraction (it truncates toward zero), so 2.5 gives 2.
+    verify: {expect: 3, check: "rerun(x=3.5, math=math) == 4 and rerun(x=2.4, math=math) == 2 and rerun(x=7.0, math=math) == 7"}

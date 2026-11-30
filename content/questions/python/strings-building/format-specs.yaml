@@ -66,3 +66,19 @@ questions:
           case(money, (3.14159,), "$3.14")
           case(money, (0,), "$0.00")
           case(money, (1234.5,), "$1234.50")
+
+  - id: c1
+    type: choice
+    prompt: For `x = 3.14159`, which f-string gives `'  3.14'` (two decimals in a width of 6)?
+    setup: |
+      x = 3.14159
+    options:
+      - code: 'f"{x:6.2f}"'
+        correct: true
+      - code: 'f"{x:6.2}"'
+        why: Without the f type, .2 means two significant digits, so it gives '   3.1'.
+      - code: 'f"{x:<6.2f}"'
+        why: The < sign aligns the number to the left, giving '3.14  '.
+      - code: 'f"{x:06.2f}"'
+        why: A leading 0 in the width pads with zeros instead of spaces, giving '003.14'.
+    verify: {expect: "'  3.14'"}

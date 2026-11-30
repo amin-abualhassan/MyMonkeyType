@@ -60,3 +60,28 @@ questions:
           return {{stack[-1]}} if {{stack}} else None
     check: top_or_none([1, 2]) == 2 and top_or_none([]) is None and top_or_none([0]) == 0 and top_or_none([4,
       0]) == 0
+
+  - id: c1
+    type: choice
+    prompt: Which loop pops every top item greater than `x` and stops safely when the stack runs empty?
+    setup: |
+      stack = [3, 6, 9]
+      x = 2
+    options:
+      - code: |
+          while stack and stack[-1] > x:
+              stack.pop()
+        correct: true
+      - code: |
+          while stack[-1] > x and stack:
+              stack.pop()
+        why: The index runs before the guard, so once the stack is empty `stack[-1]` raises IndexError.
+      - code: |
+          while len(stack) >= 0 and stack[-1] > x:
+              stack.pop()
+        why: A length is never negative, so the guard always passes and the empty stack still raises IndexError.
+      - code: |
+          while stack or stack[-1] > x:
+              stack.pop()
+        why: With `or` any non-empty stack keeps popping, small items included, and an empty one reaches `stack[-1]` and raises IndexError.
+    verify: {check: "stack == [] and rerun(stack=[1, 5, 7], x=4).stack == [1] and rerun(stack=[], x=0).stack == []"}

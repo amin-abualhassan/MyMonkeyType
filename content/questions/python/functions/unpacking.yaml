@@ -73,3 +73,19 @@ questions:
     template: |
       {{head, *tail}} = items
     check: head == "a" and tail == ["b", "c", "d"] and rerun(items=("x",)).tail == []
+
+  - id: c1
+    type: choice
+    prompt: Which line prints the numbers in `nums` on one line, separated by single spaces (`3 1 2`)?
+    setup: |
+      nums = [3, 1, 2]
+    options:
+      - code: print(*nums)
+        correct: true
+      - code: print(nums, sep=" ")
+        why: sep goes between separate arguments, and there is only one here (the list), so it prints [3, 1, 2].
+      - code: print(" ".join(nums))
+        why: join accepts only strings, so a list of ints raises TypeError.
+      - code: print(**nums)
+        why: "`**` spreads a dict into keyword arguments, so a list raises TypeError; one star spreads a sequence."
+    verify: {expect_stdout: "3 1 2"}

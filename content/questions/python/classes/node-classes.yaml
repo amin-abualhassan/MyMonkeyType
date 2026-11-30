@@ -65,3 +65,22 @@ questions:
         why: A method's first parameter receives the instance; without `self` every argument shifts by one place.
     indent: user
     check: TreeNode().val == 0 and TreeNode().right is None and (t := TreeNode(2, TreeNode(1), TreeNode(3))).left.val == 1 and t.right.val == 3 and t.val == 2
+
+  - id: c1
+    type: choice
+    prompt: With LeetCode's `ListNode`, which line builds the list 1 → 2 → 3 with `head` on the 1?
+    setup: |
+      class ListNode:
+          def __init__(self, val=0, next=None):
+              self.val = val
+              self.next = next
+    options:
+      - code: head = ListNode(1, ListNode(2, ListNode(3)))
+        correct: true
+      - code: head = ListNode(3, ListNode(2, ListNode(1)))
+        why: The outermost call makes the head, so this builds 3 → 2 → 1.
+      - code: head = ListNode(1, 2, 3)
+        why: The constructor takes one value and one next node, so three arguments raise TypeError.
+      - code: head = ListNode([1, 2, 3])
+        why: That is a single node whose value is the whole list, with `next` left as None.
+    verify: {check: "[head.val, head.next.val, head.next.next.val] == [1, 2, 3] and head.next.next.next is None"}

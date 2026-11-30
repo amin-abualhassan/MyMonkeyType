@@ -64,3 +64,25 @@ questions:
     ask: "[name for name, _ in rows]"
     hit: 2
     answer: "['al', 'di', 'bo', 'cy']"
+
+  - id: c1
+    type: choice
+    prompt: "`rows` holds (name, team) pairs. Which code orders them by team, with the names ascending inside each team?"
+    setup: |
+      rows = [("cy", "red"), ("al", "blue"), ("bo", "red"), ("di", "blue")]
+    options:
+      - code: |
+          rows.sort(key=lambda r: r[0])
+          rows.sort(key=lambda r: r[1])
+        correct: true
+      - code: |
+          rows.sort(key=lambda r: r[1])
+          rows.sort(key=lambda r: r[0])
+        why: The last sort sets the main order, so this ends sorted by name, with the teams mixed.
+      - code: |
+          rows.sort(key=lambda r: r[1])
+        why: Ties keep their input order, so within a team the names stay unsorted (cy before bo).
+      - code: |
+          rows.sort(key=lambda r: (r[0], r[1]))
+        why: A tuple key compares its first field first, so this sorts by name and uses the team only for ties.
+    verify: {check: "rows == [('al', 'blue'), ('di', 'blue'), ('bo', 'red'), ('cy', 'red')]"}

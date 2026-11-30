@@ -83,3 +83,24 @@ questions:
       bisect_right(people, 28, key=lambda p: p[1])
     answer: "2"
     notes: insort takes a whole item and applies the key to it; bisect_right takes the key value (28) and lands after the person aged 28.
+
+  - id: c1
+    type: choice
+    prompt: '`people` is sorted by age (the second field). Pick every line that inserts `("eve", 33)` and keeps that order.'
+    multi: true
+    setup: |
+      people = [("ann", 25), ("bob", 31), ("cy", 31), ("dee", 40)]
+    options:
+      - code: |
+          insort(people, ("eve", 33), key=lambda p: p[1])
+        correct: true
+      - code: |
+          people.insert(bisect_left(people, 33, key=lambda p: p[1]), ("eve", 33))
+        correct: true
+      - code: |
+          insort(people, 33, key=lambda p: p[1])
+        why: insort applies the key to the item it inserts too, so it tries 33[1] and raises TypeError; pass the whole tuple.
+      - code: |
+          people.insert(bisect_left(people, ("eve", 33), key=lambda p: p[1]), ("eve", 33))
+        why: bisect_left compares key(item) with x as given, so x must be the age itself; an int against a tuple raises TypeError.
+    verify: {check: "people == [('ann', 25), ('bob', 31), ('cy', 31), ('eve', 33), ('dee', 40)]"}

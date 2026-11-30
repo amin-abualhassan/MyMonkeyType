@@ -64,3 +64,20 @@ questions:
       a.{{remove}}(5)
       x = a.{{pop}}(1)
     check: x == 5 and a == [3, 1, 3]
+
+  - id: c1
+    type: choice
+    prompt: Pick every line that deletes the item at index 1 of `a`.
+    multi: true
+    setup: |
+      a = [1, 5, 1, 7]
+    options:
+      - code: del a[1]
+        correct: true
+      - code: a.pop(1)
+        correct: true
+      - code: a.remove(1)
+        why: remove takes a value, not a position, so it deletes the first 1 (at index 0).
+      - code: a.pop()
+        why: Without an index pop takes the last item (the 7).
+    verify: {check: "a == [1, 1, 7]"}
