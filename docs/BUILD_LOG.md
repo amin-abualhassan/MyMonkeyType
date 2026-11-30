@@ -391,7 +391,7 @@ The prompt (replacing an earlier "check mode" idea), in short:
 | X5 solve + integration | done | gate on d8863f01d |
 | X6 drills migration | done | gate: `pnpm check` 340/342 at 885e74a54 (two integration expectations, fixed in 27ff4f50d), e2e:questions 360/360 at c50f13e80 |
 | X7 content | done | 403 concepts, 1,944 questions; spot-check 119/123 |
-| X8 acceptance | in progress | review fixed, real-Chrome check done, full gate running |
+| X8 acceptance | done | final gate 8a6b8af0d; content suites 27ff4f50d; merged into `main` |
 
 ## X0 (done)
 
@@ -453,7 +453,13 @@ The prompt (replacing an earlier "check mode" idea), in short:
 - **Mutation spot-check** (`tools/mutation_check_questions.py --seed 2026 --count 50`): 119 of 123 mutants killed; the 4 survivors are equivalent (a uniform offset to every start distance in Bellman-Ford, extra Bellman-Ford rounds, `.pop` where the key is set again right after, `<` vs `<=` where the two ends never meet on an equal value). Agents strengthened specs wherever a non-equivalent mutant survived (a second input via `rerun`, extra tests), never weakened one.
 - The mutant generator learned print-only and bare-condition answers (#259), so seven drills kept their own idiomatic answers.
 
-## X8 (in progress)
+## X8 (done)
 
 - **Independent review** (subagent, grader/runner, rotation/rating, 40 random questions): grader rules match the spec; 39 of the 40 questions right (about 85 alternative answers graded correctly). Findings, all fixed in 27ff4f50d with tests: the API accepted cross-site `text/plain` POSTs, so any page could run Python (#261); an answer could change module state for later answers (#262); options weren't reshuffled per showing (#263); five prompts said "sort `xs`" but graded a value (#265); and minor ones (KeyboardInterrupt crashed a worker, per-blank specs reached the client, fill technique checked before the value, malformed parsons answers gave grader errors; #262, #265).
 - **Real-Chrome check** (Claude in Chrome, the user's Chrome with its extensions, scratch data on :4560): a correct non-standard write (✓ with "your version differs" and the standard answer), a wrong choice showing its why, parsons in a valid non-standard order with a distractor excluded by keyboard, a trace value, then Concept review to its summary. It found three things, fixed with tests: the summary counted typing attempts only ("0 attempts · 0 cpm"), revealed questions reported a made-up attempt id to the step (#263), and new concepts came in file-path order, so a beginner started on Fast power and the Sieve (`_curriculum.yaml`, #264). After the fixes: "9 questions · 1 right first time", options in a new order on a second showing, no console errors. Recording: `e2e/screenshots/questions-real-chrome.gif` (50 frames, the cap); the summary: `e2e/screenshots/concept-review-summary-real-chrome.jpg`.
+- **Screenshots** (`e2e:screens`, 6 looks × every page, 306 files) reviewed: every question type unanswered / wrong / right, a concept's intro, solve from blank and its feedback, Library → Concepts with its drawer, Stats → Questions, in both looks and three themes each (light ones included). Fixed from the review (#266): verdict reasons show code as code; with 403 concepts the Concepts drawer is sticky and type counts wrap between pairs.
+- Two more test fixes on the way, neither weakening an assertion: the integration tests start from an empty question history, and the Concept review tests hold when earlier specs left drill attempts in the typing history (those make concepts learning through the migration table, S6, so a learning question may come before any intro, and today's new concept may already be taken); the summary test still checks the exact number of questions asked.
+- **Final gates**:
+  - `pnpm check` on **8a6b8af0d**: typecheck, lint, unit **1,189** (50 files), `validate: OK, 368 file(s), 407 practice unit(s)`, `cross-checks: 230 of 249`, `questions: 403 concept file(s), 1944 question(s) proved`, E2E **345/345** in 12.7 min; `pnpm e2e:questions` **406/406** (every question through the real `/api/answer`: standard answers pass, every wrong option fails with its why, a mutant fails); `pnpm e2e:screens` 6/6. Data guard: `data/` unchanged.
+  - Content suites on **27ff4f50d** (nothing under `app/src/engine`, `app/src/editor`, `content/` or `tools/grader` changed after it): `pnpm e2e:content` **1,886** passed in 49 min, `pnpm e2e:content:extended` **1,452** passed in 21 min. The baseline's 3,734 / 2,687 included the 425 drills, now questions; the three fixture sets are still typed.
+  - Earlier on the way: X6 `pnpm check` at 885e74a54 340/342 (the Concept review integration test under a parallel content run, fixed above), `e2e:questions` 360/360 at c50f13e80.
