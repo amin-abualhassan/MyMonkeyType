@@ -1,0 +1,201 @@
+id: algo.kmp
+title: KMP string search (prefix function)
+topic: string-matching
+tags: [string, prefix-function]
+difficulty: hard
+notes: pi[i] is the length of the longest proper prefix of s[:i + 1] that is also its suffix. On a
+  mismatch, fall back to j = pi[j - 1], the next shorter border, instead of restarting, so the text is
+  never re-read and the search is O(n + m).
+snippets: [algo.string.kmp]
+related: [algo.z-algorithm, algo.manacher]
+preamble: |
+  import random
+
+
+  def brute_pi(s):
+      return [
+          max((k for k in range(i + 1) if s[:k] == s[i + 1 - k : i + 1]), default=0)
+          for i in range(len(s))
+      ]
+
+
+  def naive_search(text, pattern):
+      m = len(pattern)
+      return [i for i in range(len(text) - m + 1) if text[i : i + m] == pattern]
+questions:
+  - id: w1
+    type: write
+    prompt: Write `prefix_function(s)` returning a list `pi` where `pi[i]` is the length of the longest
+      proper prefix of `s[:i + 1]` that is also a suffix of it, in O(n) time.
+    answer: |
+      def prefix_function(s):
+          pi = [0] * len(s)
+          for i in range(1, len(s)):
+              j = pi[i - 1]
+              while j > 0 and s[i] != s[j]:
+                  j = pi[j - 1]
+              if s[i] == s[j]:
+                  j += 1
+              pi[i] = j
+          return pi
+    tests: |
+      def test_examples():
+          case(prefix_function, ("abacaba",), [0, 0, 1, 0, 1, 2, 3])
+          case(prefix_function, ("aaaa",), [0, 1, 2, 3])
+          case(prefix_function, ("aaab",), [0, 1, 2, 0])
+          case(prefix_function, ("abcd",), [0, 0, 0, 0])
+          case(prefix_function, ("",), [])
+
+
+      def test_matches_brute_force():
+          rng = random.Random(91)
+          for _ in range(150):
+              s = "".join(rng.choice("ab") for _ in range(rng.randint(1, 12)))
+              case(prefix_function, (s,), brute_pi(s))
+
+
+      def test_linear_time():
+          s = "ab" * 1500
+          assert prefix_function(s) == [0] + list(range(len(s) - 1))
+
+  - id: f1
+    type: fill
+    prompt: "`prefix_function` (above) is the usual pi array. Fill in the blanks so `kmp_search` returns
+      every start index of `pattern` in `text`, overlapping matches included."
+    setup: |
+      def prefix_function(s):
+          pi = [0] * len(s)
+          for i in range(1, len(s)):
+              j = pi[i - 1]
+              while j > 0 and s[i] != s[j]:
+                  j = pi[j - 1]
+              if s[i] == s[j]:
+                  j += 1
+              pi[i] = j
+          return pi
+    template: |
+      def kmp_search(text, pattern):
+          pi = prefix_function(pattern)
+          res = []
+          j = 0
+          for i, ch in enumerate(text):
+              while j > 0 and ch != pattern[j]:
+                  j = {{pi[j - 1]}}
+              if ch == pattern[j]:
+                  j += 1
+              if j == len(pattern):
+                  res.append({{i - j + 1}})
+                  j = {{pi[j - 1]}}
+          return res
+    tests: |
+      def test_examples():
+          case(kmp_search, ("abxabcabcaby", "abcaby"), [6])
+          case(kmp_search, ("aaaaa", "aa"), [0, 1, 2, 3])
+          case(kmp_search, ("abababa", "aba"), [0, 2, 4])
+          case(kmp_search, ("hello", "xyz"), [])
+          case(kmp_search, ("", "a"), [])
+
+
+      def test_matches_naive():
+          rng = random.Random(92)
+          for _ in range(150):
+              text = "".join(rng.choice("ab") for _ in range(rng.randint(0, 16)))
+              pattern = "".join(rng.choice("ab") for _ in range(rng.randint(1, 4)))
+              case(kmp_search, (text, pattern), naive_search(text, pattern))
+
+  - id: fx1
+    type: fix
+    symptom: "`prefix_function('aaab')` returns `[0, 1, 2, 1]` instead of `[0, 1, 2, 0]`."
+    buggy: |
+      def prefix_function(s):
+          pi = [0] * len(s)
+          for i in range(1, len(s)):
+              j = pi[i - 1]
+              if j > 0 and s[i] != s[j]:
+                  j = pi[j - 1]
+              if s[i] == s[j]:
+                  j += 1
+              pi[i] = j
+          return pi
+    answer: |
+      def prefix_function(s):
+          pi = [0] * len(s)
+          for i in range(1, len(s)):
+              j = pi[i - 1]
+              while j > 0 and s[i] != s[j]:
+                  j = pi[j - 1]
+              if s[i] == s[j]:
+                  j += 1
+              pi[i] = j
+          return pi
+    tests: |
+      def test_examples():
+          case(prefix_function, ("aaab",), [0, 1, 2, 0])
+          case(prefix_function, ("abacaba",), [0, 0, 1, 0, 1, 2, 3])
+
+
+      def test_matches_brute_force():
+          rng = random.Random(93)
+          for _ in range(150):
+              s = "".join(rng.choice("ab") for _ in range(rng.randint(1, 12)))
+              case(prefix_function, (s,), brute_pi(s))
+
+  - id: t1
+    type: trace
+    prompt: For `s = "abacabab"` (whose pi array is `[0, 0, 1, 0, 1, 2, 3, 2]`), what is `j` the 7th time
+      execution reaches the marked line, right after the fallback loop?
+    code: |
+      def prefix_function(s):
+          pi = [0] * len(s)
+          for i in range(1, len(s)):
+              j = pi[i - 1]
+              while j > 0 and s[i] != s[j]:
+                  j = pi[j - 1]
+              # @here
+              if s[i] == s[j]:
+                  j += 1
+              pi[i] = j
+          return pi
+
+
+      prefix_function("abacabab")
+    ask: j
+    hit: 7
+    answer: "1"
+    notes: At i = 7 the border "aba" (j = 3) can't grow, since s[3] is "c"; falling back to pi[2] = 1 leaves
+      "a", and s[1] == "b" matches, so pi[7] becomes 2.
+
+  - id: c1
+    type: choice
+    prompt: kmp_search has a `while` loop inside its `for` loop over the text. Why is it still O(n + m)
+      rather than O(n·m)?
+    options:
+      - text: j rises by at most 1 per text character and every fallback lowers it, so all fallbacks
+          together can't outnumber the n increments.
+        correct: true
+      - text: The while loop runs at most once per character.
+        why: One character can trigger several fallbacks in a row; it's the total over the whole text that
+          is bounded, not each step.
+      - text: The fallback loop only runs when the pattern has repeated letters.
+        why: It runs on any mismatch with j > 0; repeated letters just make longer fallback chains
+          possible.
+      - text: Each fallback jumps j straight back to 0.
+        why: j drops to pi[j - 1], the next shorter border, which can be far from 0; that is what saves
+          the work already matched.
+
+  - id: pt1
+    type: pattern
+    prompt: Characters arrive one at a time from an endless feed. After each one, report whether the last
+      m characters spell a fixed alert word, with no chance of a false alarm, keeping O(m) memory and
+      never re-reading earlier characters.
+    answer: kmp
+    distractors:
+      - pattern: z-function
+        why: It works on one string built as word + separator + the whole text, which an endless feed
+          never gives you.
+      - pattern: hashing
+        why: A rolling hash can collide and raise a false alarm unless every hit is re-checked letter by
+          letter.
+      - pattern: sliding-window
+        why: Comparing the last m characters with the word directly costs O(m) per character, O(n·m)
+          overall.

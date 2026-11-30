@@ -1,0 +1,235 @@
+id: algo.heapsort
+title: Heapsort (in place, sift-down)
+topic: sorting
+tags: [heap, in-place]
+difficulty: medium
+notes: Build a max-heap bottom-up (sift down from the last parent, n // 2 - 1, back to 0) so both subtrees
+  are heaps when a node is fixed; then swap the root, the largest, to the end and sift down the shrunken
+  heap. Children of i are 2i + 1 and 2i + 2.
+snippets: [algo.sort.heapsort]
+related: [algo.quicksort, algo.merge-sort]
+preamble: |
+  import random
+
+
+  def is_max_heap(nums, size):
+      return all(nums[(c - 1) // 2] >= nums[c] for c in range(1, size))
+questions:
+  - id: w1
+    type: write
+    prompt: "Write `sift_down(nums, i, size)` for a max-heap stored in `nums[:size]` (children of `i` at
+      `2 * i + 1` and `2 * i + 2`): move `nums[i]` down, swapping it with its larger child, until neither
+      child is larger. Assume both subtrees of `i` are already heaps; leave `nums[size:]` alone."
+    answer: |
+      def sift_down(nums, i, size):
+          while True:
+              largest = i
+              l, r = 2 * i + 1, 2 * i + 2
+              if l < size and nums[l] > nums[largest]:
+                  largest = l
+              if r < size and nums[r] > nums[largest]:
+                  largest = r
+              if largest == i:
+                  return
+              nums[i], nums[largest] = nums[largest], nums[i]
+              i = largest
+    tests: |
+      def test_example():
+          nums = [1, 9, 8, 3, 4]
+          sift_down(nums, 0, 5)
+          assert nums == [9, 4, 8, 3, 1]
+
+
+      def test_respects_size():
+          nums = [1, 9, 8, 3, 4]
+          sift_down(nums, 0, 3)
+          assert nums == [9, 1, 8, 3, 4]
+          nums = [1, 9]
+          sift_down(nums, 0, 1)
+          assert nums == [1, 9]
+          nums = [2, 1, 7]
+          sift_down(nums, 0, 2)
+          assert nums == [2, 1, 7]
+
+
+      def test_builds_heaps():
+          rng = random.Random(61)
+          for _ in range(100):
+              nums = [rng.randint(-9, 9) for _ in range(rng.randint(0, 15))]
+              before = sorted(nums)
+              for i in range(len(nums) // 2 - 1, -1, -1):
+                  sift_down(nums, i, len(nums))
+              assert is_max_heap(nums, len(nums)), nums
+              assert sorted(nums) == before
+
+  - id: f1
+    type: fill
+    prompt: "`sift_down(nums, i, size)` (above) sifts `nums[i]` down a max-heap of the first `size`
+      values. Fill in the blanks so `heapsort` sorts `nums` in place, ascending."
+    setup: |
+      def sift_down(nums, i, size):
+          while True:
+              largest = i
+              l, r = 2 * i + 1, 2 * i + 2
+              if l < size and nums[l] > nums[largest]:
+                  largest = l
+              if r < size and nums[r] > nums[largest]:
+                  largest = r
+              if largest == i:
+                  return
+              nums[i], nums[largest] = nums[largest], nums[i]
+              i = largest
+    template: |
+      def heapsort(nums):
+          n = len(nums)
+          for i in range({{n // 2 - 1}}, -1, -1):
+              sift_down(nums, i, n)
+          for end in range(n - 1, 0, -1):
+              {{nums[0], nums[end] = nums[end], nums[0]}}
+              sift_down(nums, 0, {{end}})
+    tests: |
+      def sorted_copy(nums):
+          out = nums[:]
+          heapsort(out)
+          return out
+
+
+      def test_small():
+          assert sorted_copy([5, 2, 9, 1, 5, 6]) == [1, 2, 5, 5, 6, 9]
+          assert sorted_copy([]) == []
+          assert sorted_copy([4]) == [4]
+          assert sorted_copy([2, 1]) == [1, 2]
+
+
+      def test_random():
+          rng = random.Random(62)
+          for _ in range(100):
+              nums = [rng.randint(-50, 50) for _ in range(rng.randint(0, 20))]
+              assert sorted_copy(nums) == sorted(nums), nums
+
+  - id: fx1
+    type: fix
+    symptom: "Heapsort leaves `[1, 2, 3, 4]` as `[1, 2, 4, 3]` and `[1, 2, 3, 4, 5, 6, 7]` as
+      `[1, 2, 4, 5, 6, 7, 3]`."
+    buggy: |
+      def heapsort(nums):
+          def sift_down(i, size):
+              while True:
+                  largest = i
+                  l, r = 2 * i + 1, 2 * i + 2
+                  if l < size and nums[l] > nums[largest]:
+                      largest = l
+                  if r < size and nums[r] > nums[largest]:
+                      largest = r
+                  if largest == i:
+                      return
+                  nums[i], nums[largest] = nums[largest], nums[i]
+                  i = largest
+
+          n = len(nums)
+          for i in range(n // 2):
+              sift_down(i, n)
+          for end in range(n - 1, 0, -1):
+              nums[0], nums[end] = nums[end], nums[0]
+              sift_down(0, end)
+    answer: |
+      def heapsort(nums):
+          def sift_down(i, size):
+              while True:
+                  largest = i
+                  l, r = 2 * i + 1, 2 * i + 2
+                  if l < size and nums[l] > nums[largest]:
+                      largest = l
+                  if r < size and nums[r] > nums[largest]:
+                      largest = r
+                  if largest == i:
+                      return
+                  nums[i], nums[largest] = nums[largest], nums[i]
+                  i = largest
+
+          n = len(nums)
+          for i in range(n // 2 - 1, -1, -1):
+              sift_down(i, n)
+          for end in range(n - 1, 0, -1):
+              nums[0], nums[end] = nums[end], nums[0]
+              sift_down(0, end)
+    tests: |
+      def sorted_copy(nums):
+          out = nums[:]
+          heapsort(out)
+          return out
+
+
+      def test_ascending_inputs():
+          assert sorted_copy([1, 2, 3, 4]) == [1, 2, 3, 4]
+          assert sorted_copy([1, 2, 3, 4, 5, 6, 7]) == [1, 2, 3, 4, 5, 6, 7]
+
+
+      def test_random():
+          rng = random.Random(63)
+          for _ in range(100):
+              nums = [rng.randint(-50, 50) for _ in range(rng.randint(0, 20))]
+              assert sorted_copy(nums) == sorted(nums), nums
+
+  - id: t1
+    type: trace
+    prompt: What is `nums` at the marked line, right after the heap is built?
+    code: |
+      def heapsort(nums):
+          def sift_down(i, size):
+              while True:
+                  largest = i
+                  l, r = 2 * i + 1, 2 * i + 2
+                  if l < size and nums[l] > nums[largest]:
+                      largest = l
+                  if r < size and nums[r] > nums[largest]:
+                      largest = r
+                  if largest == i:
+                      return
+                  nums[i], nums[largest] = nums[largest], nums[i]
+                  i = largest
+
+          n = len(nums)
+          for i in range(n // 2 - 1, -1, -1):
+              sift_down(i, n)
+          # @here
+          for end in range(n - 1, 0, -1):
+              nums[0], nums[end] = nums[end], nums[0]
+              sift_down(0, end)
+
+
+      heapsort([3, 1, 4, 1, 5, 9, 2])
+    ask: nums
+    answer: "[9, 5, 4, 1, 1, 3, 2]"
+    notes: i = 2 swaps 4 with 9, i = 1 swaps 1 with 5, then i = 0 sends the 3 down past 9 and then 4.
+
+  - id: c1
+    type: choice
+    prompt: Is heapsort stable (do equal values keep their original order)?
+    options:
+      - text: No; swapping the root to the end jumps it over other values, so equal keys can end up in a
+          different order.
+        correct: true
+      - text: Yes, because sift-down only swaps with a strictly larger child.
+        why: The strict comparison keeps ties still during one sift, but the root-to-end swaps still
+          reorder equal keys.
+      - text: Yes, every O(n log n) comparison sort is stable.
+        why: Merge sort is stable, but heapsort and the usual quicksort are not; stability depends on how
+          elements move, not on the running time.
+      - text: Only when it is built from the left instead of from n // 2 - 1 down.
+        why: Building top-down doesn't give a valid heap at all; and neither build order keeps equal keys
+          in order.
+
+  - id: cx1
+    type: complexity
+    prompt: Time (worst case) and extra space of heapsort on n values?
+    code: |
+      def heapsort(nums):
+          n = len(nums)
+          for i in range(n // 2 - 1, -1, -1):
+              sift_down(nums, i, n)
+          for end in range(n - 1, 0, -1):
+              nums[0], nums[end] = nums[end], nums[0]
+              sift_down(nums, 0, end)
+    time: O(n log n)
+    space: O(1)

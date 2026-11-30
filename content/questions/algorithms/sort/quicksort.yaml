@@ -1,0 +1,225 @@
+id: algo.quicksort
+title: Quicksort (in place, Lomuto partition)
+topic: sorting
+tags: [partition, divide-and-conquer, recursion, in-place]
+difficulty: medium
+notes: Partition puts the pivot at its final index p, smaller values before it and the rest after; then
+  sort lo..p - 1 and p + 1..hi, never p again. A random pivot gives O(n log n) on average, but many equal
+  keys still make Lomuto quadratic.
+snippets: [algo.sort.quicksort]
+related: [algo.quickselect, algo.merge-sort, algo.heapsort]
+preamble: |
+  import random
+questions:
+  - id: w1
+    type: write
+    prompt: "`partition(nums, lo, hi)` (above) moves `nums[hi]`, the pivot, to its final sorted index
+      within `nums[lo..hi]` and returns that index. Write `quicksort(nums)` that sorts `nums` in place
+      with it."
+    setup: |
+      def partition(nums, lo, hi):
+          pivot = nums[hi]
+          i = lo
+          for j in range(lo, hi):
+              if nums[j] < pivot:
+                  nums[i], nums[j] = nums[j], nums[i]
+                  i += 1
+          nums[i], nums[hi] = nums[hi], nums[i]
+          return i
+    answer: |
+      def quicksort(nums):
+          def sort(lo, hi):
+              if lo >= hi:
+                  return
+              p = partition(nums, lo, hi)
+              sort(lo, p - 1)
+              sort(p + 1, hi)
+
+          sort(0, len(nums) - 1)
+    tests: |
+      def sorted_copy(nums):
+          out = nums[:]
+          quicksort(out)
+          return out
+
+
+      def test_small():
+          assert sorted_copy([5, 2, 9, 1, 5, 6]) == [1, 2, 5, 5, 6, 9]
+          assert sorted_copy([]) == []
+          assert sorted_copy([4]) == [4]
+          assert sorted_copy([2, 2, 2]) == [2, 2, 2]
+          assert sorted_copy([5, 4, 3, 2, 1]) == [1, 2, 3, 4, 5]
+
+
+      def test_random():
+          rng = random.Random(81)
+          for _ in range(100):
+              nums = [rng.randint(-20, 20) for _ in range(rng.randint(0, 15))]
+              assert sorted_copy(nums) == sorted(nums), nums
+    forbids: [sorted, nums.sort]
+
+  - id: f1
+    type: fill
+    prompt: Fill in the blanks so `partition` swaps a random pivot to `hi`, moves every smaller value to
+      the front, puts the pivot right after them and returns its index.
+    template: |
+      def partition(nums, lo, hi):
+          p = random.randint(lo, hi)
+          nums[p], nums[hi] = nums[hi], nums[p]
+          pivot = nums[hi]
+          i = lo
+          for j in range(lo, hi):
+              if {{nums[j] < pivot}}:
+                  nums[i], nums[j] = nums[j], nums[i]
+                  {{i += 1}}
+          {{nums[i], nums[hi] = nums[hi], nums[i]}}
+          return i
+    tests: |
+      def test_partitions():
+          rng = random.Random(82)
+          for _ in range(150):
+              before = [rng.randint(-9, 9) for _ in range(rng.randint(1, 10))]
+              lo = rng.randrange(len(before))
+              hi = rng.randrange(lo, len(before))
+              nums = before[:]
+              p = partition(nums, lo, hi)
+              assert lo <= p <= hi, (before, lo, hi, p)
+              assert sorted(nums[lo : hi + 1]) == sorted(before[lo : hi + 1]), (before, nums)
+              assert nums[:lo] == before[:lo] and nums[hi + 1 :] == before[hi + 1 :], (
+                  before,
+                  nums,
+              )
+              assert all(x <= nums[p] for x in nums[lo:p]), (before, lo, hi, nums, p)
+              assert all(x >= nums[p] for x in nums[p + 1 : hi + 1]), (
+                  before,
+                  lo,
+                  hi,
+                  nums,
+                  p,
+              )
+
+  - id: fx1
+    type: fix
+    symptom: "`quicksort([2, 1])` and `quicksort([])` raise ValueError instead of sorting."
+    buggy: |
+      def quicksort(nums):
+          def partition(lo, hi):
+              p = random.randint(lo, hi)
+              nums[p], nums[hi] = nums[hi], nums[p]
+              pivot = nums[hi]
+              i = lo
+              for j in range(lo, hi):
+                  if nums[j] < pivot:
+                      nums[i], nums[j] = nums[j], nums[i]
+                      i += 1
+              nums[i], nums[hi] = nums[hi], nums[i]
+              return i
+
+          def sort(lo, hi):
+              if lo == hi:
+                  return
+              p = partition(lo, hi)
+              sort(lo, p - 1)
+              sort(p + 1, hi)
+
+          sort(0, len(nums) - 1)
+    answer: |
+      def quicksort(nums):
+          def partition(lo, hi):
+              p = random.randint(lo, hi)
+              nums[p], nums[hi] = nums[hi], nums[p]
+              pivot = nums[hi]
+              i = lo
+              for j in range(lo, hi):
+                  if nums[j] < pivot:
+                      nums[i], nums[j] = nums[j], nums[i]
+                      i += 1
+              nums[i], nums[hi] = nums[hi], nums[i]
+              return i
+
+          def sort(lo, hi):
+              if lo >= hi:
+                  return
+              p = partition(lo, hi)
+              sort(lo, p - 1)
+              sort(p + 1, hi)
+
+          sort(0, len(nums) - 1)
+    tests: |
+      def sorted_copy(nums):
+          out = nums[:]
+          quicksort(out)
+          return out
+
+
+      def test_small():
+          assert sorted_copy([2, 1]) == [1, 2]
+          assert sorted_copy([]) == []
+          assert sorted_copy([4]) == [4]
+          assert sorted_copy([5, 2, 9, 1, 5, 6]) == [1, 2, 5, 5, 6, 9]
+
+
+      def test_random():
+          rng = random.Random(83)
+          for _ in range(50):
+              nums = [rng.randint(-20, 20) for _ in range(rng.randint(0, 15))]
+              assert sorted_copy(nums) == sorted(nums), nums
+
+  - id: c1
+    type: choice
+    prompt: "`count_comparisons(nums)` sorts `nums` with this random-pivot Lomuto quicksort and returns how
+      many times it compares a value with the pivot. Which input of 200 values makes it quadratic (over
+      10,000 comparisons)?"
+    setup: |
+      def count_comparisons(nums):
+          count = 0
+
+          def sort(lo, hi):
+              nonlocal count
+              if lo >= hi:
+                  return
+              p = random.randint(lo, hi)
+              nums[p], nums[hi] = nums[hi], nums[p]
+              pivot = nums[hi]
+              i = lo
+              for j in range(lo, hi):
+                  count += 1
+                  if nums[j] < pivot:
+                      nums[i], nums[j] = nums[j], nums[i]
+                      i += 1
+              nums[i], nums[hi] = nums[hi], nums[i]
+              sort(lo, i - 1)
+              sort(i + 1, hi)
+
+          sort(0, len(nums) - 1)
+          return count
+    options:
+      - code: c = count_comparisons([7] * 200)
+        correct: true
+      - code: c = count_comparisons(list(range(200)))
+        why: Sorted input is the weak spot of a fixed last-element pivot; a random pivot splits it well on
+          average (about 2,000 comparisons).
+      - code: c = count_comparisons(list(range(200, 0, -1)))
+        why: As with sorted input, a random pivot makes the order of distinct values irrelevant on average.
+      - code: c = count_comparisons(random.sample(range(200), 200))
+        why: Shuffled distinct values are the average case, about 2n ln n, roughly 2,100 comparisons.
+    verify: {check: c > 10000}
+    notes: With every value equal, nothing is smaller than the pivot, so each partition peels off one
+      element whatever pivot is drawn; a three-way partition fixes that.
+
+  - id: cx1
+    type: complexity
+    prompt: Average time and extra space (the recursion stack) of this quicksort with a random pivot, on n
+      distinct values?
+    code: |
+      def quicksort(nums):
+          def sort(lo, hi):
+              if lo >= hi:
+                  return
+              p = partition(lo, hi)
+              sort(lo, p - 1)
+              sort(p + 1, hi)
+
+          sort(0, len(nums) - 1)
+    time: O(n log n)
+    space: O(log n)

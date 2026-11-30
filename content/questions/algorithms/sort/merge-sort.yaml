@@ -1,0 +1,209 @@
+id: algo.merge-sort
+title: Merge sort (top-down, stable)
+topic: sorting
+tags: [divide-and-conquer, recursion, stable]
+difficulty: medium
+notes: Split at the middle, sort each half recursively, then merge the two sorted halves with two
+  pointers in linear time. Taking from the left half on ties (<=) keeps it stable; log n levels of O(n)
+  merging give O(n log n) in every case.
+snippets: [algo.sort.merge-sort]
+related: [algo.quicksort, algo.heapsort]
+preamble: |
+  import random
+
+
+  class Card:
+      def __init__(self, rank, name):
+          self.rank = rank
+          self.name = name
+
+      def __lt__(self, other):
+          return self.rank < other.rank
+
+      def __le__(self, other):
+          return self.rank <= other.rank
+
+      def __repr__(self):
+          return f"Card({self.rank}, {self.name!r})"
+questions:
+  - id: w1
+    type: write
+    prompt: Write `merge(left, right)` that merges two sorted lists into a new sorted list in linear time.
+      When two values are equal, the one from `left` must come first.
+    answer: |
+      def merge(left, right):
+          res = []
+          i = j = 0
+          while i < len(left) and j < len(right):
+              if left[i] <= right[j]:
+                  res.append(left[i])
+                  i += 1
+              else:
+                  res.append(right[j])
+                  j += 1
+          res.extend(left[i:])
+          res.extend(right[j:])
+          return res
+    tests: |
+      def test_numbers():
+          case(merge, ([1, 4, 9], [2, 3, 10, 11]), [1, 2, 3, 4, 9, 10, 11])
+          case(merge, ([], [1, 2]), [1, 2])
+          case(merge, ([5, 6], []), [5, 6])
+          case(merge, ([7, 8], [1, 2]), [1, 2, 7, 8])
+
+
+      def test_left_first_on_ties():
+          left = [Card(1, "a"), Card(2, "b"), Card(2, "c")]
+          right = [Card(1, "d"), Card(2, "e"), Card(3, "f")]
+          assert [c.name for c in merge(left, right)] == ["a", "d", "b", "c", "e", "f"]
+
+
+      def test_random():
+          rng = random.Random(71)
+          for _ in range(100):
+              a = sorted(rng.randint(-9, 9) for _ in range(rng.randint(0, 8)))
+              b = sorted(rng.randint(-9, 9) for _ in range(rng.randint(0, 8)))
+              case(merge, (a, b), sorted(a + b))
+    forbids: [sorted, sort]
+
+  - id: ps1
+    type: parsons
+    prompt: "`merge(left, right)` (above) merges two sorted lists. Order the lines into a recursive
+      `merge_sort(nums)` that returns a new sorted list."
+    setup: |
+      def merge(left, right):
+          res = []
+          i = j = 0
+          while i < len(left) and j < len(right):
+              if left[i] <= right[j]:
+                  res.append(left[i])
+                  i += 1
+              else:
+                  res.append(right[j])
+                  j += 1
+          return res + left[i:] + right[j:]
+    answer: |
+      def merge_sort(nums):
+          if len(nums) <= 1:
+              return nums
+          mid = len(nums) // 2
+          left = merge_sort(nums[:mid])
+          right = merge_sort(nums[mid:])
+          return merge(left, right)
+    distractors:
+      - code: mid = len(nums) / 2
+        why: "`/` gives a float, and a float can't be a slice index."
+      - code: return merge(nums[:mid], nums[mid:])
+        why: Merging needs two sorted halves; the halves have to be sorted recursively first.
+    indent: user
+    tests: |
+      def test_merge_sort():
+          case(merge_sort, ([5, 2, 9, 1, 5, 6],), [1, 2, 5, 5, 6, 9])
+          case(merge_sort, ([],), [])
+          case(merge_sort, ([4],), [4])
+          case(merge_sort, ([3, -1, 0, -7],), [-7, -1, 0, 3])
+
+
+      def test_random():
+          rng = random.Random(72)
+          for _ in range(50):
+              nums = [rng.randint(-50, 50) for _ in range(rng.randint(0, 20))]
+              case(merge_sort, (nums,), sorted(nums))
+
+  - id: fx1
+    type: fix
+    symptom: "`merge_sort([2, 1, 3])` returns `[1, 2]`: values go missing."
+    buggy: |
+      def merge_sort(nums):
+          if len(nums) <= 1:
+              return nums
+          mid = len(nums) // 2
+          left = merge_sort(nums[:mid])
+          right = merge_sort(nums[mid:])
+          res = []
+          i = j = 0
+          while i < len(left) and j < len(right):
+              if left[i] <= right[j]:
+                  res.append(left[i])
+                  i += 1
+              else:
+                  res.append(right[j])
+                  j += 1
+          res.extend(left[i:])
+          return res
+    answer: |
+      def merge_sort(nums):
+          if len(nums) <= 1:
+              return nums
+          mid = len(nums) // 2
+          left = merge_sort(nums[:mid])
+          right = merge_sort(nums[mid:])
+          res = []
+          i = j = 0
+          while i < len(left) and j < len(right):
+              if left[i] <= right[j]:
+                  res.append(left[i])
+                  i += 1
+              else:
+                  res.append(right[j])
+                  j += 1
+          res.extend(left[i:])
+          res.extend(right[j:])
+          return res
+    tests: |
+      def test_small():
+          case(merge_sort, ([2, 1, 3],), [1, 2, 3])
+          case(merge_sort, ([5, 2, 9, 1, 5, 6],), [1, 2, 5, 5, 6, 9])
+          case(merge_sort, ([],), [])
+
+
+      def test_stable_and_random():
+          cards = [Card(2, "a"), Card(1, "b"), Card(2, "c"), Card(1, "d")]
+          assert [c.name for c in merge_sort(cards)] == ["b", "d", "a", "c"]
+          rng = random.Random(73)
+          for _ in range(50):
+              nums = [rng.randint(-50, 50) for _ in range(rng.randint(0, 20))]
+              case(merge_sort, (nums,), sorted(nums))
+
+  - id: c1
+    type: choice
+    multi: true
+    prompt: Which statements are true of this top-down merge sort? Pick all that apply.
+    options:
+      - text: It takes O(n log n) time even in the worst case.
+        correct: true
+      - text: It is stable, because the merge takes from the left half on ties.
+        correct: true
+      - text: It sorts in place with O(1) extra space.
+        why: Every merge builds a new list (and the slices copy too), so it needs O(n) extra space.
+      - text: It finishes in O(n) on input that is already sorted.
+        why: It still splits all the way down and merges every level; sorted input saves nothing here.
+
+  - id: cx1
+    type: complexity
+    prompt: Time and extra space of merge sort on n values?
+    code: |
+      def merge_sort(nums):
+          if len(nums) <= 1:
+              return nums
+          mid = len(nums) // 2
+          left = merge_sort(nums[:mid])
+          right = merge_sort(nums[mid:])
+          return merge(left, right)
+    time: O(n log n)
+    space: O(n)
+
+  - id: pt1
+    type: pattern
+    prompt: Given a list of n distinct numbers, count the pairs of positions i < j where the earlier number
+      is larger than the later one, in O(n log n) time.
+    answer: divide-and-conquer
+    distractors:
+      - pattern: binary-search
+        why: Inserting each number into a sorted list to count the larger ones before it costs O(n) per
+          insertion, O(n²) overall.
+      - pattern: dp-1d
+        why: The count for a longer prefix needs how many earlier values beat the new one, which a single
+          number per prefix doesn't tell you.
+      - pattern: sliding-window
+        why: The two numbers of a pair can be any distance apart, so there is no contiguous window.

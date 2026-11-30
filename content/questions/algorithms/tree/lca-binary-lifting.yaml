@@ -1,0 +1,255 @@
+id: algo.lca-binary-lifting
+title: Lowest common ancestor (binary lifting)
+topic: tree
+tags: [lca, ancestors, bits]
+difficulty: hard
+notes: up[k][v] is the 2^k-th ancestor of v, built row by row from up[k][v] = up[k - 1][up[k - 1][v]]. Any
+  jump of d levels is one table lookup per set bit of d, so lifting and each LCA query take O(log n).
+snippets: [algo.tree.lca-binary-lifting]
+related: [algo.level-order]
+preamble: |
+  import random
+  from collections import defaultdict
+
+
+  def rooted(n, edges, root):
+      """parent (the root is its own parent) and depth of every node."""
+      adj = defaultdict(list)
+      for a, b in edges:
+          adj[a].append(b)
+          adj[b].append(a)
+      parent = [root] * n
+      depth = [0] * n
+      seen = {root}
+      stack = [root]
+      while stack:
+          u = stack.pop()
+          for v in adj[u]:
+              if v not in seen:
+                  seen.add(v)
+                  parent[v] = u
+                  depth[v] = depth[u] + 1
+                  stack.append(v)
+      return parent, depth
+
+
+  def table(parent):
+      up = [parent[:]]
+      for k in range(1, len(parent).bit_length()):
+          up.append([up[k - 1][up[k - 1][v]] for v in range(len(parent))])
+      return up
+
+
+  def random_tree(rng, n):
+      labels = list(range(n))
+      rng.shuffle(labels)
+      return [(labels[rng.randrange(i)], labels[i]) for i in range(1, n)]
+
+
+  def kth_ancestor(parent, v, d):
+      for _ in range(d):
+          v = parent[v]
+      return v
+
+
+  def brute_lca(parent, u, v):
+      ancestors = {u}
+      while parent[u] != u:
+          u = parent[u]
+          ancestors.add(u)
+      while v not in ancestors:
+          v = parent[v]
+      return v
+
+
+  #        0
+  #       / \
+  #      1   2
+  #     / \   \
+  #    3   4   6
+  #        |
+  #        5
+  EDGES = [(0, 1), (0, 2), (1, 3), (1, 4), (4, 5), (2, 6)]
+questions:
+  - id: w1
+    type: write
+    prompt: "`up[k][v]` is the 2^k-th ancestor of v (the root is its own parent). Write `lift(up, v, d)`
+      returning the node d levels above v (d is at most v's depth), with one table lookup per set bit of
+      d."
+    answer: |
+      def lift(up, v, d):
+          for k in range(len(up)):
+              if d >> k & 1:
+                  v = up[k][v]
+          return v
+    tests: |
+      class CountingRow(list):
+          reads = 0
+
+          def __getitem__(self, i):
+              CountingRow.reads += 1
+              return list.__getitem__(self, i)
+
+
+      def test_small_tree():
+          parent, depth = rooted(7, EDGES, 0)
+          up = table(parent)
+          case(lift, (up, 5, 0), 5)
+          case(lift, (up, 5, 1), 4)
+          case(lift, (up, 5, 2), 1)
+          case(lift, (up, 5, 3), 0)
+          case(lift, (up, 6, 2), 0)
+
+
+      def test_random_trees():
+          rng = random.Random(121)
+          for _ in range(60):
+              n = rng.randint(1, 30)
+              parent, depth = rooted(n, random_tree(rng, n), rng.randrange(n))
+              up = table(parent)
+              for _ in range(5):
+                  v = rng.randrange(n)
+                  d = rng.randint(0, depth[v])
+                  case(lift, (up, v, d), kth_ancestor(parent, v, d))
+
+
+      def test_jumps_are_logarithmic():
+          n = 4096
+          parent = [max(v - 1, 0) for v in range(n)]
+          up = [CountingRow(row) for row in table(parent)]
+          CountingRow.reads = 0
+          assert lift(up, n - 1, n - 1) == 0
+          assert CountingRow.reads <= len(up), f"{CountingRow.reads} table reads for one jump"
+
+  - id: f1
+    type: fill
+    prompt: "`u` and `v` have been lifted to the same depth and differ. Fill in the blanks so `lca` lifts
+      both as far as they can go without meeting, then returns their lowest common ancestor."
+    template: |
+      def lca(up, depth, u, v):
+          if depth[u] < depth[v]:
+              u, v = v, u
+          diff = depth[u] - depth[v]
+          for k in range(len(up)):
+              if diff >> k & 1:
+                  u = up[k][u]
+          if u == v:
+              return u
+          for k in range(len(up) - 1, -1, -1):
+              if {{up[k][u] != up[k][v]}}:
+                  u, v = up[k][u], up[k][v]
+          return {{up[0][u]}}
+    tests: |
+      def test_small_tree():
+          parent, depth = rooted(7, EDGES, 0)
+          up = table(parent)
+          case(lca, (up, depth, 3, 5), 1)
+          case(lca, (up, depth, 5, 6), 0)
+          case(lca, (up, depth, 4, 5), 4)
+          case(lca, (up, depth, 3, 4), 1)
+          case(lca, (up, depth, 6, 6), 6)
+
+
+      def test_random_trees():
+          rng = random.Random(122)
+          for _ in range(60):
+              n = rng.randint(1, 30)
+              parent, depth = rooted(n, random_tree(rng, n), rng.randrange(n))
+              up = table(parent)
+              for _ in range(5):
+                  u, v = rng.randrange(n), rng.randrange(n)
+                  case(lca, (up, depth, u, v), brute_lca(parent, u, v))
+
+  - id: fx1
+    type: fix
+    symptom: "For `parent = [1, 2, 3, 4, 5, 5]` (a path rooted at 5), `build_up(parent, 3)[2][0]`, the
+      4th ancestor of 0, comes out as 0 instead of 4."
+    buggy: |
+      def build_up(parent, log):
+          n = len(parent)
+          up = [parent[:]] + [[0] * n for _ in range(log - 1)]
+          for v in range(n):
+              for k in range(1, log):
+                  up[k][v] = up[k - 1][up[k - 1][v]]
+          return up
+    answer: |
+      def build_up(parent, log):
+          n = len(parent)
+          up = [parent[:]] + [[0] * n for _ in range(log - 1)]
+          for k in range(1, log):
+              for v in range(n):
+                  up[k][v] = up[k - 1][up[k - 1][v]]
+          return up
+    tests: |
+      def test_path():
+          up = build_up([1, 2, 3, 4, 5, 5], 3)
+          assert up == [[1, 2, 3, 4, 5, 5], [2, 3, 4, 5, 5, 5], [4, 5, 5, 5, 5, 5]]
+
+
+      def test_random_trees():
+          rng = random.Random(123)
+          for _ in range(60):
+              n = rng.randint(1, 30)
+              parent, _ = rooted(n, random_tree(rng, n), rng.randrange(n))
+              up = build_up(parent, n.bit_length())
+              for k, row in enumerate(up):
+                  assert row == [kth_ancestor(parent, v, 2**k) for v in range(n)], (parent, k)
+
+  - id: c1
+    type: choice
+    multi: true
+    prompt: In the tree below, `lca(5, 3)` lifted 5 to the depth of 3, then ran the descending loop (jump
+      both while `up[k][u] != up[k][v]`) and ended with `u = 4` and `v = 3`. Which expressions give the
+      lowest common ancestor? Pick all that apply.
+    setup: |
+      #        0
+      #       / \
+      #      1   2
+      #     / \   \
+      #    3   4   6
+      #        |
+      #        5
+      parent = [0, 0, 0, 1, 1, 4, 2]
+      up = table(parent)  # up[k][x] is the 2^k-th ancestor of x
+      u, v = 4, 3
+    options:
+      - code: up[0][u]
+        correct: true
+      - code: up[0][v]
+        correct: true
+      - code: u
+        why: The loop only jumps while the ancestors differ, so it stops just below the LCA; u itself is
+          never a common ancestor.
+      - code: v
+        why: Like u, v stops one level below the LCA; the answer is their shared parent.
+      - code: up[1][u]
+        why: Two levels up overshoots to the LCA's parent (here the root, 0); the loop undershoots by
+          exactly one level.
+    verify: {expect: 1}
+
+  - id: cx1
+    type: complexity
+    prompt: Time and space to build the full `up` table for a tree of n nodes?
+    code: |
+      log = n.bit_length()
+      up = [parent[:]] + [[0] * n for _ in range(log - 1)]
+      for k in range(1, log):
+          for v in range(n):
+              up[k][v] = up[k - 1][up[k - 1][v]]
+    time: O(n log n)
+    space: O(n log n)
+
+  - id: pt1
+    type: pattern
+    prompt: A company of 100,000 employees forms a hierarchy where everyone but the CEO has one manager.
+      Answer 100,000 queries of the form "who is k levels above employee e?" quickly, after some
+      preprocessing.
+    answer: binary-lifting
+    distractors:
+      - pattern: dfs
+        why: Walking up one manager at a time costs O(k) per query, up to O(n), and a plain depth-first
+          walk doesn't let you skip levels.
+      - pattern: binary-search
+        why: There's no sorted sequence to search; the answer comes from following manager links.
+      - pattern: memoization
+        why: Caching every (employee, k) answer still costs O(k) the first time and up to O(n²) memory.
