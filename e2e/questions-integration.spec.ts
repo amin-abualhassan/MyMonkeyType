@@ -126,7 +126,14 @@ test("quick picks: Predict the output asks predict questions; Concept review sta
     "step 2 of 3",
   );
   await page.getByTestId("recipe-continue").click();
-  await expect(page.getByTestId("q-intro")).toBeVisible();
+  // the step asks new and learning concepts: a new concept opens with its
+  // intro; drill attempts left in the history by earlier specs make some
+  // concepts learning (S6), whose questions come first
+  await expect(
+    page.getByTestId("q-intro").or(page.getByTestId("question")),
+  ).toBeVisible();
+  expect(query(page).get("pmode")).toBe("questions");
+  expect(query(page).get("qstate")).toBe("new,learning");
 });
 
 test("the palette: Concept review, a type pick, a topic and a concept", async ({
@@ -251,13 +258,24 @@ test("Concept review's summary counts every question asked, revealed ones too", 
     "questions · up to today's limit",
   );
   await page.getByTestId("recipe-continue").click();
-  await expect(page.getByTestId("q-intro")).toBeVisible();
-  await page.getByTestId("q-intro").getByRole("button").click();
+  // every item of the step: intros are read, questions revealed and passed
+  // (learning concepts from drill attempts earlier specs left may come too)
   let asked = 0;
-  const done = page.getByTestId("recipe-interstitial");
-  for (let k = 0; k < 6; k++) {
-    await expect(page.getByTestId("question").or(done)).toBeVisible();
+  let intros = 0;
+  const done = page
+    .getByTestId("recipe-interstitial")
+    .filter({ hasText: "step 3 of 3" });
+  const intro = page.getByTestId("q-intro");
+  await expect(page.getByTestId("question").or(intro)).toBeVisible();
+  for (let k = 0; k < 60; k++) {
+    await expect(page.getByTestId("question").or(intro).or(done)).toBeVisible();
     if (await done.isVisible()) break;
+    if (await intro.isVisible()) {
+      await intro.getByRole("button").click();
+      intros++;
+      await expect(intro).toHaveCount(0);
+      continue;
+    }
     await page.keyboard.press("Control+'");
     const skip = page.getByTestId("q-skip");
     await skip.click();
@@ -265,14 +283,15 @@ test("Concept review's summary counts every question asked, revealed ones too", 
     // the next question shows no skip until it is revealed
     await expect(skip).toHaveCount(0);
   }
-  expect(asked).toBe(2);
-  await expect(page.getByTestId("recipe-interstitial")).toContainText(
-    "step 3 of 3",
-  );
+  // alone, the one new concept: its intro, a recognition and a production
+  // question; after the drill specs, today's new concept went to a drill
+  // concept, and its learning questions come instead
+  expect(intros).toBeLessThanOrEqual(1);
+  expect(asked).toBeGreaterThanOrEqual(intros === 1 ? 2 : 1);
   await page.keyboard.press("Alt+n");
   await expect(page.getByTestId("recipe-summary")).toBeVisible();
   await expect(
     page.getByTestId("recipe-steps").locator('[data-step="1"]'),
-  ).toContainText("2 questions · 0 right first time");
-  await expect(page.getByTestId("recipe-attempts")).toHaveText("2");
+  ).toContainText(`${asked} questions · 0 right first time`);
+  await expect(page.getByTestId("recipe-attempts")).toHaveText(String(asked));
 });
