@@ -95,6 +95,8 @@ patterns:
   - binary-search-on-answer
   - monotonic-stack
   - monotonic-deque
+  # a plain stack: matching, pending operands, saved state per bracket (S8)
+  - stack
   - prefix-sum
   - union-find
   - topo-sort

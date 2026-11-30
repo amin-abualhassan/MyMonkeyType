@@ -16,7 +16,7 @@ questions:
     its two operands): integers and the operators + - * /. Compute its integer value; division drops the
     fractional part, rounding toward zero.'
   answer:
-  - simulation
+  - stack
   distractors:
   - pattern: monotonic-stack
     why: The pending values wait for an operator in no particular order; nothing is popped to keep them

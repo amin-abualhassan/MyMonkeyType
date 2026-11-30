@@ -15,7 +15,7 @@ questions:
     parentheses and spaces, without eval. A minus may also negate a number or a bracketed group, as in
     -(2 + 3); a plus is never used that way.
   answer:
-  - simulation
+  - stack
   - recursion
   distractors:
   - pattern: monotonic-stack

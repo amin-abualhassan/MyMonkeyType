@@ -14,7 +14,7 @@ questions:
   prompt: 'A string holds only the six characters ( ) [ ] { }. Decide whether it is well formed: every
     closer matches the kind of the most recent unclosed opener, and nothing is left open at the end.'
   answer:
-  - simulation
+  - stack
   distractors:
   - pattern: counting
     why: Counting openers and closers of each kind can't tell "([)]" from "([])"; the kinds must close
